@@ -8543,11 +8543,12 @@ async function phAlpha(id, root) {
     a.needsUpdate = true; m.alphaMap = a; m.alphaTest = .5; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.needsUpdate = true; }); });
 }
 /* ---------- packs pagos (licencia estándar): pasto (Grass Field Pack), árboles (Realistic Tree Pack 13P) y palmeras (Cubebrush y CGTrader).
-   Viven solo en el R2 de Gui, nunca en el repo. R2_BASE es la URL pública del bucket (r2.dev o dominio propio).
+   Viven solo en el R2 de Gui, nunca en el repo. R2_BASE es el Worker tsp-assets, que lee el bucket por dentro y tiene el candado por
+   dominio (antes era la dirección pública r2.dev, que Cloudflare limita y dejaba descargas colgadas).
    Si está vacía, si falta un manifiesto o si algo no carga, sigue el pasto y los árboles de siempre.
    Calidad de textura: Baja y Media 1k, Alta 2k, Ultra y la versión de Windows 4k. Para probar sin publicar: ?r2=https://…
    en la dirección, o localStorage 'tsp:r2'. ---------- */
-const R2_BASE = 'https://pub-e5804be7c3c34eeca20229d760c593a3.r2.dev';
+const R2_BASE = 'https://tsp-assets.galessandrodale-93.workers.dev/';
 const GRP = { base: null, man: {}, slots: {}, ready: null, mats: {}, tex: {} };
 function grpBase() { if (GRP.base != null) return GRP.base; let b = R2_BASE; try { const q = new URLSearchParams(location.search).get('r2'); b = q || localStorage.getItem('tsp:r2') || window.TSP_R2 || b; } catch (e) {} b = (b || '').trim(); GRP.base = b && /^(https:\/\/|http:\/\/localhost[:/])/.test(b) ? b.replace(/\/?$/, '/') : ''; return GRP.base; }
 function grpInit() {

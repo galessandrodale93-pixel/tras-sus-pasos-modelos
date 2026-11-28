@@ -38,7 +38,7 @@ jobs:
           path: desktop/dist/*.dmg
           retention-days: 30
       - name: Publicar en el link fijo de descarga
-        if: ${{ inputs.publicar }}
+        if: ${{ inputs.publicar || contains(github.event.head_commit.message, '[publicar escritorio]') }}
         shell: bash
         working-directory: .
         env:

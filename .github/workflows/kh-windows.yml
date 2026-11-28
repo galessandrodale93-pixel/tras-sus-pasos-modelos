@@ -1,5 +1,6 @@
 name: Kids & Hero para Windows (kh-windows)
 # Arma el instalador (.exe, NSIS: se instala solo en el idioma de la compu y abre el programa) del programa de escritorio (carpeta desktop/).
+# Se publica en el link fijo con el botón «publicar» o si el commit dice [publicar escritorio].
 on:
   workflow_dispatch:
     inputs:
@@ -43,7 +44,7 @@ jobs:
             desktop/dist/latest.yml
           retention-days: 30
       - name: Publicar en el link fijo de descarga
-        if: ${{ inputs.publicar }}
+        if: ${{ inputs.publicar || contains(github.event.head_commit.message, '[publicar escritorio]') }}
         shell: bash
         working-directory: .
         env:

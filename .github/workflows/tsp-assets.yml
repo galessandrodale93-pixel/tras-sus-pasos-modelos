@@ -1,7 +1,11 @@
 name: Servidor de archivos (tsp-assets)
 # ver: muestra lo que está publicado hoy (código y conexiones) sin cambiar nada.
 # desplegar: publica tools/site/tsp-assets-worker.js con el bucket R2 tras-sus-pasos como B.
+# Al subir a main un cambio del Worker, se despliega solo.
 on:
+  push:
+    branches: [main]
+    paths: ["tools/site/tsp-assets-worker.js", ".github/workflows/tsp-assets.yml"]
   workflow_dispatch:
     inputs:
       accion:
@@ -14,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Ver lo publicado
-        if: ${{ inputs.accion == 'ver' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.accion == 'ver' }}
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -26,7 +30,7 @@ jobs:
           echo "---- código publicado ----"; head -c 6000 publicado.js; echo
           echo "---- diferencias con el del repo ----"; diff <(tr -d '\r' < publicado.js) tools/site/tsp-assets-worker.js && echo "IGUALES" || true
       - name: Desplegar
-        if: ${{ inputs.accion == 'desplegar' }}
+        if: ${{ github.event_name == 'push' || inputs.accion == 'desplegar' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -43,3 +47,11 @@ jobs:
           bucket_name = "tras-sus-pasos"
           T
           npx -y wrangler@4 deploy
+      - name: Probar los packs desde el Worker
+        if: ${{ github.event_name == 'push' || inputs.accion == 'desplegar' }}
+        run: |
+          sleep 10
+          for p in grass trees palms animals; do
+            echo "$p/manifest.json: $(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://www.habitat-cfm.org' https://tsp-assets.galessandrodale-93.workers.dev/$p/manifest.json)"
+          done
+          echo "desde otro sitio: $(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://otro-sitio.com' https://tsp-assets.galessandrodale-93.workers.dev/grass/manifest.json)"

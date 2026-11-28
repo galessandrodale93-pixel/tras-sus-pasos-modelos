@@ -1,8 +1,11 @@
 // Tras sus pasos · Worker "tsp-assets" (Cloudflare): sirve los archivos pesados del juego desde R2 (bucket tras-sus-pasos, binding B).
 // Si un archivo todavía no está en R2, lo trae una vez de GitHub (rama main), lo guarda en R2 y lo sirve. Con CORS abierto (GET/HEAD).
+// Los packs pagos (pasto, árboles, palmeras y animales) viven solo en R2: se sirven desde acá con el candado por dominio y nunca
+// se buscan en GitHub. Antes se pedían a la dirección pública r2.dev del bucket, que Cloudflare limita y dejaba descargas colgadas.
 const ORIGIN = 'https://raw.githubusercontent.com/galessandrodale93-pixel/tras-sus-pasos-modelos/main/';
 const OK_DIR = /^(tex|hd|ph|hero|promo|app\/(sky|voice|flora|lobby|icons|tex))\//;
-const CT = { glb: 'model/gltf-binary', ktx2: 'image/ktx2', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4', wasm: 'application/wasm', bin: 'application/octet-stream' };
+const R2_SOLO = /^(grass|trees|palms|animals)\//;
+const CT = { json: 'application/json', glb: 'model/gltf-binary', ktx2: 'image/ktx2', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4', wasm: 'application/wasm', bin: 'application/octet-stream' };
 // Candado por dominio: solo responde a pedidos que vienen desde las páginas del juego (Origin o Referer). Así nadie puede
 // enlazar ni bajar los modelos pagos desde otro sitio. Para sumar un dominio nuevo, agregarlo a DOMINIOS.
 const DOMINIOS = ['headless-tjfrhnexbhw-galessandrodale93-1411.wix-site-host.com', 'habitat-cfm.org', 'www.habitat-cfm.org', 'localhost', '127.0.0.1'];
@@ -16,10 +19,13 @@ export default {
     if (key === '' || key === 'salud') return new Response('ok', { headers: CORS });
     if (!deAca(req)) return new Response('No autorizado', { status: 403, headers: CORS });
     const ext = key.split('.').pop().toLowerCase(), ct = CT[ext];
-    if (!ct || !OK_DIR.test(key) || key.includes('..') || !/^[\w\-./]+$/.test(key)) return new Response('No encontrado', { status: 404, headers: CORS });
-    const hd = { ...CORS, 'Content-Type': ct, 'Cache-Control': 'public, max-age=604800' };
+    const solo = R2_SOLO.test(key);
+    if (!ct || key.includes('..') || (solo ? !/^[\w\-./ ()]+$/.test(key) : !OK_DIR.test(key) || ext === 'json' || !/^[\w\-./]+$/.test(key))) return new Response('No encontrado', { status: 404, headers: CORS });
+    /* los manifiestos de los packs cambian cuando se suben modelos nuevos: se guardan poco tiempo */
+    const hd = { ...CORS, 'Content-Type': ct, 'Cache-Control': ext === 'json' ? 'public, max-age=300' : 'public, max-age=604800' };
     const obj = await env.B.get(key);
     if (obj) { hd['ETag'] = obj.httpEtag; hd['Content-Length'] = String(obj.size); hd['X-TSP'] = 'r2'; return new Response(req.method === 'HEAD' ? null : obj.body, { headers: hd }); }
+    if (solo) return new Response('No encontrado', { status: 404, headers: CORS });
     const r = await fetch(ORIGIN + key, { cf: { cacheTtl: 3600 } });
     if (!r.ok) return new Response('No encontrado', { status: 404, headers: CORS });
     const buf = await r.arrayBuffer();

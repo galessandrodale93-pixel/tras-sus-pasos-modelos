@@ -13,10 +13,10 @@ const REPO = 'galessandrodale93-pixel/tras-sus-pasos-modelos';
 const RAW = 'https://raw.githubusercontent.com/' + REPO + '/';
 const GH = 'https://rawcdn.githack.com/' + REPO + '/';
 const ABASE = 'https://tsp-assets.galessandrodale-93.workers.dev/';
-const R2 = 'https://pub-e5804be7c3c34eeca20229d760c593a3.r2.dev/';
+const R2 = 'https://pub-e5804be7c3c34eeca20229d760c593a3.r2.dev/'; /* la dirección vieja de los packs: ya no se usa, queda por si la pide una versión anterior del juego */
 const VERSION_API = process.env.KH_VERSION_API || 'https://www.habitat-cfm.org/api/kh-version'; /* KH_VERSION_API y KH_PRUEBA_MAX: solo para probar el programa */
 const SITE = 'https://www.habitat-cfm.org';
-const R2_PRE = ['grass/', 'palms/', 'trees/'];
+const R2_PRE = ['grass/', 'palms/', 'trees/', 'animals/']; /* los packs pagos: se bajan del Worker (ABASE), que los lee de R2 */
 
 const BIN = /\.(glb|gltf|ktx2|webp|jpe?g|png|gif|mp3|ogg|m4a|wav|mp4|webm|wasm|bin|woff2?|ttf|otf|hdr|exr|basis|svg)$/i;
 const CODE = /\.(m?js|json|css|html?|txt|tsv)$/i;
@@ -154,10 +154,10 @@ async function sync(prog) {
     }
   } catch (e) {}
   for (const pre of R2_PRE) {
-    try { const man = await getJSON(R2 + pre + 'manifest.json'), seen = new Set();
-      const walk = v => { if (typeof v === 'string') { if (BIN.test(v) && !/^data:/.test(v)) seen.add(new URL(v, R2 + pre).href.split('?')[0]); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    try { const man = await getJSON(ABASE + pre + 'manifest.json'), seen = new Set();
+      const walk = v => { if (typeof v === 'string') { if (BIN.test(v) && !/^data:/.test(v)) seen.add(new URL(v, ABASE + pre).href.split('?')[0]); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
       walk(man);
-      for (const u of seen) { if (!u.startsWith(R2)) continue; const k = 'x:' + u; if (IDX.e[k] && fs.existsSync(fileOf(k))) continue; tareas.push({ k, n: 0, srcs: [u] }); }
+      for (const u of seen) { if (!u.startsWith(ABASE)) continue; const K = keyOf(u); if (!K || IDX.e[K.k] && fs.existsSync(fileOf(K.k))) continue; tareas.push({ k: K.k, n: 0, srcs: [u] }); }
     } catch (e) {}
   }
   if (+process.env.KH_PRUEBA_MAX) tareas.splice(+process.env.KH_PRUEBA_MAX);
