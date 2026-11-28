@@ -4545,7 +4545,7 @@ async function mpMundo() {
     if (m.t === 'fuera') { MP.fuera = m.por; return; }
     if (m.t === 'amigos' || m.t === 'llamar' || m.t === 'colgar' || m.t === 'no' || m.t === 'convInv' || m.t === 'convLista' || m.t === 'convSale') { vozMsg(m); return; }
     if (m.t === 'juntos') { tribuJuntos(m); return; }
-    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
+    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
     if (m.t === 'logro') { if (m.tribu && m.tribu === MP.tribu && Array.isArray(m.logros)) tribuLogro(m.logros); return; }
     if (m.t === 'tribu') { if (m.id === MP.peer.id) { MP.tribu = TRIBU[m.tribu] ? m.tribu : ''; tribuAuraYo(); } else { const p = MP.players[m.id]; if (p && TRIBU[m.tribu]) { const info = { ...p.info, tribu: m.tribu, tlv: Math.floor(numOk(m.tlv, 0, 9)) }; const pos = p.av.position.clone(); mpDel(m.id); mpAdd(m.id, info); MP.players[m.id].av.position.copy(pos); } } return; }
     m = mpClean(m, null, m.t === 'list' ? 400000 : 12000); if (!m) return; /* el servidor ya revisa y limita; acá se vuelve a revisar todo */
@@ -4587,6 +4587,7 @@ const TRIBU_LOG = [['fam1', '👨‍👩‍👧', 'Una familia que crece', '10 m
   ['fes1', '🎉', 'Festejan juntos', '10 festejos en grupo', 'festejo', 10], ['fes2', '🥁', 'Panderos y danzas', '100 festejos en grupo', 'festejo', 100], ['fes3', '🎺', 'Alegría de todo el pueblo', '1000 festejos en grupo', 'festejo', 1000],
   ['pes1', '🎣', 'Pescadores de hombres', '10 veces compartieron de Jesús', 'comp', 10], ['sal1', '🧂', 'Sal de la tierra', '20 amigos invitados', 'inv', 20], ['luz1', '🪔', 'Luz del mundo', '30 veces sirvieron a otros', 'serv', 30], ['int1', '🕊️', 'Intercesores', '50 oraciones por otros', 'orv', 50],
   ['cos1', '🌾', 'Obreros de la cosecha', '10 cosechas juntos', 'cosecha', 10], ['cos2', '🧺', 'Graneros llenos', '100 cosechas juntos', 'cosecha', 100], ['car1', '🐪', 'Vamos a la casa del Señor', '10 viajes en caravana', 'caravana', 10], ['car2', '🏛️', 'Peregrinos fieles', '100 viajes en caravana', 'caravana', 100],
+  ['fie1', '🏆', 'Estandarte de la fiesta', 'Ganar unos Juegos de la fiesta', 'fiesta', 1], ['fie2', '🎉', 'Fiesta grande', '10 Juegos de la fiesta ganados', 'fiesta', 10], ['cas3', '🏕️', 'Casa firme', 'La casa de la tribu en nivel 3', 'casaNv', 3], ['cas5', '🏛️', 'Casa de reunión', 'La casa de la tribu en nivel 5', 'casaNv', 5],
   ['ove1', '🐑', 'La oveja perdida', 'Encontrar una oveja perdida', 'oveja', 1], ['ove2', '🧺', 'Pastores del pueblo', '25 ovejas encontradas', 'oveja', 25], ['ove3', '🌄', 'Ninguna se pierde', '100 ovejas encontradas', 'oveja', 100],
   ['met1', '🎯', 'Meta cumplida', 'Cumplir una meta de la semana', 'metas', 1], ['met2', '🗓️', 'Un mes entero', '4 metas de la semana', 'metas', 4], ['met3', '🌱', 'Fieles en lo poco', '12 metas de la semana', 'metas', 12]];
 const TRIBU_PRONTO = [['🏗️', 'Levantan la casa de la tribu'], ['🏁', 'Ganan los Juegos de la fiesta'], ['🐫', 'Llegan juntos a Jerusalén'], ['🕳️', 'Terminan una expedición']];
@@ -4636,7 +4637,7 @@ function mundoIntro() {
   const el = document.getElementById('v3sheet'); if (!el) return; let i = 0;
   const C = [['🌍', 'El mundo de todos', 'Acá se encuentran jugadores de Hero de todos lados, hasta 100 por mundo. Los que ves cerca son personas de verdad.'],
     ['🏳️', 'Tu tribu', 'Vas a elegir una de las 12 tribus de Israel. Todo lo que hagan juntos hace brillar a la tribu: es el Resplandor de la tribu, y sus logros los ves en tu mochila, en Tribu.'],
-    ['🙏', 'Juntos suman', 'Si 3 o más de tu tribu oran juntos, o hacen el mismo festejo cerca, la tribu suma. Desde 👥 armás un grupo de hasta 5, cada uno con su rol: cada tanto se pierde una oveja y el grupo sale a buscarla, hay cosecha entre todos o sale una caravana de peregrinos. Muy pronto: la casa de la tribu y los Juegos de la fiesta.'],
+    ['🙏', 'Juntos suman', 'Si 3 o más de tu tribu oran juntos, o hacen el mismo festejo cerca, la tribu suma. Desde 👥 armás un grupo de hasta 5, cada uno con su rol: cada tanto se pierde una oveja y el grupo sale a buscarla, hay cosecha entre todos o sale una caravana de peregrinos. En el campamento de las tribus está la carpa de tu tribu: entrá y aportá materiales para agrandarla. En los Juegos de la fiesta, la tribu que más luces junta lleva el estandarte de la semana.'],
     ['🎯', 'La meta de la semana', 'Cada semana tu tribu tiene una meta, y se llena con lo que hacés en tu vida: compartir de Jesús con un amigo, invitar, servir y orar por otros. Lo sumás desde tu mochila, en Tribu.'],
     ['🛡️', 'Nos cuidamos', 'No hay chat libre ni micrófono: se saluda con frases rápidas desde 👥. Si alguien se porta mal, reportalo o silencialo ahí mismo. Acá no se construye: tu casa te espera en tu mundo.']];
   const draw = () => { const c = C[i];
@@ -4694,8 +4695,8 @@ async function invTribu(body) {
     <h4 class="tr-h">🏆 Logros de la tribu</h4><div class="tr-logs">${TRIBU_LOG.map(([id, ic, n, d, k, meta]) => { const ok = D.logros && D.logros[id], v = k === 'miembros' ? D.miembros : (D.cnt[k] || 0);
       return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}
       ${TRIBU_PRONTO.map(([ic, n]) => `<div class="tr-lg pronto"><span class="tr-li">${ic}</span><div><b>${n}</b><small>Muy pronto</small></div></div>`).join('')}</div>
-    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>⏳ Cada persona suma una vez cada 10 minutos por cosa. Muy pronto: la casa de la tribu, los Juegos de la fiesta, la caravana y las expediciones.</li></ul>
-    <h4 class="tr-h">📅 Tabla de la semana</h4><ol class="tr-rank">${rk.map(x => `<li class="${x === t ? 'yo' : ''}"><span>${tribuImg(x, 22, "tr-mini")} ${TRIBU[x].n}</span><b>${(R[x] || {}).semana || 0}</b></li>`).join('')}</ol>
+    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha y la caravana suman para las tribus de los que participan.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
+    <h4 class="tr-h">📅 Tabla de la semana</h4><ol class="tr-rank">${rk.map(x => `<li class="${x === t ? 'yo' : ''}"><span>${tribuImg(x, 22, "tr-mini")} ${TRIBU[x].n}${(R[x] || {}).est ? ' 🏆' : ''}</span><b>${(R[x] || {}).semana || 0}</b></li>`).join('')}</ol>
     <p class="cap-note">La tabla vuelve a cero cada lunes. Tribu desde el ${new Date(mine.desde).toLocaleDateString('es-AR')}.</p>`;
   body.querySelectorAll('.tm-f').forEach(b => b.onclick = () => { body._tk = null; body.scrollTop = 0; if (b.dataset.k === 'comp' || b.dataset.k === 'inv') metaComp(body, t, b.dataset.k); else metaForm(body, b.dataset.k, t); });
 }
@@ -4709,7 +4710,7 @@ const META_F = {
   serv: { ic: '🤝', n: 'Servir', d: 'Ayudá a alguien sin que te lo pidan, como Jesús.', pts: 5, op: [['casa', '🏠', 'En mi casa', 'ayudó en su casa'], ['vecino', '🏘️', 'A un vecino o a alguien mayor', 'ayudó a un vecino'], ['escuela', '🎒', 'A un compañero', 'ayudó a un compañero'], ['iglesia', '⛪', 'En la iglesia', 'sirvió en la iglesia'], ['dar', '🎁', 'Le di algo a quien lo necesitaba', 'compartió con alguien que lo necesitaba']] },
   orv: { ic: '🙏', n: 'Orar', d: 'Orá por alguien con nombre y apellido. Una vez por día.', pts: 2, op: [['amigo', '🧑‍🤝‍🧑', 'Por un amigo', 'oró por un amigo'], ['familia', '👨‍👩‍👧', 'Por mi familia', 'oró por su familia'], ['escuela', '🎒', 'Por mi escuela', 'oró por su escuela'], ['tribu', '🏳️', 'Por mi tribu', 'oró por su tribu']] }
 };
-const metaFeedTx = f => { const F = META_F[f.k]; if (!F) return ''; const o = F.op && F.op.find(x => x[0] === f.s); return o ? o[3] : F.f; };
+const metaFeedTx = f => { if (f.k === 'casa') return 'aportó materiales a la casa de la tribu'; const F = META_F[f.k]; if (!F) return ''; const o = F.op && F.op.find(x => x[0] === f.s); return o ? o[3] : F.f; };
 const haceTx = at => { const m = Math.max(1, Math.round((Date.now() - at) / 60000)); return m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + (Math.round(m / 1440) > 1 ? ' días' : ' día'); };
 function metaHTML(t, mine) {
   const T0 = TRIBU[t], meta = mine.meta || 40, v = Math.min(mine.mpts || 0, meta), pct = Math.round(v / meta * 100), yo = mine.yo || {}, tp = mine.topes || { comp: 3, inv: 3, serv: 5, orv: 7 };
@@ -4719,7 +4720,7 @@ function metaHTML(t, mine) {
   return `<div class="tm-box" style="--tc:${T0.c}"><div class="tm-h"><b>🎯 Meta de la semana</b><span>${v} de ${meta}</span></div><div class="tr-bar tm-bar"><i style="width:${pct}%"></i></div>
     <small class="tm-sub">${mine.mok ? '¡Cumplida! La tribu sumó +100 de Resplandor. Lo que sigan haciendo también suma.' : 'Faltan ' + (meta - v) + '. Se llena con lo que hacen en su vida, fuera del juego.'} Vuelve a empezar el lunes.</small>
     <div class="tm-fs">${['comp', 'inv', 'serv', 'orv'].map(card).join('')}</div></div>
-    <h4 class="tr-h">📣 Lo que hizo la tribu</h4>${feed.length ? `<ul class="tm-feed">${feed.map(f => `<li><span>${(META_F[f.k] || {}).ic || '✦'}</span><p><b>${esc(f.n)}</b> de ${T0.n} ${metaFeedTx(f)}<small>${haceTx(f.at)}</small></p></li>`).join('')}</ul>` : '<p class="sv-tip">Todavía nadie de la tribu sumó a la meta. ¡Podés ser el primero!</p>'}`;
+    <h4 class="tr-h">📣 Lo que hizo la tribu</h4>${feed.length ? `<ul class="tm-feed">${feed.map(f => `<li><span>${f.k === 'casa' ? '🏕️' : (META_F[f.k] || {}).ic || '✦'}</span><p><b>${esc(f.n)}</b> de ${T0.n} ${metaFeedTx(f)}<small>${haceTx(f.at)}</small></p></li>`).join('')}</ul>` : '<p class="sv-tip">Todavía nadie de la tribu sumó a la meta. ¡Podés ser el primero!</p>'}`;
 }
 /* después de sumar: los avisos (puntos, meta cumplida, logros, título) */
 function metaAvisos(k, r, t) {
@@ -4922,7 +4923,7 @@ function mundoPanel(el, close) {
   const ps = Object.entries(MP.players).sort((a, b) => a[1].av.position.distanceTo(S.av.position) - b[1].av.position.distanceTo(S.av.position)).slice(0, 25);
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🌍 Multijugador · Mundo ${MP.mundo}</b><span>${1 + Object.keys(MP.players).length} jugadores · se ven los más cercanos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
-    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha y 🐪 la caravana (cada tanto)</span><span class="pr">🕳️ Expediciones · muy pronto</span><span class="pr">🏗️ Casa de la tribu · muy pronto</span><span class="pr">🏁 Juegos de la fiesta · muy pronto</span><span class="pr">🐫 Caravana a Jerusalén · muy pronto</span><span class="pr">🛒 Mercado · muy pronto</span></div>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
+    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span class="pr">🕳️ Expediciones · muy pronto</span><span class="pr">🏗️ Casa de la tribu · muy pronto</span><span class="pr">🏁 Juegos de la fiesta · muy pronto</span><span class="pr">🐫 Caravana a Jerusalén · muy pronto</span><span class="pr">🛒 Mercado · muy pronto</span></div>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
     ${vozSeccion()}
     <ul class="r-list">${ps.length ? ps.map(([id, p]) => `<li>${p.info.tribu ? tribuImg(p.info.tribu, 20, 'tr-mini') + ' ' : ''}${esc(p.info.name)} <span class="mu-acts">${MMO.l.some(x => x.id === id) ? '<em class="mu-yag">👥 En tu grupo</em>' : MMO.l.length < 5 ? `<button class="am-sm mu-ginv" data-id="${esc(id)}">👥 Invitar</button>` : ''}<button class="am-sm mu-mute" data-id="${esc(id)}">${MP.mute[id] ? '🔈 Escuchar' : '🔇 Silenciar'}</button><button class="am-sm mu-rep" data-id="${esc(id)}">🚩 Reportar</button></span></li>`).join('') : '<li><small>Todavía no hay nadie cerca. ¡Explorá el mapa!</small></li>'}</ul>
     <div class="mis-btns"><button class="mis-no r-leave">Salir del multijugador</button></div>
@@ -4970,11 +4971,13 @@ function mmoMsg(m) {
   if (m.t === 'gSen') { const x = numOk(m.x, -5e3, 5e3), z = numOk(m.z, -5e3, 5e3); mmoPilar(x, z, '#FFD25E', 30); if (m.id !== mmoYo()) G().toast('🎺 ' + String(m.n || '').slice(0, 16) + ' tocó el shofar: ¡júntense donde está la luz!'); try { tone3d(); } catch (e) {} return; }
   if (m.t === 'gPista') { MMO.arrowT = performance.now() + 15000; G().toast('🙏 ' + String(m.n || '').slice(0, 16) + ' oró por la oveja: seguí la flecha.'); return; }
   if (m.t === 'oveja') mmoOveja(m);
-  if (m.t === 'evento') mmoEvento(m);
+  if (m.t === 'evento') { if (m.tipo === 'luces') lucesMsg(m); else mmoEvento(m); }
+  if (m.t === 'campPide') { if (S.W) campElegir(); else setTimeout(campElegir, 4000); }
+  if (m.t === 'camp') { CAMP.c = { x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3) }; campDatos(); }
 }
 /* ---- el grupo en pantalla ---- */
 function mmoHud() {
-  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e)) { if (el) el.remove(); return; }
+  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'v3grupo'; document.body.appendChild(el); }
   const me = S.av.position, E = MMO.ev, fin = E && E.fin ? Math.max(0, Math.round((E.fin - Date.now()) / 1000)) : 0;
   const ev = E && (E.fase === 'perdida' || E.fase === 'cargada') ? `<div class="gr-ev"><b>🐑 La oveja perdida</b><small>${E.fase === 'cargada' ? (E.carga === mmoYo() ? 'La llevás vos: ¡al redil, donde está la luz!' : esc(E.cn) + ' la lleva al redil') : 'Cerca de ' + esc(E.lugar || 'acá') + ' · ' + Math.floor(fin / 60) + ':' + String(fin % 60).padStart(2, '0')}</small></div>` : '';
@@ -4982,7 +4985,9 @@ function mmoHud() {
   const X = E2.e, ahora = Date.now() + E2.dt, seg = X ? Math.max(0, Math.round(((X.tipo === 'caravana' && ahora < X.t0 ? X.t0 : X.fin) - ahora) / 1000)) : 0, mm = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
   const ev2 = !X ? '' : X.tipo === 'cosecha' ? `<div class="gr-ev"><b>🌾 La cosecha</b><small>${X.hecho} de ${X.meta} gavillas · ${mm}</small><i class="gr-bar"><i style="width:${Math.round(X.hecho / X.meta * 100)}%"></i></i></div>`
     : `<div class="gr-ev"><b>🐪 Caravana a ${esc(X.lugar || 'la fiesta')}</b><small>${ahora < X.t0 ? 'Sale en ' + seg + ' s: andá a la luz dorada' : 'Caminá a su lado · llevás ' + Math.min(100, Math.round(E2.yoMs / Math.max(1, X.fin - X.t0) * 100)) + '% del viaje · ' + mm}</small></div>`;
-  el.innerHTML = ev + ev2 + gr;
+  const sl = CAMP.luces ? Math.max(0, Math.round((CAMP.fin - Date.now() - CAMP.dt) / 1000)) : 0, rk = Object.entries(CAMP.tally).sort((a, b) => b[1] - a[1]);
+  const ev3 = CAMP.luces ? `<div class="gr-ev"><b>🏆 Luces de la fiesta</b><small>${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')} · ${rk.length ? rk.slice(0, 3).map(([k, n]) => esc(TRIBU[k].n) + ' ' + n).join(' · ') : 'Juntá luces para tu tribu'}${MP.tribu && rk.findIndex(x => x[0] === MP.tribu) > 2 ? ' · ' + TRIBU[MP.tribu].n + ' ' + CAMP.tally[MP.tribu] : ''}</small></div>` : '';
+  el.innerHTML = ev + ev2 + ev3 + gr;
   const q = s => el.querySelector(s); if (q('.gr-rol')) q('.gr-rol').onclick = () => mmoRoles(); if (q('.gr-sal')) q('.gr-sal').onclick = () => { MP.conn && MP.conn.send({ t: 'gSal' }); };
   if (q('.gr-sho')) q('.gr-sho').onclick = () => { MP.conn && MP.conn.send({ t: 'gSen' }); };
 }
@@ -5116,6 +5121,92 @@ function e2Tick(t) {
     return d >= 13 ? [E.x, E.z, '🌾 La cosecha'] : null; }
   return null;
 }
+/* ---------- EL CAMPAMENTO DE LAS TRIBUS y LOS JUEGOS DE LA FIESTA ----------
+   Como en Números 2: las 12 tribus acampan alrededor de un centro, cada una con su estandarte. El lugar lo elige el primer juego
+   y queda fijo en ese mundo. Cada carpa crece (5 niveles) con los materiales que aportan los de la tribu. La tribu que gana los
+   Juegos de la fiesta lleva el estandarte dorado esa semana. */
+const CAMP = { c: null, g: null, R: {}, rT: 0, luces: null, L: [], tally: {}, ev: '', fin: 0, dt: 0, pend: {} };
+const TRIBUS_ORD = ['juda', 'isacar', 'zabulon', 'ruben', 'simeon', 'gad', 'jose', 'levi', 'benjamin', 'dan', 'aser', 'neftali']; /* el orden de Números 2: al este, al sur, al oeste y al norte */
+const campPos = i => { const a = i / 12 * Math.PI * 2; return [CAMP.c.x + Math.cos(a) * 24, CAMP.c.z + Math.sin(a) * 24, a]; };
+function campElegir() { /* un lugar plano y abierto cerca de quien lo pide */
+  const me = S.av.position, c = mmoBuscar(me.x + 40, me.z, (x, z) => mmoOk(x, z) && Array.from({ length: 12 }, (_, i) => i).filter(i => mmoOk(x + Math.cos(i / 12 * 6.283) * 24, z + Math.sin(i / 12 * 6.283) * 24)).length >= 10, 8);
+  if (c && MP.conn) MP.conn.send({ t: 'campPos', x: Math.round(c[0]), z: Math.round(c[1]) });
+}
+async function campDatos() { try { const j = await (await fetch(MUNDO_HTTP + '/tribus')).json(); CAMP.R = j.tribus || {}; CAMP.rT = performance.now(); campArmar(); } catch (e) { } }
+function campFuera() { if (CAMP.g) { S.scene.remove(CAMP.g); CAMP.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.comp) o.material.dispose(); }); CAMP.g = null; } }
+function campArmar() {
+  if (!CAMP.c || !S.W) return; campFuera(); const g = CAMP.g = new THREE.Group(), C = CAMP.c, H = (x, z) => S.W.hAt(x, z);
+  const fuego = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, .7, 12), new THREE.MeshStandardMaterial({ color: '#8C7A62', roughness: 1 })); fuego.position.set(C.x, H(C.x, C.z) + .35, C.z); g.add(fuego);
+  const llama = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.6, 8), new THREE.MeshBasicMaterial({ color: '#FFB347', transparent: true, opacity: .85 })); llama.position.set(C.x, H(C.x, C.z) + 1.5, C.z); g.add(llama); g.userData.llama = llama;
+  const cono = new THREE.ConeGeometry(3.2, 4.2, 6), palo = new THREE.CylinderGeometry(.07, .07, 4.4, 6), bandera = new THREE.PlaneGeometry(1.7, 1.7), puerta = new THREE.PlaneGeometry(1.2, 1.9);
+  TRIBUS_ORD.forEach((t, i) => { const T0 = TRIBU[t]; if (!T0) return; const [x, z, a] = campPos(i), d = CAMP.R[t] || {}, nv = (d.casa || {}).nv || 1, k = 1 + (nv - 1) * .18, tg = new THREE.Group();
+    const lona = new THREE.Mesh(cono, new THREE.MeshStandardMaterial({ color: new THREE.Color(T0.c).lerp(new THREE.Color('#EFE3C8'), .55), roughness: .9, flatShading: true })); lona.position.y = 2.1; tg.add(lona);
+    const pu = new THREE.Mesh(puerta, new THREE.MeshBasicMaterial({ color: '#2A1E12' })); pu.position.set(0, .95, 2.05); pu.rotation.x = -.18; tg.add(pu);
+    const pa = new THREE.Mesh(palo, new THREE.MeshStandardMaterial({ color: '#5A3E22' })); pa.position.set(1.9, 2.2, 1.6); tg.add(pa);
+    const ba = new THREE.Mesh(bandera, new THREE.MeshBasicMaterial({ map: tribuTex(t), transparent: true, side: THREE.DoubleSide })); ba.material.userData.comp = 1; ba.position.set(1.9, 3.9, 1.6); tg.add(ba); tg.userData.ba = ba;
+    const lab = textSprite(T0.n + (nv > 1 ? ' · nivel ' + nv : ''), true); lab.scale.multiplyScalar(.42); lab.position.y = 5.6; tg.add(lab);
+    if (d.est) { const s = textSprite('🏆 Estandarte de la semana', true); s.scale.multiplyScalar(.4); s.position.y = 6.4; tg.add(s); const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.4, 40), new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .08; tg.add(ring); }
+    tg.scale.setScalar(k); tg.position.set(x, H(x, z), z); tg.rotation.y = -a - Math.PI / 2; tg.userData.t = t; g.add(tg); });
+  S.scene.add(g);
+}
+/* la casa de la tribu: nivel, aportar materiales, quiénes construyen y quiénes están en este mundo */
+async function casaAbrir() {
+  const el = document.getElementById('v3sheet'); if (!el) return; S.joy.x = 0; S.joy.y = 0; const t = MP.tribu, T0 = TRIBU[t]; if (!T0) return;
+  el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🏕️ La casa de ${T0.n}</b><span>Cargando…</span><button class="bag-x" aria-label="Cerrar">✕</button></div></div>`; el.hidden = false;
+  const close = () => { el.hidden = true; }; el.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+  const j = await mundoPase(true); let mine = {}; try { mine = await (await fetch(MUNDO_HTTP + '/tribu', { method: 'POST', body: JSON.stringify({ pase: j.pase }) })).json(); } catch (e) { }
+  const cs = mine.casa || { nv: 1, pts: 0, sig: 150, top: [], hoy: 0 }, give = {}, tiene = k => t7Inv(svP().inv)[k] || 0, nom = k => RES[k][1] + ' ' + RES[k][0], VAL = { wood: 1, plank: 2, block: 2, adobe: 2, losa: 3, viga: 3, carpa: 4 };
+  const acá = Object.values(MP.players).filter(p => p.info && p.info.tribu === t).map(p => esc(String(p.info.n || '').slice(0, 16)));
+  const draw = () => { const tot = Object.entries(give).reduce((a, [k, n]) => a + n * VAL[k], 0), pct = cs.sig ? Math.min(100, Math.round(cs.pts / cs.sig * 100)) : 100;
+    el.innerHTML = `<div class="bag-in mis-in casa" style="--tc:${T0.c}"><div class="bag-h"><b>${tribuImg(t, 26, 'tr-mini')} La casa de ${T0.n}</b><span>Nivel ${cs.nv} de 5${cs.sig ? ' · ' + cs.pts + ' de ' + cs.sig + ' para el nivel ' + (cs.nv + 1) : ' · ¡casa completa!'}</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
+      <div class="tr-bar"><i style="width:${pct}%"></i></div>
+      <p class="sv-tip">Aportá materiales de tu mochila para agrandar la carpa de tu tribu. Cada nivel la hace más grande y suma Resplandor. Hasta 300 por día (hoy llevás ${cs.hoy || 0}).</p>
+      ${OBRA_HX.filter(k => VAL[k]).map(k => `<div class="x-row"><span>${nom(k)} <small>(tenés ${tiene(k)} · vale ${VAL[k]})</small></span><button data-k="${k}" data-d="-1" aria-label="Menos">−</button><b>${give[k] || 0}</b><button data-k="${k}" data-d="1" aria-label="Más" ${(give[k] || 0) >= Math.min(50, tiene(k)) ? 'disabled' : ''}>+</button></div>`).join('')}
+      <div class="sv-row"><button class="x-send"${tot ? '' : ' disabled'}>🏕️ Aportar a la casa${tot ? ' (+' + tot + ')' : ''}</button></div>
+      ${(cs.top || []).length ? `<h4 class="tr-h">🔨 Los que más construyeron</h4><ol class="tr-rank">${cs.top.map(([n, v]) => `<li><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ol>` : ''}
+      <h4 class="tr-h">👥 De ${T0.n} en este mundo</h4><p class="sv-tip">${acá.length ? acá.join(', ') : 'Por ahora, solo vos. ¡Invitá a tus amigos de la tribu!'}</p>
+      <p class="cap-note">«Cada tribu acampará bajo su propio estandarte» (Números 2:2). La meta de la semana y los logros, en tu mochila, pestaña Tribu.</p></div>`;
+    el.querySelector('.bag-x').onclick = close;
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; give[k] = Math.max(0, Math.min(Math.min(50, tiene(k)), (give[k] || 0) + +b.dataset.d)); if (!give[k]) delete give[k]; draw(); });
+    el.querySelector('.x-send').onclick = async () => { if (!Object.entries(give).every(([k, n]) => tiene(k) >= n)) return; const btn = el.querySelector('.x-send'); btn.disabled = true; btn.textContent = 'Aportando…';
+      let r = {}; try { const q = await fetch(MUNDO_HTTP + '/tribu', { method: 'POST', body: JSON.stringify({ pase: j.pase, casa: { ...give } }) }); r = await q.json(); } catch (e) { r = { error: 'red' }; }
+      if (!r.ok) { G().toast(r.error === 'tope' ? 'Por hoy ya aportaste lo máximo' + (r.resta ? ' (te quedan ' + r.resta + ')' : '') + '. ¡Gracias! Mañana podés más.' : 'No se pudo aportar. Revisá la conexión.'); draw(); return; }
+      svPay(give); G().save(); svUI(); cs.pts = r.pts; cs.nv = r.nv; cs.sig = r.sig; cs.top = r.top || cs.top; cs.hoy = (cs.hoy || 0) + r.v; for (const k in give) delete give[k]; draw();
+      if (r.sube) { misPop('🏕️ ¡La casa de ' + T0.n + ' creció al nivel ' + r.nv + '!', 'Ahora la carpa se ve más grande en el campamento. ¡Gracias por construir!'); campDatos(); } else G().toast('¡Aportaste ' + r.v + ' a la casa de ' + T0.n + '!');
+      if ((r.nuevos || []).length) setTimeout(() => tribuLogro(r.nuevos), 3400); };
+  }; draw();
+}
+/* ---- los Juegos de la fiesta: las luces ---- */
+function lucesArmar(L) {
+  lucesFuera(); const geo = new THREE.SphereGeometry(.32, 10, 8), im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#FFE79A' }), L.length); CAMP.L = L.map(q => q ? [q[0], q[1], S.W.hAt(q[0], q[1]) + 1.1] : null);
+  const M4 = new THREE.Matrix4(); CAMP.L.forEach((q, i) => { M4.makeScale(q ? 1 : 0, q ? 1 : 0, q ? 1 : 0); if (q) M4.setPosition(q[0], q[2], q[1]); im.setMatrixAt(i, M4); }); im.frustumCulled = false; S.scene.add(im); CAMP.luces = im;
+}
+function lucesFuera() { if (CAMP.luces) { S.scene.remove(CAMP.luces); CAMP.luces.geometry.dispose(); CAMP.luces.material.dispose(); CAMP.luces = null; } CAMP.L = []; CAMP.ev = ''; CAMP.pend = {}; }
+function lucesQuitar(i) { const q = CAMP.L[i]; if (!q || !CAMP.luces) return; CAMP.L[i] = null; const M4 = new THREE.Matrix4().makeScale(0, 0, 0); CAMP.luces.setMatrixAt(i, M4); CAMP.luces.instanceMatrix.needsUpdate = true; }
+function lucesMsg(m) {
+  const fase = String(m.fase || ''), ev = String(m.ev || '').slice(0, 24), tally = {}; if (m.tally && typeof m.tally === 'object') for (const k in m.tally) if (TRIBU[k]) tally[k] = Math.floor(numOk(m.tally[k], 0, 999));
+  if (fase === 'activa') { const nueva = CAMP.ev !== ev; lucesArmar((Array.isArray(m.luces) ? m.luces : []).slice(0, 160).map(q => Array.isArray(q) ? [numOk(q[0], -5e3, 5e3), numOk(q[1], -5e3, 5e3)] : null)); CAMP.ev = ev; CAMP.tally = tally; CAMP.fin = numOk(m.fin, 0, 9e15); CAMP.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+    if (nueva) misPop('🏆 ¡Juegos de la fiesta!', 'Se encendieron luces alrededor del campamento de las tribus. Juntá todas las que puedas para tu tribu: la que más junte lleva el estandarte de la semana. «Ustedes son la luz del mundo» (Mateo 5:14).'); mmoHud(); return; }
+  if (fase === 'toma' && CAMP.ev === ev) { lucesQuitar(Math.floor(numOk(m.i, 0, 999))); CAMP.tally = tally; return; }
+  if (fase === 'lograda' || fase === 'terminada') { lucesFuera(); mmoHud(); const rank = (Array.isArray(m.rank) ? m.rank : []).filter(x => Array.isArray(x) && TRIBU[x[0]]).slice(0, 12), gana = TRIBU[m.gana] ? m.gana : '', yoT = MP.tribu;
+    const tabla = rank.slice(0, 3).map((x, i) => ['🥇', '🥈', '🥉'][i] + ' ' + TRIBU[x[0]].n + ' ' + Math.floor(numOk(x[1], 0, 999))).join(' · ');
+    if (gana && gana === yoT) misPop('🏆 ¡' + TRIBU[gana].n + ' ganó el estandarte de la semana!', tabla + '. Vos juntaste ' + Math.floor(numOk(m.g, 0, 999)) + ' luces. El estandarte dorado flamea en la carpa de tu tribu.');
+    else misPop('🏆 Terminaron los Juegos de la fiesta', (!rank.length ? 'Esta vez nadie juntó luces' : gana ? 'Ganó ' + TRIBU[gana].n + ': ' + tabla : 'Sin ganador esta vez (hace falta juntar 3 o más y quedar primero): ' + tabla) + (m.yo ? '. Vos juntaste ' + Math.floor(numOk(m.g, 0, 999)) + ' luces para ' + (TRIBU[yoT] ? TRIBU[yoT].n : 'tu tribu') + '.' : '.'));
+    if (Array.isArray(m.logros) && m.logros.length) setTimeout(() => tribuLogro(m.logros), 3400);
+    if (gana && gana === yoT) setTimeout(() => { try { cardShow({ t: '¡' + TRIBU[gana].n + ' ganó los Juegos de la fiesta!', ref: 'Mateo 5:14', lines: ['«Ustedes son la luz del mundo.»', tabla] }); } catch (e) {} }, 6800);
+    campDatos(); }
+}
+function campTick(t) {
+  if (!CAMP.c) return null; const me = S.av.position, now = performance.now();
+  if (CAMP.g && CAMP.g.userData.llama) CAMP.g.userData.llama.scale.y = 1 + Math.sin(t * 9) * .12;
+  if (now - CAMP.rT > 120000) { CAMP.rT = now; campDatos(); }
+  /* luces: se toman solas al pasar cerca */
+  let cerca = null, dmin = 1e9; CAMP.L.forEach((q, i) => { if (!q) return; const d = Math.hypot(q[0] - me.x, q[1] - me.z); if (d < 2.6 && !(now - (CAMP.pend[i] || 0) < 3000)) { CAMP.pend[i] = now; MP.conn && MP.conn.send({ t: 'tomar', i }); } /* si no llegó, se reintenta a los 3 s */ if (d < dmin) { dmin = d; cerca = q; } });
+  /* la puerta de tu carpa */
+  let btn = document.getElementById('v3casa'); const i = TRIBUS_ORD.indexOf(MP.tribu), dc = i >= 0 ? (() => { const [x, z] = campPos(i), k = 1 + (((CAMP.R[MP.tribu] || {}).casa || {}).nv || 1) * 0; return Math.hypot(x - me.x, z - me.z); })() : 1e9;
+  if (dc < 6 && !sheetUp()) { if (!btn) { btn = document.createElement('button'); btn.id = 'v3casa'; btn.type = 'button'; btn.textContent = '🏕️ Entrar a la casa de ' + TRIBU[MP.tribu].n; btn.onclick = () => { btn.remove(); casaAbrir(); }; document.body.appendChild(btn); } } else if (btn) btn.remove();
+  return CAMP.luces && cerca && dmin > 12 ? [cerca[0], cerca[1], '✨ Luces de la fiesta'] : null;
+}
 /* cada cuadro: flecha (rastreador e intercesor), ver la oveja, botón de cargar, luces que se apagan */
 function mmoTick(t) {
   if (!MP.mundo || !S || !S.av) return; const now = performance.now(), me = S.av.position, E = MMO.ev;
@@ -5127,7 +5218,7 @@ function mmoTick(t) {
   if (E2.e && E2.e.tipo === 'caravana' && E2.cv) { const [x, z, yaw] = e2Pos(E2.e, Date.now() + E2.dt); E2.cv.position.set(x, S.W.hAt(x, z), z); E2.cv.rotation.y = yaw; }
   if (now - MMO.t < 200) return; MMO.t = now;
   let el = document.getElementById('v3ovc'), btn = document.getElementById('v3ovb');
-  const t2 = e2Tick(t); let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
+  const t2 = e2Tick(t) || campTick(t); let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
   let dd = tgt ? Math.hypot(tgt[0] - me.x, tgt[1] - me.z) : 1e9, ver = tgt && !sheetUp() && (E.fase === 'cargada' || now < MMO.arrowT || (mmoRol() === 'rastreador' && dd < 70));
   if (!ver && t2 && !sheetUp()) { tgt = t2; dd = Math.hypot(t2[0] - me.x, t2[1] - me.z); ver = true; } /* la cosecha y la caravana: flecha para cualquiera que esté lejos */
   if (ver) { if (!el) { el = document.createElement('div'); el.id = 'v3ovc'; el.className = 'v3comp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; document.body.appendChild(el); }
@@ -5139,7 +5230,7 @@ function mmoTick(t) {
   else if (!puede && btn) btn.remove();
   if (now - (MMO.hudT || 0) > 1000) { MMO.hudT = now; mmoHud(); }
 }
-function mmoFuera() { try { e2Fuera(); } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
+function mmoFuera() { try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; const b = document.getElementById('v3casa'); if (b) b.remove(); } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 function talkPeer(peer) {
