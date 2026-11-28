@@ -122,7 +122,11 @@ function iniciar() {
   /* khc://host/camino ⇄ https://host/camino: la dirección interna conserva la estructura, así los «import './x.js'» del juego
      (relativos a su propio archivo) siguen funcionando */
   protocol.handle('khc', req => { const u = new URL(req.url); return servir('https://' + u.host + u.pathname + u.search); });
-  session.defaultSession.webRequest.onBeforeRequest({ urls: FILTRO }, (d, cb) => {
+  /* el service worker de la web no va en el programa: el programa ya guarda el juego, y el service worker le cortaba la carga
+     del código (sus pedidos no pueden seguir la dirección interna khc:, y desde la segunda vez quedaba la pantalla en blanco) */
+  session.defaultSession.clearStorageData({ storages: ['serviceworkers'] }).catch(() => {});
+  session.defaultSession.webRequest.onBeforeRequest({ urls: FILTRO.concat(['https://www.habitat-cfm.org/tsp-sw.js*', 'https://habitat-cfm.org/tsp-sw.js*']) }, (d, cb) => {
+    if (/\/tsp-sw\.js(\?|$)/.test(d.url.split('#')[0])) return cb({ cancel: true });
     if (d.method !== 'GET' || !keyOf(d.url)) return cb({});
     cb({ redirectURL: 'khc://' + d.url.slice(8) });
   });
