@@ -670,11 +670,17 @@ function olInit(HW, Q, hx) {
 }
 /* tierras lejanas: una malla gruesa (24 m) de todo lo de afuera y de las montañas del borde, un poco hundida para que las parcelas de detalle la tapen donde existen.
    Sin esto, desde la cima del monte (donde la niebla se abre para ver los reinos) más allá de 300 m no había suelo y se veía una llanura vacía */
+/* la malla gruesa nunca tiene que quedar por encima del suelo de detalle: donde el relieve cambia mucho (el pie de la montaña,
+   el cañón del desierto, el sendero tallado en la ladera) cada punto toma el más bajo de alrededor. Antes, ahí aparecía
+   «un plano arriba del otro» y parecía que el jugador quedaba adentro de la montaña */
+function olFarH(HW, x, z, ST) { const h = HW.hAt(x, z), B = TRL.bb, tr = B && x > B.x0 - 40 && x < B.x1 + 40 && z > B.z0 - 40 && z < B.z1 + 40;
+  if (!tr) { const q = [HW.hAt(x + 12, z), HW.hAt(x - 12, z), HW.hAt(x, z + 12), HW.hAt(x, z - 12)]; if (Math.max(h, ...q) - Math.min(h, ...q) < 2.5) return h; }
+  const st = tr ? 4 : 6; let m = h; for (let a = -ST; a <= ST; a += st) for (let c = -ST; c <= ST; c += st) m = Math.min(m, HW.hAt(x + a, z + c)); return m - .6; }
 function olFar(HW) {
   if (OL.far || !S || !S.scene) return; const ST = 24, X2 = XW + 420, za = OL.Z0 - 700, zb = OL.Z1 + 700, NX = Math.round(2 * X2 / ST), NZ = Math.round((zb - za) / ST), n = (NX + 1) * (NZ + 1);
   const P = new Float32Array(n * 3), C = new Float32Array(n * 3), SP = new Float32Array(n * 4), U = new Float32Array(n * 2); let j = 0;
   const step = () => { if (!S || !S.scene) return; const j1 = Math.min(NZ + 1, j + 24);
-    for (; j < j1; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -X2 + i * ST, z = za + j * ST, h = HW.hAt(x, z), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
+    for (; j < j1; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -X2 + i * ST, z = za + j * ST, h = olFarH(HW, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
       P.set([x, h - 1.2, z], k * 3); U.set([x / 16, z / 16], k * 2); const wr = mt * sstep(8, 30, h) * .8, wy = Math.max(.25 + no * .3, mt * .5), wg = (1 - wr) * (1 - wy * .9), tt = wg + wy + wr || 1; SP.set([wg / tt, wy / tt, 0, wr / tt], k * 4); const v = .84 + no * .24; C.set([v, v, v], k * 3); }
     if (j <= NZ) { setTimeout(step, 30); return; }
     const I = [], core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
@@ -4545,7 +4551,7 @@ async function mpMundo() {
     if (m.t === 'fuera') { MP.fuera = m.por; return; }
     if (m.t === 'amigos' || m.t === 'llamar' || m.t === 'colgar' || m.t === 'no' || m.t === 'convInv' || m.t === 'convLista' || m.t === 'convSale') { vozMsg(m); return; }
     if (m.t === 'juntos') { tribuJuntos(m); return; }
-    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
+    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso|exp|expAviso|expFin)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
     if (m.t === 'logro') { if (m.tribu && m.tribu === MP.tribu && Array.isArray(m.logros)) tribuLogro(m.logros); return; }
     if (m.t === 'tribu') { if (m.id === MP.peer.id) { MP.tribu = TRIBU[m.tribu] ? m.tribu : ''; tribuAuraYo(); } else { const p = MP.players[m.id]; if (p && TRIBU[m.tribu]) { const info = { ...p.info, tribu: m.tribu, tlv: Math.floor(numOk(m.tlv, 0, 9)) }; const pos = p.av.position.clone(); mpDel(m.id); mpAdd(m.id, info); MP.players[m.id].av.position.copy(pos); } } return; }
     m = mpClean(m, null, m.t === 'list' ? 400000 : 12000); if (!m) return; /* el servidor ya revisa y limita; acá se vuelve a revisar todo */
@@ -4589,8 +4595,8 @@ const TRIBU_LOG = [['fam1', '👨‍👩‍👧', 'Una familia que crece', '10 m
   ['cos1', '🌾', 'Obreros de la cosecha', '10 cosechas juntos', 'cosecha', 10], ['cos2', '🧺', 'Graneros llenos', '100 cosechas juntos', 'cosecha', 100], ['car1', '🐪', 'Vamos a la casa del Señor', '10 viajes en caravana', 'caravana', 10], ['car2', '🏛️', 'Peregrinos fieles', '100 viajes en caravana', 'caravana', 100],
   ['fie1', '🏆', 'Estandarte de la fiesta', 'Ganar unos Juegos de la fiesta', 'fiesta', 1], ['fie2', '🎉', 'Fiesta grande', '10 Juegos de la fiesta ganados', 'fiesta', 10], ['cas3', '🏕️', 'Casa firme', 'La casa de la tribu en nivel 3', 'casaNv', 3], ['cas5', '🏛️', 'Casa de reunión', 'La casa de la tribu en nivel 5', 'casaNv', 5],
   ['ove1', '🐑', 'La oveja perdida', 'Encontrar una oveja perdida', 'oveja', 1], ['ove2', '🧺', 'Pastores del pueblo', '25 ovejas encontradas', 'oveja', 25], ['ove3', '🌄', 'Ninguna se pierde', '100 ovejas encontradas', 'oveja', 100],
-  ['met1', '🎯', 'Meta cumplida', 'Cumplir una meta de la semana', 'metas', 1], ['met2', '🗓️', 'Un mes entero', '4 metas de la semana', 'metas', 4], ['met3', '🌱', 'Fieles en lo poco', '12 metas de la semana', 'metas', 12]];
-const TRIBU_PRONTO = [['🏗️', 'Levantan la casa de la tribu'], ['🏁', 'Ganan los Juegos de la fiesta'], ['🐫', 'Llegan juntos a Jerusalén'], ['🕳️', 'Terminan una expedición']];
+  ['met1', '🎯', 'Meta cumplida', 'Cumplir una meta de la semana', 'metas', 1], ['met2', '🗓️', 'Un mes entero', '4 metas de la semana', 'metas', 4], ['met3', '🌱', 'Fieles en lo poco', '12 metas de la semana', 'metas', 12],
+  ['exp1', '🧭', 'Exploradores', 'Terminar una expedición', 'expedicion', 1], ['exp2', '🗺️', 'Caminantes', '25 expediciones', 'expedicion', 25], ['exp3', '⛰️', 'Hasta lo último de la tierra', '100 expediciones', 'expedicion', 100]];
 const MUNDO_HTTP = MUNDO_WS.replace(/^wss:/, 'https:').replace(/\/mundo$/, '');
 const tribuNv = pts => { let i = 0; TRIBU_NV.forEach((x, k) => { if (pts >= x[0]) i = k; }); return i; };
 /* insignia de la tribu en el pecho y en la espalda (como un escudo bordado): círculo del color de la tribu con su emblema */
@@ -4693,9 +4699,8 @@ async function invTribu(body) {
       <div class="tr-st"><span>👥 ${D.miembros} miembros</span><span>📅 Esta semana: ${D.semana || 0} · puesto ${pos} de 12</span></div>${(mine.titulos || []).map(x => x === 'mensajero' ? '<span class="tm-tit">📣 Mensajero</span>' : x === 'pastor' ? '<span class="tm-tit">🐑 Buen pastor</span>' : '').join(' ')}</div></div>
     ${metaHTML(t, mine)}${titHTML(TIT0)}${TOT && (TOT.comp || TOT.inv) ? `<div class="tm-tot"><span>En todo Kids &amp; Hero</span><p><b>${TOT.comp || 0}</b> amigos escucharon de Jesús</p><p><b>${TOT.inv || 0}</b> amigos invitados a la iglesia</p></div>` : ''}
     <h4 class="tr-h">🏆 Logros de la tribu</h4><div class="tr-logs">${TRIBU_LOG.map(([id, ic, n, d, k, meta]) => { const ok = D.logros && D.logros[id], v = k === 'miembros' ? D.miembros : (D.cnt[k] || 0);
-      return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}
-      ${TRIBU_PRONTO.map(([ic, n]) => `<div class="tr-lg pronto"><span class="tr-li">${ic}</span><div><b>${n}</b><small>Muy pronto</small></div></div>`).join('')}</div>
-    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha y la caravana suman para las tribus de los que participan.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
+      return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}</div>
+    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha y la caravana suman para las tribus de los que participan.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>🧭 <b>Expediciones:</b> en grupo, cada expedición cumplida suma +12 por cada uno de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
     <h4 class="tr-h">📅 Tabla de la semana</h4><ol class="tr-rank">${rk.map(x => `<li class="${x === t ? 'yo' : ''}"><span>${tribuImg(x, 22, "tr-mini")} ${TRIBU[x].n}${(R[x] || {}).est ? ' 🏆' : ''}</span><b>${(R[x] || {}).semana || 0}</b></li>`).join('')}</ol>
     <p class="cap-note">La tabla vuelve a cero cada lunes. Tribu desde el ${new Date(mine.desde).toLocaleDateString('es-AR')}.</p>`;
   body.querySelectorAll('.tm-f').forEach(b => b.onclick = () => { body._tk = null; body.scrollTop = 0; if (b.dataset.k === 'comp' || b.dataset.k === 'inv') metaComp(body, t, b.dataset.k); else metaForm(body, b.dataset.k, t); });
@@ -4923,7 +4928,7 @@ function mundoPanel(el, close) {
   const ps = Object.entries(MP.players).sort((a, b) => a[1].av.position.distanceTo(S.av.position) - b[1].av.position.distanceTo(S.av.position)).slice(0, 25);
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🌍 Multijugador · Mundo ${MP.mundo}</b><span>${1 + Object.keys(MP.players).length} jugadores · se ven los más cercanos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
-    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span class="pr">🕳️ Expediciones · muy pronto</span></div><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
+    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span>🧭 Expediciones en grupo</span></div><button class="gd-how mu-exp">🧭 Expediciones</button><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
     ${vozSeccion()}
     <ul class="r-list">${ps.length ? ps.map(([id, p]) => `<li>${p.info.tribu ? tribuImg(p.info.tribu, 20, 'tr-mini') + ' ' : ''}${esc(p.info.name)} <span class="mu-acts">${MMO.l.some(x => x.id === id) ? '<em class="mu-yag">👥 En tu grupo</em>' : MMO.l.length < 5 ? `<button class="am-sm mu-ginv" data-id="${esc(id)}">👥 Invitar</button>` : ''}<button class="am-sm mu-mute" data-id="${esc(id)}">${MP.mute[id] ? '🔈 Escuchar' : '🔇 Silenciar'}</button><button class="am-sm mu-rep" data-id="${esc(id)}">🚩 Reportar</button></span></li>`).join('') : '<li><small>Todavía no hay nadie cerca. ¡Explorá el mapa!</small></li>'}</ul>
     <div class="mis-btns"><button class="mis-no r-leave">Salir del multijugador</button></div>
@@ -4933,6 +4938,7 @@ function mundoPanel(el, close) {
   el.querySelector('.r-leave').onclick = () => { close(); mpLeave(); };
   el.querySelector('.mu-tr').onclick = () => { if (MP.tribu) openBag('tr'); else tribuElegir(); };
   el.querySelector('.mu-merc').onclick = () => mercAbrir();
+  el.querySelector('.mu-exp').onclick = () => expAbrir();
   vozWire(el, () => mundoPanel(el, close)); VOZ.panel = () => { if (!el.hidden && el.querySelector('.vz-sec')) mundoPanel(el, close); };
   el.querySelectorAll('.mu-mute').forEach(b => b.onclick = () => { const id = b.dataset.id; MP.mute[id] = !MP.mute[id]; const p = MP.players[id]; if (p && p.bubble && MP.mute[id]) p.bT = .01; mundoPanel(el, close); });
   el.querySelectorAll('.mu-rep').forEach(b => b.onclick = () => mundoReportar(b.dataset.id, el, close));
@@ -4955,10 +4961,10 @@ function mundoReportar(id, el, close) {
    el pastor es el único que puede cargar la oveja, el rastreador la «siente» de cerca, el intercesor ora y el grupo recibe
    una pista, el heraldo toca el shofar y marca dónde juntarse. El servidor cuida todo (roles, distancias, premios). */
 const ROLES = {
-  pastor: { ic: '🧑‍🌾', n: 'Pastor', d: 'El único que puede cargar la oveja en los hombros y llevarla al redil.' },
-  rastreador: { ic: '🧭', n: 'Rastreador', d: 'Sigue las huellas: cuando la oveja está a menos de 70 metros, ve hacia dónde ir.' },
-  intercesor: { ic: '🙏', n: 'Intercesor', d: 'Cuando ora (arrodillado), todo el grupo recibe una pista hacia la oveja.' },
-  heraldo: { ic: '🎺', n: 'Heraldo', d: 'Toca el shofar: marca con una luz dónde está, para que el grupo se junte.' }
+  pastor: { ic: '🧑‍🌾', n: 'Pastor', d: 'El único que puede cargar la oveja y llevarla al redil. En las expediciones, carga lo encontrado.' },
+  rastreador: { ic: '🧭', n: 'Rastreador', d: 'Sigue las huellas: ve hacia dónde está la oveja (a menos de 70 m) y el rastro de las expediciones.' },
+  intercesor: { ic: '🙏', n: 'Intercesor', d: 'Cuando ora (arrodillado), el grupo recibe una pista hacia la oveja. En las expediciones, ora por el grupo.' },
+  heraldo: { ic: '🎺', n: 'Heraldo', d: 'Toca el shofar: marca con una luz dónde está, para que el grupo se junte (en las expediciones, tienen que llegar todos).' }
 };
 const MMO = { g: '', l: [], ev: null, oveja: null, redil: null, pil: [], arrowT: 0, inv: null, viSent: '', prayT: 0, el: null, t: 0, carry: null, carryId: '' };
 const mmoYo = () => MP.peer && MP.peer.id;
@@ -4974,23 +4980,24 @@ function mmoMsg(m) {
   if (m.t === 'oveja') mmoOveja(m);
   if (m.t === 'evento') { if (m.tipo === 'luces') lucesMsg(m); else mmoEvento(m); }
   if (/^merc/.test(m.t)) mercMsg(m);
+  if (/^exp/.test(m.t)) expMsg(m);
   if (m.t === 'campPide') { if (S.W) campElegir(); else setTimeout(campElegir, 4000); }
   if (m.t === 'camp') { CAMP.c = { x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3) }; campDatos(); }
 }
 /* ---- el grupo en pantalla ---- */
 function mmoHud() {
-  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces)) { if (el) el.remove(); return; }
+  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces && !XP.e)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'v3grupo'; document.body.appendChild(el); }
   const me = S.av.position, E = MMO.ev, fin = E && E.fin ? Math.max(0, Math.round((E.fin - Date.now()) / 1000)) : 0;
   const ev = E && (E.fase === 'perdida' || E.fase === 'cargada') ? `<div class="gr-ev"><b>🐑 La oveja perdida</b><small>${E.fase === 'cargada' ? (E.carga === mmoYo() ? 'La llevás vos: ¡al redil, donde está la luz!' : esc(E.cn) + ' la lleva al redil') : 'Cerca de ' + esc(E.lugar || 'acá') + ' · ' + Math.floor(fin / 60) + ':' + String(fin % 60).padStart(2, '0')}</small></div>` : '';
-  const gr = MMO.g ? `<div class="gr-h"><b>👥 Mi grupo</b><span><button class="gr-rol" type="button">Roles</button><button class="gr-sal" type="button" aria-label="Salir del grupo">Salir</button></span></div><ul>${MMO.l.map(x => { const p = x.id === mmoYo() ? null : MP.players[x.id], d = p ? Math.round(p.av.position.distanceTo(me)) : 0; return `<li class="${x.id === mmoYo() ? 'yo' : ''}"><span class="gr-ic">${x.rol ? ROLES[x.rol].ic : '·'}</span>${x.tribu ? tribuImg(x.tribu, 16, 'tr-mini') : ''}<b>${esc(x.n)}</b><small>${x.id === mmoYo() ? 'vos' : p ? d + ' m' : 'lejos'}</small></li>`; }).join('')}</ul>${mmoRol() === 'heraldo' ? '<button class="gr-sho" type="button">🎺 Tocar el shofar</button>' : ''}${!mmoRol() ? '<p class="gr-tip">Elegí tu rol en «Roles».</p>' : ''}` : '';
+  const gr = MMO.g ? `<div class="gr-h"><b>👥 Mi grupo</b><span><button class="gr-exp" type="button">🧭 Expedición</button><button class="gr-rol" type="button">Roles</button><button class="gr-sal" type="button" aria-label="Salir del grupo">Salir</button></span></div><ul>${MMO.l.map(x => { const p = x.id === mmoYo() ? null : MP.players[x.id], d = p ? Math.round(p.av.position.distanceTo(me)) : 0; return `<li class="${x.id === mmoYo() ? 'yo' : ''}"><span class="gr-ic">${x.rol ? ROLES[x.rol].ic : '·'}</span>${x.tribu ? tribuImg(x.tribu, 16, 'tr-mini') : ''}<b>${esc(x.n)}</b><small>${x.id === mmoYo() ? 'vos' : p ? d + ' m' : 'lejos'}</small></li>`; }).join('')}</ul>${mmoRol() === 'heraldo' ? '<button class="gr-sho" type="button">🎺 Tocar el shofar</button>' : ''}${!mmoRol() ? '<p class="gr-tip">Elegí tu rol en «Roles».</p>' : ''}` : '';
   const X = E2.e, ahora = Date.now() + E2.dt, seg = X ? Math.max(0, Math.round(((X.tipo === 'caravana' && ahora < X.t0 ? X.t0 : X.fin) - ahora) / 1000)) : 0, mm = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
   const ev2 = !X ? '' : X.tipo === 'cosecha' ? `<div class="gr-ev"><b>🌾 La cosecha</b><small>${X.hecho} de ${X.meta} gavillas · ${mm}</small><i class="gr-bar"><i style="width:${Math.round(X.hecho / X.meta * 100)}%"></i></i></div>`
     : `<div class="gr-ev"><b>🐪 Caravana a ${esc(X.lugar || 'la fiesta')}</b><small>${ahora < X.t0 ? 'Sale en ' + seg + ' s: andá a la luz dorada' : 'Caminá a su lado · llevás ' + Math.min(100, Math.round(E2.yoMs / Math.max(1, X.fin - X.t0) * 100)) + '% del viaje · ' + mm}</small></div>`;
   const sl = CAMP.luces ? Math.max(0, Math.round((CAMP.fin - Date.now() - CAMP.dt) / 1000)) : 0, rk = Object.entries(CAMP.tally).sort((a, b) => b[1] - a[1]);
   const ev3 = CAMP.luces ? `<div class="gr-ev"><b>🏆 Luces de la fiesta</b><small>${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')} · ${rk.length ? rk.slice(0, 3).map(([k, n]) => esc(TRIBU[k].n) + ' ' + n).join(' · ') : 'Juntá luces para tu tribu'}${MP.tribu && rk.findIndex(x => x[0] === MP.tribu) > 2 ? ' · ' + TRIBU[MP.tribu].n + ' ' + CAMP.tally[MP.tribu] : ''}</small></div>` : '';
-  el.innerHTML = ev + ev2 + ev3 + gr;
-  const q = s => el.querySelector(s); if (q('.gr-rol')) q('.gr-rol').onclick = () => mmoRoles(); if (q('.gr-sal')) q('.gr-sal').onclick = () => { MP.conn && MP.conn.send({ t: 'gSal' }); };
+  el.innerHTML = expHud() + ev + ev2 + ev3 + gr;
+  const q = s => el.querySelector(s); if (q('.gr-rol')) q('.gr-rol').onclick = () => mmoRoles(); if (q('.gr-exp')) q('.gr-exp').onclick = () => expAbrir(); if (q('.xp-ver')) q('.xp-ver').onclick = () => expPregunta(); if (q('.gr-sal')) q('.gr-sal').onclick = () => { MP.conn && MP.conn.send({ t: 'gSal' }); };
   if (q('.gr-sho')) q('.gr-sho').onclick = () => { MP.conn && MP.conn.send({ t: 'gSen' }); };
 }
 function mmoRoles() {
@@ -5212,6 +5219,121 @@ function campTick(t) {
   if (dc < 6 && !sheetUp()) { if (!btn) { btn = document.createElement('button'); btn.id = 'v3casa'; btn.type = 'button'; btn.textContent = '🏕️ Entrar a la casa de ' + TRIBU[MP.tribu].n; btn.onclick = () => { btn.remove(); casaAbrir(); }; document.body.appendChild(btn); } } else if (btn) btn.remove();
   return CAMP.luces && cerca && dmin > 12 ? [cerca[0], cerca[1], '✨ Luces de la fiesta'] : null;
 }
+/* ---------- LAS EXPEDICIONES (grupos de 2 a 5) ----------
+   El que armó el grupo elige una; el juego arma una ruta de 4 tramos hacia un pueblo y el servidor la controla.
+   Cada tramo pide un rol (si nadie lo tiene, cualquiera): el rastreador ve el rastro, el intercesor ora, todos
+   responden la pregunta y el pastor carga lo encontrado hasta el final. Premio fijo, una vez por día por expedición. */
+const EXPD = {
+  pozos: { ic: '💧', n: 'Los pozos de Isaac', ref: 'Génesis 26', d: 'Isaac volvió a abrir los pozos que había cavado su padre. Busquen el pozo tapado y lleven agua al pueblo.', prop: 'jar', lleva: 'el cántaro de agua', premio: { stone: 8, soga: 4, barro: 6 },
+    t: { rastro: 'Encuentren el pozo tapado', orar: 'Oren antes de abrir el pozo', pregunta: 'Los pastores de Gerar les preguntan', cargar: 'Carguen el cántaro de agua' }, fin: 'Abrieron los pozos y llevaron agua al pueblo, como Isaac.' },
+  espias: { ic: '🍇', n: 'Los espías de Canaán', ref: 'Números 13', d: 'Doce espías, uno por tribu, exploraron la tierra prometida. Sigan sus pasos y traigan el racimo de Escol.', prop: 'uvas', lleva: 'el racimo de uvas', premio: { uvas: 10, fruit: 6, lana: 3 },
+    t: { rastro: 'Sigan las huellas de los espías', pregunta: 'Josué les hace una pregunta', orar: 'Oren para confiar como Josué y Caleb', cargar: 'Carguen el racimo de Escol' }, fin: 'Volvieron con el racimo de Escol y confiaron como Josué y Caleb.' },
+  piedras: { ic: '🪨', n: 'Las piedras del Jordán', ref: 'Josué 4', d: 'Al cruzar el Jordán, el pueblo sacó doce piedras para recordar lo que Dios hizo. Encuéntrenlas y armen el memorial.', prop: 'piedra', lleva: 'la piedra del río', premio: { stone: 12, block: 4, losa: 2 },
+    t: { rastro: 'Busquen dónde cruzó el pueblo', orar: 'Oren dando gracias por lo que Dios hizo', pregunta: 'Un chico pregunta: «¿Qué significan estas piedras?»', cargar: 'Carguen la piedra hasta el memorial' }, fin: 'Armaron el memorial para que nadie se olvide de lo que Dios hizo.' }
+};
+const EXP_ROLT = { rastro: 'rastreador', orar: 'intercesor', cargar: 'pastor', pregunta: '' };
+const XP = { e: null, dt: 0, pil: null, prop: null, propAv: null, propId: '', prayT: 0, qOpen: '', aqT: 0, rutaT: 0 };
+const expYo = () => G().P();
+const expHoy = () => { const d = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), h = expYo().expHoy || {}; return k => h[k] === d; };
+/* el rol que pide el tramo, y si me toca a mí */
+function expMeToca(tipo) { const r = EXP_ROLT[tipo]; if (!r) return true; return mmoRol() === r || !MMO.l.some(x => x.rol === r); }
+function expMsg(m) {
+  if (m.t === 'expAviso') { G().toast({ grupo: 'Las expediciones son en grupo: invitá al menos a una persona desde el panel del mundo.', lider: 'La expedición la elige quien armó el grupo.', ya: 'Tu grupo ya está en una expedición.', ruta: 'Desde acá no se pudo armar el camino. Probá desde otro lugar, lejos del agua.', rol: 'Esto le toca al ' + ((ROLES[m.r] || {}).n || 'otro rol').toLowerCase() + ' del grupo.' }[m.k] || 'No se pudo.'); return; }
+  if (m.t === 'expFin') { expFuera(); if (!m.ok) { G().toast({ tiempo: '🧭 Se terminó el tiempo de la expedición. ¡Pueden volver a salir!', grupo: '🧭 El grupo quedó con una sola persona: la expedición se terminó.', dejar: '🧭 El que guía el grupo dejó la expedición.', saliste: '🧭 Saliste del grupo y de la expedición.' }[m.por] || '🧭 La expedición se terminó.'); mmoHud(); return; }
+    const D = EXPD[m.k]; if (!D) return; const pr = {}; if (m.premio && typeof m.premio === 'object') for (const k of Object.keys(m.premio).slice(0, 4)) if (RES[k]) { const n = Math.floor(numOk(m.premio[k], 0, 50)); if (n) { pr[k] = n; svAdd(k, n); } }
+    const p = expYo(); p.expHoy = p.expHoy || {}; p.expHoy[m.k] = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); p.expN = (p.expN || 0) + 1; G().save(); svUI();
+    const T0 = TRIBU[MP.tribu]; if (m.tlv != null && T0) { MP.tribuLv = Math.floor(numOk(m.tlv, 0, 9)); tribuAuraYo(); }
+    misPop('🧭 ¡Expedición cumplida!', D.fin + (Object.keys(pr).length ? ' Recibieron ' + mercTx(pr) + '.' : ' Hoy ya tenías el premio de esta: esta vez acompañaste.') + (T0 ? ' ' + T0.n + ' suma +' + Math.floor(numOk(m.pts, 0, 99)) + ' de Resplandor.' : ''));
+    let d = 3600; if (Array.isArray(m.logros) && m.logros.length) { setTimeout(() => tribuLogro(m.logros), d); d += 3400; }
+    const nom = (Array.isArray(m.nombres) ? m.nombres : []).map(x => String(x).slice(0, 16)).slice(0, 5);
+    setTimeout(() => { try { cardShow({ t: D.ic + ' ' + D.n, ref: D.ref, lines: [D.fin, nom.length > 1 ? 'En equipo: ' + nom.join(', ') : '', m.min ? 'En ' + Math.floor(numOk(m.min, 0, 99)) + ' minutos' : ''].filter(Boolean) }); } catch (e) {} }, d); mmoHud(); return; }
+  if (m.t !== 'exp' || !EXPD[m.k]) return;
+  const antes = XP.e, tipo = EXP_ROLT.hasOwnProperty(m.tipo) ? m.tipo : 'rastro', pt = q => Array.isArray(q) ? [numOk(q[0], -5e3, 5e3), numOk(q[1], -5e3, 5e3)] : null;
+  XP.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+  XP.e = { k: m.k, i: Math.floor(numOk(m.i, 0, 3)), tipo, fase: ['ir', 'hacer', 'llevar'].includes(m.fase) ? m.fase : 'ir', fin: numOk(m.fin, 0, 9e15), lugar: String(m.lugar || '').slice(0, 40), pos: pt(m.pos), zona: pt(m.zona), sigue: !!m.sigue, carga: String(m.carga || '').slice(0, 40), cn: String(m.cn || '').slice(0, 16), bloq: numOk(m.bloq, 0, 9e15),
+    q: Array.isArray(m.q) && Array.isArray(m.q[1]) ? [String(m.q[0] || '').slice(0, 160), m.q[1].slice(0, 3).map(x => String(x).slice(0, 90)), String(m.q[2] || '').slice(0, 30)] : null };
+  const E = XP.e, D = EXPD[E.k], quien = s => String(s || '').slice(0, 16);
+  if (m.nuevo) misPop(D.ic + ' ¡Salen a «' + D.n + '»!', 'Tramo 1 de 4: ' + D.t.rastro + '. ' + (mmoRol() === 'rastreador' ? 'Vos ves el rastro: guialos.' : MMO.l.some(x => x.rol === 'rastreador') ? 'Sigan al rastreador: él ve el rastro.' : 'No tienen rastreador: busquen en la zona marcada.'));
+  else if (m.paso) G().toast('🧭 ' + (antes && antes.tipo === 'rastro' ? '¡' + quien(m.paso) + ' encontró el rastro!' : antes && antes.tipo === 'orar' ? quien(m.paso) + ' oró por el grupo.' : antes && antes.tipo === 'pregunta' ? '¡' + quien(m.paso) + ' respondió bien!' : '¡Bien!') + ' Tramo ' + (E.i + 1) + ' de 4: ' + D.t[E.tipo] + '.');
+  else if (m.llegaron) G().toast('🧭 Llegaron todos. ' + D.t[E.tipo] + (E.tipo === 'pregunta' ? '.' : expMeToca(E.tipo) ? ': te toca a vos.' : ': le toca al ' + ROLES[EXP_ROLT[E.tipo]].n.toLowerCase() + '.'));
+  else if (m.mal) G().toast('🧭 ' + quien(m.mal) + ' respondió, pero no era. Lean ' + (E.q ? E.q[2] : D.ref) + ' y prueben en 20 segundos.');
+  else if (m.cargo) G().toast('🧭 ' + quien(m.cargo) + ' cargó ' + D.lleva + '. ¡Acompáñenlo hasta el final!');
+  else if (m.solto) G().toast('🧭 ' + quien(m.solto) + ' se fue y dejó ' + D.lleva + ' en el camino. Alguien tiene que volver a cargarlo.');
+  if (E.fase !== 'hacer' || E.tipo !== 'pregunta') expPreguntaFuera(); else if (E.q) expPregunta();
+  expMarcas(); mmoHud();
+}
+function expMarcas() { /* la luz del tramo y lo cargado: solo se rehacen si cambiaron */
+  const E = XP.e, p = E && (E.pos || E.zona), col = E && E.zona ? '#B8A6FF' : E && E.fase === 'llevar' ? '#9EE6A8' : '#7FD6FF', key = p ? p.join(',') + col : '';
+  if (XP.pilK !== key) { if (XP.pil) { mmoPilarFuera(XP.pil); XP.pil = null; } XP.pilK = key; if (p) XP.pil = mmoPilar(p[0], p[1], col, 0); }
+  const c = E && E.fase === 'llevar' ? E.carga : ''; if (c !== XP.propId || (c && !XP.prop)) expProp(c); }
+function expProp(id) { /* lo encontrado, en los hombros del que lo lleva */
+  if (XP.prop && XP.propAv) XP.propAv.remove(XP.prop); XP.prop = null; XP.propAv = null; XP.propId = id; if (!id || !XP.e) return;
+  const av = id === mmoYo() ? S.av : MP.players[id] && MP.players[id].av; if (!av) return; const k = EXPD[XP.e.k].prop; let c;
+  if (k === 'jar') c = misMesh({ k: 'jar' });
+  else if (k === 'uvas') { c = new THREE.Group(); const mat = new THREE.MeshStandardMaterial({ color: 0x4B2A6B, roughness: .45 }), g = new THREE.SphereGeometry(.11, 10, 8); for (let i = 0; i < 14; i++) { const y = -i * .05, r = .16 * (1 - i / 16), an = i * 2.2; const b = new THREE.Mesh(g, mat); b.position.set(Math.cos(an) * r, y, Math.sin(an) * r); c.add(b); } const palo = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x7A5634 })); palo.rotation.z = Math.PI / 2; palo.position.y = .12; c.add(palo); }
+  else { c = new THREE.Mesh(new THREE.DodecahedronGeometry(.32, 0), new THREE.MeshStandardMaterial({ color: 0x9C968C, roughness: .9 })); c.scale.set(1.2, .8, 1); }
+  c.position.y = av.userData.h3 ? 1.6 : 2.1; c.scale.multiplyScalar(av.userData.h3 ? .8 : 1); av.add(c); XP.prop = c; XP.propAv = av;
+}
+function expFuera() { XP.e = null; expMarcas(); expPreguntaFuera(); const b = document.getElementById('v3exb'); if (b) b.remove(); }
+/* la pregunta del tramo: la puede responder cualquiera del grupo */
+function expPregunta() {
+  const E = XP.e, el = document.getElementById('v3sheet'); if (!E || !E.q || !el) return; const key = E.k + E.i + (E.bloq || 0); if (XP.qOpen === key && !el.hidden) return; XP.qOpen = key;
+  const D = EXPD[E.k], espera = Math.max(0, Math.round((E.bloq - Date.now() - XP.dt) / 1000)); S.joy.x = 0; S.joy.y = 0;
+  el.innerHTML = `<div class="bag-in mis-in xp-q"><div class="bag-h"><b>${D.ic} ${esc(D.t.pregunta)}</b><span>Tramo 3 · lo puede responder cualquiera del grupo</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
+    <p class="mis-ask">${esc(E.q[0])}</p><div class="xp-ops">${E.q[1].map((o, i) => `<button class="mis-no" data-r="${i}"${espera ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</div>
+    <p class="cap-note">${espera ? '⏳ Lean ' + esc(E.q[2]) + ' y prueben en ' + espera + ' s.' : 'Pista: está en ' + esc(E.q[2]) + '.'}</p></div>`;
+  el.hidden = false; el.querySelector('.bag-x').onclick = () => { el.hidden = true; }; el.onclick = e => { if (e.target === el) el.hidden = true; };
+  el.querySelectorAll('.xp-ops button').forEach(b => b.onclick = () => { el.querySelectorAll('.xp-ops button').forEach(x => x.disabled = true); b.textContent = '…'; MP.conn && MP.conn.send({ t: 'expHacer', r: +b.dataset.r }); });
+  if (espera) { clearTimeout(XP.qT); XP.qT = setTimeout(() => { XP.qOpen = ''; if (XP.e && XP.e.tipo === 'pregunta' && XP.e.fase === 'hacer') expPregunta(); }, espera * 1000 + 300); }
+}
+function expPreguntaFuera() { XP.qOpen = ''; clearTimeout(XP.qT); const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.xp-q')) el.hidden = true; }
+/* elegir la expedición (solo el que armó el grupo la puede largar) */
+function expAbrir() {
+  const el = document.getElementById('v3sheet'); if (!el) return; S.joy.x = 0; S.joy.y = 0; const close = () => { el.hidden = true; }, hoy = expHoy(), yo = MMO.l.find(x => x.id === mmoYo()), lider = !!(yo && yo.lider), n = MMO.l.length;
+  const hay = r => MMO.l.some(x => x.rol === r);
+  el.innerHTML = `<div class="bag-in mis-in xp"><div class="bag-h"><b>🧭 Expediciones</b><span>En grupo, de 2 a 5 · unos 15 minutos · 4 tramos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
+    ${XP.e ? `<p class="sv-tip">Tu grupo ya está en «${esc(EXPD[XP.e.k].n)}».${lider ? '' : ''}</p>` : !MMO.g ? '<p class="sv-tip">Primero armá un grupo: invitá a alguien desde el panel del mundo (🌍).</p>' : !lider ? '<p class="sv-tip">La expedición la elige quien armó el grupo. Cuando salgan, te llega acá.</p>' : ''}
+    <div class="xp-l">${Object.entries(EXPD).map(([k, D]) => `<article class="xp-c${hoy(k) ? ' hecha' : ''}"><span class="xp-ic">${D.ic}</span><div><b>${D.n}</b><small>${D.ref}</small><p>${D.d}</p><em>Premio: ${mercTx(D.premio)}${hoy(k) ? ' · ✓ ya lo recibiste hoy (podés acompañar)' : ''}</em></div>${lider && !XP.e && n >= 2 ? `<button class="mis-yes xp-go" data-k="${k}">Salir</button>` : ''}</article>`).join('')}</div>
+    <h4 class="tr-h">Qué hace cada uno</h4><ul class="xp-r">
+      <li class="${hay('rastreador') ? 'on' : ''}">🧭 <b>Rastreador:</b> el único que ve dónde está el rastro.</li>
+      <li class="${hay('intercesor') ? 'on' : ''}">🙏 <b>Intercesor:</b> ora (arrodillado) cuando llegan al lugar de oración.</li>
+      <li class="${hay('pastor') ? 'on' : ''}">🧑‍🌾 <b>Pastor:</b> carga lo encontrado hasta el final.</li>
+      <li class="${hay('heraldo') ? 'on' : ''}">🎺 <b>Heraldo:</b> toca el shofar para juntar al grupo: en cada lugar tienen que estar todos.</li></ul>
+    <p class="cap-note">Si nadie tiene un rol, lo puede hacer cualquiera. La pregunta la responde cualquiera del grupo. Elegí tu rol en «Roles».</p></div>`;
+  el.hidden = false; el.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+  el.querySelectorAll('.xp-go').forEach(b => b.onclick = () => { const r = expRuta(); if (!r) { G().toast('Desde acá no se pudo armar el camino. Probá desde otro lugar, lejos del agua.'); return; } b.disabled = true; b.textContent = '…'; MP.conn && MP.conn.send({ t: 'expSal', k: b.dataset.k, ...r }); close(); });
+}
+/* el camino: 5 puntos pisables, de a 55-90 m, hacia un pueblo a 280-420 m */
+function expRuta() {
+  const me = S.av.position, pois = (S.pois || []).filter(q => q.name && q.k !== 'river' && q.k !== 'lake').map(q => ({ q, d: Math.hypot(q.x - me.x, q.z - me.z) })).filter(o => o.d > 280 && o.d < 420).sort((a, b) => a.d - b.d);
+  for (const o of pois.slice(0, 6)) { const ruta = [], lugares = []; let ok = true;
+    for (let i = 1; i <= 5 && ok; i++) { const k = i / 5, x = me.x + (o.q.x - me.x) * k, z = me.z + (o.q.z - me.z) * k, p = mmoBuscar(x, z, (a, b) => mmoOk(a, b) && (!ruta.length || Math.hypot(a - ruta[ruta.length - 1][0], b - ruta[ruta.length - 1][1]) > 45), 3); if (!p) { ok = false; break; }
+      const L = ruta.length ? ruta[ruta.length - 1] : [me.x, me.z], d = Math.hypot(p[0] - L[0], p[1] - L[1]); if (d > 150 || (ruta.length && d < 42)) { ok = false; break; } ruta.push([Math.round(p[0]), Math.round(p[1])]); const pc = mmoPoiCerca(p[0], p[1]); lugares.push(pc ? pc.name : ''); }
+    if (ok) return { ruta, lugares }; }
+  return null;
+}
+/* cada cuadro: la flecha, orar, el botón de cargar */
+function expTick(t) {
+  const E = XP.e; if (!E) return null; const me = S.av.position, now = performance.now();
+  if (XP.propId && !XP.prop) expProp(XP.propId); /* el compañero apareció cerca */
+  let btn = document.getElementById('v3exb'); const P = E.pos, dd = P ? Math.hypot(P[0] - me.x, P[1] - me.z) : 1e9;
+  if (E.fase === 'hacer' && E.tipo === 'orar' && expMeToca('orar') && dd < 18) { if (S.pose === 'pray') { XP.prayT += 1; if (XP.prayT === 15 && now - (XP.oT || 0) > 3000) { XP.oT = now; MP.conn && MP.conn.send({ t: 'expHacer' }); } } else XP.prayT = 0; }
+  const puede = E.fase === 'hacer' && E.tipo === 'cargar' && expMeToca('cargar') && dd < 16 && !document.getElementById('v3ovb') && !sheetUp(), orar = E.fase === 'hacer' && E.tipo === 'orar' && expMeToca('orar') && dd < 18 && S.pose !== 'pray' && !document.getElementById('v3ovb') && !sheetUp();
+  if (puede || orar) { const tx = puede ? '🧺 Cargar ' + EXPD[E.k].lleva : '🙏 Orar por el grupo'; if (!btn) { btn = document.createElement('button'); btn.id = 'v3exb'; btn.type = 'button'; document.body.appendChild(btn); } if (btn.textContent !== tx) btn.textContent = tx;
+    btn.onclick = () => { if (puede) { MP.conn && MP.conn.send({ t: 'expHacer' }); btn.remove(); } else { try { doPray(); } catch (e) { } } }; } else if (btn) btn.remove();
+  if (E.fase === 'hacer' && E.tipo === 'pregunta' && E.q && !sheetUp() && XP.qOpen === '' && dd < 20) expPregunta();
+  if (sheetUp()) return null;
+  const tg = E.pos || E.zona; if (!tg) return null; const D = EXPD[E.k];
+  return [tg[0], tg[1], E.zona ? '🧭 Buscá en esta zona' : E.fase === 'llevar' ? '🏁 ' + (E.lugar || 'El final') : D.ic + ' ' + (E.tipo === 'rastro' ? 'El rastro' : 'Tramo ' + (E.i + 1))];
+}
+function expHud() {
+  const E = XP.e; if (!E) return ''; const D = EXPD[E.k], seg = Math.max(0, Math.round((E.fin - Date.now() - XP.dt) / 1000)), mm = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+  const tx = E.fase === 'llevar' ? (E.carga === mmoYo() ? 'Llevás ' + D.lleva + ': al final, con todos' : esc(E.cn) + ' lleva ' + D.lleva + ': acompáñenlo')
+    : E.tipo === 'rastro' ? (mmoRol() === 'rastreador' ? 'Vos ves el rastro: guiá al grupo' : E.sigue ? 'Seguí al rastreador' : 'Busquen en la zona violeta')
+    : E.fase === 'ir' ? 'Vayan todos juntos a la luz' + (E.lugar ? ' (cerca de ' + esc(E.lugar) + ')' : '')
+    : E.tipo === 'pregunta' ? 'Respondan la pregunta' : expMeToca(E.tipo) ? (E.tipo === 'orar' ? 'Te toca orar: arrodillate 🙏' : 'Te toca cargar') : 'Le toca al ' + ROLES[EXP_ROLT[E.tipo]].n.toLowerCase();
+  return `<div class="gr-ev"><b>${D.ic} ${D.n} · tramo ${E.i + 1} de 4</b><small>${tx} · ${mm}</small><i class="gr-bar"><i style="width:${Math.round((E.i + (E.fase === 'llevar' ? .5 : 0)) / 4 * 100)}%"></i></i>${E.fase === 'hacer' && E.tipo === 'pregunta' ? '<button class="gr-sho xp-ver" type="button">Ver la pregunta</button>' : ''}</div>`;
+}
 /* ---------- EL MERCADO DEL PUEBLO (multijugador) ----------
    Ofertas de materiales entre los del mundo, sin texto libre: «doy esto, pido esto». Lo que ofrecés sale de tu mochila al
    publicar y queda guardado; si alguien la toma te llega lo pedido (aunque no estés), y si la quitás o vence (30 min) vuelve. */
@@ -5260,7 +5382,7 @@ function mercPintar() {
     mercSacar(da); G().save(); svUI(); MERC.pend = { da, t: setTimeout(() => { if (MERC.pend) { MERC.pend.chk = 1; MP.conn && MP.conn.send({ t: 'mercVer' }); } }, 12e3) }; /* si no aparece en la lista, se pregunta; recién si la lista nueva no la tiene, vuelve a la mochila */ MP.conn.send({ t: 'mercPub', da, pide }); MERC_F.da = {}; MERC_F.pide = {}; G().toast('🏪 Publicaste tu oferta.'); mercPintar(); };
 }
 /* ---- los títulos de la semana (en la pestaña Tribu) ---- */
-const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'] };
+const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'], expedicion: ['🧭', 'Explorador de la semana', 'expedición', 'expediciones'] };
 function titHTML(T0) { const a = (T0 && T0.act) || {}, b = (T0 && T0.ant) || {}, fila = (k, x) => `<li><span>${TIT[k][0]} ${TIT[k][1]}</span>${x ? `<b>${x.t && TRIBU[x.t] ? tribuImg(x.t, 18, 'tr-mini') + ' ' : ''}${esc(String(x.n || '').slice(0, 14))} <small>· ${Math.floor(x.q)} ${Math.floor(x.q) === 1 ? TIT[k][2] : TIT[k][3]}</small></b>` : '<em>Todavía nadie</em>'}</li>`;
   return `<h4 class="tr-h">🏅 Títulos de la semana</h4><ul class="tit-l">${Object.keys(TIT).map(k => fila(k, a[k])).join('')}</ul>${Object.keys(b).length ? `<details class="tit-ant"><summary>La semana pasada</summary><ul class="tit-l">${Object.keys(TIT).filter(k => b[k]).map(k => fila(k, b[k])).join('')}</ul></details>` : ''}`; }
 /* cada cuadro: flecha (rastreador e intercesor), ver la oveja, botón de cargar, luces que se apagan */
@@ -5274,7 +5396,7 @@ function mmoTick(t) {
   if (E2.e && E2.e.tipo === 'caravana' && E2.cv) { const [x, z, yaw] = e2Pos(E2.e, Date.now() + E2.dt); E2.cv.position.set(x, S.W.hAt(x, z), z); E2.cv.rotation.y = yaw; }
   if (now - MMO.t < 200) return; MMO.t = now;
   let el = document.getElementById('v3ovc'), btn = document.getElementById('v3ovb');
-  const t2 = e2Tick(t) || campTick(t); let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
+  const tX = expTick(t), t2 = tX || e2Tick(t) || campTick(t); if (tX) { e2Tick(t); campTick(t); } let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
   let dd = tgt ? Math.hypot(tgt[0] - me.x, tgt[1] - me.z) : 1e9, ver = tgt && !sheetUp() && (E.fase === 'cargada' || now < MMO.arrowT || (mmoRol() === 'rastreador' && dd < 70));
   if (!ver && t2 && !sheetUp()) { tgt = t2; dd = Math.hypot(t2[0] - me.x, t2[1] - me.z); ver = true; } /* la cosecha y la caravana: flecha para cualquiera que esté lejos */
   if (ver) { if (!el) { el = document.createElement('div'); el.id = 'v3ovc'; el.className = 'v3comp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; document.body.appendChild(el); }
@@ -5286,7 +5408,7 @@ function mmoTick(t) {
   else if (!puede && btn) btn.remove();
   if (now - (MMO.hudT || 0) > 1000) { MMO.hudT = now; mmoHud(); }
 }
-function mmoFuera() { try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
+function mmoFuera() { try { expFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 function talkPeer(peer) {

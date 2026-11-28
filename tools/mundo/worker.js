@@ -25,8 +25,9 @@ const LOGROS = [['fam1', 'miembros', 10, 50], ['fam2', 'miembros', 50, 150], ['f
   ['cos1', 'cosecha', 10, 100], ['cos2', 'cosecha', 100, 300], ['car1', 'caravana', 10, 100], ['car2', 'caravana', 100, 300],
   ['fie1', 'fiesta', 1, 150], ['fie2', 'fiesta', 10, 500], ['cas3', 'casaNv', 3, 200], ['cas5', 'casaNv', 5, 600],
   ['ove1', 'oveja', 1, 100], ['ove2', 'oveja', 25, 300], ['ove3', 'oveja', 100, 600],
-  ['met1', 'metas', 1, 100], ['met2', 'metas', 4, 300], ['met3', 'metas', 12, 600]];
-const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1 };
+  ['met1', 'metas', 1, 100], ['met2', 'metas', 4, 300], ['met3', 'metas', 12, 600],
+  ['exp1', 'expedicion', 1, 100], ['exp2', 'expedicion', 25, 300], ['exp3', 'expedicion', 100, 600]];
+const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1, expedicion: 12 };
 /* la meta de la semana: lo que cada uno hace fuera del juego (compartir de Jesús, invitar, servir, orar).
    Topes por persona y por semana (orar: una vez por día), para que cuente lo hecho de verdad y no el apuro. */
 const META_K = { comp: 3, inv: 3, serv: 5, orv: 7 };
@@ -39,7 +40,25 @@ const casaNv = pts => { let n = 1; for (let i = 1; i < CASA_NV.length; i++) if (
 const MERC_K = ['wood', 'stone', 'plank', 'block', 'viga', 'losa', 'adobe', 'barro', 'lona', 'carpa', 'soga', 'estaca', 'lana', 'lino', 'hilo', 'tela', 'trigo', 'harina', 'aceitunas', 'aceite', 'uvas', 'fruit', 'fish'];
 const mercItems = o => { const r = {}; let n = 0; if (!o || typeof o !== 'object') return null; for (const k of Object.keys(o).slice(0, 3)) { if (!MERC_K.includes(k)) return null; const q = Math.floor(+o[k]); if (!(q >= 1 && q <= 50)) return null; r[k] = q; n++; } return n ? r : null; };
 /* los títulos de la semana: quién más hizo cada cosa */
-const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa'];
+const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa', 'expedicion'];
+/* las expediciones: un grupo (2 a 5) sale a una ruta de 4 tramos que arma el juego del que guía. Cada tramo pide un rol;
+   si nadie del grupo tiene ese rol, lo puede hacer cualquiera. Premio fijo (sin azar), una vez por día por expedición. */
+const EXP = {
+  pozos: { pasos: ['rastro', 'orar', 'pregunta', 'cargar'], premio: { stone: 8, soga: 4, barro: 6 },
+    q: [['¿Quién había cavado primero los pozos que Isaac volvió a abrir?', ['Abraham, su padre', 'Jacob, su hijo', 'Moisés'], 0, 'Génesis 26:18'],
+      ['¿Qué nombre le puso Isaac al pozo por el que ya nadie peleó?', ['Rehobot', 'Betel', 'Siquem'], 0, 'Génesis 26:22'],
+      ['Cuando los pastores de Gerar se pelearon por un pozo, ¿qué hizo Isaac?', ['Se fue y cavó otro pozo', 'Les declaró la guerra', 'Volvió a Egipto'], 0, 'Génesis 26:20-22']] },
+  espias: { pasos: ['rastro', 'pregunta', 'orar', 'cargar'], premio: { uvas: 10, fruit: 6, lana: 3 },
+    q: [['¿Cuántos hombres mandó Moisés a explorar Canaán?', ['Doce, uno por tribu', 'Siete', 'Cuarenta'], 0, 'Números 13:1-2'],
+      ['¿Qué trajeron los espías del valle de Escol?', ['Un racimo de uvas que cargaban dos en un palo', 'Una bolsa de oro', 'Un cordero'], 0, 'Números 13:23'],
+      ['¿Quiénes animaron al pueblo a confiar en Dios y entrar a la tierra?', ['Josué y Caleb', 'Aarón y Miriam', 'Datán y Abiram'], 0, 'Números 14:6-9']] },
+  piedras: { pasos: ['rastro', 'orar', 'pregunta', 'cargar'], premio: { stone: 12, block: 4, losa: 2 },
+    q: [['¿Cuántas piedras sacaron del medio del Jordán?', ['Doce, una por cada tribu', 'Tres', 'Cuarenta'], 0, 'Josué 4:3-5'],
+      ['¿Qué pasó con el río cuando los sacerdotes metieron los pies en el agua?', ['El agua se detuvo y cruzaron en seco', 'Empezó a llover', 'El río se hizo más hondo'], 0, 'Josué 3:15-17'],
+      ['¿Para qué eran las piedras del Jordán?', ['Para que los hijos preguntaran y recordaran lo que Dios hizo', 'Para construir una casa', 'Para marcar un límite'], 0, 'Josué 4:6-7']] }
+};
+const EXP_ROL = { rastro: 'rastreador', orar: 'intercesor', cargar: 'pastor', pregunta: '' };
+const diaN = () => Math.floor((Date.now() - 3 * 3600e3) / 864e5);
 const metaDe = miembros => Math.min(3000, 40 + 8 * Math.max(1, miembros));
 const hoyAR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 const semana = () => { const d = new Date(Date.now() - 3 * 3600e3), dia = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dia)).toISOString().slice(0, 10); };
@@ -172,6 +191,7 @@ export class Mundo {
     let m; try { m = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch (e) { return; }
     /* si Cloudflare sacó el mundo de la memoria (con los jugadores todavía conectados), el evento en curso y el campamento se recargan */
     if (this.ev === undefined) this.ev = (await this.state.storage.get('ev')) || null; if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null;
+    if (this.xs === undefined) this.xs = (await this.state.storage.get('xs')) || {};
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     const a = this.att(ws), id = a.id; if (!id) return;
     if (m.t === 'hi') {
@@ -198,6 +218,7 @@ export class Mundo {
       if (act && a.tribu) await this.juntos(ws, a);
       if (this.ev && this.ev.tipo === 'caravana') this.cvAndar(a);
       if (this.ev && this.ev.fase === 'cargada' && this.ev.carga === a.id && Math.hypot(nx - this.ev.rx, nz - this.ev.rz) <= 8) await this.evLogrado(ws, a);
+      if (a.g && this.xs[a.g]) await this.expAndar(a);
       this.a_todos({ t: 'st', id, s: v }, ws, [v[0], v[2]]); return;
     }
     if (m.t === 'say') { this.a_todos({ t: 'say', id, k: Math.floor(num(m.k, 0, 99)) }, ws, a.x != null ? [a.x, a.z] : null); return; }
@@ -235,14 +256,14 @@ export class Mundo {
       if (a.g) this.salirGrupo(ws, a);
       const g = d.g || iv.g; if (this.grupo(g).length >= 5) { this.env(ws, { t: 'gAviso', k: 'lleno' }); return; }
       if (!d.g) { d.g = g; d.gj = Date.now() - 1; de.serializeAttachment(d); }
-      a.g = g; a.gj = Date.now(); a.rol = ''; ws.serializeAttachment(a); this.avisarGrupo(g); return;
+      a.g = g; a.gj = Date.now(); a.rol = ''; ws.serializeAttachment(a); this.avisarGrupo(g); if (this.xs[g]) this.expAvisar(this.xs[g]); return;
     }
     if (m.t === 'gSal') { if (a.g) this.salirGrupo(ws, a); return; }
     if (m.t === 'gRol') {
       const r = String(m.r || ''); if (!a.g || !['pastor', 'rastreador', 'intercesor', 'heraldo', ''].includes(r)) return;
       if (r && this.grupo(a.g).some(([w, b]) => b.id !== a.id && b.rol === r)) { this.env(ws, { t: 'gAviso', k: 'rol' }); return; }
       if (this.ev && this.ev.carga === a.id && r !== 'pastor') return; /* el que lleva la oveja sigue siendo el pastor */
-      a.rol = r; ws.serializeAttachment(a); this.avisarGrupo(a.g); return;
+      a.rol = r; ws.serializeAttachment(a); this.avisarGrupo(a.g); if (this.xs[a.g]) this.expAvisar(this.xs[a.g]); return;
     }
     if (m.t === 'gSen') { /* el heraldo toca el shofar: una señal para su grupo */
       const now = Date.now(); if (!a.g || a.rol !== 'heraldo' || now - (a.senT || 0) < 20e3 || a.x == null) return; a.senT = now; ws.serializeAttachment(a);
@@ -253,6 +274,32 @@ export class Mundo {
       for (const [w] of this.grupo(a.g)) this.env(w, { t: 'gPista', n: a.n }); return;
     }
     /* ---- la oveja perdida ---- */
+    /* ---- las expediciones ---- */
+    if (m.t === 'expSal') {
+      const k = String(m.k || ''), D = EXP[k], now = Date.now(); if (!D || a.x == null) return; if (!a.g) { this.env(ws, { t: 'expAviso', k: 'grupo' }); return; } const mem = this.grupo(a.g);
+      if (mem.length < 2) { this.env(ws, { t: 'expAviso', k: 'grupo' }); return; }
+      if (this.lider(a.g) !== a.id) { this.env(ws, { t: 'expAviso', k: 'lider' }); return; }
+      if (this.xs[a.g]) { this.env(ws, { t: 'expAviso', k: 'ya' }); return; }
+      const R0 = Array.isArray(m.ruta) ? m.ruta.slice(0, 5).map(q => [Math.round(num(q && q[0], -5e3, 5e3)), Math.round(num(q && q[1], -5e3, 5e3))]) : [];
+      if (R0.length !== 5 || Math.hypot(R0[0][0] - a.x, R0[0][1] - a.z) > 150) { this.env(ws, { t: 'expAviso', k: 'ruta' }); return; }
+      for (let i = 1; i < 5; i++) { const d = Math.hypot(R0[i][0] - R0[i - 1][0], R0[i][1] - R0[i - 1][1]); if (d < 40 || d > 160) { this.env(ws, { t: 'expAviso', k: 'ruta' }); return; } }
+      const lug = Array.isArray(m.lugares) ? m.lugares.slice(0, 5).map(x => str(x, 40)) : [];
+      this.xs[a.g] = { g: a.g, k, ruta: R0, lug, i: 0, fase: 'ir', carga: '', cn: '', q: diaN() % D.q.length, bloq: 0, t0: now, fin: now + (this.env_.EV_PRUEBA ? 60 : 25) * 60e3 };
+      await this.state.storage.put('xs', this.xs); this.expAvisar(this.xs[a.g], { nuevo: 1, quien: a.n }); return;
+    }
+    if (m.t === 'expHacer' || m.t === 'expDejar') {
+      const X = a.g && this.xs[a.g], now = Date.now(); if (!X) return; if (now > X.fin) { await this.expFin(X, false, 'tiempo'); return; }
+      if (m.t === 'expDejar') { if (this.lider(a.g) === a.id) await this.expFin(X, false, 'dejar'); return; }
+      const tipo = EXP[X.k].pasos[X.i], P = X.ruta[X.i]; if (X.fase !== 'hacer' || a.x == null || Math.hypot(a.x - P[0], a.z - P[1]) > 18) return;
+      if (!this.expPuede(X, a, tipo)) { this.env(ws, { t: 'expAviso', k: 'rol', r: EXP_ROL[tipo] }); return; }
+      if (now - (a.expT || 0) < 1500) return; a.expT = now; ws.serializeAttachment(a);
+      if (tipo === 'orar') { await this.expPaso(X, a.n); return; }
+      if (tipo === 'pregunta') { if (now < X.bloq) return; const Q = EXP[X.k].q[X.q];
+        if (Math.floor(num(m.r, 0, 9)) === (Q[2] + X.q + 1) % 3) { await this.expPaso(X, a.n); return; }
+        X.bloq = now + 20e3; await this.state.storage.put('xs', this.xs); this.expAvisar(X, { mal: a.n }); return; }
+      if (tipo === 'cargar') { X.fase = 'llevar'; X.carga = a.id; X.cn = a.n; await this.state.storage.put('xs', this.xs); this.expAvisar(X, { cargo: a.n }); return; }
+      return;
+    }
     /* ---- el mercado del pueblo ---- */
     if (m.t === 'mercPub' || m.t === 'mercTomar' || m.t === 'mercQuitar' || m.t === 'mercVer') {
       const now = Date.now(); let L = await this.mercLista();
@@ -334,6 +381,40 @@ export class Mundo {
   }
   /* lo de cada uno para los títulos de la semana */
   async semana(b, k, q) { if (!b || !b.p) return; try { await this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')).fetch('https://t/semana', { method: 'POST', body: JSON.stringify({ m: b.p, n: b.n, t: b.tribu || '', k, q }) }); } catch (e) { } }
+  /* ---- expediciones ---- */
+  lider(g) { const L = this.grupo(g).sort((x, y) => (x[1].gj || 0) - (y[1].gj || 0)); return L.length ? L[0][1].id : ''; }
+  /* el rol que pide el tramo; si nadie del grupo lo tiene, cualquiera */
+  expPuede(X, a, tipo) { const r = EXP_ROL[tipo]; if (!r) return true; return a.rol === r || !this.grupo(X.g).some(([w, b]) => b.rol === r); }
+  expMsg(X, b) { const D = EXP[X.k], tipo = D.pasos[X.i], P = X.fase === 'llevar' ? X.ruta[4] : X.ruta[X.i], hayR = this.grupo(X.g).some(([w, c]) => c.rol === 'rastreador');
+    const o = { t: 'exp', k: X.k, i: X.i, tipo, fase: X.fase, fin: X.fin, ahora: Date.now(), lugar: X.lug[X.fase === 'llevar' ? 4 : X.i] || '', carga: X.carga, cn: X.cn, bloq: X.bloq };
+    if (tipo === 'rastro' && X.fase === 'ir') { if (b.rol === 'rastreador' || !hayR) { if (b.rol === 'rastreador') o.pos = P; else { const an = (X.t0 % 628) / 100; o.zona = [Math.round(P[0] + Math.cos(an) * 14), Math.round(P[1] + Math.sin(an) * 14)]; } } else o.sigue = 1; }
+    else o.pos = P;
+    if (tipo === 'pregunta' && X.fase === 'hacer') { const Q = D.q[X.q], s = (X.q + 1) % 3, op = Q[1].map((x, j) => Q[1][(j - s + 3) % 3]); o.q = [Q[0], op, Q[3]]; } /* las opciones van corridas (siempre igual para esa pregunta), así la correcta no es siempre la primera */
+    return o; }
+  expAvisar(X, extra) { for (const [w, b] of this.grupo(X.g)) this.env(w, Object.assign(this.expMsg(X, b), extra || {})); }
+  async expPaso(X, quien) { X.i++; X.fase = 'ir'; X.bloq = 0; await this.state.storage.put('xs', this.xs); this.expAvisar(X, { paso: quien }); }
+  /* cada vez que alguien del grupo se mueve: ¿llegaron? */
+  async expAndar(a) {
+    const X = this.xs[a.g], now = Date.now(); if (!X) return; if (now > X.fin) { await this.expFin(X, false, 'tiempo'); return; }
+    const tipo = EXP[X.k].pasos[X.i], mem = this.grupo(X.g), cerca = (P, r) => mem.every(([w, b]) => b.x != null && Math.hypot(b.x - P[0], b.z - P[1]) <= r);
+    if (X.fase === 'ir') { const P = X.ruta[X.i];
+      if (tipo === 'rastro') { if (Math.hypot(a.x - P[0], a.z - P[1]) <= 9) await this.expPaso(X, a.n); return; }
+      if (cerca(P, 16)) { X.fase = 'hacer'; await this.state.storage.put('xs', this.xs); this.expAvisar(X, { llegaron: 1 }); } return; }
+    if (X.fase === 'llevar') { const c = mem.find(([w, b]) => b.id === X.carga); if (!c) return; const b = c[1], F = X.ruta[4];
+      if (Math.hypot(b.x - F[0], b.z - F[1]) <= 9 && cerca(F, 22)) await this.expFin(X, true); }
+  }
+  /* alguien se fue del grupo: si quedan menos de 2 se termina; si se fue el que cargaba, lo cargado queda ahí */
+  async expGrupo(g, a) { const X = this.xs && this.xs[g]; if (!X) return; if (this.grupo(g).length < 2) { await this.expFin(X, false, 'grupo'); return; }
+    if (X.fase === 'llevar' && X.carga === a.id) { X.fase = 'hacer'; X.ruta[X.i] = a.x != null ? [a.x, a.z] : X.ruta[X.i]; X.carga = ''; X.cn = ''; await this.state.storage.put('xs', this.xs); this.expAvisar(X, { solto: a.n }); } }
+  async expFin(X, ok, por) {
+    delete this.xs[X.g]; await this.state.storage.put('xs', this.xs); const mem = this.grupo(X.g);
+    if (!ok) { for (const [w] of mem) this.env(w, { t: 'expFin', ok: 0, k: X.k, por: por || '' }); return; }
+    const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), tribus = {}, res = {}, nombres = mem.map(([w, b]) => b.n);
+    mem.forEach(([w, b]) => { if (b.tribu) tribus[b.tribu] = (tribus[b.tribu] || 0) + 1; });
+    for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'expedicion', n: tribus[t] }) })).json(); } catch (e) { } }
+    for (const [w, b] of mem) { await this.semana(b, 'expedicion', 1); let h = {}; try { h = await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: b.p, k: X.k }) })).json(); } catch (e) { }
+      this.env(w, { t: 'expFin', ok: 1, k: X.k, premio: h.primera ? EXP[X.k].premio : {}, ya: !h.primera, nombres, min: Math.round((Date.now() - X.t0) / 60e3), pts: PTS.expedicion, logros: (res[b.tribu] || {}).nuevos || [], tlv: (res[b.tribu] || {}).lv || 0 }); }
+  }
   /* ---- grupos ---- */
   grupo(g) { return g ? this.socks().map(w => [w, this.att(w)]).filter(([w, b]) => b.in && b.g === g) : []; }
   avisarGrupo(g) {
@@ -341,7 +422,7 @@ export class Mundo {
     if (L.length === 1) { const [w, b] = L[0]; b.g = ''; b.rol = ''; w.serializeAttachment(b); this.env(w, { t: 'grupo', g: '', l: [] }); return; } /* uno solo ya no es grupo */
     for (const [w] of L) this.env(w, { t: 'grupo', g, l });
   }
-  salirGrupo(ws, a) { const g = a.g; a.g = ''; a.rol = ''; ws.serializeAttachment(a); this.env(ws, { t: 'grupo', g: '', l: [] }); this.soltar(a); this.avisarGrupo(g); }
+  salirGrupo(ws, a) { const g = a.g; a.g = ''; a.rol = ''; ws.serializeAttachment(a); this.env(ws, { t: 'grupo', g: '', l: [] }); this.soltar(a); const X = this.xs && this.xs[g]; if (X) { this.env(ws, { t: 'expFin', ok: 0, k: X.k, por: 'saliste' }); this.expGrupo(g, a); } this.avisarGrupo(g); }
   /* si el que lleva la oveja se va o sale del grupo, la oveja queda donde estaba */
   soltar(a) { const E = this.ev; if (!E || E.fase !== 'cargada' || E.carga !== a.id) return; Object.assign(E, { fase: 'perdida', carga: '', g: '', x: a.x != null ? a.x : E.x, z: a.z != null ? a.z : E.z, vista: '' }); this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); }
   /* ---- eventos del mundo: la oveja perdida (Lucas 15). Cada 15 minutos, si hay 2 o más jugadores ---- */
@@ -383,6 +464,7 @@ export class Mundo {
   }
   async alarm() {
     if (this.ev === undefined) this.ev = (await this.state.storage.get('ev')) || null;
+    if (this.xs === undefined) this.xs = (await this.state.storage.get('xs')) || {}; for (const g in this.xs) if (Date.now() > this.xs[g].fin) await this.expFin(this.xs[g], false, 'tiempo');
     const now = Date.now(), E = this.ev, ps = this.socks().map(w => this.att(w)).filter(b => b.in && b.x != null);
     if (E && E.fase !== 'nada' && E.fin && now < E.fin) { await this.state.storage.setAlarm(E.fin); return; }
     if (E && E.tipo && E.tipo !== 'oveja' && E.fase === 'activa') { await this.evFin(E.tipo === 'caravana'); return; } /* la caravana llegó; la cosecha no se completó a tiempo */
@@ -430,8 +512,8 @@ export class Mundo {
     if ((r.nuevos || []).length) this.a_todos({ t: 'logro', tribu: a.tribu, logros: r.nuevos }, null);
   }
   async amg(path, body) { try { return await (await this.env_.AMIGOS.get(this.env_.AMIGOS.idFromName('amigos')).fetch('https://a' + path, { method: 'POST', body: JSON.stringify(body) })).json(); } catch (e) { return null; } }
-  async webSocketClose(ws) { const a = this.att(ws); try { ws.close(1000, 'chau'); } catch (e) { } if (a.g) { const g = a.g; this.soltar(a); a.g = ''; try { ws.serializeAttachment(a); } catch (e) { } this.avisarGrupo(g); } if (a.in) { this.a_todos({ t: 'bye', id: a.id }, ws); if (!this.socks().some(w => w !== ws && this.att(w).p === a.p)) await this.amg('/off', { p: a.p }); } }
-  async webSocketError(ws) { const a = this.att(ws); try { ws.close(1011, 'error'); } catch (e) { } if (a.g) { const g = a.g; this.soltar(a); a.g = ''; try { ws.serializeAttachment(a); } catch (e) { } this.avisarGrupo(g); } if (a.in) { this.a_todos({ t: 'bye', id: a.id }, ws); await this.amg('/off', { p: a.p }); } }
+  async webSocketClose(ws) { const a = this.att(ws); try { ws.close(1000, 'chau'); } catch (e) { } if (a.g) { const g = a.g; this.soltar(a); a.g = ''; try { ws.serializeAttachment(a); } catch (e) { } if (this.xs === undefined) this.xs = (await this.state.storage.get('xs')) || {}; await this.expGrupo(g, a); this.avisarGrupo(g); } if (a.in) { this.a_todos({ t: 'bye', id: a.id }, ws); if (!this.socks().some(w => w !== ws && this.att(w).p === a.p)) await this.amg('/off', { p: a.p }); } }
+  async webSocketError(ws) { const a = this.att(ws); try { ws.close(1011, 'error'); } catch (e) { } if (a.g) { const g = a.g; this.soltar(a); a.g = ''; try { ws.serializeAttachment(a); } catch (e) { } if (this.xs === undefined) this.xs = (await this.state.storage.get('xs')) || {}; await this.expGrupo(g, a); this.avisarGrupo(g); } if (a.in) { this.a_todos({ t: 'bye', id: a.id }, ws); await this.amg('/off', { p: a.p }); } }
 }
 
 /* ---------- las 12 tribus: miembros, puntos, logros y Resplandor (un solo objeto para todos los mundos) ---------- */
@@ -494,6 +576,9 @@ export class Tribus {
     /* los títulos de la semana */
     if (url.pathname === '/semana') { const x = await req.json(); if (!TIT_K.includes(x.k)) return Response.json({}); this.titSemana(); const m = String(x.m || ''), W = this.W;
       const r = W.k[x.k][m] || (W.k[x.k][m] = { n: String(x.n || '').trim().split(/\s+/)[0].slice(0, 14) || 'Alguien', t: TRIBUS.includes(x.t) ? x.t : '', q: 0 }); r.q += Math.max(0, Math.min(500, Math.floor(+x.q) || 0)); if (TRIBUS.includes(x.t)) r.t = x.t; await this.state.storage.put('W', W); return Response.json({ ok: 1 }); }
+    /* una expedición por día por persona da premio (la misma, se puede repetir acompañando) */
+    if (url.pathname === '/expHecha') { const x = await req.json(), k = 'xh:' + String(x.p || '').slice(0, 80) + ':' + String(x.k || '').slice(0, 12), hoy = hoyAR();
+      if ((await this.state.storage.get(k)) === hoy) return Response.json({ primera: false }); await this.state.storage.put(k, hoy); return Response.json({ primera: true }); }
     if (url.pathname === '/testimonio') {
       const x = await req.json(), k = 'tm:' + String(x.p || '') + ':' + String(x.mis || ''); if (await this.state.storage.get(k)) return Response.json({ ok: 1, ya: 1 });
       const n = ((await this.state.storage.get('testimonios')) || 0) + 1; await this.state.storage.put({ [k]: 1, testimonios: n }); return Response.json({ ok: 1, n });
