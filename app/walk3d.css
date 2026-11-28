@@ -1973,3 +1973,17 @@ body:has(#v3sheet:not([hidden])) #v3grupo,body:not(.v3on) #v3grupo{display:none}
 #v3grupo .gr-bar{display:block;height:7px;margin-top:5px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden}#v3grupo .gr-bar i{display:block;height:100%;background:linear-gradient(90deg,#E2B84E,#FFE79A)}
 #v3casa{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#FFE79A,#F2A93B);color:#2B1D00;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(242,169,59,.55);cursor:pointer}
 .casa .tr-bar{margin:4px 0 8px}
+
+/* el mercado del pueblo */
+#v3merc{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#C9F2B4,#6FBF4A);color:#10300A;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(111,191,74,.55);cursor:pointer}
+.merc .mc-tabs{grid-template-columns:1fr 1fr!important}
+.merc .mc-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.merc .mc-o{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(233,195,122,.22)}
+.merc .mc-o p{margin:0;font-size:13px;line-height:1.35}.merc .mc-o small{color:var(--mu)}.merc .mc-o em{font-size:12px;color:var(--mu);font-style:normal}
+.merc .mc-pick{max-height:34vh;overflow:auto;padding:2px 4px;border-radius:12px;background:rgba(0,0,0,.18)}
+.merc .x-row.on span{color:#FFE79A;font-weight:800}
+.merc .mc-pub{width:100%;white-space:normal;line-height:1.3;padding:12px 16px;border-radius:14px;border:0;background:linear-gradient(180deg,#FFE79A,#F2A93B);color:#2B1D00;font:900 14px "Nunito",sans-serif;cursor:pointer}.merc .mc-pub:disabled{opacity:.45;cursor:default}
+.tit-l{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tit-l li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.25);font-size:13px}
+.tit-l li b{display:flex;align-items:center;gap:4px;text-align:right}.tit-l li small{color:var(--mu);font-weight:600}.tit-l li em{color:var(--mu);font-style:normal;font-size:12px}
+.tit-ant{margin-top:8px}.tit-ant summary{cursor:pointer;font-size:12px;color:var(--mu);padding:4px 0}

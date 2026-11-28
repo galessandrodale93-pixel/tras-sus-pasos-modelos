@@ -4545,7 +4545,7 @@ async function mpMundo() {
     if (m.t === 'fuera') { MP.fuera = m.por; return; }
     if (m.t === 'amigos' || m.t === 'llamar' || m.t === 'colgar' || m.t === 'no' || m.t === 'convInv' || m.t === 'convLista' || m.t === 'convSale') { vozMsg(m); return; }
     if (m.t === 'juntos') { tribuJuntos(m); return; }
-    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
+    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
     if (m.t === 'logro') { if (m.tribu && m.tribu === MP.tribu && Array.isArray(m.logros)) tribuLogro(m.logros); return; }
     if (m.t === 'tribu') { if (m.id === MP.peer.id) { MP.tribu = TRIBU[m.tribu] ? m.tribu : ''; tribuAuraYo(); } else { const p = MP.players[m.id]; if (p && TRIBU[m.tribu]) { const info = { ...p.info, tribu: m.tribu, tlv: Math.floor(numOk(m.tlv, 0, 9)) }; const pos = p.av.position.clone(); mpDel(m.id); mpAdd(m.id, info); MP.players[m.id].av.position.copy(pos); } } return; }
     m = mpClean(m, null, m.t === 'list' ? 400000 : 12000); if (!m) return; /* el servidor ya revisa y limita; acá se vuelve a revisar todo */
@@ -4681,8 +4681,8 @@ async function invTribu(body) {
   body.innerHTML = '<p class="sv-tip">Cargando tu tribu…</p>';
   const j = await mundoPase(); if (body._tk !== tk) return;
   if (!j.pase) { body.innerHTML = `<div class="tr-none"><div class="tr-e big">🏳️</div><b>Las 12 tribus</b><p class="sv-tip">${j.error === 'nivel' ? 'Las tribus son del multijugador: se abren en el nivel ' + j.min + '. ¡Seguí jugando y volvé!' : j.error === 'cuenta' ? 'Para tener tribu hace falta iniciar sesión con tu cuenta.' : esc(j.msg || 'No se pudo cargar. Revisá la conexión.')}</p><p class="sv-tip">En el multijugador vas a elegir una de las 12 tribus de Israel. Lo que hagan juntos hace brillar a la tribu y suma logros.</p></div>`; return; }
-  let mine = {}, R = {}, wk = '', TOT = null;
-  try { const [a, b] = await Promise.all([fetch(MUNDO_HTTP + '/tribu', { method: 'POST', body: JSON.stringify({ pase: j.pase }) }).then(r => r.json()), fetch(MUNDO_HTTP + '/tribus').then(r => r.json())]); mine = a; R = b.tribus || {}; wk = b.semana || ''; TOT = b.total || null; } catch (e) { if (body._tk === tk) body.innerHTML = '<p class="sv-tip">No se pudo cargar. Revisá la conexión.</p>'; return; }
+  let mine = {}, R = {}, wk = '', TOT = null, TIT0 = null;
+  try { const [a, b] = await Promise.all([fetch(MUNDO_HTTP + '/tribu', { method: 'POST', body: JSON.stringify({ pase: j.pase }) }).then(r => r.json()), fetch(MUNDO_HTTP + '/tribus').then(r => r.json())]); mine = a; R = b.tribus || {}; wk = b.semana || ''; TOT = b.total || null; TIT0 = b.titulos || null; } catch (e) { if (body._tk === tk) body.innerHTML = '<p class="sv-tip">No se pudo cargar. Revisá la conexión.</p>'; return; }
   if (body._tk !== tk) return;
   if (!TRIBU[mine.t]) { tribuElegir(body); return; }
   const t = mine.t, T0 = TRIBU[t], D = R[t] || { pts: 0, miembros: 0, semana: 0, cnt: {}, logros: {} }, lv = tribuNv(D.pts), nx = TRIBU_NV[lv + 1];
@@ -4691,7 +4691,7 @@ async function invTribu(body) {
   body.innerHTML = `<div class="tr-card" style="--tc:${T0.c}"><div class="tr-emb lv${Math.min(lv, 9)}">${tribuImg(t, 96)}</div><div><b class="tr-n">${T0.n}</b><small>${T0.l}</small>
       <div class="tr-rs"><span>✦ Resplandor de la tribu: <b>${TRIBU_NV[lv][1]}</b></span><div class="tr-bar"><i style="width:${pct}%"></i></div><small>${D.pts} puntos${nx ? ' · faltan ' + (nx[0] - D.pts) + ' para ' + nx[1] : ' · ¡el más alto!'}</small></div>
       <div class="tr-st"><span>👥 ${D.miembros} miembros</span><span>📅 Esta semana: ${D.semana || 0} · puesto ${pos} de 12</span></div>${(mine.titulos || []).map(x => x === 'mensajero' ? '<span class="tm-tit">📣 Mensajero</span>' : x === 'pastor' ? '<span class="tm-tit">🐑 Buen pastor</span>' : '').join(' ')}</div></div>
-    ${metaHTML(t, mine)}${TOT && (TOT.comp || TOT.inv) ? `<div class="tm-tot"><span>En todo Kids &amp; Hero</span><p><b>${TOT.comp || 0}</b> amigos escucharon de Jesús</p><p><b>${TOT.inv || 0}</b> amigos invitados a la iglesia</p></div>` : ''}
+    ${metaHTML(t, mine)}${titHTML(TIT0)}${TOT && (TOT.comp || TOT.inv) ? `<div class="tm-tot"><span>En todo Kids &amp; Hero</span><p><b>${TOT.comp || 0}</b> amigos escucharon de Jesús</p><p><b>${TOT.inv || 0}</b> amigos invitados a la iglesia</p></div>` : ''}
     <h4 class="tr-h">🏆 Logros de la tribu</h4><div class="tr-logs">${TRIBU_LOG.map(([id, ic, n, d, k, meta]) => { const ok = D.logros && D.logros[id], v = k === 'miembros' ? D.miembros : (D.cnt[k] || 0);
       return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}
       ${TRIBU_PRONTO.map(([ic, n]) => `<div class="tr-lg pronto"><span class="tr-li">${ic}</span><div><b>${n}</b><small>Muy pronto</small></div></div>`).join('')}</div>
@@ -4923,7 +4923,7 @@ function mundoPanel(el, close) {
   const ps = Object.entries(MP.players).sort((a, b) => a[1].av.position.distanceTo(S.av.position) - b[1].av.position.distanceTo(S.av.position)).slice(0, 25);
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🌍 Multijugador · Mundo ${MP.mundo}</b><span>${1 + Object.keys(MP.players).length} jugadores · se ven los más cercanos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
-    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span class="pr">🕳️ Expediciones · muy pronto</span><span class="pr">🏗️ Casa de la tribu · muy pronto</span><span class="pr">🏁 Juegos de la fiesta · muy pronto</span><span class="pr">🐫 Caravana a Jerusalén · muy pronto</span><span class="pr">🛒 Mercado · muy pronto</span></div>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
+    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span class="pr">🕳️ Expediciones · muy pronto</span></div><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
     ${vozSeccion()}
     <ul class="r-list">${ps.length ? ps.map(([id, p]) => `<li>${p.info.tribu ? tribuImg(p.info.tribu, 20, 'tr-mini') + ' ' : ''}${esc(p.info.name)} <span class="mu-acts">${MMO.l.some(x => x.id === id) ? '<em class="mu-yag">👥 En tu grupo</em>' : MMO.l.length < 5 ? `<button class="am-sm mu-ginv" data-id="${esc(id)}">👥 Invitar</button>` : ''}<button class="am-sm mu-mute" data-id="${esc(id)}">${MP.mute[id] ? '🔈 Escuchar' : '🔇 Silenciar'}</button><button class="am-sm mu-rep" data-id="${esc(id)}">🚩 Reportar</button></span></li>`).join('') : '<li><small>Todavía no hay nadie cerca. ¡Explorá el mapa!</small></li>'}</ul>
     <div class="mis-btns"><button class="mis-no r-leave">Salir del multijugador</button></div>
@@ -4932,6 +4932,7 @@ function mundoPanel(el, close) {
   el.querySelectorAll('.r-phr2 button').forEach(b => b.onclick = () => { mpSay(+b.dataset.k); close(); });
   el.querySelector('.r-leave').onclick = () => { close(); mpLeave(); };
   el.querySelector('.mu-tr').onclick = () => { if (MP.tribu) openBag('tr'); else tribuElegir(); };
+  el.querySelector('.mu-merc').onclick = () => mercAbrir();
   vozWire(el, () => mundoPanel(el, close)); VOZ.panel = () => { if (!el.hidden && el.querySelector('.vz-sec')) mundoPanel(el, close); };
   el.querySelectorAll('.mu-mute').forEach(b => b.onclick = () => { const id = b.dataset.id; MP.mute[id] = !MP.mute[id]; const p = MP.players[id]; if (p && p.bubble && MP.mute[id]) p.bT = .01; mundoPanel(el, close); });
   el.querySelectorAll('.mu-rep').forEach(b => b.onclick = () => mundoReportar(b.dataset.id, el, close));
@@ -4972,6 +4973,7 @@ function mmoMsg(m) {
   if (m.t === 'gPista') { MMO.arrowT = performance.now() + 15000; G().toast('🙏 ' + String(m.n || '').slice(0, 16) + ' oró por la oveja: seguí la flecha.'); return; }
   if (m.t === 'oveja') mmoOveja(m);
   if (m.t === 'evento') { if (m.tipo === 'luces') lucesMsg(m); else mmoEvento(m); }
+  if (/^merc/.test(m.t)) mercMsg(m);
   if (m.t === 'campPide') { if (S.W) campElegir(); else setTimeout(campElegir, 4000); }
   if (m.t === 'camp') { CAMP.c = { x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3) }; campDatos(); }
 }
@@ -5204,9 +5206,63 @@ function campTick(t) {
   let cerca = null, dmin = 1e9; CAMP.L.forEach((q, i) => { if (!q) return; const d = Math.hypot(q[0] - me.x, q[1] - me.z); if (d < 2.6 && !(now - (CAMP.pend[i] || 0) < 3000)) { CAMP.pend[i] = now; MP.conn && MP.conn.send({ t: 'tomar', i }); } /* si no llegó, se reintenta a los 3 s */ if (d < dmin) { dmin = d; cerca = q; } });
   /* la puerta de tu carpa */
   let btn = document.getElementById('v3casa'); const i = TRIBUS_ORD.indexOf(MP.tribu), dc = i >= 0 ? (() => { const [x, z] = campPos(i), k = 1 + (((CAMP.R[MP.tribu] || {}).casa || {}).nv || 1) * 0; return Math.hypot(x - me.x, z - me.z); })() : 1e9;
+  /* el mercado: junto al fuego del centro */
+  let mb = document.getElementById('v3merc'); const dm = Math.hypot(CAMP.c.x - me.x, CAMP.c.z - me.z);
+  if (dm < 7 && dc >= 6 && !sheetUp()) { if (!mb) { mb = document.createElement('button'); mb.id = 'v3merc'; mb.type = 'button'; mb.textContent = '🏪 Mercado del pueblo'; mb.onclick = () => { mb.remove(); mercAbrir(); }; document.body.appendChild(mb); } } else if (mb) mb.remove();
   if (dc < 6 && !sheetUp()) { if (!btn) { btn = document.createElement('button'); btn.id = 'v3casa'; btn.type = 'button'; btn.textContent = '🏕️ Entrar a la casa de ' + TRIBU[MP.tribu].n; btn.onclick = () => { btn.remove(); casaAbrir(); }; document.body.appendChild(btn); } } else if (btn) btn.remove();
   return CAMP.luces && cerca && dmin > 12 ? [cerca[0], cerca[1], '✨ Luces de la fiesta'] : null;
 }
+/* ---------- EL MERCADO DEL PUEBLO (multijugador) ----------
+   Ofertas de materiales entre los del mundo, sin texto libre: «doy esto, pido esto». Lo que ofrecés sale de tu mochila al
+   publicar y queda guardado; si alguien la toma te llega lo pedido (aunque no estés), y si la quitás o vence (30 min) vuelve. */
+const MERC = { L: [], pend: null };
+const MERC_K = ['wood', 'stone', 'plank', 'block', 'viga', 'losa', 'adobe', 'barro', 'lona', 'carpa', 'soga', 'estaca', 'lana', 'lino', 'hilo', 'tela', 'trigo', 'harina', 'aceitunas', 'aceite', 'uvas', 'fruit', 'fish'];
+const mercTx = o => Object.entries(o || {}).filter(([k]) => RES[k]).map(([k, n]) => n + ' ' + RES[k][1] + ' ' + RES[k][0]).join(', ');
+const mercTengo = o => Object.entries(o || {}).every(([k, n]) => (t7Inv(svP().inv)[k] || 0) >= n);
+const mercLimpio = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 3)) if (MERC_K.includes(k)) { const n = Math.floor(numOk(o[k], 0, 50)); if (n) r[k] = n; } return r; };
+/* sacar exacto lo que se da (sin descuentos de leyendas: es un cambio entre personas) */
+function mercSacar(o) { const s = svP(); for (let [k, n] of Object.entries(o)) { if (R7_POOL[k]) { for (const x of R7_POOL[k]) { const u = Math.min(n, s.inv[x] || 0); if (u) { svAdd(x, -u); n -= u; } if (!n) break; } } else svAdd(k, -n); } }
+function mercDevolver() { const P = MERC.pend; if (!P) return; clearTimeout(P.t); MERC.pend = null; for (const [k, n] of Object.entries(P.da)) svAdd(k, n); G().save(); svUI(); const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.merc')) mercPintar(); }
+function mercMsg(m) {
+  if (m.t === 'merc') { MERC.L = (Array.isArray(m.l) ? m.l : []).slice(0, 40).map(o => ({ id: String(o.id || '').slice(0, 24), mia: !!o.mia, n: String(o.n || '').slice(0, 16), tribu: TRIBU[o.tribu] ? o.tribu : '', da: mercLimpio(o.da), pide: mercLimpio(o.pide), at: numOk(o.at, 0, 9e15) }));
+    if (MERC.pend) { if (MERC.L.some(o => o.mia && JSON.stringify(o.da) === JSON.stringify(MERC.pend.da))) { clearTimeout(MERC.pend.t); MERC.pend = null; } else if (MERC.pend.chk) { mercDevolver(); G().toast('El mercado no recibió tu oferta: tus materiales volvieron a la mochila.'); } }
+    const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.merc')) mercPintar(); return; }
+  if (m.t === 'mercAviso') { if (MERC.pend && m.k !== 'ya') mercDevolver();
+    if (m.k === 'ya' || m.k === 'rapido') MP.conn && setTimeout(() => MP.conn && MP.conn.send({ t: 'mercVer' }), 900);
+    G().toast({ rapido: 'Despacio 🙂 Probá de nuevo en un segundo.', mal: 'No se pudo publicar: máximo 3 ofertas tuyas a la vez, de 1 a 50 de cada cosa.', lleno: 'El mercado está lleno. Probá en un rato.', ya: 'Esa oferta ya no está.' }[m.k] || 'No se pudo.'); return; }
+  if (m.t === 'mercOk') { const da = mercLimpio(m.da), rec = mercLimpio(m.recibe); mercSacar(da); for (const [k, n] of Object.entries(rec)) svAdd(k, n); G().save(); svUI();
+    misPop('🤝 ¡Cambio hecho!', 'Le diste ' + mercTx(da) + ' a ' + String(m.n || '').slice(0, 16) + ' y recibiste ' + mercTx(rec) + '.'); return; }
+  if (m.t === 'mercRecibe') { const it = mercLimpio(m.items); for (const [k, n] of Object.entries(it)) svAdd(k, n); G().save(); svUI();
+    G().toast(m.k === 'cambio' ? '🤝 ' + String(m.quien || 'Alguien').slice(0, 16) + ' tomó tu oferta: recibiste ' + mercTx(it) + '.' : m.k === 'vence' ? '🏪 Tu oferta venció: ' + mercTx(it) + ' volvió a tu mochila.' : '🏪 Quitaste tu oferta: ' + mercTx(it) + ' volvió a tu mochila.'); }
+}
+const MERC_F = { da: {}, pide: {}, tab: 'ver' };
+function mercAbrir() { const el = document.getElementById('v3sheet'); if (!el) return; S.joy.x = 0; S.joy.y = 0; MERC_F.tab = 'ver'; el.innerHTML = '<div class="bag-in mis-in merc"></div>'; el.hidden = false; MP.conn && MP.conn.send({ t: 'mercVer' }); mercPintar(); }
+function mercPintar() {
+  const el = document.getElementById('v3sheet'), box = el && el.querySelector('.merc'); if (!box) return; const close = () => { el.hidden = true; }, inv = t7Inv(svP().inv);
+  const mias = MERC.L.filter(o => o.mia), otras = MERC.L.filter(o => !o.mia);
+  const fila = (o, mia) => `<li class="mc-o">${o.tribu ? tribuImg(o.tribu, 22, 'tr-mini') : '🏪'}<p><b>${esc(o.n)}</b> da <b>${mercTx(o.da)}</b><br><small>y pide ${mercTx(o.pide)}</small></p>${mia ? `<button class="am-sm mc-q" data-id="${o.id}">Quitar</button>` : mercTengo(o.pide) ? `<button class="mis-yes mc-t" data-id="${o.id}">Cambiar</button>` : '<em>Te falta</em>'}</li>`;
+  const pick = (lado) => { const sel = MERC_F[lado], lista = lado === 'da' ? MERC_K.filter(k => RES[k] && (inv[k] || 0) > 0) : MERC_K.filter(k => RES[k]); return `<div class="mc-pick">${lista.map(k => { const n = sel[k] || 0, max = lado === 'da' ? Math.min(50, inv[k] || 0) : 50, lleno = !n && Object.keys(sel).length >= 3; return `<div class="x-row${n ? ' on' : ''}"><span>${RES[k][1]} ${RES[k][0]}${lado === 'da' ? ' <small>(tenés ' + (inv[k] || 0) + ')</small>' : ''}</span><button data-l="${lado}" data-k="${k}" data-d="-1" aria-label="Menos"${n ? '' : ' disabled'}>−</button><b>${n}</b><button data-l="${lado}" data-k="${k}" data-d="1" aria-label="Más"${n >= max || lleno ? ' disabled' : ''}>+</button></div>`; }).join('') || '<p class="sv-tip">Tu mochila no tiene materiales para ofrecer.</p>'}</div>`; };
+  const okPub = Object.keys(MERC_F.da).length && Object.keys(MERC_F.pide).length;
+  box.innerHTML = `<div class="bag-h"><b>🏪 El mercado del pueblo</b><span>Cambiá materiales con los de este mundo</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
+    <div class="inv-tabs mc-tabs"><button data-t="ver" class="${MERC_F.tab === 'ver' ? 'on' : ''}">Ofertas (${otras.length})</button><button data-t="pub" class="${MERC_F.tab === 'pub' ? 'on' : ''}">Publicar${mias.length ? ' · tenés ' + mias.length : ''}</button></div>
+    ${MERC_F.tab === 'ver' ? (otras.length ? `<ul class="mc-l">${otras.map(o => fila(o, false)).join('')}</ul>` : '<p class="sv-tip">Todavía no hay ofertas en este mundo. ¡Publicá la primera!</p>')
+      : `${mias.length ? `<h4 class="tr-h">Tus ofertas</h4><ul class="mc-l">${mias.map(o => fila(o, true)).join('')}</ul>` : ''}
+      <h4 class="tr-h">1. Qué das (sale de tu mochila)</h4>${pick('da')}<h4 class="tr-h">2. Qué pedís a cambio</h4>${pick('pide')}
+      <div class="sv-row"><button class="x-send mc-pub"${okPub ? '' : ' disabled'}>🏪 Publicar: doy ${mercTx(MERC_F.da) || '…'} · pido ${mercTx(MERC_F.pide) || '…'}</button></div>`}
+    <p class="cap-note">Hasta 3 ofertas tuyas a la vez; duran 30 minutos. Si nadie la toma, vuelve a tu mochila. «Den y recibirán» (Lucas 6:38).</p>`;
+  box.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+  box.querySelectorAll('.mc-tabs button').forEach(b => b.onclick = () => { MERC_F.tab = b.dataset.t; mercPintar(); });
+  box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const sel = MERC_F[b.dataset.l], k = b.dataset.k; sel[k] = Math.max(0, (sel[k] || 0) + +b.dataset.d); if (!sel[k]) delete sel[k]; mercPintar(); });
+  box.querySelectorAll('.mc-t').forEach(b => b.onclick = () => { const o = MERC.L.find(x => x.id === b.dataset.id); if (!o || !mercTengo(o.pide)) return; b.disabled = true; b.textContent = '…'; MP.conn && MP.conn.send({ t: 'mercTomar', id: o.id }); });
+  box.querySelectorAll('.mc-q').forEach(b => b.onclick = () => { b.disabled = true; MP.conn && MP.conn.send({ t: 'mercQuitar', id: b.dataset.id }); });
+  const pub = box.querySelector('.mc-pub'); if (pub) pub.onclick = () => { const da = { ...MERC_F.da }, pide = { ...MERC_F.pide }; if (!mercTengo(da)) { G().toast('No te alcanza lo que querés dar.'); return; }
+    if (!MP.conn || MERC.pend) { G().toast('Esperá un momento y probá de nuevo.'); return; }
+    mercSacar(da); G().save(); svUI(); MERC.pend = { da, t: setTimeout(() => { if (MERC.pend) { MERC.pend.chk = 1; MP.conn && MP.conn.send({ t: 'mercVer' }); } }, 12e3) }; /* si no aparece en la lista, se pregunta; recién si la lista nueva no la tiene, vuelve a la mochila */ MP.conn.send({ t: 'mercPub', da, pide }); MERC_F.da = {}; MERC_F.pide = {}; G().toast('🏪 Publicaste tu oferta.'); mercPintar(); };
+}
+/* ---- los títulos de la semana (en la pestaña Tribu) ---- */
+const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'] };
+function titHTML(T0) { const a = (T0 && T0.act) || {}, b = (T0 && T0.ant) || {}, fila = (k, x) => `<li><span>${TIT[k][0]} ${TIT[k][1]}</span>${x ? `<b>${x.t && TRIBU[x.t] ? tribuImg(x.t, 18, 'tr-mini') + ' ' : ''}${esc(String(x.n || '').slice(0, 14))} <small>· ${Math.floor(x.q)} ${Math.floor(x.q) === 1 ? TIT[k][2] : TIT[k][3]}</small></b>` : '<em>Todavía nadie</em>'}</li>`;
+  return `<h4 class="tr-h">🏅 Títulos de la semana</h4><ul class="tit-l">${Object.keys(TIT).map(k => fila(k, a[k])).join('')}</ul>${Object.keys(b).length ? `<details class="tit-ant"><summary>La semana pasada</summary><ul class="tit-l">${Object.keys(TIT).filter(k => b[k]).map(k => fila(k, b[k])).join('')}</ul></details>` : ''}`; }
 /* cada cuadro: flecha (rastreador e intercesor), ver la oveja, botón de cargar, luces que se apagan */
 function mmoTick(t) {
   if (!MP.mundo || !S || !S.av) return; const now = performance.now(), me = S.av.position, E = MMO.ev;
@@ -5230,7 +5286,7 @@ function mmoTick(t) {
   else if (!puede && btn) btn.remove();
   if (now - (MMO.hudT || 0) > 1000) { MMO.hudT = now; mmoHud(); }
 }
-function mmoFuera() { try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; const b = document.getElementById('v3casa'); if (b) b.remove(); } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
+function mmoFuera() { try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 function talkPeer(peer) {
