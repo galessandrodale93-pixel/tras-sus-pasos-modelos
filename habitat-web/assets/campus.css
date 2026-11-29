@@ -384,3 +384,13 @@ a.rg,a.rg *{text-decoration:none}
 .op-box h2{font:500 1.7rem/1.1 var(--serif);margin:0 0 6px;color:var(--paper)}.op-box p{margin:0;opacity:.85}
 .op-box .op-btn{background:var(--gold);color:var(--ink)}.op-box .op-f{grid-column:1/-1}.op-box .op-f label{color:var(--paper)}
 @media (max-width:640px){.op-box{grid-template-columns:1fr}.op-faces button{font-size:.62rem}.op-faces button em{font-size:1.6rem}}
+
+/* cumpleaños */
+#cumBox{margin-top:-18px;margin-bottom:18px;position:relative;z-index:2}
+.cum-c{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid rgba(184,144,79,.35);border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px -18px rgba(16,37,29,.35)}
+.cum-i{font-size:1.9rem;line-height:1}
+.cum-t{display:grid;gap:2px;flex:1;min-width:0}.cum-t b{font-family:var(--serif,Georgia),serif;font-size:1.25rem;font-weight:600;color:var(--ink,#10251d)}.cum-t small{color:#5d6b64;font-size:.92rem}
+.cum-b{background:var(--ink,#10251d);color:var(--cream,#fbf8f2);padding:10px 16px;border-radius:999px;font:600 .88rem var(--sans,Raleway),sans-serif;text-decoration:none;white-space:nowrap}
+.cum-x{background:none;border:0;color:#8a958f;font-size:1rem;cursor:pointer;padding:6px}
+#cumBox.fiesta .cum-c{background:linear-gradient(120deg,#fbf3e2,#fff);border-color:var(--gold,#b8904f)}
+@media(max-width:640px){.cum-c{flex-wrap:wrap}.cum-b{order:3;width:100%;text-align:center}}

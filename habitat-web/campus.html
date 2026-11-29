@@ -36,6 +36,7 @@
   </div>
 </div></section>
 <div class="wrap" id="deudaBox" hidden><div class="cu-alert"><span class="cu-ai">⚠️</span><div class="cu-at"><b id="deudaT"></b><span id="deudaD"></span></div><div class="cu-aa"><button type="button" class="cu-b cu-mp" data-mp>💳 Pagar con Mercado Pago</button><button type="button" class="cu-b cu-cp" data-copy>📋 Copiar alias</button><button type="button" class="cu-b cu-up" data-subir>📎 Ya pagué</button></div></div></div>
+<div class="wrap" id="cumBox" hidden><div class="cum-c"><span class="cum-i" id="cumI">🎂</span><div class="cum-t"><b id="cumT">¿Cuándo es tu cumple?</b><small id="cumD">Contanos y ese día te celebramos desde Habitat.</small></div><a class="cum-b" id="cumA" href="/perfil.html#cumple">Cargar mi cumple</a><button type="button" class="cum-x" id="cumX" aria-label="Ahora no">✕</button></div></div>
 <section class="cx-stats"><div class="wrap">
   <div class="st"><b id="sCur">–</b><span>cursos en curso</span></div>
   <div class="st"><b id="sDone">–</b><span>clases vistas</span></div>
@@ -404,5 +405,21 @@ try{
  document.getElementById('more').innerHTML=all.filter(function(p){return !mineIds[p.id]&&!/adri|business plan/i.test(p.description&&p.description.title||'');}).slice(0,6).map(function(p){var t=p.description&&p.description.title||'';var im=p.description&&p.description.image&&p.description.image.id;return '<a class="cm" href="/curso.html?p='+p.id+'"><img loading="lazy" src="'+(im?D.img(im,600,338):'')+'" alt=""><span><small>'+K[D.kind(t)]+'</small><b>'+esc(t)+'</b></span></a>';}).join('');
 }catch(e){console.log(e);document.getElementById('hiLine').textContent='No pudimos cargar tus cursos. Probá de nuevo en un momento.';}
 })();
-</script></body>
+</script><script>
+/* Cumpleaños: pide la fecha a quien todavía no la cargó y saluda el día del cumple. */
+(function(){var B=document.getElementById('cumBox');if(!B||!window.HabitatAuth||!window.HabitatAuth.loggedIn())return;
+ var hoy=new Date(Date.now()-3*3600e3),k='habitat:cumpleNo';
+ (async function(){try{await window.HabitatAuth.api('GET','/members/v1/members/my');}catch(e){}
+  var t='';try{t=JSON.parse(localStorage.getItem('habitat:mtok')).a;}catch(e){}if(!t)return;
+  var r;try{r=await fetch('/api/cumple',{headers:{'x-habitat-auth':t}}).then(function(x){return x.json();});}catch(e){return;}if(!r||!r.ok)return;
+  var c=r.cumple;
+  if(c){if(c.dia===hoy.getUTCDate()&&c.mes===hoy.getUTCMonth()+1){var n=(document.getElementById('hiName')||{}).textContent||'';n=String(n).replace(/^[,\s]+/,'').split(' ')[0];
+    document.getElementById('cumI').textContent='🎉';document.getElementById('cumT').textContent='¡Feliz cumple'+(n?', '+n:'')+'!';document.getElementById('cumD').textContent='Hoy todo el equipo de Habitat celebra tu vida y da gracias a Dios por vos.';
+    document.getElementById('cumA').hidden=true;B.classList.add('fiesta');B.hidden=false;}return;}
+  var no=0;try{no=+localStorage.getItem(k)||0;}catch(e){}if(Date.now()-no<10*864e5)return;
+  B.hidden=false;})();
+ document.getElementById('cumX').onclick=function(){B.hidden=true;try{localStorage.setItem(k,String(Date.now()));}catch(e){}};
+})();
+</script>
+</body>
 </html>

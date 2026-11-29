@@ -1,5 +1,5 @@
 // Avisos por mail a los voluntarios. Lo llama un disparador programado:
-// · Todos los días (sin parámetros): avisos a profes, Sembradores y músicos de Zarza (3 días antes y el mismo día). A los voluntarios ya no se les manda nada a diario.
+// · Todos los días (sin parámetros): avisos a profes, Sembradores y músicos de Zarza (3 días antes y el mismo día), y los saludos de cumpleaños. A los voluntarios ya no se les manda nada a diario.
 // · Domingo a la noche (?semana=1): a cada voluntario, un solo mail con todo lo que le toca de lunes a domingo,
 //   incluidas las fechas especiales (Zarza, tiempo de mesa por Zoom y Selah con sus versículos).
 // GET /api/avisos[?semana=1]  ·  prueba: ?k=<TutConfig.cronKey>&dry=1[&fecha=YYYY-MM-DD][&semana=1]
@@ -18,6 +18,7 @@ import { zarzaDiario } from "../../lib/zarza";
 import { especialesSemana, materialDiario } from "../../lib/material";
 import { cobranzaDiario, cobranzaReabre } from "../../lib/cobranza";
 import { equipoDiario } from "../../lib/equipoFin";
+import { cumpleDiario } from "../../lib/cumple";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -152,7 +153,9 @@ export const GET: APIRoute = async ({ url }) => {
     try { cobranza = await cobranzaDiario(hoy, dry, remitente); } catch (e) { cobranza = String((e as Error).message || e); }
     let equipo: unknown = {};
     try { equipo = await equipoDiario(hoy, dry, remitente); } catch (e) { equipo = String((e as Error).message || e); }
-    return json({ ok: true, hoy, enviados: [], profes, sembradores, videos, finanzas, debi, edicion, intercesion, zarza, material, cobranza, equipo });
+    let cumples: unknown = {};
+    try { cumples = await cumpleDiario(hoy, dry, remitente); } catch (e) { cumples = String((e as Error).message || e); }
+    return json({ ok: true, hoy, enviados: [], profes, sembradores, videos, finanzas, debi, edicion, intercesion, zarza, material, cobranza, equipo, cumples });
   } catch (e) {
     console.error("avisos", e);
     return json({ error: String((e as Error).message || e) }, 500);
