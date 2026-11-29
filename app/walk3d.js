@@ -4551,7 +4551,7 @@ async function mpMundo() {
     if (m.t === 'fuera') { MP.fuera = m.por; return; }
     if (m.t === 'amigos' || m.t === 'llamar' || m.t === 'colgar' || m.t === 'no' || m.t === 'convInv' || m.t === 'convLista' || m.t === 'convSale') { vozMsg(m); return; }
     if (m.t === 'juntos') { tribuJuntos(m); return; }
-    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso|exp|expAviso|expFin)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
+    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso|exp|expAviso|expFin|barAviso)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
     if (m.t === 'logro') { if (m.tribu && m.tribu === MP.tribu && Array.isArray(m.logros)) tribuLogro(m.logros); return; }
     if (m.t === 'tribu') { if (m.id === MP.peer.id) { MP.tribu = TRIBU[m.tribu] ? m.tribu : ''; tribuAuraYo(); } else { const p = MP.players[m.id]; if (p && TRIBU[m.tribu]) { const info = { ...p.info, tribu: m.tribu, tlv: Math.floor(numOk(m.tlv, 0, 9)) }; const pos = p.av.position.clone(); mpDel(m.id); mpAdd(m.id, info); MP.players[m.id].av.position.copy(pos); } } return; }
     m = mpClean(m, null, m.t === 'list' ? 400000 : 12000); if (!m) return; /* el servidor ya revisa y limita; acá se vuelve a revisar todo */
@@ -4596,7 +4596,8 @@ const TRIBU_LOG = [['fam1', '👨‍👩‍👧', 'Una familia que crece', '10 m
   ['fie1', '🏆', 'Estandarte de la fiesta', 'Ganar unos Juegos de la fiesta', 'fiesta', 1], ['fie2', '🎉', 'Fiesta grande', '10 Juegos de la fiesta ganados', 'fiesta', 10], ['cas3', '🏕️', 'Casa firme', 'La casa de la tribu en nivel 3', 'casaNv', 3], ['cas5', '🏛️', 'Casa de reunión', 'La casa de la tribu en nivel 5', 'casaNv', 5],
   ['ove1', '🐑', 'La oveja perdida', 'Encontrar una oveja perdida', 'oveja', 1], ['ove2', '🧺', 'Pastores del pueblo', '25 ovejas encontradas', 'oveja', 25], ['ove3', '🌄', 'Ninguna se pierde', '100 ovejas encontradas', 'oveja', 100],
   ['met1', '🎯', 'Meta cumplida', 'Cumplir una meta de la semana', 'metas', 1], ['met2', '🗓️', 'Un mes entero', '4 metas de la semana', 'metas', 4], ['met3', '🌱', 'Fieles en lo poco', '12 metas de la semana', 'metas', 12],
-  ['exp1', '🧭', 'Exploradores', 'Terminar una expedición', 'expedicion', 1], ['exp2', '🗺️', 'Caminantes', '25 expediciones', 'expedicion', 25], ['exp3', '⛰️', 'Hasta lo último de la tierra', '100 expediciones', 'expedicion', 100]];
+  ['exp1', '🧭', 'Exploradores', 'Terminar una expedición', 'expedicion', 1], ['exp2', '🗺️', 'Caminantes', '25 expediciones', 'expedicion', 25], ['exp3', '⛰️', 'Hasta lo último de la tierra', '100 expediciones', 'expedicion', 100],
+  ['bar1', '⛵', 'Pescadores de Galilea', '10 llegadas en la carrera de barcas', 'barcas', 10], ['bar2', '🚣', 'Remando juntos', '100 llegadas en la carrera de barcas', 'barcas', 100]];
 const MUNDO_HTTP = MUNDO_WS.replace(/^wss:/, 'https:').replace(/\/mundo$/, '');
 const tribuNv = pts => { let i = 0; TRIBU_NV.forEach((x, k) => { if (pts >= x[0]) i = k; }); return i; };
 /* insignia de la tribu en el pecho y en la espalda (como un escudo bordado): círculo del color de la tribu con su emblema */
@@ -4700,7 +4701,7 @@ async function invTribu(body) {
     ${metaHTML(t, mine)}${titHTML(TIT0)}${TOT && (TOT.comp || TOT.inv) ? `<div class="tm-tot"><span>En todo Kids &amp; Hero</span><p><b>${TOT.comp || 0}</b> amigos escucharon de Jesús</p><p><b>${TOT.inv || 0}</b> amigos invitados a la iglesia</p></div>` : ''}
     <h4 class="tr-h">🏆 Logros de la tribu</h4><div class="tr-logs">${TRIBU_LOG.map(([id, ic, n, d, k, meta]) => { const ok = D.logros && D.logros[id], v = k === 'miembros' ? D.miembros : (D.cnt[k] || 0);
       return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}</div>
-    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha y la caravana suman para las tribus de los que participan.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>🧭 <b>Expediciones:</b> en grupo, cada expedición cumplida suma +12 por cada uno de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
+    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾⛵🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha, la carrera de barcas y la caravana suman para las tribus de los que participan.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>🧭 <b>Expediciones:</b> en grupo, cada expedición cumplida suma +12 por cada uno de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
     <h4 class="tr-h">📅 Tabla de la semana</h4><ol class="tr-rank">${rk.map(x => `<li class="${x === t ? 'yo' : ''}"><span>${tribuImg(x, 22, "tr-mini")} ${TRIBU[x].n}${(R[x] || {}).est ? ' 🏆' : ''}</span><b>${(R[x] || {}).semana || 0}</b></li>`).join('')}</ol>
     <p class="cap-note">La tabla vuelve a cero cada lunes. Tribu desde el ${new Date(mine.desde).toLocaleDateString('es-AR')}.</p>`;
   body.querySelectorAll('.tm-f').forEach(b => b.onclick = () => { body._tk = null; body.scrollTop = 0; if (b.dataset.k === 'comp' || b.dataset.k === 'inv') metaComp(body, t, b.dataset.k); else metaForm(body, b.dataset.k, t); });
@@ -4928,7 +4929,7 @@ function mundoPanel(el, close) {
   const ps = Object.entries(MP.players).sort((a, b) => a[1].av.position.distanceTo(S.av.position) - b[1].av.position.distanceTo(S.av.position)).slice(0, 25);
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🌍 Multijugador · Mundo ${MP.mundo}</b><span>${1 + Object.keys(MP.players).length} jugadores · se ven los más cercanos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
-    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span>🧭 Expediciones en grupo</span></div><button class="gd-how mu-exp">🧭 Expediciones</button><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
+    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, ⛵ la carrera de barcas, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span>🧭 Expediciones en grupo</span></div><button class="gd-how mu-exp">🧭 Expediciones</button><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
     ${vozSeccion()}
     <ul class="r-list">${ps.length ? ps.map(([id, p]) => `<li>${p.info.tribu ? tribuImg(p.info.tribu, 20, 'tr-mini') + ' ' : ''}${esc(p.info.name)} <span class="mu-acts">${MMO.l.some(x => x.id === id) ? '<em class="mu-yag">👥 En tu grupo</em>' : MMO.l.length < 5 ? `<button class="am-sm mu-ginv" data-id="${esc(id)}">👥 Invitar</button>` : ''}<button class="am-sm mu-mute" data-id="${esc(id)}">${MP.mute[id] ? '🔈 Escuchar' : '🔇 Silenciar'}</button><button class="am-sm mu-rep" data-id="${esc(id)}">🚩 Reportar</button></span></li>`).join('') : '<li><small>Todavía no hay nadie cerca. ¡Explorá el mapa!</small></li>'}</ul>
     <div class="mis-btns"><button class="mis-no r-leave">Salir del multijugador</button></div>
@@ -4981,12 +4982,13 @@ function mmoMsg(m) {
   if (m.t === 'evento') { if (m.tipo === 'luces') lucesMsg(m); else mmoEvento(m); }
   if (/^merc/.test(m.t)) mercMsg(m);
   if (/^exp/.test(m.t)) expMsg(m);
+  if (m.t === 'barAviso') barAviso(m);
   if (m.t === 'campPide') { if (S.W) campElegir(); else setTimeout(campElegir, 4000); }
   if (m.t === 'camp') { CAMP.c = { x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3) }; campDatos(); }
 }
 /* ---- el grupo en pantalla ---- */
 function mmoHud() {
-  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces && !XP.e)) { if (el) el.remove(); return; }
+  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces && !XP.e && !BAR.e)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'v3grupo'; document.body.appendChild(el); }
   const me = S.av.position, E = MMO.ev, fin = E && E.fin ? Math.max(0, Math.round((E.fin - Date.now()) / 1000)) : 0;
   const ev = E && (E.fase === 'perdida' || E.fase === 'cargada') ? `<div class="gr-ev"><b>🐑 La oveja perdida</b><small>${E.fase === 'cargada' ? (E.carga === mmoYo() ? 'La llevás vos: ¡al redil, donde está la luz!' : esc(E.cn) + ' la lleva al redil') : 'Cerca de ' + esc(E.lugar || 'acá') + ' · ' + Math.floor(fin / 60) + ':' + String(fin % 60).padStart(2, '0')}</small></div>` : '';
@@ -4996,7 +4998,7 @@ function mmoHud() {
     : `<div class="gr-ev"><b>🐪 Caravana a ${esc(X.lugar || 'la fiesta')}</b><small>${ahora < X.t0 ? 'Sale en ' + seg + ' s: andá a la luz dorada' : 'Caminá a su lado · llevás ' + Math.min(100, Math.round(E2.yoMs / Math.max(1, X.fin - X.t0) * 100)) + '% del viaje · ' + mm}</small></div>`;
   const sl = CAMP.luces ? Math.max(0, Math.round((CAMP.fin - Date.now() - CAMP.dt) / 1000)) : 0, rk = Object.entries(CAMP.tally).sort((a, b) => b[1] - a[1]);
   const ev3 = CAMP.luces ? `<div class="gr-ev"><b>🏆 Luces de la fiesta</b><small>${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')} · ${rk.length ? rk.slice(0, 3).map(([k, n]) => esc(TRIBU[k].n) + ' ' + n).join(' · ') : 'Juntá luces para tu tribu'}${MP.tribu && rk.findIndex(x => x[0] === MP.tribu) > 2 ? ' · ' + TRIBU[MP.tribu].n + ' ' + CAMP.tally[MP.tribu] : ''}</small></div>` : '';
-  el.innerHTML = expHud() + ev + ev2 + ev3 + gr;
+  el.innerHTML = expHud() + barHud() + ev + ev2 + ev3 + gr;
   const q = s => el.querySelector(s); if (q('.gr-rol')) q('.gr-rol').onclick = () => mmoRoles(); if (q('.gr-exp')) q('.gr-exp').onclick = () => expAbrir(); if (q('.xp-ver')) q('.xp-ver').onclick = () => expPregunta(); if (q('.gr-sal')) q('.gr-sal').onclick = () => { MP.conn && MP.conn.send({ t: 'gSal' }); };
   if (q('.gr-sho')) q('.gr-sho').onclick = () => { MP.conn && MP.conn.send({ t: 'gSen' }); };
 }
@@ -5098,6 +5100,7 @@ function e2Carro() { /* la caravana: un carro con toldo y un cartel */
 }
 const e2Pos = (E, t) => { const R = E.ruta; let d = Math.max(0, (t - E.t0) / 1000 * E.vel); for (let i = 1; i < R.length; i++) { const s = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (d <= s) { const k = d / s; return [R[i - 1][0] + (R[i][0] - R[i - 1][0]) * k, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * k, Math.atan2(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1])]; } d -= s; } const L = R[R.length - 1], P = R[R.length - 2]; return [L[0], L[1], Math.atan2(L[0] - P[0], L[1] - P[1])]; };
 function mmoEvento(m) {
+  if (m.tipo === 'barcas') { barMsg(m); return; }
   const tipo = m.tipo === 'cosecha' ? 'cosecha' : m.tipo === 'caravana' ? 'caravana' : ''; if (!tipo) return; const fase = String(m.fase || ''), ev = String(m.ev || '').slice(0, 24);
   if (fase === 'semilla') { e2Semilla(m); return; }
   if (fase === 'activa') { const nueva = !E2.e || E2.e.id !== ev; if (nueva) e2Fuera(); E2.dt = numOk(m.ahora, 0, 9e15) - Date.now();
@@ -5129,6 +5132,106 @@ function e2Tick(t) {
     else if (b) b.remove();
     return d >= 13 ? [E.x, E.z, '🌾 La cosecha'] : null; }
   return null;
+}
+/* ---------- LA CARRERA DE BARCAS (Mar de Galilea) ----------
+   Un evento del mundo, por turno con los demás: el juego de alguien que está cerca del lago arma la ruta (largada en la orilla,
+   8 boyas alrededor del agua honda y llegada en la orilla). Durante 2 minutos se suben a una barca en la largada; después
+   largan todos juntos. Se rema con el botón 🚣 (o la barra espaciadora) a un ritmo parejo: remar muy rápido no sirve, remar
+   parejo sí. El servidor cuenta cada boya, en orden, y el puesto de llegada. Sin azar: gana el que mejor rema y mejor dobla. */
+const BAR = { e: null, dt: 0, rem: [], boyas: null, pil: null, botes: new Map(), remoK: 0, remoT: 0, tapT: 0, subT: 0, avT: 0 };
+const BAR_VERSO = 'Jesús vio a Simón y a su hermano Andrés echando la red al lago, porque eran pescadores (Mateo 4:18).';
+const barYo = () => BAR.e && BAR.rem.find(r => r[0] === mmoYo());
+const barCorre = () => !!(BAR.e && barYo() && Date.now() + BAR.dt >= BAR.e.t0 && !barYo()[4]);
+/* la ruta: el centro del agua honda, 8 boyas en una vuelta alrededor y la largada en la orilla del oeste */
+function barRuta() {
+  const lk = (S.pois || []).find(q => q.k === 'lake'); if (!lk || !S.W) return null; const H = (x, z) => S.W.hAt(x, z), deep = (x, z) => H(x, z) < WATER.RL - 1.3 && Math.abs(x) < XW - 14, wet = (x, z) => H(x, z) < WATER.RL - .3;
+  let sx = 0, sz = 0, n = 0; for (let dx = -220; dx <= 220; dx += 6) for (let dz = -220; dz <= 220; dz += 6) { const x = lk.x + dx, z = lk.z + dz; if (deep(x, z)) { sx += x; sz += z; n++; } } if (n < 60) return null;
+  const cx = sx / n, cz = sz / n, reach = an => { let r = 0; for (let d = 3; d < 300; d += 3) { if (deep(cx + Math.sin(an) * d, cz + Math.cos(an) * d)) r = d; else if (d - r > 10) break; } return r; };
+  const a0 = -Math.PI / 2; let d = reach(a0); while (d < 320 && wet(cx + Math.sin(a0) * (d + 3), cz + Math.cos(a0) * (d + 3))) d += 3; d = Math.max(reach(a0) * .8, d - 6);
+  const st = [Math.round(cx + Math.sin(a0) * d), Math.round(cz + Math.cos(a0) * d)], R = [st];
+  for (let k = 1; k <= 8; k++) { const an = a0 + k / 9 * Math.PI * 2, r = reach(an) * .72; if (r < 18) return null; R.push([Math.round(cx + Math.sin(an) * r), Math.round(cz + Math.cos(an) * r)]); }
+  R.push([st[0], st[1] + 6]); for (let i = 1; i < R.length; i++) { const L = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (L < 15 || L > 130) return null; }
+  return R;
+}
+function barSemilla(m) { const R = barRuta(); if (!R || !MP.conn) return; const me = S.av.position; if (Math.hypot(me.x - R[0][0], me.z - R[0][1]) > 600) return; /* lo arma alguien que está cerca del lago */
+  MP.conn.send({ t: 'evPos', ev: String(m.ev || '').slice(0, 24), ruta: R, lugar: 'Mar de Galilea' }); }
+/* una boya: un tronco flotante con una bandera y su número */
+function barBoyas(R) {
+  const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 }), y = WATER.WL;
+  R.forEach((q, i) => { if (!i) return; const last = i === R.length - 1, b = new THREE.Group();
+    if (!last) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .55, 1.1, 10), M('#8A5A32')); t.position.y = .1; b.add(t); const asta = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.6, 6), M('#5A3E22')); asta.position.y = 1.6; b.add(asta);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshStandardMaterial({ color: '#E0533B', side: THREE.DoubleSide, roughness: .9 })); fl.position.set(.58, 2.5, 0); b.add(fl); b.userData.fl = fl; }
+    const s = textSprite(last ? '🏁 Llegada' : '⛵ ' + i, true); s.scale.multiplyScalar(.42); s.position.y = 3.7; b.add(s);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(9, 10, 48), new THREE.MeshBasicMaterial({ color: last ? '#FFD25E' : '#FFFFFF', transparent: true, opacity: .0, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; b.add(ring); b.userData.ring = ring;
+    b.position.set(q[0], y, q[1]); b.userData.i = i; g.add(b); });
+  S.scene.add(g); return g;
+}
+function barFuera() { if (BAR.boyas) { S.scene.remove(BAR.boyas); BAR.boyas.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); BAR.boyas = null; } if (BAR.pil) { mmoPilarFuera(BAR.pil); BAR.pil = null; }
+  for (const [id, b] of BAR.botes) { S.scene.remove(b); const p = id === mmoYo() ? S : MP.players[id] && MP.players[id].st; if (p) p.barcaW = 0; } BAR.botes.clear(); BAR.e = null; BAR.rem = []; S.barca = false; S.barcaW = 0; BAR.remoK = 0; ['v3barb', 'v3remo'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); }
+function barRemLee(m) { BAR.rem = (Array.isArray(m.rem) ? m.rem : []).slice(0, 16).map(r => [String(r[0] || '').slice(0, 40), String(r[1] || '').slice(0, 16), TRIBU[r[2]] ? r[2] : '', Math.floor(numOk(r[3], 0, 12)), Math.floor(numOk(r[4], 0, 16)), numOk(r[5], 0, 9e6)]); S.barca = !!barYo(); }
+function barMsg(m) {
+  const fase = String(m.fase || ''), ev = String(m.ev || '').slice(0, 24);
+  if (fase === 'semilla') { barSemilla(m); return; }
+  if (fase === 'activa') { const nueva = !BAR.e || BAR.e.id !== ev; if (nueva) barFuera(); BAR.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+    const R = (Array.isArray(m.ruta) ? m.ruta : []).slice(0, 10).map(q => [numOk(q && q[0], -5e3, 5e3), numOk(q && q[1], -5e3, 5e3)]); if (R.length !== 10) return;
+    BAR.e = { id: ev, ruta: R, t0: numOk(m.t0, 0, 9e15), fin: numOk(m.fin, 0, 9e15) }; barRemLee(m); if (nueva) { BAR.boyas = barBoyas(R); BAR.pil = mmoPilar(R[0][0], R[0][1], '#FFD25E', 0); }
+    if (nueva && !barYo()) misPop('⛵ ¡Carrera de barcas en el Mar de Galilea!', 'Andá a la orilla, donde está la luz dorada, y subite a una barca antes de la largada. Ocho boyas y la vuelta a la orilla: gana el que mejor rema. ' + BAR_VERSO);
+    mmoHud(); return; }
+  if (fase === 'avance' && BAR.e && BAR.e.id === ev) { const antes = barYo(), prev = antes ? antes[3] : 0; barRemLee(m); const yo = barYo();
+    if (yo && !antes) { G().toast('⛵ ¡Estás anotado! Quedate cerca de la largada: cuando termine la cuenta, a remar.'); }
+    if (yo && yo[3] > prev && !yo[4]) { G().toast('⛵ ¡Boya ' + yo[3] + ' de 8!' + (yo[3] === 8 ? ' Ahora, a la llegada en la orilla.' : '')); try { tone3d(); } catch (e) {} }
+    if (yo && yo[4] && !(antes && antes[4])) misPop(yo[4] === 1 ? '🏆 ¡Llegaste primero!' : '⛵ ¡Llegaste!', 'Puesto ' + yo[4] + ' en ' + Math.round(yo[5] / 1000) + ' segundos. Esperá a los demás para ver el podio.');
+    mmoHud(); return; }
+  if (fase === 'lograda' || fase === 'terminada' || fase === 'vista' || fase === 'fin') { barFuera(); mmoHud(); const pod = (Array.isArray(m.podio) ? m.podio : []).slice(0, 5).map(r => [String(r[0] || '').slice(0, 16), TRIBU[r[1]] ? r[1] : '', numOk(r[2], 0, 9999)]);
+    const podTx = pod.map((r, i) => ['🥇', '🥈', '🥉', '4°', '5°'][i] + ' ' + r[0] + ' (' + Math.round(r[2]) + ' s)').join(' · ');
+    if (fase === 'fin') { G().toast('⛵ Esta vez nadie subió a una barca. Pronto va a haber otra carrera.'); return; }
+    if (fase === 'vista') { if (pod.length) G().toast('⛵ Terminó la carrera de barcas: ' + podTx); return; }
+    if (fase === 'terminada') { G().toast('⛵ Se terminó el tiempo de la carrera: pasaste ' + Math.floor(numOk(m.boyas, 0, 9)) + ' de 9 marcas. ' + (pod.length ? 'Podio: ' + podTx : '') + ' ¡La próxima, a remar parejo!'); return; }
+    const pr = {}; if (m.premio && typeof m.premio === 'object') for (const k of Object.keys(m.premio).slice(0, 4)) if (RES[k]) { const n = Math.floor(numOk(m.premio[k], 0, 50)); if (n) { pr[k] = n; svAdd(k, n); } } if (Object.keys(pr).length) { G().save(); svUI(); }
+    const T0 = TRIBU[MP.tribu]; if (m.tlv && T0) { MP.tribuLv = Math.floor(numOk(m.tlv, 0, 9)); tribuAuraYo(); } const yo = Math.floor(numOk(m.yo, 0, 16)), seg = Math.round(numOk(m.seg, 0, 9999));
+    misPop(yo === 1 ? '🏆 ¡Ganaste la carrera de barcas!' : '⛵ ¡Terminaste la carrera!', 'Puesto ' + yo + ' de ' + Math.floor(numOk(m.anot, 0, 16)) + ' en ' + seg + ' segundos.' + (Object.keys(pr).length ? ' Recibiste ' + mercTx(pr) + '.' : m.ya ? ' Hoy ya tenías el premio de la carrera.' : '') + (T0 ? ' ' + T0.n + ' suma +' + Math.floor(numOk(m.pts, 0, 99)) + ' de Resplandor.' : ''));
+    let d = 3600; if (Array.isArray(m.logros) && m.logros.length) { setTimeout(() => tribuLogro(m.logros), d); d += 3400; }
+    setTimeout(() => { try { cardShow({ t: yo === 1 ? '🏆 Ganamos la carrera de barcas' : '⛵ Carrera de barcas', ref: 'Mateo 4:18', lines: ['En el Mar de Galilea, donde Jesús llamó a los pescadores.', 'Puesto ' + yo + ' · ' + seg + ' segundos', pod.slice(0, 3).map((r, i) => ['🥇', '🥈', '🥉'][i] + ' ' + r[0]).join('  ')] }); } catch (e) {} }, d); }
+}
+function barAviso(m) { G().toast({ lejos: '⛵ Para subir a una barca tenés que estar en la largada, donde está la luz dorada.', salio: '⛵ La carrera ya largó. ¡La próxima subite antes!', lleno: '⛵ Ya están todas las barcas ocupadas (16).', largada: '⛵ Primero volvé a la largada, en la orilla: desde ahí se cuentan las boyas.' }[m.k] || '⛵ No se pudo.'); }
+/* remar: a un ritmo parejo (un golpe cada medio segundo, más o menos) la barca toma velocidad; muy rápido no sirve */
+function barRemar() { if (!barCorre()) return; const n = performance.now(), d = (n - BAR.tapT) / 1000; BAR.tapT = n; BAR.remoT = .45; if (d >= .35 && d <= 1.1) BAR.remoK = Math.min(1, BAR.remoK + .26); else if (d < .35) BAR.remoK = Math.max(0, BAR.remoK - .12); else BAR.remoK = Math.min(1, BAR.remoK + .1); }
+addEventListener('keydown', e => { if (e.key !== ' ' || !barCorre() || !S || !S.barcaW || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) barRemar(); }, true);
+/* la velocidad en la barca: rema parejo y llega a casi el doble de lo que se camina */
+function barVel() { return barCorre() ? 1.15 + .6 * BAR.remoK : .9; }
+/* cada cuadro, dentro de swimTick: si estás en la barca y hay agua, vas sentado en la barca (no nadás ni gastás aliento) */
+function barSobre(dt, a) {
+  if (!S.barca || !BAR.e || S.pocket) { S.barcaW = 0; return false; } const wet = S.W && S.W.hAt(a.x, a.z) < WATER.RL - .3; S.barcaW = wet ? 1 : 0; if (!wet) return false;
+  BAR.remoK = Math.max(0, BAR.remoK - dt * .22); if (BAR.remoT > 0) BAR.remoT -= dt; S.remoT = BAR.remoT;
+  S.swim = false; S.swimMv = false; S.swimK = 0; S.swimUp = 0; S.av.rotation.x = 0; a.y = WATER.WL - .3 + .42 + Math.sin(performance.now() / 600) * .03; if (S.hx) S.stam = Math.min(1, (S.stam ?? 1) + dt / 14); return true;
+}
+/* las barcas de todos los que corren (la mía y las de los demás), siguiendo a cada uno por el agua */
+function barBotes() {
+  if (!BAR.e) return; const vis = new Set();
+  for (const r of BAR.rem) { const id = r[0], yo = id === mmoYo(), p = yo ? null : MP.players[id], av = yo ? S.av : p && p.av; if (!av) continue; const x = av.position.x, z = av.position.z;
+    if (!yo && Math.hypot(x - S.av.position.x, z - S.av.position.z) > 180) continue; const wet = S.W.hAt(x, z) < WATER.RL - .3; if (!yo && p) p.st.barcaW = wet ? 1 : 0; if (!wet) continue; vis.add(id);
+    let b = BAR.botes.get(id); if (!b) { b = boatMesh({ L: 4.2, B: 1.45, D: .66, oars: 1 }); S.scene.add(b); BAR.botes.set(id, b); } b.visible = true; b.position.set(x, WATER.WL - .3 + Math.sin(performance.now() / 600 + x) * .03, z); b.rotation.y = av.rotation.y; }
+  for (const [id, b] of BAR.botes) if (!vis.has(id)) b.visible = false;
+}
+function barHud() {
+  const E = BAR.e; if (!E) return ''; const ahora = Date.now() + BAR.dt, yo = barYo(), seg = Math.max(0, Math.round(((ahora < E.t0 ? E.t0 : E.fin) - ahora) / 1000)), mm = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+  const top = BAR.rem.slice().sort((x, y) => (x[4] || 99) - (y[4] || 99) || y[3] - x[3]).slice(0, 3).map(r => esc(r[1]) + ' ' + (r[4] ? '🏁' : r[3] + '/9')).join(' · ');
+  const tx = ahora < E.t0 ? (yo ? 'Largan en ' + seg + ' s · ' + BAR.rem.length + ' barcas' : 'Largan en ' + seg + ' s: subite a una barca en la luz dorada') : yo ? (yo[4] ? 'Llegaste ' + yo[4] + '° · esperando a los demás' : 'Boya ' + Math.min(8, yo[3] + 1) + ' de 8' + (yo[3] >= 8 ? ' → llegada' : '') + ' · ' + mm) : 'En carrera · ' + mm;
+  return `<div class="gr-ev"><b>⛵ Carrera de barcas</b><small>${tx}</small>${top && ahora >= E.t0 ? `<small>${top}</small>` : ''}${yo && ahora >= E.t0 && !yo[4] ? `<i class="gr-bar"><i style="width:${Math.round(BAR.remoK * 100)}%"></i></i>` : ''}</div>`;
+}
+/* botones y a dónde ir: subir a la barca en la largada, remar en carrera y la flecha a la próxima boya */
+function barUi() {
+  const E = BAR.e; let sb = document.getElementById('v3barb'), rb = document.getElementById('v3remo'); if (!E) { if (sb) sb.remove(); if (rb) rb.remove(); return null; }
+  const me = S.av.position, ahora = Date.now() + BAR.dt, yo = barYo(), R = E.ruta, dS = Math.hypot(R[0][0] - me.x, R[0][1] - me.z);
+  if (BAR.pil && ahora >= E.t0) { mmoPilarFuera(BAR.pil); BAR.pil = null; }
+  if (BAR.boyas) BAR.boyas.children.forEach(b => { const on = yo && !yo[4] && b.userData.i === yo[3] + 1; b.userData.ring.material.opacity = on ? .55 : 0; if (b.userData.fl) b.userData.fl.rotation.y = Math.sin(performance.now() / 500 + b.userData.i) * .3; });
+  const puedeSubir = !yo && ahora < E.t0 && dS < 16 && !sheetUp();
+  if (puedeSubir && !sb) { sb = document.createElement('button'); sb.id = 'v3barb'; sb.type = 'button'; sb.textContent = '⛵ Subir a una barca'; sb.onclick = () => { if (performance.now() - BAR.subT < 1500) return; BAR.subT = performance.now(); MP.conn && MP.conn.send({ t: 'barSubir' }); sb.remove(); }; document.body.appendChild(sb); } else if (!puedeSubir && sb) sb.remove();
+  const rema = barCorre() && S.barcaW && !sheetUp();
+  if (rema && !rb) { rb = document.createElement('button'); rb.id = 'v3remo'; rb.type = 'button'; rb.innerHTML = '🚣 Remar<small>a ritmo parejo · espacio</small>'; rb.addEventListener('pointerdown', e => { e.preventDefault(); barRemar(); }); document.body.appendChild(rb); } else if (!rema && rb) rb.remove();
+  if (!yo) return ahora < E.t0 && dS > 16 ? [R[0][0], R[0][1], '⛵ Largada de la carrera'] : null;
+  if (ahora < E.t0) return dS > 16 ? [R[0][0], R[0][1], '⛵ Volvé a la largada'] : null;
+  if (yo[4]) return null; const Q = R[yo[3] + 1]; return Q ? [Q[0], Q[1], yo[3] + 1 === R.length - 1 ? '🏁 Llegada' : '⛵ Boya ' + (yo[3] + 1)] : null;
 }
 /* ---------- EL CAMPAMENTO DE LAS TRIBUS y LOS JUEGOS DE LA FIESTA ----------
    Como en Números 2: las 12 tribus acampan alrededor de un centro, cada una con su estandarte. El lugar lo elige el primer juego
@@ -5382,7 +5485,7 @@ function mercPintar() {
     mercSacar(da); G().save(); svUI(); MERC.pend = { da, t: setTimeout(() => { if (MERC.pend) { MERC.pend.chk = 1; MP.conn && MP.conn.send({ t: 'mercVer' }); } }, 12e3) }; /* si no aparece en la lista, se pregunta; recién si la lista nueva no la tiene, vuelve a la mochila */ MP.conn.send({ t: 'mercPub', da, pide }); MERC_F.da = {}; MERC_F.pide = {}; G().toast('🏪 Publicaste tu oferta.'); mercPintar(); };
 }
 /* ---- los títulos de la semana (en la pestaña Tribu) ---- */
-const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'], expedicion: ['🧭', 'Explorador de la semana', 'expedición', 'expediciones'] };
+const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'], expedicion: ['🧭', 'Explorador de la semana', 'expedición', 'expediciones'], barcas: ['⛵', 'Remero de la semana', 'punto de carrera', 'puntos de carrera'] };
 function titHTML(T0) { const a = (T0 && T0.act) || {}, b = (T0 && T0.ant) || {}, fila = (k, x) => `<li><span>${TIT[k][0]} ${TIT[k][1]}</span>${x ? `<b>${x.t && TRIBU[x.t] ? tribuImg(x.t, 18, 'tr-mini') + ' ' : ''}${esc(String(x.n || '').slice(0, 14))} <small>· ${Math.floor(x.q)} ${Math.floor(x.q) === 1 ? TIT[k][2] : TIT[k][3]}</small></b>` : '<em>Todavía nadie</em>'}</li>`;
   return `<h4 class="tr-h">🏅 Títulos de la semana</h4><ul class="tit-l">${Object.keys(TIT).map(k => fila(k, a[k])).join('')}</ul>${Object.keys(b).length ? `<details class="tit-ant"><summary>La semana pasada</summary><ul class="tit-l">${Object.keys(TIT).filter(k => b[k]).map(k => fila(k, b[k])).join('')}</ul></details>` : ''}`; }
 /* cada cuadro: flecha (rastreador e intercesor), ver la oveja, botón de cargar, luces que se apagan */
@@ -5394,9 +5497,10 @@ function mmoTick(t) {
   /* el intercesor ora (arrodillado 2 s) durante la búsqueda: pista para todo el grupo */
   if (E && E.fase === 'perdida' && mmoRol() === 'intercesor' && S.pose === 'pray') { MMO.prayT += 1; if (MMO.prayT === 120 && now - (MMO.pisT || 0) > 45000) { MMO.pisT = now; MP.conn && MP.conn.send({ t: 'gPista' }); } } else MMO.prayT = 0;
   if (E2.e && E2.e.tipo === 'caravana' && E2.cv) { const [x, z, yaw] = e2Pos(E2.e, Date.now() + E2.dt); E2.cv.position.set(x, S.W.hAt(x, z), z); E2.cv.rotation.y = yaw; }
+  if (BAR.e) barBotes();
   if (now - MMO.t < 200) return; MMO.t = now;
   let el = document.getElementById('v3ovc'), btn = document.getElementById('v3ovb');
-  const tX = expTick(t), t2 = tX || e2Tick(t) || campTick(t); if (tX) { e2Tick(t); campTick(t); } let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
+  const tB = barUi(), tX = expTick(t), t2 = tB || tX || e2Tick(t) || campTick(t); if (tB || tX) { e2Tick(t); campTick(t); } let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
   let dd = tgt ? Math.hypot(tgt[0] - me.x, tgt[1] - me.z) : 1e9, ver = tgt && !sheetUp() && (E.fase === 'cargada' || now < MMO.arrowT || (mmoRol() === 'rastreador' && dd < 70));
   if (!ver && t2 && !sheetUp()) { tgt = t2; dd = Math.hypot(t2[0] - me.x, t2[1] - me.z); ver = true; } /* la cosecha y la caravana: flecha para cualquiera que esté lejos */
   if (ver) { if (!el) { el = document.createElement('div'); el.id = 'v3ovc'; el.className = 'v3comp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; document.body.appendChild(el); }
@@ -5408,7 +5512,7 @@ function mmoTick(t) {
   else if (!puede && btn) btn.remove();
   if (now - (MMO.hudT || 0) > 1000) { MMO.hudT = now; mmoHud(); }
 }
-function mmoFuera() { try { expFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
+function mmoFuera() { try { expFuera(); } catch (e) { } try { barFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 function talkPeer(peer) {
@@ -8326,6 +8430,7 @@ function h3pose(av, t, dt, st) {
     else if (weak && has('M_Injured_Hurting_Idle')) want = 'M_Injured_Hurting_Idle';
     else if (me && !st.talk) { st.fidT = (st.fidT || 0) + dt; if (st.fidT > 14) { st.fidT = 0; const l = ['M_Looking_Around', 'M_Yawn', 'M_Thinking', 'M_Lengthy_Head_Nod'].filter(has); if (l.length) { const k = l[Math.floor(Math.random() * l.length)]; st.actK = k; st.actT = Math.min(5, H3.clips[k].duration); st.actO = 0; st.actS = 1; want = k; } } }
   } else if (me) st.fidT = 0;
+  if (st.barcaW && !air && st.pose !== 'pray') want = (me ? (st.remoT || 0) > 0 : u.moving) && has('M_Pulling_A_Rope') ? 'M_Pulling_A_Rope' : has('Sitting_Idle_Loop') ? 'Sitting_Idle_Loop' : want; /* en la barca: sentado, y rema */
   if (st.actT > 0) st.actT -= dt;
   if (want !== u.cur) { const a = u.act[want], o = u.act[u.cur]; a.reset(); a.timeScale = 1; const once = H3_ONCE.test(want); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; if (want === 'Fixing_Kneeling') { a.time = a.getClip().duration * .3; a.timeScale = 0; } if (want === st.actK && st.actT > 0) { a.time = st.actO || 0; a.timeScale = st.actS || 1; } a.play(); if (o) a.crossFadeFrom(o, want === 'Death01' ? .15 : .28, false); u.cur = want; }
   if (u.cur === 'Jog_Fwd_Loop') u.act.Jog_Fwd_Loop.timeScale = 1.15;
@@ -9448,7 +9553,7 @@ function freeWalk(dt) {
   const mag = Math.min(1, Math.hypot(jx, jy)); if (mag >= .12 && S.pose === 'pray') { S.pose = null; actUI(); } if (mag >= .12 && S.sit) { S.sit = false; actUI(); } if (mag >= .12 && S.poseK) poseEnd(); S.fullT = mag > .96 ? (S.fullT || 0) + dt : 0; if (S.sprint && S.hx) { AXS.run = (AXS.run || 0) + dt; if (AXS.run > 12) { AXS.run = 0; axGain('agi', 1); } } S.sprint = !!S.hx && (!!k.Shift || S.fullT > 1.2); if (mag < .12) { if (S.freeMoving) { S.freeMoving = false; snapToStop(); } return; }
   const C = S.yaw + S.camYaw, fx = Math.sin(C), fz = Math.cos(C), rx = -Math.cos(C), rz = Math.sin(C);
   let mx = fx * -jy + rx * jx, mz = fz * -jy + rz * jx; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
-  if (S.boostT > 0) S.boostT -= dt; const sp = 5 * mag * dt * agiMul() * (S.sprint && !S.swim ? 1.55 * (legOn('cuarenta') ? 1.2 : 1) : 1) * (S.boostT > 0 ? 1.3 : 1) * (S.gy != null && S.gy < WATER.RL - .4 ? (S.swim ? (S.hx && (S.stam ?? 1) < .25 ? .34 : .5) * (legOn('perla') ? 1.3 : 1) : .6) : 1), /* en el agua se avanza más lento */ a = S.av.position, fr = frontier(), z0 = 6;
+  if (S.boostT > 0) S.boostT -= dt; const sp = 5 * mag * dt * agiMul() * (S.sprint && !S.swim ? 1.55 * (legOn('cuarenta') ? 1.2 : 1) : 1) * (S.boostT > 0 ? 1.3 : 1) * (S.gy != null && S.gy < WATER.RL - .4 ? (S.barcaW ? barVel() : S.swim ? (S.hx && (S.stam ?? 1) < .25 ? .34 : .5) * (legOn('perla') ? 1.3 : 1) : .6) : 1), /* en el agua se avanza más lento */ a = S.av.position, fr = frontier(), z0 = 6;
   const curG = groundAt(a.x, a.z, S.gy); // el suelo donde estás parado (no la altura suavizada de la cámara)
   const ok = (x, z) => S.pocket ? pocketOk(x, z) : (Math.abs(x) < XW - 12 || inTrail(x, z) || seaOk(x, z)) && z > fr && z < z0 && !blockedAt(x, z) && !solidAbove(x, z, S.gy) && !edgeDrop(x, z, curG) && !descUp(a.x, a.z, x, z);
   let nx = a.x + mx * sp, nz = a.z + mz * sp;
@@ -9886,6 +9991,7 @@ function ofiHTML() { const st = ofiP(); return `<h4>Oficios</h4><p class="sv-tip
 function svOn() { return !!(S && S.hx); }
 /* nadar: donde el agua es más honda que el pecho, el personaje se tiende y bracea. En Hero nadar cansa: la barra de aliento baja y, si se vacía, la corriente lo devuelve a la orilla */
 function swimTick(dt, a) {
+  if (barSobre(dt, a)) return; /* en la carrera de barcas: sentado en la barca, sin nadar */
   const av = S.av, deep = !!S.W && !S.pocket && S.W.hAt(a.x, a.z) < WATER.RL - 1.3 && S.gy < WATER.RL - .8 && !S.down, mov = !!(S.moving || S.freeMoving || S.walking);
   S.swim = deep; S.swimMv = deep && mov; S.swimK = (S.swimK || 0) + ((deep ? (mov ? 1 : .3) : 0) - (S.swimK || 0)) * Math.min(1, dt * (deep ? 3.5 : 10)); if (!deep && S.swimK < .03) S.swimK = 0; S.swimUp = (S.swimUp || 0) + ((deep ? 1 : 0) - (S.swimUp || 0)) * Math.min(1, dt * (deep ? 4 : 10)); /* al salir del agua, la postura de nado se suelta enseguida */ S.swimPh = (S.swimPh || 0) + dt * (mov ? 2.9 : 1.5);
   if (!deep && !S.pocket && S.gy > WATER.RL - .5 && !blockedAt(a.x, a.z)) S.land = [a.x, a.z];

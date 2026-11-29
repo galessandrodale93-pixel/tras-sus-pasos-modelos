@@ -1999,3 +1999,10 @@ body:has(#v3sheet:not([hidden])) #v3grupo,body:not(.v3on) #v3grupo{display:none}
 .xp .xp-r{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12.5px}.xp .xp-r li{padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.2);opacity:.7}.xp .xp-r li.on{opacity:1;border:1px solid rgba(158,230,168,.35)}
 .xp-q .xp-ops{display:grid;gap:8px;margin:10px 0}.xp-q .xp-ops button{text-align:left;padding:12px 14px;white-space:normal;line-height:1.35}
 #v3grupo .gr-ev .xp-ver{margin-top:6px}
+
+/* la carrera de barcas */
+#v3barb,#v3remo{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#BFE9FF,#5BB4E8);color:#06233A;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(91,180,232,.6);cursor:pointer;animation:trGlow 2s ease-in-out infinite}
+#v3remo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 30px;font-size:18px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#v3remo small{font:800 11px "Nunito",sans-serif;opacity:.75}
+#v3remo:active{transform:translateX(-50%) scale(.94)}
+body:has(#v3barb) #v3exb,body:has(#v3remo) #v3exb,body:has(#v3remo) #v3cob{display:none}
