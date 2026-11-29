@@ -964,10 +964,54 @@ function roadLife(scene, W, hx) {
     const off = kind === 'mojon' ? 3.4 : kind === 'mercado' ? 6.5 : 8 + R() * 3, x = b[0] + nx * sd * off, z = b[1] + nz * sd * off, face = Math.atan2(b[0] - x, b[1] - z);
     if (!okAt(x, z, kind === 'mojon' ? .6 : 2)) continue;
     try { lifeOne(scene, kind, x, z, face, yAt, R, hx, W, b); } catch (e) { console.warn('vida', kind, e); } }
-  // en el campo de afuera: pastores con rebaños y labradores, desparramados
-  for (let n = 0; n < 34; n++) { const sd = n % 2 ? 1 : -1, x = sd * (OL.X1 + 40 + R() * (XW - OL.X1 - 120)), z = -60 + R() * (S.zEnd + 120); if (olSiteAt(x, z) || waterWet(x, z, null) > .02 || spDist(x, z) < 3) continue; try { lifeOne(scene, n % 3 ? 'pastor' : 'gente', x, z, R() * 6.28, yAt, R, hx, W, null); } catch (e) {} }
+  // en el campo de afuera (los costados del mapa): vida pareja en todo el terreno, como en el camino del medio
+  try { lifeLados(scene, W, hx); } catch (e) { console.warn('vida de los costados', e); }
   try { findsScatter(W); } catch (e) { console.warn('hallazgos', e); }
   lifePk(scene, hx);
+}
+/* ---------- LA VIDA DE LOS COSTADOS ----------
+   El camino del medio tiene algo cada ~40 m; los costados quedaban vacíos entre aldea y aldea (había lugares a más de 150 m de
+   cualquier cosa). Acá se reparte una cuadrícula de ~85 m con un poco de corrimiento: en cada celda que está lejos de todo va
+   un rincón de campo (pastor con rebaño, viajeros con su burro, corral de piedra con animales, labradores en un campo con
+   muretes o animales sueltos). La gente va toda junta en pocas tandas (instanciada) y los animales con los modelos comprados,
+   así no pesa más en los aparatos. Siempre lo mismo en el mismo lugar (semilla fija). */
+const LADOS = { piedras: [], hecho: false };
+function lifeLados(scene, W, hx) {
+  const R = rng(9393), P = S.pois || [], L = CROWD_LOOKS, yAt = (x, z) => W.hAt(x, z), CEL = 95, near = [];
+  P.forEach(p => near.push([p.x, p.z, 45])); (OL.sites || []).forEach(q => near.push([q.x, q.z, q.r + 35])); (S.lore || []).forEach(q => near.push([q.x, q.z, 30])); LIFE.flocks.forEach(q => near.push([q[0], q[1], 30]));
+  const G = new Map(), gk = (x, z) => Math.floor(x / 100) + ':' + Math.floor(z / 100); near.forEach(q => { const k = gk(q[0], q[1]); (G.get(k) || G.set(k, []).get(k)).push(q); });
+  const lejos = (x, z) => { const cx = Math.floor(x / 100), cz = Math.floor(z / 100); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((cx + i) + ':' + (cz + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2]) return false; return true; };
+  const llano = (x, z, r) => Math.abs(yAt(x + r, z) - yAt(x - r, z)) + Math.abs(yAt(x, z + r) - yAt(x, z - r)) < r * .55;
+  const ok = (x, z, r) => Math.abs(x) < XW - 35 && !olSiteAt(x, z) && waterWet(x, z, null) < .02 && spDist(x, z) > 4 && !blockedAt(x, z) && !(WATER.canyon && desertK(x, z) > .45) && llano(x, z, r);
+  const pie = [], sent = [], add = (L2, x, z, ry) => L2.push({ x, y: yAt(x, z), z, ry, v: Math.floor(R() * L.length) }), an = (k, x, z) => (LIFE.an[k] = LIFE.an[k] || []).push([x, z]);
+  const TIPOS = ['pastor', 'viajeros', 'corral', 'campo', 'pastor', 'animales', 'viajeros', 'corral', 'campo', 'pastor'];
+  let n = 0;
+  for (const sd of [-1, 1]) for (let z = -50; z > S.zEnd + 40; z -= CEL) for (let xa = OL.X1 + 45; xa < XW - 40; xa += CEL) {
+    const x = sd * (xa + (R() - .5) * CEL * .6), zz = z + (R() - .5) * CEL * .6; if (!lejos(x, zz) || !ok(x, zz, 4)) continue;
+    const t = TIPOS[(n++ + Math.floor(R() * 3)) % TIPOS.length], face = R() * 6.28;
+    if (t === 'pastor') { add(pie, x + 1.6, zz, face); LIFE.flocks.push([x - 2, zz]); LIFE.sheep.push([x - 2, zz]); S.lore.push({ x: x + 1.6, z: zz + 1.2, r: 2.4, label: 'Hablar con el pastor', dur: 4, info: ['El pastor', LIFE_PAST[Math.floor(R() * LIFE_PAST.length)], '', 'past'] }); }
+    else if (t === 'viajeros') { const k = 2 + Math.floor(R() * 3), si = R() < .5; for (let i = 0; i < k; i++) { const a = i / k * 6.283 + R(), r = 1.1 + R() * .3, px = x + Math.cos(a) * r, pz = zz + Math.sin(a) * r; add(si ? sent : pie, px, pz, Math.atan2(x - px, zz - pz)); }
+      an('donkey', x + 3.2, zz + 1.5); S.lore.push({ x, z: zz, r: 3, label: 'Saludar a los viajeros', dur: 3, info: ['Viajeros del camino', LADOS_VIA[Math.floor(R() * LADOS_VIA.length)]] }); }
+    else if (t === 'corral') { const rr = 4 + R() * 1.5, m = Math.round(rr * 2.2); for (let i = 0; i < m; i++) { const a = i / m * 6.283; if (a > 5.6) continue; LADOS.piedras.push([x + Math.cos(a) * rr, zz + Math.sin(a) * rr, a]); }
+      const k = R(); an(k < .5 ? 'sheep' : k < .75 ? 'chicken' : 'donkey', x, zz); if (k < .5) an('sheep', x + 1.5, zz - 1); add(pie, x + rr + 1.4, zz + .6, Math.atan2(-rr, 0)); }
+    else if (t === 'campo') { const ln = 14 + R() * 8, a = R() * 3.14; for (let i = 0; i <= ln; i += 1.3) { LADOS.piedras.push([x + Math.cos(a) * (i - ln / 2), zz + Math.sin(a) * (i - ln / 2), a + 1.57]); LADOS.piedras.push([x + Math.cos(a) * (i - ln / 2) + Math.cos(a + 1.57) * 9, zz + Math.sin(a) * (i - ln / 2) + Math.sin(a + 1.57) * 9, a + 1.57]); }
+      add(pie, x + Math.cos(a + 1.57) * 4.5, zz + Math.sin(a + 1.57) * 4.5, face); if (R() < .5) add(pie, x + Math.cos(a + 1.57) * 4.5 + 2, zz + Math.sin(a + 1.57) * 4.5 + 1, face + 1);
+      S.lore.push({ x: x + Math.cos(a + 1.57) * 4.5, z: zz + Math.sin(a + 1.57) * 4.5, r: 2.6, label: 'Mirar el campo', dur: 3, info: ['Un campo labrado', 'Los campos se cuidaban con muretes de piedra que juntaban al arar. «El que pone la mano en el arado y mira hacia atrás no sirve para el reino de Dios» (Lucas 9:62).'] }); }
+    else { const k = yAt(x, zz) > 1.5 ? 'bighorn' : R() < .5 ? 'donkey' : 'sheep'; an(k, x, zz); an(k, x + 2.5, zz + 1.2); }
+  }
+  const P2 = pie.filter(q => !npcWet(q.x, q.z, .9)), S2 = sent.filter(q => !npcWet(q.x, q.z, .9));
+  crowdPlace(scene, P2, L, 'M_Standing_Idle', true); if (S2.length) crowdPlace(scene, S2, L, 'cross', true);
+  P2.concat(S2).forEach(q => S.cols.push({ x0: q.x - .35, x1: q.x + .35, z0: q.z - .35, z1: q.z + .35, cx: q.x, cz: q.z, r: .3 }));
+  ladosPiedras(scene, W).catch(e => console.warn('muretes', e)); console.log('vida de los costados: ' + n + ' rincones, ' + P2.length + ' de pie, ' + S2.length + ' sentados, ' + LADOS.piedras.length + ' piedras');
+}
+const LADOS_VIA = ['Vamos a Jerusalén para la fiesta. Es un largo camino, pero lo hacemos juntos.', 'Venimos de Galilea con aceite y pescado salado para vender en el mercado.', 'Descansamos un rato a la sombra antes de seguir. El burro también necesita tomar aire.', '«Qué alegría cuando me dijeron: vamos a la casa del Señor» (Salmo 122:1). Así cantamos en el camino.'];
+/* los muretes y corrales: piedras del paquete comprado, instanciadas (unas pocas llamadas de dibujo para todo el mapa) */
+async function ladosPiedras(scene, W) {
+  if (!LADOS.piedras.length) return; let vars = null; try { vars = await phGet('namaqualand_rocks_01'); } catch (e) {} if (!vars || !vars.length) try { vars = await phGet('stone_01'); } catch (e) {} if (!vars || !vars.length || !S) return;
+  const R = rng(4242), per = vars.map(() => []); LADOS.piedras.forEach((q, i) => per[i % vars.length].push(q)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3();
+  vars.forEach((ms, vi) => { const LL = per[vi]; if (!LL.length) return; ms.forEach(mm => { const im = new THREE.InstancedMesh(mm.geo, phMat(mm.mat, { shadow: true }), LL.length);
+    LL.forEach(([x, z, a], k) => { const s = .55 + R() * .35; E.set(0, a + (R() - .5) * .6, 0, 'YXZ'); Q.setFromEuler(E); SC.set(s * 1.3, s * .8, s); M.compose(V.set(x, W.hAt(x, z) - .08, z), Q, SC).multiply(mm.m); im.setMatrixAt(k, M); });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = QUAL.lv > 0; im.receiveShadow = true; scene.add(im); }); });
 }
 function lifeOne(scene, kind, x, z, face, yAt, R, hx, W, b) {
   const L = CROWD_LOOKS, y = yAt(x, z), ppl = (list, anim) => crowdPlace(scene, list, L, anim, true);
@@ -8979,7 +9023,8 @@ function anMat(base, sp) { // pastar: los vértices de la cabeza (_head) giran a
   m.customProgramCacheKey = () => 'anGraze' + (sp.id || ''); return m;
 }
 async function anInit() { const base = grpBase(); if (!base) return null; if (AN.ready) return AN.ready;
-  AN.ready = fetch(base + 'animals/manifest.json', { mode: 'cors' }).then(r => r.ok ? r.json() : null).then(m => (m && m.format === 1 ? (AN.man = m) : null)).catch(() => null); return AN.ready; }
+  AN.ready = fetch(base + 'animals/manifest.json', { mode: 'cors' }).then(r => r.ok ? r.json() : null).then(m => (m && m.format === 1 ? (AN.man = m) : null)).catch(() => null);
+  AN.ready.then(m => { if (!m) setTimeout(() => { AN.ready = null; }, 4000); }); /* si falló la descarga, se vuelve a intentar (antes quedaba sin animales nuevos toda la partida) */ return AN.ready; }
 const anSteep = (W, x, z) => Math.abs(W.hAt(x + 1, z) - W.hAt(x - 1, z)) + Math.abs(W.hAt(x, z + 1) - W.hAt(x, z - 1)) > 1.1; // en laderas muy empinadas el cuerpo queda medio enterrado
 const anSl = (m, sp) => ({ pre: 'animals/' + sp.dir + '/', m: { mats: m.mats } });
 function anSpots(kind, R, W) { // dónde va cada especie, según la zona
@@ -9041,10 +9086,16 @@ function anOne(id) {
   return AN1[id] = anInit().then(async man => { if (!man) return null; const sp = man.species.find(q => q.id === id); if (!sp) return null; const sl = anSl(man, sp), L = await phLoader();
     const g = await new Promise((r, j) => L.load(GRP.base + sl.pre + 'models/' + sp.dir + '.glb', r, undefined, j)); g.scene.updateMatrixWorld(true);
     const node = g.scene.getObjectByName(QUAL.lv <= 1 ? 'LOD1' : 'LOD0') || g.scene.getObjectByName('LOD0') || g.scene, parts = []; node.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) parts.push(o); });
-    if (!parts.length) return null; const mats = []; for (const pm of parts) mats.push(sp.skinned ? pm.material : await grpMat(sl, (pm.material && pm.material.name) || sp.id)); return { sp, parts, mats }; }).catch(() => null);
+    if (!parts.length) return null; const mats = []; for (const pm of parts) mats.push(sp.skinned ? pm.material : await grpMat(sl, (pm.material && pm.material.name) || sp.id)); return { sp, parts, mats }; }).catch(() => null)
+    .then(r => { if (!r) setTimeout(() => { if (AN1[id] && !AN1[id].ok) delete AN1[id]; }, 4000); else AN1[id].ok = 1; return r; });
 }
-function realAnimal(g, id, k) {
-  g.userData.want = id; anOne(id).then(r => { if (!r || g.userData.want !== id || g.userData.real === id) return; g.userData.real = id; const old = []; g.children.forEach(c => { if (c.isMesh) old.push(c); }); old.forEach(c => g.remove(c));
+/* el animal comprado reemplaza a la figura vieja: la vieja queda oculta mientras carga (no se ve nunca, salvo que el modelo no se pueda bajar
+   después de varios intentos) y, si la descarga falla, se reintenta */
+function realAnimal(g, id, k, n) {
+  g.userData.want = id; n = n || 0; if (!n && grpBase()) setTimeout(() => { g.children.forEach(c => { if (c.isMesh && g.userData.real !== id) c.visible = false; }); }, 0);
+  anOne(id).then(r => { if (g.userData.want !== id || g.userData.real === id) return;
+    if (!r) { if (n < 5) setTimeout(() => realAnimal(g, id, k, n + 1), 5000 * (n + 1)); else g.children.forEach(c => { if (c.isMesh) c.visible = true; }); return; }
+    g.userData.real = id; const old = []; g.children.forEach(c => { if (c.isMesh) old.push(c); }); old.forEach(c => g.remove(c));
     const h = new THREE.Group(); r.parts.forEach((pm, i) => { const m = new THREE.Mesh(pm.geometry, r.mats[i]); m.applyMatrix4(pm.matrixWorld); m.castShadow = QUAL.lv > 0; m.receiveShadow = true; h.add(m); });
     h.scale.setScalar((r.sp.k || 1) * (k || 1)); h.rotation.y = Math.PI / 2; /* las figuras miraban hacia +x; los modelos, hacia +z */ g.add(h); });
   return g;
