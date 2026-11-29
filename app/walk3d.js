@@ -969,6 +969,60 @@ function roadLife(scene, W, hx) {
   try { findsScatter(W); } catch (e) { console.warn('hallazgos', e); }
   lifePk(scene, hx);
 }
+/* ---------- ENCARGOS DEL CAMPO (los costados del mapa) ----------
+   Una cadena de 12 encargos que recorre las aldeas, talleres y rincones de afuera, de arriba hacia abajo. Cada encargo lo da
+   alguien en un lugar y se entrega en el siguiente: ahí te espera quien da el próximo. Se activan de a uno (al terminar uno se
+   abre el siguiente). En Kids y en Hero. Lo que llevás se ve arriba de tu cabeza y una columna de luz marca adónde ir. */
+const CAMPO_L = [
+  { de: 'tecoa', a: 'alfareria', quien: 'Un pastor de Tecoa', item: ['🧀', 'un queso de cabra'], ask: 'En Tecoa somos pastores, como Amós. ¿Le llevás este queso de cabra al alfarero? Le debo unas vasijas para la leche.', done: '¡Qué buen queso! Decile al pastor que las vasijas ya están listas.', ref: 'Amós 1:1' },
+  { de: 'alfareria', a: 'gathefer', quien: 'El alfarero', item: ['🏺', 'dos cántaros nuevos'], ask: 'Cuando una vasija sale mal, la vuelvo a hacer en el torno. Estos cántaros salieron perfectos: ¿los llevás a Gat-hefer, el pueblo de Jonás?', done: '¡Justo los que necesitábamos para el pozo! Gracias.', ref: 'Jeremías 18:4' },
+  { de: 'gathefer', a: 'cumbre', quien: 'Una mujer de Gat-hefer', item: ['📯', 'un cuerno para anunciar'], ask: 'Mi hermano espera en la cumbre del este para anunciar buenas noticias a los pueblos del valle. ¿Le llevás este cuerno?', done: '¡Ahora sí! Desde acá arriba se escucha en todo el valle. «¡Qué hermosos son sobre los montes los pies del que trae buenas noticias!»', ref: 'Isaías 52:7' },
+  { de: 'cumbre', a: 'cisterna', quien: 'El mensajero de la cumbre', item: ['🍞', 'pan para el camino'], ask: 'Unos viajeros descansan junto a la vieja cisterna y no tienen qué comer. ¿Les llevás este pan?', done: 'Esta cisterna nos recuerda a José: lo que otros hicieron para mal, Dios lo usó para bien. ¡Gracias por el pan!', ref: 'Génesis 50:20' },
+  { de: 'cisterna', a: 'carpas', quien: 'Un viajero de la cisterna', item: ['🧶', 'lana de oveja'], ask: 'En el camino nos dieron lana, pero nosotros no sabemos tejer. ¿Se la llevás a los que hacen carpas?', done: 'Con esta lana tejemos la tela de las carpas, como Pablo, Aquila y Priscila. ¡Gracias!', ref: 'Hechos 18:3' },
+  { de: 'carpas', a: 'sicar', quien: 'El que hace carpas', item: ['⛺', 'una carpa nueva'], ask: 'Una familia de Sicar perdió su carpa con el viento. ¿Les llevás esta que terminamos hoy?', done: '¡Una carpa nueva! Junto al pozo de Jacob, Jesús habló del agua viva. Hoy también recibimos un regalo.', ref: 'Juan 4:13-14' },
+  { de: 'sicar', a: 'higuera', quien: 'Una mujer de Sicar', item: ['🪣', 'un balde de abono'], ask: 'Hay una higuera que hace años no da fruto. El viñador pidió un año más para cavarle alrededor y abonarla. ¿Le llevás este abono?', done: 'Con paciencia y cuidado, esta higuera va a dar fruto. Así de paciente es Dios con nosotros.', ref: 'Lucas 13:6-9' },
+  { de: 'higuera', a: 'betania', quien: 'El viñador de la higuera', item: ['🫐', 'una canasta de higos'], ask: '¡La higuera dio sus primeros higos! ¿Le llevás esta canasta a Marta, en Betania?', done: '¡Higos frescos! Marta siempre está preparando algo; María se sienta a escuchar a Jesús. Las dos lo aman.', ref: 'Lucas 10:38-42' },
+  { de: 'betania', a: 'prensa', quien: 'Marta de Betania', item: ['🫒', 'una bolsa de aceitunas'], ask: 'Juntamos aceitunas de los olivos de la casa. ¿Las llevás a la prensa de aceite para que las muelan?', done: 'Getsemaní quiere decir «prensa de aceite». Ahí oró Jesús la noche antes de la cruz.', ref: 'Mateo 26:36' },
+  { de: 'prensa', a: 'arimatea', quien: 'El que muele en la prensa', item: ['🫗', 'un frasco de aceite'], ask: 'Este aceite es para José, en Arimatea, un hombre bueno que esperaba el reino de Dios. ¿Se lo llevás?', done: 'José de Arimatea fue valiente: pidió el cuerpo de Jesús y lo puso en su tumba nueva. Gracias por el aceite.', ref: 'Lucas 23:50-53' },
+  { de: 'arimatea', a: 'mirador', quien: 'Un vecino de Arimatea', item: ['📜', 'un salmo copiado'], ask: 'Copié el Salmo 121 para el que sube al mirador a orar cada mañana. ¿Se lo llevás?', done: '«Levanto mis ojos a los montes: ¿de dónde vendrá mi ayuda? Mi ayuda viene del Señor.» ¡Qué regalo!', ref: 'Salmo 121:1-2' },
+  { de: 'mirador', a: 'ebenezer', quien: 'El que ora en el mirador', item: ['🪨', 'una piedra para el recuerdo'], ask: 'Llevá esta piedra hasta la piedra Ebenezer y dejala junto a las otras: es para recordar todo lo que Dios nos ayudó.', done: '«Hasta aquí nos ayudó el Señor.» Terminaste todos los encargos del campo. ¡Gracias por servir a tanta gente!', ref: '1 Samuel 7:12' }
+];
+const CAMPO = { list: [], beam: null, spr: null, t: 0 };
+const campoP = () => { const p = G().P(); p.campo = p.campo || { i: 0, lleva: 0 }; return p.campo; };
+const campoSitio = id => (OL.plan || OL_PLAN).find(q => q.id === id);
+function campoBuild(scene, W) {
+  CAMPO.list = []; const R = rng(5151), Y = (x, z) => Math.max(0, W.hAt(x, z)), rig = S.hx || H3.ok;
+  CAMPO_L.forEach((c, i) => { const q = campoSitio(c.de); if (!q) return; let x = 0, z = 0, ok = false;
+    for (let t = 0; t < 40 && !ok; t++) { const an = i * 1.3 + t * .7, rr = (q.r || 10) + 3 + (t % 5); x = q.x + Math.cos(an) * rr; z = q.z + Math.sin(an) * rr; ok = waterWet(x, z, null) < .03 && !blockedAt(x, z) && Math.abs(x) < XW - 25; } if (!ok) return;
+    const look = { g: i % 3 === 1 ? 'chica' : 'chico', age: 18, skin: ['#B98A62', '#A87A52', '#C99A72'][i % 3], hair: ['#2A1B14', '#3A2A1A', '#5A5A5A'][i % 3], outfit: ['#7A5A3A', '#5E6A4A', '#8E5A3A', '#6A4E6A'][i % 4] };
+    const o = rig ? buildHeroAvatar(look) : buildAvatar(look, false); o.userData.stay = 1; if (!rig) o.scale.setScalar(1.08); o.position.set(x, Y(x, z), z); o.rotation.y = Math.atan2(q.x - x, q.z - z) + Math.PI; scene.add(o);
+    const bang = bangSprite(); bang.position.set(x, Y(x, z) + 2.35, z); bang.visible = false; scene.add(bang);
+    S.lore.push({ x, z, r: 2.6, label: 'Hablar con ' + c.quien.toLowerCase().replace(/^(un|una|el|la) /, m => m), dur: .1, act: () => campoHablar(i) });
+    CAMPO.list.push({ i, x, z, o, bang }); });
+  campoMarcas();
+}
+/* el que tiene un encargo para vos lleva el «!» arriba; mientras llevás algo, una columna de luz marca adónde va */
+function campoMarcas() {
+  const cp = campoP(); CAMPO.list.forEach(e => { e.bang.visible = e.i === cp.i && !cp.lleva && cp.i < CAMPO_L.length; });
+  if (CAMPO.beam) { S.scene.remove(CAMPO.beam); CAMPO.beam.geometry.dispose(); CAMPO.beam = null; } if (CAMPO.spr) { S.av.remove(CAMPO.spr); CAMPO.spr = null; }
+  if (!cp.lleva || cp.i >= CAMPO_L.length) return; const c = CAMPO_L[cp.i], q = campoSitio(c.a); if (!q) return;
+  const b = CAMPO.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); b.position.set(q.x, Math.max(0, S.W.hAt(q.x, q.z)) + 30, q.z); S.scene.add(b);
+  CAMPO.spr = textSprite(c.item[0], true); CAMPO.spr.scale.multiplyScalar(.5); CAMPO.spr.position.y = 3.3; S.av.add(CAMPO.spr);
+}
+function campoHablar(i) {
+  const cp = campoP(), c = CAMPO_L[i]; if (!c) return; const q = campoSitio(c.a);
+  if (i < cp.i) { svToast('🙂 ' + c.quien + ': ¡Gracias otra vez por la ayuda!'); return; }
+  if (i > cp.i) { const prev = CAMPO_L[cp.i]; svToast('🙂 ' + c.quien + ': Ahora no necesito nada. ' + (prev ? 'Dicen que ' + prev.quien.toLowerCase() + ' necesita ayuda.' : '')); return; }
+  if (cp.lleva) { svToast('📦 Llevás ' + c.item[1] + ' para ' + (q ? q.name : 'el próximo lugar') + '. Seguí la columna de luz.'); return; }
+  vilSheet(`<div class="inv-h"><b>📦 Encargo del campo ${i + 1} de ${CAMPO_L.length}</b><button class="bag-x" aria-label="Cerrar">✕</button></div><small class="vil-k">${esc(c.quien)}</small><p class="vil-p">«${esc(c.ask)}»</p><small class="vil-k">📖 ${esc(c.ref)} · Lo llevás a: ${esc(q ? q.name : '')}</small><div class="cmp-b"><button class="mis-yes" type="button">${c.item[0]} Lo llevo</button></div>`);
+  const b = document.querySelector('#v3sheet .mis-yes'); if (b) b.onclick = () => { cp.lleva = 1; G().save(); const el = document.getElementById('v3sheet'); if (el) el.hidden = true; campoMarcas(); svToast(c.item[0] + ' Llevás ' + c.item[1] + ' a ' + (q ? q.name : 'su lugar') + '. Seguí la columna de luz dorada.'); tone3d(); };
+}
+function campoTick(dt) {
+  if (!S || !CAMPO.list.length || S.pocket) return; if ((CAMPO.t -= dt) > 0) return; CAMPO.t = .4; const cp = campoP(); if (!cp.lleva || cp.i >= CAMPO_L.length) return;
+  const c = CAMPO_L[cp.i], q = campoSitio(c.a); if (!q) return; const a = S.av.position; if (Math.hypot(a.x - q.x, a.z - q.z) > (q.r || 10) + 6) return;
+  cp.lleva = 0; cp.i++; G().save(); campoMarcas(); tone3d(); glowAdd(4, 'encargo'); try { axGain('sab', 2); } catch (e) {} if (S.hx) try { svAdd('money', 15); svUI(); } catch (e) {}
+  vilSheet(`<div class="inv-h"><b>✅ ¡Encargo entregado en ${esc(q.name)}!</b><button class="bag-x" aria-label="Cerrar">✕</button></div><p class="vil-p">«${esc(c.done)}»</p><small class="vil-k">📖 ${esc(c.ref)} · +4 de Resplandor${S.hx ? ' · +15 denarios' : ''}</small>${cp.i < CAMPO_L.length ? `<small class="vil-k">${'❗'} ${esc(CAMPO_L[cp.i].quien)} tiene un encargo nuevo para vos, acá en ${esc(q.name)}.</small>` : '<small class="vil-k">🏆 ¡Terminaste los 12 encargos del campo!</small>'}`);
+}
 /* ---------- LA VIDA DE LOS COSTADOS ----------
    El camino del medio tiene algo cada ~40 m; los costados quedaban vacíos entre aldea y aldea (había lugares a más de 150 m de
    cualquier cosa). Acá se reparte una cuadrícula de ~85 m con un poco de corrimiento: en cada celda que está lejos de todo va
@@ -9942,7 +9996,7 @@ function loop(now) {
   cineTick(dt); if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } if (S.fx) S.fx.render(dt); else S.renderer.render(S.scene, S.camera); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
-  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
+  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
   if (PF) { const p7 = performance.now(); PROF.add(Object.assign({ mov: p1 - p0, zonas: p2 - p1, agua_fuego: p3 - p2, avatar: p4 - p3, escena: p5 - p4, render: p6 - p5, npc_misiones: p7 - p6 }, ZZ || {})); }
 }
 
@@ -10422,7 +10476,7 @@ function svBuild(scene, W) {
   // tu casa, si ya la construiste
   if (S.hx) { const s = svP(); if (s.house) svPlaceHouse(scene, s.house, true);
   if (s.bag && s.bag.left > 0) svDropBag(s.bag, true); }
-  try { econBuild(scene, W); } catch (e) { console.warn('econ', e); } try { specBuild(scene, W); } catch (e) { console.warn('spec', e); } try { medBuild(scene, W); } catch (e) { console.warn('mar', e); } try { bkBuild(scene, W); } catch (e) { console.warn('hornos', e); } try { z7Central(scene, W); } catch (e) { console.warn('z7', e); } try { kidsMisBuild(scene, W); } catch (e) { console.warn('kmis', e); } if (!S.hx) kidsJueBuild(scene, W).catch(e => console.warn('kjue', e)); if (S.hx) try { vilBuild(scene, W).then(() => secBuild(scene, W)).then(() => matBuild(scene, W)).catch(e => console.warn('sec', e)); } catch (e) { console.warn('vil', e); }
+  try { econBuild(scene, W); } catch (e) { console.warn('econ', e); } try { specBuild(scene, W); } catch (e) { console.warn('spec', e); } try { medBuild(scene, W); } catch (e) { console.warn('mar', e); } try { bkBuild(scene, W); } catch (e) { console.warn('hornos', e); } try { z7Central(scene, W); } catch (e) { console.warn('z7', e); } try { kidsMisBuild(scene, W); } catch (e) { console.warn('kmis', e); } try { campoBuild(scene, W); } catch (e) { console.warn('encargos del campo', e); } if (!S.hx) kidsJueBuild(scene, W).catch(e => console.warn('kjue', e)); if (S.hx) try { vilBuild(scene, W).then(() => secBuild(scene, W)).then(() => matBuild(scene, W)).catch(e => console.warn('sec', e)); } catch (e) { console.warn('vil', e); }
   svUI();
 }
 function svToolMesh(t) {
