@@ -8,6 +8,8 @@
 //  · Reportar: con 3 personas distintas que reporten a alguien en 30 minutos, sale del mundo por 30 minutos.
 //  · Suspensiones del equipo: llegan como orden firmada (POST /orden) y sacan a la persona al instante.
 
+import { FOG_Q } from './fogata.js';
+
 const ORIGINS = [/^https:\/\/([\w-]+\.)?habitat-cfm\.org$/, /^https:\/\/headless-tjfrhnexbhw-galessandrodale93-1411\.wix-site-host\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const okOrigin = o => !!o && ORIGINS.some(r => r.test(o));
 const cors = o => ({ 'Access-Control-Allow-Origin': okOrigin(o) ? o : 'null', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' });
@@ -27,8 +29,9 @@ const LOGROS = [['fam1', 'miembros', 10, 50], ['fam2', 'miembros', 50, 150], ['f
   ['ove1', 'oveja', 1, 100], ['ove2', 'oveja', 25, 300], ['ove3', 'oveja', 100, 600],
   ['met1', 'metas', 1, 100], ['met2', 'metas', 4, 300], ['met3', 'metas', 12, 600],
   ['exp1', 'expedicion', 1, 100], ['exp2', 'expedicion', 25, 300], ['exp3', 'expedicion', 100, 600],
-  ['bar1', 'barcas', 10, 100], ['bar2', 'barcas', 100, 300]];
-const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1, expedicion: 12, barcas: 10 };
+  ['bar1', 'barcas', 10, 100], ['bar2', 'barcas', 100, 300],
+  ['rol1', 'rollos', 10, 100], ['rol2', 'rollos', 100, 300], ['fog1', 'fogata', 10, 100], ['fog2', 'fogata', 100, 300]];
+const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1, expedicion: 12, barcas: 10, rollos: 4, fogata: 3 };
 /* la meta de la semana: lo que cada uno hace fuera del juego (compartir de Jesús, invitar, servir, orar).
    Topes por persona y por semana (orar: una vez por día), para que cuente lo hecho de verdad y no el apuro. */
 const META_K = { comp: 3, inv: 3, serv: 5, orv: 7 };
@@ -41,7 +44,7 @@ const casaNv = pts => { let n = 1; for (let i = 1; i < CASA_NV.length; i++) if (
 const MERC_K = ['wood', 'stone', 'plank', 'block', 'viga', 'losa', 'adobe', 'barro', 'lona', 'carpa', 'soga', 'estaca', 'lana', 'lino', 'hilo', 'tela', 'trigo', 'harina', 'aceitunas', 'aceite', 'uvas', 'fruit', 'fish'];
 const mercItems = o => { const r = {}; let n = 0; if (!o || typeof o !== 'object') return null; for (const k of Object.keys(o).slice(0, 3)) { if (!MERC_K.includes(k)) return null; const q = Math.floor(+o[k]); if (!(q >= 1 && q <= 50)) return null; r[k] = q; n++; } return n ? r : null; };
 /* los títulos de la semana: quién más hizo cada cosa */
-const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa', 'expedicion', 'barcas'];
+const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa', 'expedicion', 'barcas', 'rollos', 'fogata'];
 /* las expediciones: un grupo (2 a 5) sale a una ruta de 4 tramos que arma el juego del que guía. Cada tramo pide un rol;
    si nadie del grupo tiene ese rol, lo puede hacer cualquiera. Premio fijo (sin azar), una vez por día por expedición. */
 const EXP = {
@@ -62,6 +65,11 @@ const EXP = {
    Se anotan subiendo a una barca en la largada (antes de la salida); el servidor cuenta cada boya, en orden, y el puesto de llegada.
    Gana el que llega primero (sin azar). Premio fijo una vez por día para todos los que terminan. */
 const BAR_BOYAS = 8, BAR_MAX = 16, BAR_PREMIO = { fish: 8, soga: 3, lona: 2 };
+/* los rollos partidos: cada uno recibe la mitad de un versículo (el juego tiene la lista; acá solo el número) y tiene que
+   encontrar a quien tenga la otra mitad. Unidos (a menos de 6 m), los dos reciben el versículo completo. */
+const ROL_N = 20, ROL_PREMIO = { hilo: 3, tela: 1 };
+/* las preguntas en la fogata del campamento: una ronda de 6 preguntas, 15 segundos cada una, para los que se suman */
+const FOG_N = 6, FOG_SEG = 15, FOG_PREMIO = { fruit: 4, harina: 2 };
 const EXP_ROL = { rastro: 'rastreador', orar: 'intercesor', cargar: 'pastor', pregunta: '' };
 const diaN = () => Math.floor((Date.now() - 3 * 3600e3) / 864e5);
 const metaDe = miembros => Math.min(3000, 40 + 8 * Math.max(1, miembros));
@@ -210,6 +218,7 @@ export class Mundo {
       try { const pe = await (await this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')).fetch('https://t/entregas', { method: 'POST', body: JSON.stringify({ p: a.p }) })).json(); for (const e of (pe.l || [])) this.env(ws, { t: 'mercRecibe', items: e.items, k: e.k, quien: e.quien || '' }); } catch (e) { }
       this.env(ws, { t: 'merc', l: this.mercPara(await this.mercLista(), a) });
       if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null; this.env(ws, this.camp ? { t: 'camp', x: this.camp.x, z: this.camp.z } : { t: 'campPide' });
+      if (this.fog === undefined) this.fog = (await this.state.storage.get('fog')) || null; if (this.fog && this.fog.fase === 'junta') this.env(ws, this.fogMsgJunta());
       await this.evArmar(); if (this.ev && this.ev.fase && this.ev.fase !== 'nada' && this.ev.fase !== 'semilla') this.env(ws, this.evMsg()); return; /* lo que está pasando en el mundo */
     }
     if (m.t === 'voz') { const peer = str(m.peer, 64); if (/^[\w-]{6,64}$/.test(peer)) await this.amg('/peer', { p: a.p, peer }); return; }
@@ -341,14 +350,28 @@ export class Mundo {
         let L = 0; for (let i = 1; i < R.length; i++) { const d = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (d < 15 || d > 130) return; L += d; }
         if (L < 200 || L > 900 || Math.hypot(R[0][0] - R[R.length - 1][0], R[0][1] - R[R.length - 1][1]) > 30 || Math.hypot(R[0][0] - a.x, R[0][1] - a.z) > 600) return;
         const t0 = now + (this.env_.EV_PRUEBA ? 20 : 120) * 1e3; Object.assign(E, { fase: 'activa', ruta: R, largo: Math.round(L), t0, lugar: 'Mar de Galilea', part: {}, lleg: 0, fin: t0 + (this.env_.EV_PRUEBA ? 3 : 5) * 60e3 });
-        await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.state.storage.setAlarm(t0 + 1000); return; }
+        await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.alEv(t0 + 1000); return; }
       if (E.tipo === 'cosecha') { const x = num(m.x, -5e3, 5e3), z = num(m.z, -5e3, 5e3); if (Math.hypot(x - E.sx, z - E.sz) > 260 || Math.hypot(x - a.x, z - a.z) < 30) return;
         const n = this.socks().filter(w => this.att(w).in).length; Object.assign(E, { fase: 'activa', x, z, lugar: str(m.lugar, 40), meta: Math.max(20, Math.min(150, n * 10)), hecho: 0, part: {}, fin: now + (this.env_.EV_PRUEBA ? 45 : 8) * 60e3 }); }
       else { const R = Array.isArray(m.ruta) ? m.ruta.slice(0, 10).map(q => [num(q && q[0], -5e3, 5e3), num(q && q[1], -5e3, 5e3)]) : [];
         if (R.length < 3 || Math.hypot(R[0][0] - E.sx, R[0][1] - E.sz) > 260) return; let L = 0; for (let i = 1; i < R.length; i++) { const d = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); if (d > 130) return; L += d; } if (L < 160 || L > 460) return;
         const t0 = now + (this.env_.EV_PRUEBA ? 240e3 : 25e3); Object.assign(E, { fase: 'activa', ruta: R, largo: L, vel: 1.6, t0, lugar: str(m.lugar, 40), part: {}, fin: t0 + Math.round(L / 1.6 * 1000) }); }
-      await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.state.storage.setAlarm(E.fin); return;
+      await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.alEv(E.fin); return;
     }
+    if (m.t === 'rolUnir') { /* unir los rollos con quien tiene la otra mitad (a menos de 6 m) */
+      const E = this.ev, now = Date.now(); if (!E || E.tipo !== 'rollos' || E.fase !== 'activa' || a.x == null || now - (a.rolT || 0) < 1500) return; a.rolT = now; ws.serializeAttachment(a);
+      const yo = E.asig[a.id]; if (!yo || E.hechos[a.id]) return; const w2 = this.socks().find(w => this.att(w).id === m.to); if (!w2) return; const b = this.att(w2), su = E.asig[b.id];
+      if (!su || E.hechos[b.id] || su[0] !== yo[0] || su[1] === yo[1]) { this.env(ws, { t: 'rolAviso', k: 'otro' }); return; }
+      if (b.x == null || Math.hypot(a.x - b.x, a.z - b.z) > 6) { this.env(ws, { t: 'rolAviso', k: 'lejos' }); return; }
+      E.hechos[a.id] = b.id; E.hechos[b.id] = a.id; E.part[a.id] = { p: a.p, n: a.n, tribu: a.tribu || '' }; E.part[b.id] = { p: b.p, n: b.n, tribu: b.tribu || '' }; await this.state.storage.put('ev', E);
+      const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), tribus = {}; [a, b].forEach(x => { if (x.tribu) tribus[x.tribu] = (tribus[x.tribu] || 0) + 1; }); const res = {};
+      for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'rollos', n: tribus[t] }) })).json(); } catch (e) { } }
+      for (const [w, x, y] of [[ws, a, b], [w2, b, a]]) { await this.semana(x, 'rollos', 1); let pr = false; try { pr = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: x.p, k: 'rollos' }) })).json()).primera; } catch (e) { }
+        this.env(w, { t: 'rolOk', k: yo[0], con: y.n, premio: pr ? ROL_PREMIO : {}, ya: !pr, pts: PTS.rollos, logros: (res[x.tribu] || {}).nuevos || [], tlv: (res[x.tribu] || {}).lv || 0 }); }
+      this.a_todos({ t: 'evento', tipo: 'rollos', fase: 'avance', ev: E.id, hechos: Object.keys(E.hechos) }, null);
+      if (Object.keys(E.asig).every(id => E.hechos[id] || !this.socks().some(w => this.att(w).id === id))) await this.evFin(true); return;
+    }
+    if (m.t === 'fogIni' || m.t === 'fogSi' || m.t === 'fogR') { await this.fogMsg(ws, a, m); return; }
     if (m.t === 'barSubir') { /* subir a una barca en la largada, antes de la salida */
       const E = this.ev, now = Date.now(); if (!E || E.tipo !== 'barcas' || E.fase !== 'activa' || a.x == null) return;
       if (now >= E.t0) { this.env(ws, { t: 'barAviso', k: 'salio' }); return; } if (E.part[a.id]) return;
@@ -369,7 +392,7 @@ export class Mundo {
       const x = num(m.x, -5e3, 5e3), z = num(m.z, -5e3, 5e3), rx = num(m.rx, -5e3, 5e3), rz = num(m.rz, -5e3, 5e3);
       if (Math.hypot(x - a.x, z - a.z) < 60 || Math.hypot(x - E.sx, z - E.sz) > 260 || Math.hypot(rx - x, rz - z) < 40) return;
       Object.assign(E, { fase: 'perdida', x, z, rx, rz, lugar: str(m.lugar, 40), fin: Date.now() + 12 * 60e3 }); await this.state.storage.put('ev', E);
-      this.a_todos(this.evMsg(), null); await this.state.storage.setAlarm(E.fin); return;
+      this.a_todos(this.evMsg(), null); await this.alEv(E.fin); return;
     }
     if (m.t === 'ovejaVi') { const E = this.ev; if (!E || E.fase !== 'perdida' || a.x == null || Math.hypot(a.x - E.x, a.z - E.z) > 10 || E.vista) return;
       E.vista = a.id; this.state.storage.put('ev', E); const msg = { t: 'oveja', fase: 'vista', ev: E.id, n: a.n, id: a.id }; if (a.g) for (const [w] of this.grupo(a.g)) this.env(w, msg); else this.env(ws, msg); return; }
@@ -464,7 +487,7 @@ export class Mundo {
     if (Object.values(E.part).every(x => x.pos)) await this.evFin(true);
   }
   async lucesFin() {
-    const E = this.ev, now = Date.now(); this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.state.storage.setAlarm(now + 15 * 60e3);
+    const E = this.ev, now = Date.now(); this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
     const rank = Object.entries(E.tally).sort((a, b) => b[1] - a[1]), gana = rank[0] && rank[0][1] >= 3 && (!rank[1] || rank[0][1] > rank[1][1]) ? rank[0][0] : '';
     const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), res = {};
     for (const [t, q] of rank) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'luces', n: Math.min(100, q) }) })).json(); } catch (e) { } }
@@ -477,8 +500,9 @@ export class Mundo {
   async evFin(ok) {
     const E = this.ev; if (!E || !E.tipo || E.tipo === 'oveja') return; if (E.tipo === 'luces') return this.lucesFin(); const now = Date.now(), dur = E.tipo === 'caravana' ? E.fin - E.t0 : 0;
     if (E.tipo === 'barcas') return this.barFin();
+    if (E.tipo === 'rollos') return this.rolFin();
     const gan = Object.entries(E.part || {}).filter(([id, P]) => E.tipo === 'cosecha' ? ok && P.g >= 3 : P.ms >= dur * .5), tribus = {}; gan.forEach(([id, P]) => { if (P.tribu) tribus[P.tribu] = (tribus[P.tribu] || 0) + 1; });
-    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.state.storage.setAlarm(now + 15 * 60e3);
+    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
     const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), res = {};
     for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: E.tipo, n: tribus[t] }) })).json(); } catch (e) { } }
     for (const [id, P] of gan) await this.semana(P, E.tipo, E.tipo === 'cosecha' ? P.g : 1);
@@ -486,10 +510,55 @@ export class Mundo {
     for (const w of socks) { const b = this.att(w); if (!b.in) continue; const P = (E.part || {})[b.id];
       this.env(w, { t: 'evento', tipo: E.tipo, fase: ids.has(b.id) ? 'lograda' : ok || E.tipo === 'caravana' ? 'terminada' : 'fin', ev: E.id, yo: ids.has(b.id) ? 1 : 0, n: gan.length, nombres, pts: PTS[E.tipo], g: P ? P.g || 0 : 0, logros: ids.has(b.id) ? ((res[b.tribu] || {}).nuevos || []) : [], tlv: (res[b.tribu] || {}).lv || 0 }); }
   }
+  async rolFin() {
+    const E = this.ev, now = Date.now(), n = Object.keys(E.hechos || {}).length / 2; this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
+    this.a_todos({ t: 'evento', tipo: 'rollos', fase: 'fin', ev: E.id, n }, null);
+  }
+  /* ---- las preguntas en la fogata ---- */
+  async fogMsg(ws, a, m) {
+    if (this.fog === undefined) this.fog = (await this.state.storage.get('fog')) || null; if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null;
+    const F = this.fog, C = this.camp, now = Date.now(), cerca = r => C && a.x != null && Math.hypot(a.x - C.x, a.z - C.z) <= r;
+    if (m.t === 'fogIni') {
+      if (F) { this.env(ws, { t: 'fogAviso', k: 'ya' }); return; } if (!cerca(12)) { this.env(ws, { t: 'fogAviso', k: 'lejos' }); return; }
+      const fogT = (await this.state.storage.get('fogT')) || 0; if (now - fogT < (this.env_.EV_PRUEBA ? 5e3 : 4 * 60e3)) { this.env(ws, { t: 'fogAviso', k: 'pronto', s: Math.ceil((fogT + 4 * 60e3 - now) / 1000) }); return; }
+      const qs = []; while (qs.length < FOG_N) { const i = Math.floor(Math.random() * FOG_Q.length); if (!qs.includes(i)) qs.push(i); }
+      this.fog = { id: 'f' + now.toString(36), fase: 'junta', next: now + (this.env_.EV_PRUEBA ? 3 : 25) * 1e3, part: { [a.id]: { p: a.p, n: a.n, tribu: a.tribu || '', ok: 0, pts: 0 } }, qs, i: -1, resp: {}, quien: a.n };
+      await this.state.storage.put('fog', this.fog); this.a_todos(this.fogMsgJunta(), null); await this.alPoner(); return;
+    }
+    if (!F) return;
+    if (m.t === 'fogSi') { if (F.fase !== 'junta' || F.part[a.id]) return; if (!cerca(14)) { this.env(ws, { t: 'fogAviso', k: 'lejos' }); return; } if (Object.keys(F.part).length >= 30) { this.env(ws, { t: 'fogAviso', k: 'lleno' }); return; }
+      F.part[a.id] = { p: a.p, n: a.n, tribu: a.tribu || '', ok: 0, pts: 0 }; await this.state.storage.put('fog', F); this.a_todos(this.fogMsgJunta(), null); return; }
+    if (m.t === 'fogR') { const P = F.part[a.id]; if (F.fase !== 'preg' || !P || Math.floor(+m.i) !== F.i || F.resp[a.id] != null || now > F.next) return;
+      const Q = FOG_Q[F.qs[F.i]], n = Q[1].length, s = F.qs[F.i] % n, r = Math.floor(num(m.r, 0, 9)), bien = r === (Q[2] - s + n) % n; F.resp[a.id] = r;
+      if (bien) { P.ok++; P.pts += 100 + Math.round(50 * Math.max(0, F.next - now) / (FOG_SEG * 1000)); } await this.state.storage.put('fog', F); this.env(ws, { t: 'fog', fase: 'ok', id: F.id, i: F.i }); return; }
+  }
+  fogMsgJunta() { const F = this.fog; return { t: 'fog', fase: 'junta', id: F.id, next: F.next, ahora: Date.now(), quien: F.quien, part: Object.entries(F.part).map(([id, P]) => [id, P.n, P.tribu]) }; }
+  fogTabla(F) { return Object.entries(F.part).map(([id, P]) => [id, P.n, P.tribu, P.ok, P.pts]).sort((x, y) => y[4] - x[4]); }
+  fogEnviar(F, o) { for (const w of this.socks()) { const b = this.att(w); if (b.in && F.part[b.id]) this.env(w, o); } }
+  async fogPaso() {
+    const F = this.fog, now = Date.now(); if (!F) return;
+    if (F.fase === 'junta' && Object.keys(F.part).length < 2) { this.fog = null; await this.state.storage.delete('fog'); this.a_todos({ t: 'fog', fase: 'nada', id: F.id, por: 'pocos' }, null); return; }
+    if (F.fase === 'junta' || F.fase === 'resp') { F.i++;
+      if (F.i >= FOG_N) return this.fogFin();
+      const Q = FOG_Q[F.qs[F.i]], n = Q[1].length, s = F.qs[F.i] % n; F.fase = 'preg'; F.resp = {}; F.next = now + FOG_SEG * 1000; await this.state.storage.put('fog', F);
+      this.fogEnviar(F, { t: 'fog', fase: 'preg', id: F.id, i: F.i, de: FOG_N, q: Q[0], o: Q[1].map((x, j) => Q[1][(j + s) % n]), ref: Q[3], next: F.next, ahora: now }); return; }
+    if (F.fase === 'preg') { const Q = FOG_Q[F.qs[F.i]], n = Q[1].length, s = F.qs[F.i] % n, ok = (Q[2] - s + n) % n; F.fase = 'resp'; F.next = now + 6000; await this.state.storage.put('fog', F);
+      for (const w of this.socks()) { const b = this.att(w); if (!b.in || !F.part[b.id]) continue; this.env(w, { t: 'fog', fase: 'resp', id: F.id, i: F.i, a: ok, exp: Q[4], ref: Q[3], tuya: F.resp[b.id] != null ? F.resp[b.id] : -1, tabla: this.fogTabla(F).slice(0, 5).map(x => x.slice(1)) }); } }
+  }
+  async fogFin() {
+    const F = this.fog, now = Date.now(); this.fog = null; await this.state.storage.delete('fog'); await this.state.storage.put('fogT', now);
+    const T = this.fogTabla(F), TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), tribus = {}, res = {};
+    T.forEach(([id, n, t, ok]) => { if (t && ok) tribus[t] = (tribus[t] || 0) + ok; });
+    for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'fogata', n: tribus[t] }) })).json(); } catch (e) { } }
+    for (const w of this.socks()) { const b = this.att(w); if (!b.in) continue; const P = F.part[b.id];
+      if (!P) { this.env(w, { t: 'fog', fase: 'nada', id: F.id, por: 'fin', gana: T[0] ? T[0][1] : '' }); continue; }
+      if (P.ok) await this.semana(P, 'fogata', P.ok); let pr = false; if (P.ok >= 3) { try { pr = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: P.p, k: 'fogata' }) })).json()).primera; } catch (e) { } }
+      this.env(w, { t: 'fog', fase: 'fin', id: F.id, ok: P.ok, de: FOG_N, pts: P.pts, puesto: T.findIndex(x => x[0] === b.id) + 1, tabla: T.slice(0, 5).map(x => x.slice(1)), premio: pr ? FOG_PREMIO : {}, ya: P.ok >= 3 && !pr, tpts: PTS.fogata * P.ok, logros: P.ok ? ((res[P.tribu] || {}).nuevos || []) : [], tlv: (res[P.tribu] || {}).lv || 0 }); }
+  }
   async barFin() {
     const E = this.ev, now = Date.now(), gan = Object.entries(E.part || {}).filter(([id, P]) => P.pos).sort((x, y) => x[1].pos - y[1].pos), tribus = {};
     gan.forEach(([id, P]) => { if (P.tribu) tribus[P.tribu] = (tribus[P.tribu] || 0) + 1; });
-    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.state.storage.setAlarm(now + 15 * 60e3);
+    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
     const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), res = {};
     for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'barcas', n: tribus[t] }) })).json(); } catch (e) { } }
     const prem = {}; for (const [id, P] of gan) { await this.semana(P, 'barcas', P.pos === 1 ? 3 : 1); try { prem[id] = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: P.p, k: 'barcas' }) })).json()).primera; } catch (e) { } }
@@ -499,6 +568,7 @@ export class Mundo {
         premio: P && P.pos && prem[b.id] ? BAR_PREMIO : {}, ya: !!(P && P.pos && !prem[b.id]), pts: PTS.barcas, logros: P && P.pos ? ((res[b.tribu] || {}).nuevos || []) : [], tlv: (res[b.tribu] || {}).lv || 0 }); }
   }
   evMsg() { const E = this.ev || {};
+    if (E.tipo === 'rollos') return { t: 'evento', tipo: 'rollos', fase: E.fase, ev: E.id, asig: E.asig, hechos: Object.keys(E.hechos || {}), fin: E.fin, ahora: Date.now() };
     if (E.tipo === 'barcas') return Object.assign(this.barRem(E, E.fase), { ruta: E.ruta, t0: E.t0, fin: E.fin, lugar: E.lugar || '', ahora: Date.now() });
     if (E.tipo === 'cosecha') return { t: 'evento', tipo: 'cosecha', fase: E.fase, ev: E.id, x: E.x, z: E.z, lugar: E.lugar || '', meta: E.meta, hecho: E.hecho, fin: E.fin, ahora: Date.now() };
     if (E.tipo === 'luces') return { t: 'evento', tipo: 'luces', fase: E.fase, ev: E.id, luces: E.luces.map(q => q[2] ? null : [q[0], q[1]]), tally: E.tally, fin: E.fin, ahora: Date.now() };
@@ -506,34 +576,49 @@ export class Mundo {
     return { t: 'oveja', fase: E.fase || 'nada', ev: E.id, x: E.x, z: E.z, rx: E.rx, rz: E.rz, sx: E.sx, sz: E.sz, lugar: E.lugar || '', fin: E.fin || 0, carga: E.carga || '', cn: E.cn || '' }; }
   async evArmar() {
     if (this.ev === undefined) this.ev = (await this.state.storage.get('ev')) || null;
-    const al = await this.state.storage.getAlarm(); if (!al) await this.state.storage.setAlarm(Date.now() + (this.ev && this.ev.fin > Date.now() ? this.ev.fin - Date.now() : this.env_.EV_PRUEBA ? 3000 : 4 * 60e3)); /* EV_PRUEBA: solo en pruebas locales */
+    const al = await this.evAlGet(); if (!al) await this.alEv(Date.now() + (this.ev && this.ev.fin > Date.now() ? this.ev.fin - Date.now() : this.env_.EV_PRUEBA ? 3000 : 4 * 60e3)); /* EV_PRUEBA: solo en pruebas locales */
   }
+  /* una sola alarma para todo: la de los eventos del mundo y la de la ronda de la fogata (la que llegue primero) */
+  async evAlGet() { if (this.evAl === undefined) { this.evAl = (await this.state.storage.get('evAl')) || 0; if (!this.evAl) this.evAl = (await this.state.storage.getAlarm()) || 0; } return this.evAl; }
+  async alEv(t) { this.evAl = t; await this.state.storage.put('evAl', t); await this.alPoner(); }
+  async alPoner() { const f = (this.fog && this.fog.next) || 0, e = this.evAl || 0, t = f && e ? Math.min(f, e) : f || e; if (t) await this.state.storage.setAlarm(t); }
   async alarm() {
+    if (this.fog === undefined) this.fog = (await this.state.storage.get('fog')) || null; const now = Date.now();
+    if (this.fog && now >= this.fog.next - 50) await this.fogPaso();
+    const ea = await this.evAlGet(); if (!ea || now >= ea - 50) { this.evAl = 0; await this.state.storage.put('evAl', 0); await this.alarmEv(); }
+    await this.alPoner();
+  }
+  async alarmEv() {
     if (this.ev === undefined) this.ev = (await this.state.storage.get('ev')) || null;
     if (this.xs === undefined) this.xs = (await this.state.storage.get('xs')) || {}; for (const g in this.xs) if (Date.now() > this.xs[g].fin) await this.expFin(this.xs[g], false, 'tiempo');
     const now = Date.now(), E = this.ev, ps = this.socks().map(w => this.att(w)).filter(b => b.in && b.x != null);
     if (E && E.tipo === 'barcas' && E.fase === 'activa' && now >= E.t0 && now < E.fin && !Object.keys(E.part || {}).length) { await this.barFin(); return; } /* nadie subió a una barca */
-    if (E && E.fase !== 'nada' && E.fin && now < E.fin) { await this.state.storage.setAlarm(E.fin); return; }
+    if (E && E.fase !== 'nada' && E.fin && now < E.fin) { await this.alEv(E.fin); return; }
     if (E && E.tipo && E.tipo !== 'oveja' && E.fase === 'activa') { await this.evFin(E.tipo === 'caravana'); return; } /* la caravana llegó; la cosecha no se completó a tiempo */
     if (E && (E.fase === 'perdida' || E.fase === 'cargada' || E.fase === 'semilla')) { this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); this.a_todos({ t: E.tipo && E.tipo !== 'oveja' ? 'evento' : 'oveja', tipo: E.tipo, fase: 'fin', ev: E.id }, null); }
     if (ps.length >= 2) { /* un evento nuevo, por turno: la oveja perdida, la cosecha, la caravana. El lugar lo elige el primer juego que responde */
       if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null;
-      const n = (await this.state.storage.get('evN')) || 0, rot = this.camp ? ['oveja', 'luces', 'cosecha', 'barcas', 'caravana'] : ['oveja', 'cosecha', 'barcas', 'caravana'], tipo = this.env_.EV_TIPO || rot[n % rot.length]; await this.state.storage.put('evN', n + 1);
+      const n = (await this.state.storage.get('evN')) || 0, rot = this.camp ? ['oveja', 'luces', 'cosecha', 'rollos', 'barcas', 'caravana'] : ['oveja', 'cosecha', 'rollos', 'barcas', 'caravana'], tipo = this.env_.EV_TIPO || rot[n % rot.length]; await this.state.storage.put('evN', n + 1);
+      if (tipo === 'rollos') { /* a cada uno, la mitad de un versículo; las parejas se arman de a dos (si son impares, uno se queda sin rollo) */
+        const L = ps.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+        const asig = {}, k0 = Math.floor(Math.random() * ROL_N); for (let i = 0; i + 1 < L.length; i += 2) { const k = (k0 + i / 2) % ROL_N; asig[L[i].id] = [k, 0]; asig[L[i + 1].id] = [k, 1]; }
+        this.ev = { id: 'r' + now.toString(36), tipo, fase: 'activa', asig, hechos: {}, part: {}, fin: now + (this.env_.EV_PRUEBA ? 2 : 8) * 60e3 }; await this.state.storage.put('ev', this.ev);
+        this.a_todos(this.evMsg(), null); await this.alEv(this.ev.fin); return; }
       if (tipo === 'luces' && this.camp) { /* los Juegos de la fiesta: luces alrededor del campamento; 3 minutos; gana la tribu que más junta */
         const N = Math.max(30, Math.min(150, 25 + ps.length * 10)), C = this.camp, luces = []; for (let i = 0; i < N; i++) { const an = Math.random() * 6.283, r = 8 + Math.sqrt(Math.random()) * 52; luces.push([Math.round(C.x + Math.cos(an) * r), Math.round(C.z + Math.sin(an) * r), 0]); }
         this.ev = { id: 'l' + now.toString(36), tipo, fase: 'activa', luces, tally: {}, part: {}, fin: now + (this.env_.EV_PRUEBA ? 30 : 3) * 60e3 }; await this.state.storage.put('ev', this.ev);
-        this.a_todos(this.evMsg(), null); await this.state.storage.setAlarm(this.ev.fin); return; }
+        this.a_todos(this.evMsg(), null); await this.alEv(this.ev.fin); return; }
       const b = ps[Math.floor(Math.random() * ps.length)], an = Math.random() * 6.283, r = tipo === 'oveja' ? 110 + Math.random() * 90 : 50 + Math.random() * 70;
       this.ev = { id: tipo[0] + now.toString(36), tipo, fase: 'semilla', sx: Math.round(b.x + Math.cos(an) * r), sz: Math.round(b.z + Math.sin(an) * r), fin: now + 60e3 }; await this.state.storage.put('ev', this.ev);
       this.a_todos(tipo === 'oveja' ? { t: 'oveja', fase: 'semilla', ev: this.ev.id, sx: this.ev.sx, sz: this.ev.sz } : { t: 'evento', tipo, fase: 'semilla', ev: this.ev.id, sx: this.ev.sx, sz: this.ev.sz }, null);
-      await this.state.storage.setAlarm(now + 60e3); return;
+      await this.alEv(now + 60e3); return;
     }
-    if (this.socks().length) await this.state.storage.setAlarm(now + (ps.length ? 5 : 15) * 60e3); /* sin nadie, no se programa nada: se arma de nuevo cuando alguien entra */
+    if (this.socks().length) await this.alEv(now + (ps.length ? 5 : 15) * 60e3); /* sin nadie, no se programa nada: se arma de nuevo cuando alguien entra */
   }
   /* el pastor llegó al redil con la oveja: fiesta para todo el grupo y su tribu */
   async evLogrado(ws, a) {
     const E = this.ev, mem = this.grupo(E.g), nombres = mem.map(([w, b]) => b.n), tribus = {}; mem.forEach(([w, b]) => { if (b.tribu) tribus[b.tribu] = (tribus[b.tribu] || 0) + 1; });
-    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.state.storage.setAlarm(Date.now() + 15 * 60e3);
+    this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(Date.now() + 15 * 60e3);
     const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')); const res = {};
     for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'oveja', n: tribus[t] }) })).json(); } catch (e) { } }
     for (const [w, b] of mem) await this.semana(b, 'oveja', 1);

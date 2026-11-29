@@ -2006,3 +2006,10 @@ body:has(#v3sheet:not([hidden])) #v3grupo,body:not(.v3on) #v3grupo{display:none}
 #v3remo small{font:800 11px "Nunito",sans-serif;opacity:.75}
 #v3remo:active{transform:translateX(-50%) scale(.94)}
 body:has(#v3barb) #v3exb,body:has(#v3remo) #v3exb,body:has(#v3remo) #v3cob{display:none}
+
+/* rollos partidos y preguntas en la fogata */
+#v3rolb,#v3fogb{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#FFE9A8,#E9B44C);color:#3A2406;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(233,180,76,.6);cursor:pointer;animation:trGlow 2s ease-in-out infinite}
+body:has(#v3rolb) #v3exb,body:has(#v3rolb) #v3barb,body:has(#v3rolb) #v3fogb,body:has(#v3fogb) #v3exb{display:none}
+.fog-t{display:block;height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin:2px 0 10px}.fog-t i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#FFB347,#FFE08A)}
+.fog-q .xp-ops button.fog-mia{outline:2px solid #E9C37A}.fog-q .xp-ops button.fog-ok{background:rgba(158,230,168,.28);border-color:#9EE6A8;opacity:1}.fog-q .xp-ops button.fog-mal{background:rgba(230,120,110,.25);border-color:#E6786E;opacity:1}
+.fog-tab{margin-top:10px}
