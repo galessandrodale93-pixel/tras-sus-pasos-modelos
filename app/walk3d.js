@@ -2358,7 +2358,7 @@ function misCarry(m, on) {
 }
 function misDone(m) {
   const p = misState(), d = m.d; p.missions[d.id] = true; p.mact = null; G().save(); try { puertaHecha(d); } catch (e) {} G().refreshHud && G().refreshHud(); misCarry(m, false); if (m.ring) m.ring.visible = false; if (m.pick) m.pick.visible = false;
-  if (S.hx) { const help = ['deliver', 'fetch', 'act'].includes(d.kind); if (help) { axGain('amor', 3); const b = [0, 5, 5, 10, 10, 10, 15, 20][ft('amor')]; if (b) { const pp = G().P(); pp.bonus = (pp.bonus || 0) + b; } } axGain('ale', 2); axGain('fid', 1); if (fv('ale') >= 40) { S.boostT = 30; setTimeout(() => svToast('😊 ¡Alegría! 30 segundos de paso rápido.'), 2200); } behav('misiones'); }
+  if (S.hx) { const help = ['deliver', 'fetch', 'act'].includes(d.kind); if (help) { axGain('amor', 3); const b = Math.round(frX('amor', 10, 5, 10)); if (b) { const pp = G().P(); pp.bonus = (pp.bonus || 0) + b; } } axGain('ale', 2); axGain('fid', 1); if (fv('ale') >= 40) { S.boostT = 30; setTimeout(() => svToast('😊 ¡Alegría! 30 segundos de paso rápido.'), 2200); } behav('misiones'); }
   misPop('¡Misión cumplida! +' + MIS_PTS, d.done); tone3d(); try { const who = d.target || d.giver; G().vo(d.done, who.look && who.look.g === 'chica' ? 'mujer' : 'varon'); } catch (e) {} glowAdd(10, 'mision'); h3npcPlay(m.target || m.giver, ['M_Thankful', 'M_Cheering'], 3); if (m.target && m.giver) setTimeout(() => h3npcPlay(m.giver, ['M_Clapping', 'M_Thankful'], 2.5), 600);
   if (Math.random() < .5) setTimeout(() => gearGive(gearRoll(), 'Recompensa de la misión'), 3400);
   if (S && S.hx) setTimeout(() => svMissionReward(d), 1800);
@@ -4072,7 +4072,7 @@ function openMap() {
 }
 
 /* ---------- movimientos: saltar, orar y saludar ---------- */
-function doJump() { if (!S || S.walking || sheetUp()) return; if (S.pose === 'pray') { S.pose = null; return; } if (S.jy <= .01 && S.sv && S.hx) { AXS.jumps = (AXS.jumps || 0) + 1; if (AXS.jumps % 5 === 0) axGain('agi', 1); } if (S.jy > .01) return; S.jv = 6.2 * Math.sqrt(agiMul()); S.jy = .001; wake(); }
+function doJump() { if (!S || S.walking || sheetUp()) return; if (S.pose === 'pray') { S.pose = null; return; } if (S.jy <= .01 && S.sv && S.hx) { AXS.jumps = (AXS.jumps || 0) + 1; if (AXS.jumps % 5 === 0) axGain('agi', 1); } if (S.jy > .01) return; S.jv = 6.2 * Math.sqrt(agiMul()) * (1 + atx('agi') * .12); S.jy = .001; wake(); }
 function doPray() { if (!S || S.walking || sheetUp()) return; poseEnd(); S.pose = S.pose === 'pray' ? null : 'pray'; if (S.pose === 'pray') try { metaEv('ora'); } catch (e) {} S.prayT = 0; S.joy.x = 0; S.joy.y = 0; wake(); actUI(); }
 function doSit() { if (!S || S.walking || sheetUp() || !S.hx) return; poseEnd(); if (S.pose === 'pray') S.pose = null; S.sit = !S.sit; S.joy.x = 0; S.joy.y = 0; wake(); actUI(); }
 function doWave() { if (!S || S.walking || sheetUp()) return; try { metaEv('saluda'); } catch (e) {} if (S.pose === 'pray') S.pose = null; S.waveT = 2.2; wake(); actUI(); }
@@ -8765,6 +8765,10 @@ function h3aim(av, B, bn, cn, x, y, z, w) {
   b.getWorldPosition(V.a); c.getWorldPosition(V.b); V.b.sub(V.a).normalize(); av.getWorldQuaternion(V.rq); V.d.set(x, y, z).normalize().applyQuaternion(V.rq);
   V.q.setFromUnitVectors(V.b, V.d); b.getWorldQuaternion(V.bq); b.parent.getWorldQuaternion(V.pq); V.q.multiply(V.bq); V.pq.invert().multiply(V.q); b.quaternion.slerp(V.pq, Math.min(1, w)); b.updateMatrixWorld(true);
 }
+/* el cuerpo crece con la Fuerza: pecho y hombros más anchos y brazos más gruesos, de a poco (hasta un 9%); la cabeza y las manos quedan igual */
+function h3cuerpo(B) { const f = atx('fue'); if (!B.spine_03) return; const w = 1 + f * .07, d = 1 + f * .06, ar = 1 + f * .16, sh = 1 + f * .14; /* en estos huesos el largo va en Y: X es el ancho y Z la profundidad */
+  B.spine_03.scale.set(w, 1, d); if (B.neck_01) B.neck_01.scale.set(1 / w, 1, 1 / d);
+  ['l', 'r'].forEach(sd => { const u = B['upperarm_' + sd], h = B['hand_' + sd]; if (!u) return; if (u.userData.y0 == null) u.userData.y0 = u.position.y; u.position.y = u.userData.y0 * sh; u.scale.set(ar, 1, ar); if (h) h.scale.set(1 / ar, 1, 1 / ar); }); }
 function h3pose(av, t, dt, st) {
   const u = av.userData.h3, B = u.bones, p = st.poseW || 0, q = st.waveW || 0, air = (st.jy || 0) > .02;
   const has = k => !!H3.clips[k], me = st === S, mxPray = st.pose === 'pray' && has('M_Praying'), mxWave = (st.waveT || 0) > 0 && !u.moving && has('M_Waving');
@@ -8782,8 +8786,10 @@ function h3pose(av, t, dt, st) {
   if (st.barcaW && !air && st.pose !== 'pray') want = (me ? (st.remoT || 0) > 0 : u.moving) && has('M_Pulling_A_Rope') ? 'M_Pulling_A_Rope' : has('Sitting_Idle_Loop') ? 'Sitting_Idle_Loop' : want; /* en la barca: sentado, y rema */
   if (st.actT > 0) st.actT -= dt;
   if (want !== u.cur) { const a = u.act[want], o = u.act[u.cur]; a.reset(); a.timeScale = 1; const once = H3_ONCE.test(want); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; if (want === 'Fixing_Kneeling') { a.time = a.getClip().duration * .3; a.timeScale = 0; } if (want === st.actK && st.actT > 0) { a.time = st.actO || 0; a.timeScale = st.actS || 1; } a.play(); if (o) a.crossFadeFrom(o, want === 'Death01' ? .15 : .28, false); u.cur = want; }
-  if (u.cur === 'Jog_Fwd_Loop') u.act.Jog_Fwd_Loop.timeScale = 1.15;
-  u.mixer.update(dt); if (u.headS && B.Head) B.Head.scale.setScalar(u.headS); if (u.kidP) kidApply(u); av.updateMatrixWorld(true);
+  if (u.cur === 'Jog_Fwd_Loop') u.act.Jog_Fwd_Loop.timeScale = 1.15 * (me ? 1 + atx('agi') * .3 : 1);
+  else if (me && /^(Walk_Loop|Sprint_Loop)$/.test(u.cur)) u.act[u.cur].timeScale = 1 + atx('agi') * .3; /* con más Agilidad, las piernas van más rápido */
+  u.mixer.update(dt); if (u.headS && B.Head) B.Head.scale.setScalar(u.headS); if (u.kidP) kidApply(u);
+  if (me) try { h3cuerpo(B); } catch (e) {} av.updateMatrixWorld(true);
   if (p > .01 && !mxPray) { // de rodillas con las dos rodillas en el piso
     ['l', 'r'].forEach(sd => { const sx = sd === 'l' ? .1 : -.1; h3aim(av, B, 'thigh_' + sd, 'calf_' + sd, sx, -1, .32, p); h3aim(av, B, 'calf_' + sd, 'foot_' + sd, sx * .4, -.1, -1, p); h3aim(av, B, 'foot_' + sd, 'ball_' + sd, 0, -.12, -1, p); });
     const V = h3vec(), pv = B.pelvis, kl = B.calf_l, kr = B.calf_r;
@@ -9996,7 +10002,7 @@ function loop(now) {
   cineTick(dt); if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } if (S.fx) S.fx.render(dt); else S.renderer.render(S.scene, S.camera); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
-  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
+  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
   if (PF) { const p7 = performance.now(); PROF.add(Object.assign({ mov: p1 - p0, zonas: p2 - p1, agua_fuego: p3 - p2, avatar: p4 - p3, escena: p5 - p4, render: p6 - p5, npc_misiones: p7 - p6 }, ZZ || {})); }
 }
 
@@ -10141,15 +10147,15 @@ const ATTRK = [
 ];
 const FRUITS = [
   ['amor', 'Amor', 'Crece ayudando.', ['+10% en misiones de ayuda', 'Los que ayudaste vuelven con una misión nueva', '+20% en misiones de ayuda', 'Tus ayudas suben la reputación de la aldea', 'Si te desmayás, alguien que ayudaste cuida tu bolsa: no se pierde aunque pase el tiempo', 'Pose nueva: Brazos abiertos · +15 de experiencia por ayuda', 'Prenda única: la Túnica del amor y el título «Fruto de Amor» · +20 de experiencia por ayuda']],
-  ['ale', 'Alegría', 'Crece cumpliendo misiones y animando a otros.', ['+5% de experiencia', 'Las estrellas de los minijuegos valen más', '+10% de experiencia', '30 s de carrera rápida al completar una misión', '+15% de experiencia y compañeros más animados', 'Pose nueva: Festejar · +20% de experiencia', 'Prenda única: el Turbante de fiesta y el título «Fruto de Alegría» · +25% de experiencia']],
+  ['ale', 'Alegría', 'Crece cumpliendo misiones y animando a otros.', ['+3% de experiencia', 'Las estrellas de los minijuegos valen más', '+9% de experiencia', '30 s de carrera rápida al completar una misión', '+15% de experiencia y compañeros más animados', 'Pose nueva: Festejar · +20% de experiencia', 'Prenda única: el Turbante de fiesta y el título «Fruto de Alegría» · +25% de experiencia']],
   ['paz', 'Paz', 'Crece jugando los minijuegos con golpes.', ['Parpadeo de invulnerabilidad de 0,5 s tras un golpe', '1 s de invulnerabilidad', '+1 corazón', '2 s de invulnerabilidad', 'Escudo de paz: el primer golpe de cada partida no resta', 'Pose nueva: Orar en paz', 'Prenda única: el Manto de paz y el título «Fruto de Paz»']],
   ['pac', 'Paciencia', 'Crece pescando. Cuanto más alta, más rápido pescás y mejores cañas y redes podés usar.', ['Pescás un poco más rápido', 'Tus cañas y redes se gastan la mitad', 'Pescás más rápido', 'Cada cinco piezas sale un pez de más', 'Pescás mucho más rápido', 'Pose nueva: Esperar sentado · tus cañas se gastan un cuarto', 'Prenda única: el Tocado del pescador paciente y el título «Fruto de Paciencia» · cada tres piezas sale un pez de más']],
-  ['gent', 'Gentileza', 'Crece tratando bien a la gente de las aldeas.', ['-5% en los precios', 'Te saludan primero y te dan pistas', '-10% en los precios', 'Te regalan comida', 'Misiones escondidas', 'Pose nueva: Saludar · -15% en los precios', 'Prenda única: las Vendas suaves y el título «Fruto de Gentileza»']],
+  ['gent', 'Gentileza', 'Crece tratando bien a la gente de las aldeas.', ['-3% en los precios', 'Te saludan primero y te dan pistas', '-9% en los precios', 'Te regalan comida', 'Misiones escondidas', 'Pose nueva: Saludar · -15% en los precios', 'Prenda única: las Vendas suaves y el título «Fruto de Gentileza»']],
   ['gen', 'Bondad', 'Crece compartiendo pan y denarios.', ['Compartir duplica la reputación que ganás', 'Lo compartido a veces vuelve como regalo', 'Los necesitados te cuentan dónde hay lugares secretos', 'Compartir también suma Alegría', 'A veces aparece una canasta extra de pan', 'Pose nueva: Dar gracias', 'Prenda única: las Sandalias del samaritano y el título «Fruto de Bondad»']],
   ['fid', 'Fidelidad', 'Crece volviendo cada día y terminando lo empezado.', ['Bonus de racha', '1 día de gracia en la racha', 'Bonus de racha mayor', 'Las misiones a medias nunca se pierden', 'Cofre semanal', 'Pose nueva: De rodillas', 'Prenda única: la Túnica fiel y el título «Fruto de Fidelidad»']],
-  ['dom', 'Control propio', 'Crece comiendo con medida y cuidando tus fuerzas.', ['-10% de hambre', 'Comer te llena más', '-20% de hambre', 'Si te desmayás, tenés 1 minuto más para buscar la bolsa', '-35% de hambre', 'Pose nueva: Pensar en calma · -40% de hambre', 'Prenda única: el Calzón del caminante sobrio y el título «Fruto de Control propio» · -45% de hambre']]
+  ['dom', 'Control propio', 'Crece comiendo con medida y cuidando tus fuerzas.', ['-7% de hambre', 'Comer te llena más', '-21% de hambre', 'Si te desmayás, tenés 1 minuto más para buscar la bolsa', '-35% de hambre', 'Pose nueva: Pensar en calma · -40% de hambre', 'Prenda única: el Calzón del caminante sobrio y el título «Fruto de Control propio» · -45% de hambre']]
 ];
-const BODY = [['fue', 'Fuerza', 'Talás y picás más rápido, y te deja usar mejores hachas y picos.'], ['agi', 'Agilidad', 'Caminás más rápido y saltás más alto.']];
+const BODY = [['fue', 'Fuerza', 'Cada 5 puntos golpeás más rápido y más fuerte (talar, picar, sacar barro, varear) y tu cuerpo se ve más fuerte. Te deja usar mejores hachas y picos.'], ['agi', 'Agilidad', 'Cada 5 puntos corrés más rápido, tus piernas van más ligero, saltás más alto y te dura más el aliento; desde 15, levantás polvo al correr.']];
 const SABI = ['sab', 'Sabiduría', 'Crece escuchando a los testigos, descubriendo lugares secretos, mirando los objetos del camino, leyendo la Escritura, respondiendo a Teófilo y superando desafíos.', ['+40% de experiencia por trabajar', '+80% de experiencia por trabajar', '+120% de experiencia por trabajar', '+160% de experiencia por trabajar', '+200% de experiencia por trabajar']];
 const ATTRH = BODY.concat(FRUITS.map(([k, n, d]) => [k, n, d]), [[SABI[0], SABI[1], SABI[2]]]);
 const attrList = () => (S && S.hx) || (G().branch === 'ados') ? ATTRH : ATTRK;
@@ -10412,7 +10418,17 @@ function legCheck() { try { if (!S || !S.hx || !G() || !G().P) return; const p =
 } catch (e) {} }
 setInterval(() => { if (!document.hidden) legCheck(); }, 5000);
 function legOn(id) { try { const e = gearState().eq; return Object.values(e).includes(id); } catch (e) { return false; } }
-function agiMul() { return (1 + atr('agi') * .06) * (legOn('evangelio') ? 1.15 : 1); }
+/* atributos que se notan jugando: cada punto suma parejo y cada 5 puntos hay un escalón (20 escalones de 0 a 100) */
+const atx = k => Math.floor(fv(k) / 5) / 20;
+const frX = (k, max, t6, t7) => atx(k) * max + (ft(k) >= 7 ? t7 || 0 : ft(k) >= 6 ? t6 || 0 : 0);
+function agiMul() { return (1 + atx('agi') * .6) * (legOn('evangelio') ? 1.15 : 1); }
+/* polvo y astillas: unas pocas chispas sin luces (casi gratis), para que se vea la agilidad al correr y la fuerza al golpear */
+const FXP = { L: [], t: 0 };
+function fxBurst(x, y, z, col, n, up, sz) { if (!S || !S.scene) return; for (let i = 0; i < n; i++) { let p = FXP.L.find(q => !q.on); if (!p) { if (FXP.L.length > 60) return; p = { s: glowSpr(col, .3, .7) }; p.s.material.blending = THREE.NormalBlending; FXP.L.push(p); S.scene.add(p.s); }
+  p.on = 1; p.t = 0; p.life = .45 + Math.random() * .35; p.s.material.color.set(col); p.s.material.opacity = .75; p.s.visible = true; p.s.position.set(x + (Math.random() - .5) * .4, y, z + (Math.random() - .5) * .4); p.v = [(Math.random() - .5) * 2.2, up * (.6 + Math.random()), (Math.random() - .5) * 2.2]; p.s.scale.setScalar(sz || .3); } }
+function fxTick(dt) { for (const p of FXP.L) { if (!p.on) continue; p.t += dt; if (p.t > p.life) { p.on = 0; p.s.visible = false; continue; } p.s.position.x += p.v[0] * dt; p.s.position.y += p.v[1] * dt; p.s.position.z += p.v[2] * dt; p.v[1] -= 4 * dt; p.s.material.opacity = .75 * (1 - p.t / p.life); p.s.scale.multiplyScalar(1 + dt * 1.2); }
+  /* polvo al correr: desde Agilidad 15, más seguido cuanto más ágil */
+  const k = atx('agi'); if (!S || !S.av || k < .15 || S.pocket || S.swim || S.barcaW || !(S.moving || S.freeMoving)) return; FXP.t -= dt * (S.sprint ? 1.6 : 1); if (FXP.t > 0) return; FXP.t = .34 - k * .2; const a = S.av.position; fxBurst(a.x, a.y + .08, a.z, '#C9B48E', 1 + Math.round(k * 2), .5, .35 + k * .25); }
 function lvlNow() { const g = G(); return g.level ? g.level() : 1; }
 const ATTR_PER_LV = 3, ATTR_MAX = 100, LV_MAX = 75;
 // cada punto cuesta más cuanto más alto está el atributo: del 1 al 30 vale 1, del 31 al 60 vale 2, del 61 al 100 vale 3 (especializarse es posible, pero es una decisión de años)
@@ -10429,7 +10445,7 @@ function attrSync() {
 async function attrOpen() { try { if (document.getElementById('view3d').hidden) await show3d(true); } catch (e) {} if (S) setTimeout(() => openBag('at'), 200); }
 function ptsFree() { const a = atP(); return Math.max(0, (Math.min(LV_MAX, lvlNow()) - 1) * ATTR_PER_LV - (a.spent || 0)); }
 function humHalo() { const g = new THREE.Group(), r = new THREE.Mesh(new THREE.TorusGeometry(.32, .025, 8, 32), new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); r.rotation.x = Math.PI / 2; r.position.y = 2.15; g.add(r); g.name = 'humHalo'; return g; }
-function svXP(n) { const p = G().P(); if (legOn('coronavida')) n *= 1.25; p.bonus = (p.bonus || 0) + Math.round(n * (S && S.hx ? 1 + [0, .05, .05, .1, .1, .15, .2, .25][ft('ale')] + atr('sab') * .2 : 1 + atr('sab') * .2)); }
+function svXP(n) { const p = G().P(); if (legOn('coronavida')) n *= 1.25; p.bonus = (p.bonus || 0) + Math.round(n * (S && S.hx ? 1 + frX('ale', .15, .05, .1) + atr('sab') * .2 : 1 + atr('sab') * .2)); }
 function svAdd(k, n) { if (k === 'money' && n > 0 && G() && G().khLocked && G().khLocked()) return; if (k === 'money' && n > 0 && legOn('samuel')) n = Math.round(n * 1.25); const s = svP(); if (n > 0 && R7_OF[k] && R7_OF[k][0] === 'fish') s.fishN = (s.fishN || 0) + n; s.inv[k] = Math.max(0, (s.inv[k] || 0) + n); }
 /* con los Brazaletes de Bezalel, los materiales (no los denarios) cuestan la mitad */
 const svN = (k, n) => k !== 'money' && n > 0 && legOn('bezalel') ? Math.ceil(n / 2) : n;
@@ -10625,7 +10641,10 @@ function svFireNear() {
 }
 
 /* ---------- acciones ---------- */
-function svSwing(k) { if (k === 'rock') { S.toolK = 'pick'; S.toolT = 1.6; h3do(['M_Digging', 'Interact'], 1.5, .9); } else { S.toolK = 'axe'; S.toolT = 1.3; S.chopT = S.chopD = .85; h3do(['M_Idle', 'Idle_Loop'], .95); } try { const A = fxCtx(), o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.value = 140 + Math.random() * 40; g.gain.setValueAtTime(.08, A.currentTime); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + .12); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + .13); } catch (e) {} }
+/* cada golpe: astillas (madera) o chispas y lascas (piedra); con más Fuerza, más y más lejos */
+function fxGolpe(k, at) { if (!S || !S.av || (k !== 'tree' && k !== 'rock')) return; const f = atx(at || 'fue'), a = S.av.position, y = S.av.rotation.y, x = a.x + Math.sin(y) * .9, z = a.z + Math.cos(y) * .9;
+  fxBurst(x, a.y + (k === 'rock' ? .5 : 1), z, k === 'rock' ? '#B8B0A0' : '#C8A06A', 2 + Math.round(f * 6), 2 + f * 2.5, .18 + f * .12); if (k === 'rock' && f >= .3) fxBurst(x, a.y + .6, z, '#FFD58A', 1 + Math.round(f * 3), 2.6, .12); }
+function svSwing(k) { if (k === 'rock') { S.toolK = 'pick'; S.toolT = 1.6; h3do(['M_Digging', 'Interact'], 1.5, .9); } else { S.toolK = 'axe'; S.toolT = 1.3; S.chopT = S.chopD = .85 * (1 - atx('fue') * .3); h3do(['M_Idle', 'Idle_Loop'], .95); } try { const A = fxCtx(), o = A.createOscillator(), g = A.createGain(); o.type = 'square'; o.frequency.value = 140 + Math.random() * 40; g.gain.setValueAtTime(.08, A.currentTime); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + .12); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + .13); } catch (e) {} }
 function svFruitShow(o, i, on) { const st = S.sv; if (o.ims && o.ims.length) { o.ims.forEach(im => { for (let k = 0; k < o.n0; k++) im.setMatrixAt(o.base + k, on ? o.fm[k].clone().multiply(im.userData.m) : M4zero()); im.instanceMatrix.needsUpdate = true; }); return; }
   for (let k = 0; k < 5; k++) st.fruit.FR.setMatrixAt(i * 5 + k, on ? o.fm[k] : M4zero()); st.fruit.FR.instanceMatrix.needsUpdate = true; }
 function svHide(im, i, on) { im.getMatrixAt(i, svHide.m = svHide.m || new THREE.Matrix4()); if (!on) { svHide.store.set(im.uuid + i, svHide.m.clone()); im.setMatrixAt(i, M4zero()); } else { const m = svHide.store.get(im.uuid + i); if (m) im.setMatrixAt(i, m); } im.instanceMatrix.needsUpdate = true; }
@@ -10791,7 +10810,7 @@ function t7Tick(dt) {
   if (w.job) { jobTick(w, dt); return; }
   if (w.bake) { bkTick(w, dt); return; }
   if ((w.k === 'tree' && st.felled.has(w.i)) || (w.k === 'rock' && st.mined.has(w.i))) { t7Stop(false); return; }
-  const T = T7[w.type], iv = 1.5 * (1 - .3 * fv(T.at) / 100); w.t += dt; if (w.t < iv) return; w.t = 0; w.hits++;
+  const T = T7[w.type], iv = 1.5 * (1 - .45 * atx(T.at)); w.t += dt; if (w.t < iv) return; w.t = 0; w.hits++; fxGolpe(w.k, T.at);
   if (w.k === 'fish') { S.catchT = iv; h3do(['M_Fishing_Idle', 'M_Holding_Idle'], iv + .2); } else svSwing(w.k);
   axGain(T.at, 1); AXS.workT = 6;
   if (w.brk) { if (w.hits >= w.brk) { t7Wear(w.type, w.tl, 1e9); t7Stop(`💥 Se rompió tu ${lc1(t7Name(w.type, w.tl))}. Para esto hace falta una herramienta mejor.`); } return; }
@@ -11071,7 +11090,7 @@ function jobStart(n, jk) { const J = JOB[jk], c = J.c(n); if (!(c > 0)) return f
 /* terminar el trabajo: al completar se hace la acción de siempre (que deja el lugar vacío hasta que vuelva); si parás antes, te llevás lo que juntaste */
 function jobEnd(w, full) { if (full) { try { svAct(Object.assign({}, w.nn, { go: 1 })); } catch (e) {} if (w.res !== w.base) { svAdd(w.base, -w.c); svAdd(w.res, w.c); } return; } if (w.n) svAdd(w.res, w.n); svToast(w.n ? `${JOB[w.jk].ic} Paraste: juntaste ${w.n}.` : 'Paraste de trabajar.'); }
 function jobTick(w, dt) {
-  w.t += dt; if (w.t < 1.5 * (w.ty ? 1 - .3 * fv(T7[w.ty].at) / 100 : 1)) return; w.t = 0; w.hits++; const J = JOB[w.jk];
+  w.t += dt; if (w.t < 1.5 * (w.ty ? 1 - .45 * atx(T7[w.ty].at) : 1)) return; w.t = 0; w.hits++; if (w.ty) fxGolpe(w.ty === 'pick' ? 'rock' : 'tree', T7[w.ty].at); const J = JOB[w.jk];
   if (J.an === 'axe') { S.toolK = 'axe'; S.toolT = 1.2; h3do(['M_Idle', 'Idle_Loop'], 1); } else h3do(J.an === 'kneel' ? ['M_Kneeling_Idle', 'PickUp_Table'] : [['M_Pick_Fruit', 'M_Pick_Fruit_1', 'M_Pick_Fruit_2'][w.hits % 3], 'PickUp_Table'], 1.6, .4);
   AXS.workT = 6; if (w.hits < w.need) return; if (w.cost) { if (!svHas(w.cost)) { S.sv.work = null; if (w.n) svAdd(w.res, w.n); svToast(`🧺 Se terminó la lana. Teñiste ${w.n}.`, 'Se terminó la lana.'); G().save(); svUI(); return; } svPay(w.cost); } w.hits = 0; w.need = t7Need(w.d || 0, w.tier || 1); w.n++;
   if (w.ty && t7Wear(w.ty, w.tl, w.d === -1 ? 5 : 1)) { S.sv.work = null; svAdd(w.res, w.n); svToast(`💥 Tu ${lc1(t7Name(w.ty, w.tl))} se gastó del todo y se rompió. Te llevás ${w.n}.`, 'Tu herramienta se gastó del todo y se rompió.'); G().save(); svUI(); return; }
@@ -11776,7 +11795,7 @@ function tlMix(draw) {
 
 /* ---------- hambre, desmayo y la bolsa en el piso ---------- */
 function svTickHunger(dt) {
-  const s = svP(); if (S.down) return; s.play += dt; const drain = S.hx ? 1 - [0, .1, .1, .2, .2, .35, .4, .45][ft('dom')] : 1 - Math.min(.6, atr('dom') * .07); s.sat -= dt * drain * (legOn('jose') ? .7 : 1);
+  const s = svP(); if (S.down) return; s.play += dt; const drain = S.hx ? 1 - frX('dom', .35, .05, .1) : 1 - Math.min(.6, atx('dom') * .6); s.sat -= dt * drain * (legOn('jose') ? .7 : 1);
   if (s.sat <= SV.WARN && (!s.warned || s.play - s.warned > 120)) { s.warned = s.play; svToast('🍞 Tenés hambre. Necesitás comer pronto: frutos de los granados o pescado asado.'); }
   if (s.sat <= 0) svFaint();
 }
@@ -12179,7 +12198,7 @@ const SERV_PERKS = [
 ];
 function servV() { return svOn() ? (atP().serv || 0) : 0; }
 function servAdd(n, why) { const a = atP(); a.serv = (a.serv || 0) + n; G().save(); if (a.serv >= 15 && GBY.servidor && !gearState().own.includes('servidor')) gearGive(GBY.servidor, 'Por tu servicio'); }
-function price(n) { let f = servV() >= 3 ? .9 : 1; if (S && S.hx) { f *= [1, .95, .95, .9, .9, .9, .85, .85][ft('gent')]; const v = vilNearest(60); if (v) { const l = repLv(v.name); f *= l >= 5 ? .9 : l >= 4 ? .95 : 1; } if (S.haggle) f *= .8; } return Math.max(1, Math.round(n * f)); }
+function price(n) { let f = servV() >= 3 ? .9 : 1; if (S && S.hx) { f *= 1 - frX('gent', .15); const v = vilNearest(60); if (v) { const l = repLv(v.name); f *= l >= 5 ? .9 : l >= 4 ? .95 : 1; } if (S.haggle) f *= .8; } return Math.max(1, Math.round(n * f)); }
 function money() { return svP().inv.money || 0; }
 
 /* puestos del mercado y mendigos a lo largo del camino */
