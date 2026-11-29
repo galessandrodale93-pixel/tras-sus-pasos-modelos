@@ -1023,7 +1023,10 @@ function loreArreglar() {
   if (!S || !S.lore) return; const walk = (x, z) => Math.abs(x) < XW - 12 && !blockedAt(x, z); let n = 0;
   for (const l of S.lore) { if (l.fix || walk(l.x, l.z)) continue; let best = null; for (let rr = .8; rr <= 6 && !best; rr += .6) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, x = l.x + Math.cos(a) * rr, z = l.z + Math.sin(a) * rr; if (walk(x, z)) { best = [x, z]; break; } }
     if (best) { l.x = best[0]; l.z = best[1]; l.fix = 1; n++; } }
-  if (n) console.log('carteles corridos a un lugar libre: ' + n);
+  /* dos acciones distintas casi en el mismo lugar (un fogón al lado de un pozo): se separan para que no se pisen los carteles; las repetidas se sacan */
+  let d = 0, r = 0; for (let i = 0; i < S.lore.length; i++) { const A = S.lore[i]; for (let j = i + 1; j < S.lore.length; j++) { const B = S.lore[j]; if (Math.abs(A.x - B.x) > 1.6 || Math.abs(A.z - B.z) > 1.6 || Math.hypot(A.x - B.x, A.z - B.z) > 1.6) continue;
+    if (A.label === B.label) { S.lore.splice(j, 1); j--; r++; continue; } const an = Math.atan2(B.z - A.z, B.x - A.x) || 0; for (let t = 0; t < 12; t++) { const a2 = an + t * .52, x = A.x + Math.cos(a2) * 2.2, z = A.z + Math.sin(a2) * 2.2; if (walk(x, z)) { B.x = x; B.z = z; d++; break; } } } }
+  if (n || d || r) console.log('carteles: ' + n + ' corridos a un lugar libre, ' + d + ' separados, ' + r + ' repetidos sacados');
 }
 function campoTick(dt) {
   if (!S || !CAMPO.list.length || S.pocket) return; if ((CAMPO.t -= dt) > 0) return; CAMPO.t = .4; const cp = campoP(); if (!cp.lleva || cp.i >= CAMPO_L.length) return;
@@ -1463,10 +1466,16 @@ function foamWord(c, txt) {
 /* ---------- cómo jugar: Individual, Con amigos o Multijugador (solo Hero), elegido en la sala de espera ---------- */
 const MODO = { k: 'solo', code: '', crear: false };
 const MODOS = kid => [['solo', '👤', 'Individual', kid ? 'Tu mundo, a tu ritmo' : 'Tu mundo y tus casas'], ['amigos', '👥', 'Con amigos', kid ? 'Con tu código, hasta 5' : 'Sala privada de hasta 5']].concat(kid ? [] : [['multi', '🌍', 'Multijugador', mundoAbierto() ? 'Jugadores de todos lados' : 'Muy pronto', mundoAbierto() ? 0 : 1]]);
+/* los emblemas de cada modo (dibujados, en dorado en Hero y en color en Kids) */
+const MODO_SVG = {
+  solo: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 56c10-6 22-9 34-8s16 5 18 8"/><path d="M14 58c6-12 14-20 20-24"/><circle cx="34" cy="13" r="5"/><path d="M34 18v17l-6 12M34 35l6 11M26 25l8-3 8 6"/><path d="M45 9v40" stroke-width="2"/><path d="M45 9c4 0 6 3 4 6"/></svg>',
+  amigos: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="14" r="5.5"/><circle cx="14" cy="20" r="4.5"/><circle cx="50" cy="20" r="4.5"/><path d="M22 54V36c0-6 4-10 10-10s10 4 10 10v18"/><path d="M6 52V38c0-5 3-8 8-8 3 0 5 1 7 3M58 52V38c0-5-3-8-8-8-3 0-5 1-7 3"/><path d="M8 58h48"/></svg>',
+  multi: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="32" cy="32" r="22"/><path d="M10 32h44M32 10c7 7 7 37 0 44M32 10c-7 7-7 37 0 44M14 20c10 4 26 4 36 0M14 44c10-4 26-4 36 0"/><circle cx="20" cy="24" r="2.2" fill="currentColor"/><circle cx="43" cy="21" r="2.2" fill="currentColor"/><circle cx="38" cy="42" r="2.2" fill="currentColor"/><circle cx="23" cy="41" r="2.2" fill="currentColor"/><circle cx="48" cy="34" r="2.2" fill="currentColor"/></svg>'
+};
 function modoHTML(kid) {
   let pend = ''; try { pend = sessionStorage.getItem('tsp:join') || ''; } catch (e) {}
   if (pend) { MODO.k = 'amigos'; MODO.code = pend; }
-  return `<div class="lb-modo" role="radiogroup" aria-label="Cómo querés jugar">${MODOS(kid).map(([k, ic, n, sub, lock]) => `<button type="button" role="radio" data-m="${k}" class="${MODO.k === k ? 'on' : ''}${lock ? ' lock' : ''}" aria-checked="${MODO.k === k}"><i aria-hidden="true">${lock ? '🔒' : ic}</i><b>${n}</b><small>${sub}</small></button>`).join('')}</div>
+  return `<div class="lb-modo m${MODOS(kid).length}" role="radiogroup" aria-label="Cómo querés jugar">${MODOS(kid).map(([k, ic, n, sub, lock]) => `<button type="button" role="radio" data-m="${k}" class="md-${k}${MODO.k === k ? ' on' : ''}${lock ? ' lock' : ''}" aria-checked="${MODO.k === k}"><span class="mc-bg" aria-hidden="true"></span><span class="mc-sh" aria-hidden="true"></span><i aria-hidden="true">${MODO_SVG[k] || ic}</i><b>${n}</b><small>${sub}</small><em class="mc-ok" aria-hidden="true">${lock ? '🔒 Muy pronto' : '✓ Elegido'}</em></button>`).join('')}</div>
       <div class="lb-amg${MODO.k === 'amigos' ? '' : ' solo-nota'}"><button type="button" class="lb-crear${MODO.crear ? ' on' : ''}">✨ Crear una sala</button><span>o</span><input class="lb-code" maxlength="6" placeholder="CÓDIGO" value="${esc3(MODO.code)}" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Código de la sala"><small class="lb-amg-n"></small></div>`;
 }
 function modoWire(ov) {
@@ -1475,6 +1484,9 @@ function modoWire(ov) {
   const pinta = () => { row.querySelectorAll('[data-m]').forEach(b => { const on = b.dataset.m === MODO.k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); amg.hidden = false; amg.classList.toggle('solo-nota', MODO.k !== 'amigos'); crear.classList.toggle('on', MODO.crear);
     const casas = { solo: 'Tu mundo: lo que construís queda guardado y solo lo ves vos.', amigos: 'Se juega en el mundo de quien crea la sala: los demás ven sus casas y le pueden aportar materiales. Tus casas quedan guardadas en tu mundo.', multi: 'Un mundo para todos, con jugadores de Hero de todos lados (desde el nivel 5). Acá no se construye: tu casa te espera en tu mundo.' }[MODO.k] || '';
     nota.textContent = MODO.k !== 'amigos' ? casas : (MODO.code.length === 6 ? 'Al entrar al mundo te sumás a esa sala. ' : MODO.crear ? 'Al entrar al mundo se crea tu sala y te damos el código para invitar. ' : 'Creá una sala o escribí el código que te pasaron. ') + casas; };
+  /* al pasar el mouse, la tarjeta se inclina hacia el puntero y un brillo la cruza */
+  row.querySelectorAll('[data-m]').forEach(b => { b.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; b.style.setProperty('--rx', (-y * 9).toFixed(2) + 'deg'); b.style.setProperty('--ry', (x * 11).toFixed(2) + 'deg'); b.style.setProperty('--mx', ((x + .5) * 100).toFixed(1) + '%'); });
+    b.addEventListener('pointerleave', () => { b.style.setProperty('--rx', '0deg'); b.style.setProperty('--ry', '0deg'); }); });
   row.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.classList.contains('lock')) { G().toast('El multijugador abre muy pronto: un mundo para encontrarte con jugadores de Hero de todos lados.'); return; } MODO.k = b.dataset.m; if (MODO.k === 'amigos' && !MODO.code) MODO.crear = true; pinta(); });
   crear.onclick = () => { MODO.crear = true; MODO.code = ''; code.value = ''; pinta(); };
   code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); MODO.code = code.value; MODO.crear = !MODO.code; pinta(); };

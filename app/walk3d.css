@@ -2018,3 +2018,48 @@ body:has(#v3rolb) #v3exb,body:has(#v3rolb) #v3barb,body:has(#v3rolb) #v3fogb,bod
 #v3teab,#v3enrb{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#F4D9FF,#B984E0);color:#2A0E3A;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(185,132,224,.6);cursor:pointer;animation:trGlow 2s ease-in-out infinite}
 #v3enrb{background:linear-gradient(180deg,#D8F5C8,#7CC46A);color:#123A0E;box-shadow:0 0 24px rgba(124,196,106,.6)}
 body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body:has(#v3enrb) #v3cob,body:has(#v3enrb) #v3rolb{display:none}
+
+/* ---------- elegir cómo jugar: tres tarjetas grandes, con emblema, luz y movimiento ---------- */
+.lb2 .lb-in{width:min(760px,calc(100% - 40px))}
+.lb2 .lb-modo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:none;width:100%;perspective:900px}
+.lb2 .lb-modo.m2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px}
+.lb2 .lb-modo button{--rx:0deg;--ry:0deg;--mx:50%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0;min-height:clamp(150px,22vh,200px);padding:18px 14px 16px;text-align:center;border-radius:6px;overflow:hidden;isolation:isolate;
+  border:1px solid rgba(233,201,138,.55);background:linear-gradient(180deg,rgba(28,20,10,.55),rgba(8,6,3,.82));box-shadow:0 0 0 4px rgba(10,7,4,.55),0 0 0 5px rgba(233,201,138,.25),0 18px 40px rgba(0,0,0,.45);
+  transform:rotateX(var(--rx)) rotateY(var(--ry));transform-style:preserve-3d;transition:transform .25s ease,box-shadow .35s,border-color .3s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.lb2 .lb-modo button .mc-bg{position:absolute;inset:0;z-index:-1;opacity:.55;transition:opacity .4s,transform .8s}
+.lb2 .lb-modo .md-solo .mc-bg{background:radial-gradient(120% 80% at 50% 110%,rgba(226,170,82,.55),transparent 60%),radial-gradient(60% 40% at 50% 0%,rgba(255,236,190,.25),transparent 70%)}
+.lb2 .lb-modo .md-amigos .mc-bg{background:radial-gradient(120% 80% at 50% 110%,rgba(201,108,60,.55),transparent 60%),radial-gradient(70% 45% at 50% 0%,rgba(255,214,150,.25),transparent 70%)}
+.lb2 .lb-modo .md-multi .mc-bg{background:radial-gradient(120% 80% at 50% 110%,rgba(96,120,200,.5),transparent 60%),radial-gradient(70% 45% at 50% 0%,rgba(190,210,255,.22),transparent 70%)}
+.lb2 .lb-modo button .mc-sh{position:absolute;inset:-40%;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,240,200,.28) 50%,transparent 58%);transform:translateX(calc(var(--mx) - 50%));opacity:0;transition:opacity .3s}
+.lb2 .lb-modo button:hover .mc-sh{opacity:1}
+.lb2 .lb-modo i{font-style:normal;width:clamp(46px,7vh,64px);height:clamp(46px,7vh,64px);margin-bottom:auto;margin-top:2px;color:#E9C98A;filter:drop-shadow(0 0 10px rgba(255,200,110,.35));transition:transform .4s,color .3s,filter .3s}
+.lb2 .lb-modo i svg{width:100%;height:100%;display:block}
+.lb2 .lb-modo b{font:700 clamp(13px,1.6vw,16px) "Cinzel",Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#F4E2B8}
+.lb2 .lb-modo small{font:700 12px/1.25 "Nunito",sans-serif;color:rgba(244,226,184,.78)}
+.lb2 .lb-modo .mc-ok{position:absolute;top:10px;right:10px;padding:3px 9px;border-radius:2px;font:800 10px "Nunito",sans-serif;letter-spacing:.08em;text-transform:uppercase;font-style:normal;color:#2A1904;background:linear-gradient(180deg,#FFE7A8,#E0A847);opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s}
+.lb2 .lb-modo button:hover{border-color:rgba(255,227,160,.9)}
+.lb2 .lb-modo button:hover i{transform:translateY(-3px) scale(1.06)}
+.lb2 .lb-modo button.on{border-color:#FFE3A0;box-shadow:0 0 0 4px rgba(10,7,4,.55),0 0 0 5px rgba(255,227,160,.7),0 0 34px rgba(255,196,90,.45),0 22px 44px rgba(0,0,0,.5);animation:mcGlow 2.6s ease-in-out infinite}
+.lb2 .lb-modo button.on .mc-bg{opacity:1;transform:scale(1.06)}
+.lb2 .lb-modo button.on i{color:#FFE9B0;filter:drop-shadow(0 0 16px rgba(255,210,120,.75));transform:scale(1.1)}
+.lb2 .lb-modo button.on .mc-ok{opacity:1;transform:none}
+.lb2 .lb-modo button.lock{opacity:1}
+.lb2 .lb-modo button.lock i,.lb2 .lb-modo button.lock b,.lb2 .lb-modo button.lock small{opacity:.55;filter:grayscale(.6)}
+.lb2 .lb-modo button.lock .mc-ok{opacity:1;transform:none;background:rgba(10,7,4,.8);color:#E9C98A;border:1px solid rgba(233,201,138,.5)}
+@keyframes mcGlow{50%{box-shadow:0 0 0 4px rgba(10,7,4,.55),0 0 0 5px rgba(255,227,160,.95),0 0 48px rgba(255,196,90,.6),0 22px 44px rgba(0,0,0,.5)}}
+.lb2 .lb-amg{max-width:none;width:100%;margin-top:0}
+/* Kids: tarjetas como nubes de colores, redondas y saltarinas */
+.lb2.kid .lb-modo button{border-radius:26px;border:3px solid #fff;background:linear-gradient(180deg,#FFFFFF,#EAF3FF);box-shadow:0 10px 26px rgba(20,40,110,.25);backdrop-filter:none}
+.lb2.kid .lb-modo .md-solo{background:linear-gradient(180deg,#FFFFFF,#DDF0FF)}.lb2.kid .lb-modo .md-solo i{color:#2F7FE0}
+.lb2.kid .lb-modo .md-amigos{background:linear-gradient(180deg,#FFFFFF,#FFE9D6)}.lb2.kid .lb-modo .md-amigos i{color:#FF8A2B}
+.lb2.kid .lb-modo .mc-bg{display:none}
+.lb2.kid .lb-modo i{filter:none}
+.lb2.kid .lb-modo b{font:800 19px "Baloo 2","Nunito",sans-serif;letter-spacing:0;text-transform:none;color:#22407F}
+.lb2.kid .lb-modo small{font-size:13px;color:#5A6A9A}
+.lb2.kid .lb-modo button.on{border-color:#FFD25E;box-shadow:0 0 0 4px rgba(255,210,94,.55),0 14px 30px rgba(20,40,110,.3);animation:mcBote 1.8s ease-in-out infinite}
+.lb2.kid .lb-modo button.on i{filter:drop-shadow(0 4px 10px rgba(255,170,40,.45))}
+.lb2.kid .lb-modo .mc-ok{border-radius:99px;background:#FFD25E;color:#5A3A00}
+@keyframes mcBote{50%{transform:translateY(-5px) rotateX(var(--rx)) rotateY(var(--ry))}}
+@media (max-height:560px){.lb2 .lb-modo button{min-height:96px;padding:10px 10px 9px;gap:2px}.lb2 .lb-modo i{width:34px;height:34px}.lb2 .lb-modo small{font-size:10.5px}.lb2.kid .lb-modo b{font-size:15px}}
+@media (max-width:560px){.lb2 .lb-modo{gap:8px}.lb2 .lb-modo button{padding:12px 6px 10px}.lb2 .lb-modo b{letter-spacing:.06em}}
+@media (prefers-reduced-motion:reduce){.lb2 .lb-modo button,.lb2 .lb-modo button.on{animation:none;transition:none}}
