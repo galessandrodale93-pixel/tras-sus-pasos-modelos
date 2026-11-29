@@ -13188,11 +13188,29 @@ function escAct(e) {
 }
 const SEC = { mod: null, list: [] };
 function secP() { const p = G().P(); p.secrets = p.secrets || {}; p.relics = p.relics || []; return p; }
+/* la entrada de un lugar secreto de los costados: una roca que se mueve, una tapa (de piedra o de madera, la del pasadizo con vigas) o unas matas */
+function secEntrada(d, x, y, z, R) {
+  const grp = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+  if (d.entry === 'rock') { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.95, 1), new THREE.MeshStandardMaterial({ color: '#8C8374', roughness: 1, flatShading: true })); m.scale.set(1.1, .8, 1); m.position.y = .55; m.castShadow = true; grp.add(m); }
+  else if (d.entry === 'lid') { if (d.tunel) { const tb = new THREE.Mesh(new THREE.BoxGeometry(1.6, .12, 1.3), M('#6B4E30')); tb.position.y = .07; grp.add(tb); for (const sx of [-.55, 0, .55]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.08, .05, 1.34), M('#4A3420')); b.position.set(sx, .14, 0); grp.add(b); } const po = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 1.4, 6), M('#5A3E22')); po.position.set(.95, .7, -.5); grp.add(po); }
+    else { const m = new THREE.Mesh(new THREE.CylinderGeometry(.85, .9, .14, 18), M('#7E7466')); m.position.y = .06; grp.add(m); } for (let k = 0; k < 5; k++) { const pb = new THREE.Mesh(new THREE.DodecahedronGeometry(.12, 0), M('#6E665A')); pb.position.set(Math.cos(k) * .8, .12, Math.sin(k * 1.3) * .7); grp.add(pb); } }
+  else { const sh = []; for (let k = 0; k < 4; k++) { const an = k * 1.57 + R() * .6, rr = .6 + R() * .5; sh.push({ x: x + Math.cos(an) * rr, y: y - .05, z: z + Math.sin(an) * rr, ry: R() * 6.283, s: .4 + R() * .2, v: k }); } phPlace('shrub_02', sh, { shadow: true, wind: 2, nocol: 1, force: 1 });
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(.55, 16), new THREE.MeshBasicMaterial({ color: '#0E0B08' })); hole.rotation.x = -Math.PI / 2; hole.position.y = .03; hole.scale.y = .6; grp.add(hole); }
+  grp.position.set(x, y, z); grp.userData.keep = 1; return grp;
+}
 async function secBuild(scene, W) {
   const M = SEC.mod = await import('./story/secrets.js').catch(() => null); if (!M || !S) return; const g = G(); SEC.list = []; SEC.why = { x: 0, d: 0, XB, X1: W.X1, ran: 1 };
   const used = Object.values(S.npos || {}).map(q => q.slice()).concat(VIL.npcs.map(v => [v.x, v.z]), Object.values(S.mis || {}).flatMap(m => [m.gp, m.tp, m.pp].filter(Boolean)));
   const dMin = S.hx ? 14 : 7, ok = (x, z, wetOk) => { if (Math.abs(x) > XB * 2.6) { SEC.why.x++; return false; } if (W.dAt(x, z) < dMin * (SEC.relax ? .6 : 1)) { SEC.why.d++; return false; } if (!wetOk && waterWet(x, z, null) > .04) return false; for (const B of WATER.basins) if (Math.hypot(x - B.x, z - B.z) < B.r * 1.15 + 1) return false; const sl = Math.hypot(W.hAt(x + 1, z) - W.hAt(x - 1, z), W.hAt(x, z + 1) - W.hAt(x, z - 1)) / 2; if (sl > .4) return false; for (let k = 0; k < 8; k++) { const an = k / 8 * 6.283; if (blockedAt(x + Math.cos(an) * 1.6, z + Math.sin(an) * 1.6)) return false; } for (const u of used) if (Math.hypot(x - u[0], z - u[1]) < (SEC.relax ? 6 : 10)) return false; return true; };
-  M.SECRETS.forEach((d, i) => { const r = g.REGIONS.findIndex(x => x.id === d.r); if (r < 0) return; const [za, zb] = regionZ(g, r), R = rng(7700 + i * 31), poi = d.near ? (S.pois || []).find(q => q.r === r && q.k === d.near) : null;
+  /* los de los costados: se busca suelo firme alrededor del punto (lejos de las aldeas de afuera); la región es la del tramo del mapa */
+  const okL = (x, z) => Math.abs(x) < XW - 30 && !olSiteAt(x, z) && waterWet(x, z, null) < .04 && W.dAt(x, z) > 6 && Math.hypot(W.hAt(x + 1, z) - W.hAt(x - 1, z), W.hAt(x, z + 1) - W.hAt(x, z - 1)) / 2 < .4 && ![0, 1, 2, 3, 4, 5, 6, 7].some(k => blockedAt(x + Math.cos(k * .785) * 1.6, z + Math.sin(k * .785) * 1.6));
+  const regDe = z => { for (let r = 0; r < g.REGIONS.length; r++) { const [za, zb] = regionZ(g, r); if (z <= za && z >= zb) return r; } return z > 0 ? 0 : g.REGIONS.length - 1; };
+  const buscaL = (q, R) => { for (let t = 0; t < 160; t++) { const a = t * 2.39, rr = (t / 160) * 55, x = q[0] + Math.cos(a) * rr, z = q[1] + Math.sin(a) * rr; if (okL(x, z)) return [x, z]; } return null; };
+  M.SECRETS.forEach((d, i) => { if (!d.lado) return; const R = rng(7300 + i * 17), A = buscaL(d.lado, R); if (!A) return; const r = regDe(A[1]); d.r = d.r || g.REGIONS[r].id;
+    const ends = [A]; if (d.tunel) { const B = buscaL(d.tunel, R); if (!B) return; ends.push(B); }
+    ends.forEach((q, k) => { const [x, z] = q, y = Math.max(0, W.hAt(x, z)), grp = secEntrada(d, x, y, z, R); let spk = null; if (!S.hx) { spk = glowSpr('#FFE9A0', 1.4, .7); spk.position.y = 1.3; grp.add(spk); }
+      scene.add(grp); SEC.list.push({ d, x, z, g: grp, r: regDe(z), spk, otro: ends.length > 1 ? ends[1 - k] : null }); }); });
+  M.SECRETS.forEach((d, i) => { if (d.lado) return; const r = g.REGIONS.findIndex(x => x.id === d.r); if (r < 0) return; const [za, zb] = regionZ(g, r), R = rng(7700 + i * 31), poi = d.near ? (S.pois || []).find(q => q.r === r && q.k === d.near) : null;
     let best = null; for (let t = 0; t < 200 && !best; t++) { let x, z; if (poi && t < 80) { const q = poi.k === 'river' ? poi.pts[Math.floor(R() * poi.pts.length)] : [poi.x, poi.z], a = R() * 6.283, rr = (poi.k === 'river' ? 5 : 14) + R() * 14; x = q[0] + Math.cos(a) * rr; z = q[1] + Math.sin(a) * rr; } else { x = (R() * 2 - 1) * XB * 2.4; z = zb + (za - zb) * (.1 + R() * .8); } if (ok(x, z, d.id === 'manantial')) best = [x, z]; }
     if (!best) { SEC.relax = 1; for (let t = 0; t < 300 && !best; t++) { const x = (R() * 2 - 1) * XB * 2.2, z = zb + (za - zb) * (.05 + R() * .9); if (ok(x, z, d.id === 'manantial')) best = [x, z]; } SEC.relax = 0; } /* si el lugar está muy lleno, se busca con menos exigencia */ if (!best) return; used.push(best); const [x, z] = best, y = Math.max(0, W.hAt(x, z)), grp = new THREE.Group();
     if (d.entry === 'rock') { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.95, 1), new THREE.MeshStandardMaterial({ color: '#8C8374', roughness: 1, flatShading: true })); m.scale.set(1.1, .8, 1); m.position.y = .55; m.castShadow = true; grp.add(m); }
@@ -13212,10 +13230,11 @@ function secOpen(e) {
     el.innerHTML = `<div class="inv${S.hx ? ' hx' : ' kd'} sv-sheet vil sec"><div class="inv-h"><b>${M.ENTRY[d.entry][1]} ${esc(d.name)}</b><button class="bag-x" aria-label="Cerrar">✕</button></div><small class="vil-k">${first ? '¡Descubriste un lugar secreto!' : 'Lugar secreto'} · ${n} de ${M.SECRETS.length}</small><p class="vil-p">${esc(d.t)}</p>
       <h4 class="x-h">Lo que guarda (único en todo el juego)</h4>${d.items.map(([nm, ic, ds, ref]) => `<div class="sec-it"><span>${ic}</span><div><b>${esc(nm)}</b><small>${esc(ds)}</small><em>${esc(ref)}</em></div></div>`).join('')}</div>`;
     el.hidden = false; el.querySelector('.bag-x').onclick = () => { el.hidden = true; }; shVo(d.t); };
-  if (!first) { pocketEnter(e); return; }
+  const entrar = () => d.tunel ? tunelEnter(e) : pocketEnter(e);
+  if (!first) { entrar(); return; }
   S.secBusy = 1; svToast('⏳ ' + M.ENTRY[d.entry][0] + '…'); h3do(['M_Reaching_Out', 'PickUp_Table', 'M_Picking_Up'], 2.6, .8);
   setTimeout(() => { S.secBusy = 0; if (!S) return; const a = S.av.position; if ((e.x - a.x) ** 2 + (e.z - a.z) ** 2 > 16) { svToast('Te alejaste antes de terminar.'); return; }
-    p.secrets[d.id] = vday(); d.items.forEach(([nm, ic, ds, ref]) => { if (!p.relics.some(x => x.n === nm)) p.relics.push({ n: nm, i: ic, d: ds, ref, from: d.name }); }); axGain('sab', 3); glowAdd(6, 'secreto'); behav('secretos'); G().save(); pocketEnter(e); setTimeout(show, 900); }, 2600);
+    p.secrets[d.id] = vday(); d.items.forEach(([nm, ic, ds, ref]) => { if (!p.relics.some(x => x.n === nm)) p.relics.push({ n: nm, i: ic, d: ds, ref, from: d.name }); }); axGain('sab', 3); glowAdd(6, 'secreto'); behav('secretos'); G().save(); entrar(); setTimeout(show, 900); }, 2600);
 }
 /* ---------- adentro del lugar secreto: un mini escenario propio (cueva, cisterna, sótano…) que se arma al entrar y se desarma al salir ---------- */
 const SEC_THEME = { pastores: ['manger', 'lamb', 'embers'], taller: ['table', 'mill'], cisterna: ['jars'], manantial: ['jars'], profetas: ['linens', 'jars', 'embers'], barca: ['boat', 'nets'], lagar: ['press', 'jars'], pozo: ['jars', 'mill'], ezequias: ['jars'], cantera: ['cairn', 'cairn'], tumba: ['linens'], rollos: ['jars', 'table'], herodion: ['jars'], pozodavid: ['jars'], sinagoga: ['table', 'jars'], egipto: ['embers', 'jars'], juan: ['embers'], magdala: ['nets', 'jars'], techo: ['table'], canastas: ['table', 'jars'], betesda: ['jars'], bodega: ['jars', 'table'], olivos: ['press'], caifas: ['linens'] };
@@ -13360,6 +13379,36 @@ function grotEnter() {
   S.pocket = { e: { d: { id: 'gruta', name: 'la gruta del tesoro escondido' } }, g, cx: gx, cz: gz, r: 0, y0, flr, items, cols: [], ex: [gx - 9, gz], back: [G0.bx, gz, -G0.side * Math.PI / 2], cam: [S.camDist, S.camPitch], fl, t: 0, ok: okL, pg: pgOk, hAt: (x, z) => y0 + hL(x - gx, z - gz), tick, onExit, lidT: 0 };
   a.set(gx + 2.4, y0, gz + zc(2.4)); S.gy = y0; S.yaw = Math.PI / 2; S.av.rotation.y = S.yaw; S.camYaw = 0; S.camDist = 3.2; S.camPitch = .3; S.walking = null; S.stam = Math.max(S.stam ?? 1, .6); PG.cx = 1e9; PG.acc = 0;
   if (!gp.dfind) gp.dfind = {}; if (!gp.dfind.gruta) { gp.dfind.gruta = vday(); G().save(); svToast('✨ Encontraste la gruta del tesoro escondido. Seguí el túnel hasta el final.'); } else svToast('🕯️ Volviste a la gruta del tesoro escondido.'); tone3d();
+}
+/* ---------- el pasadizo de los mineros: una galería larga bajo tierra, con vigas y candiles; se sale por la otra punta, muy lejos ---------- */
+function tunelEnter(e) {
+  if (!S || S.pocket || !e.otro) return; const d = e.d, a = S.av.position, cx = e.x, cz = e.z, y0 = Math.max(0, S.W ? S.W.hAt(cx, cz) : 0) + 90, L = 70, Wd = 1.5, Hh = 2.8, Rn = rng(6060), g = new THREE.Group(), items = [];
+  g.position.set(cx, y0, cz); g.userData.keep = 1; const sky = S.W && S.W.sky; if (sky) sky.visible = false;
+  const rt = texL('rock.jpg', 4); rt.repeat.set(1, 1); const rockM = new THREE.MeshStandardMaterial({ map: rt, color: '#A89880', roughness: 1, side: THREE.BackSide, emissive: '#241A10', emissiveIntensity: .45 });
+  /* la galería: paredes con algo de irregularidad, piso de tierra, vigas de madera cada 5 m y candiles */
+  const tg = new THREE.BoxGeometry(Wd * 2 + .4, Hh, L + 2, 6, 4, 40), P = tg.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = Math.sin(z * .9 + y * 2) * .12 + Math.sin(z * 2.3 + x) * .08; P.setX(i, x + Math.sign(x) * n); if (y > 0) P.setY(i, y + n * .6); } tg.computeVertexNormals();
+  { const N = tg.attributes.normal, U = tg.attributes.uv; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)); U.setXY(i, nx > .5 ? z / 2.6 : x / 2.6, nx > .5 ? y / 2.6 : ny > .5 ? z / 2.6 : y / 2.6); } } /* la textura de roca a escala real en paredes, techo y puntas (sin estirarse) */
+  const tube = new THREE.Mesh(tg, rockM); tube.position.set(0, Hh / 2, -L / 2); tube.receiveShadow = true; g.add(tube);
+  const ft = texL('dirt.jpg', 4); ft.repeat.set(1.5, L / 4); const floor = new THREE.Mesh(new THREE.PlaneGeometry(Wd * 2 + .4, L + 2), new THREE.MeshStandardMaterial({ map: ft, color: '#8E7A5E', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, -L / 2); g.add(floor);
+  const wd = new THREE.MeshStandardMaterial({ color: '#5E4228', roughness: .95 }), nV = Math.floor(L / 5), post = new THREE.InstancedMesh(new THREE.BoxGeometry(.18, Hh - .1, .18), wd, nV * 2), beam = new THREE.InstancedMesh(new THREE.BoxGeometry(Wd * 2 + .1, .2, .22), wd, nV), m4 = new THREE.Matrix4();
+  for (let k = 0; k < nV; k++) { const z = -2.5 - k * 5; m4.makeTranslation(-Wd + .05, (Hh - .1) / 2, z); post.setMatrixAt(k * 2, m4); m4.makeTranslation(Wd - .05, (Hh - .1) / 2, z); post.setMatrixAt(k * 2 + 1, m4); m4.makeTranslation(0, Hh - .2, z); beam.setMatrixAt(k, m4); } g.add(post, beam);
+  const fl = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 8), new THREE.MeshBasicMaterial({ color: '#FFD08A' })), flm = new THREE.MeshBasicMaterial({ color: '#FFC070' });
+  for (let k = 0; k < 7; k++) { const z = -5 - k * 10, sd = k % 2 ? 1 : -1, c = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 8), flm); c.position.set(sd * (Wd - .25), 1.75, z); g.add(c); const gl = glowSpr('#FFB066', 1.1, .55); gl.position.copy(c.position); g.add(gl); }
+  [[-12, '#FFB066'], [-L / 2, '#FFB066'], [-L + 10, '#FFB066']].forEach(([z, c]) => { const l = new THREE.PointLight(c, 14, 20, 1.6); l.position.set(0, 2, z); g.add(l); }); fl.position.set(0, -5, 0); g.add(fl);
+  /* la luz de cada punta: por donde entraste y por donde se sale */
+  [0, -L].forEach(z => { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.45, .9, 2.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#FFF1C8', transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); sh.position.set(0, 1.4, z + (z ? 1.2 : -.6)); g.add(sh); });
+  const lab = textSprite('↗ Salida al otro lado', true); lab.scale.multiplyScalar(.4); lab.position.set(0, 2.35, -L + 1.5); g.add(lab);
+  /* los objetos que guarda, en dos nichos a mitad de camino */
+  d.items.forEach((it, i) => { const z = -L * (.38 + i * .22), sd = i % 2 ? 1 : -1, x = sd * (Wd - .45), pd = cy(.28, .34, .8, tm('pstone', '#9A9082'), x, .4, z, g, 10), lb = textSprite(it[1], true); lb.scale.multiplyScalar(.5); lb.position.set(x, 1.45, z); g.add(lb); items.push({ x: cx + x, z: cz + z, it, lb }); });
+  g.traverse(o => { if (o.isMesh && o !== tube && o !== floor) o.castShadow = true; }); S.scene.add(g);
+  const flr = { x0: cx - Wd - 1, x1: cx + Wd + 1, z0: cz - L - 2, z1: cz + 2, y: y0 }; S.floors.push(flr);
+  const fin = e.otro, ok = (lx, lz) => Math.abs(lx) < Wd - .35 && lz < 1.2 && lz > -L + .4 && !items.some(q => Math.hypot(cx + lx - q.x, cz + lz - q.z) < .55);
+  const tick = dt => { const lz = a.z - cz; S.camDist = Math.min(S.camDist, 3.4); S.camPitch = Math.min(Math.max(S.camPitch, .25), .45);
+    if (lz > 1) { pocketExit(); return; } if (lz < -L + 1.4) { const P = S.pocket; P.back = [fin[0] + 2.4, fin[1] + 2.4, S.yaw]; P.cx = fin[0] + 99; P.cz = fin[1] + 99; pocketExit(); svToast('🕳️ Saliste por el otro lado del pasadizo, ¡muy lejos de donde entraste!'); tone3d(); } };
+  const onExit = () => { if (sky) sky.visible = true; };
+  S.pocket = { e, g, cx, cz, r: 0, y0, flr, items, cols: [], ex: [cx + 999, cz + 999], back: [a.x, a.z, S.yaw + Math.PI], cam: [S.camDist, S.camPitch], fl, t: 0, ok, hAt: () => y0, tick, onExit };
+  a.set(cx, y0, cz - .3); S.gy = y0; S.yaw = Math.PI; S.av.rotation.y = S.yaw; S.camYaw = 0; S.camDist = 3.2; S.camPitch = .35; S.walking = null;
+  svToast('🕯️ Entraste a ' + d.name + '. Seguí la galería: sale muy lejos de acá.'); tone3d();
 }
 function pocketExit() {
   const P = S && S.pocket; if (!P) return; S.pocket = null; setTimeout(() => { try { ui(); } catch (e) {} }, 0); if (P.onExit) { try { P.onExit(); } catch (e) {} } if (P.g.parent) P.g.parent.remove(P.g); P.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); const i = S.floors.indexOf(P.flr); if (i >= 0) S.floors.splice(i, 1);

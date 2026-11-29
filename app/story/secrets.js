@@ -72,6 +72,32 @@ export const SECRETS = [
     items: [['Osario de Caifás (copia)', '📦', 'Una copia de la caja de piedra con la inscripción «José, hijo de Caifás».', 'Mateo 26:57'], ['Moneda de Pilato', '🪙', 'Una moneda de bronce acuñada por Poncio Pilato.', 'Juan 19:13']] },
   { id: 'rollos', r: 'resurreccion', near: null, name: 'La cueva de los rollos', entry: 'rock', hint: 'una roca en lo alto de una cuesta, mirando al este',
     t: 'Una cueva seca con tinajas selladas. En 1947, en cuevas así junto al mar Muerto, se encontró el Gran rollo de Isaías, copiado unos cien años antes de Jesús.',
-    items: [['Gran rollo de Isaías (copia)', '📜', 'Una copia del rollo completo de Isaías hallado en Qumrán. El capítulo 53 está entero.', 'Isaías 53'], ['Tinaja sellada', '🏺', 'Una tinaja de barro con tapa, hecha para guardar rollos.', 'Jeremías 32:14']] }
+    items: [['Gran rollo de Isaías (copia)', '📜', 'Una copia del rollo completo de Isaías hallado en Qumrán. El capítulo 53 está entero.', 'Isaías 53'], ['Tinaja sellada', '🏺', 'Una tinaja de barro con tapa, hecha para guardar rollos.', 'Jeremías 32:14']] },
+  /* ---- los lugares secretos de los costados del mapa (lado: [x, z] aproximado; se busca suelo firme alrededor) ---- */
+  { id: 'adulam', lado: [-520, -470], name: 'La cueva de Adulam', entry: 'rock', hint: 'una roca grande en el campo del oeste, lejos del camino',
+    t: 'Cuando David huía del rey Saúl, se escondió en la cueva de Adulam. Allí se le fueron juntando los que estaban en problemas, y él los cuidó y los guio.',
+    items: [['Arpa de pastor', '🎵', 'Un arpa chica de madera y tripa. David tocaba y el rey Saúl encontraba alivio.', '1 Samuel 16:23'], ['Retazo del manto del rey', '✂️', 'David pudo hacerle daño a Saúl en la cueva y solo le cortó un borde del manto.', '1 Samuel 24:4-6']] },
+  { id: 'betel', lado: [520, -1050], name: 'La piedra de Betel', entry: 'brush', hint: 'unas matas en el campo del este, donde alguien durmió al aire libre',
+    t: 'Jacob durmió acá con una piedra de almohada y soñó con una escalera que llegaba al cielo. Al despertar dijo: «¡El Señor está en este lugar y yo no me había dado cuenta!».',
+    items: [['Piedra-almohada de Jacob', '🪨', 'Jacob la paró como columna y le puso aceite encima para recordar lo que Dios le había prometido.', 'Génesis 28:16-18'], ['Frasco de aceite de Betel', '🫗', 'El aceite que derramó sobre la piedra: Betel quiere decir «casa de Dios».', 'Génesis 28:19']] },
+  { id: 'jonatan', lado: [-480, -1350], name: 'El escondite de las flechas', entry: 'brush', hint: 'unas matas junto a una piedra, en el campo del oeste',
+    t: 'David esperó escondido junto a una piedra la señal de su amigo Jonatán: según dónde cayeran las flechas, sabría si podía volver o si tenía que huir. Eran amigos de verdad.',
+    items: [['Arco de Jonatán', '🏹', 'Jonatán le regaló a David su manto, su espada y su arco: lo quería como a sí mismo.', '1 Samuel 18:3-4'], ['Flecha de aviso', '➶', 'La flecha que cayó más allá del muchacho: la señal entre dos amigos.', '1 Samuel 20:36-42']] },
+  { id: 'gedeon', lado: [480, -1480], name: 'La era de Gedeón', entry: 'lid', hint: 'una tapa de piedra en una era, en el campo del este',
+    t: 'Gedeón le pidió a Dios una señal con un vellón de lana sobre la era: una mañana mojado y la tierra seca; la otra, al revés. Después ganó con solo trescientos hombres.',
+    items: [['Vellón de lana', '🐑', 'El vellón que amaneció empapado de rocío sobre la era seca.', 'Jueces 6:37-40'], ['Cántaro con antorcha', '🏺', 'Con cántaros, antorchas y trompetas, los trescientos de Gedeón hicieron huir a un ejército entero.', 'Jueces 7:16-21']] },
+  { id: 'elias', lado: [-560, -2050], name: 'La cueva de Elías', entry: 'rock', hint: 'una roca en el campo del oeste, donde el viento sopla fuerte',
+    t: 'Elías, cansado y con miedo, se metió en una cueva. Vino un viento fuerte, un terremoto y un fuego, pero Dios no estaba en ellos. Después se oyó un susurro suave: ahí estaba Dios.',
+    items: [['Tinaja de harina de Sarepta', '🏺', 'En casa de la viuda de Sarepta, la harina no se acabó y el aceite no se terminó.', '1 Reyes 17:14-16'], ['Brasas y pan caliente', '🔥', 'Cuando Elías no daba más, un ángel le dejó pan sobre las brasas y un jarro de agua: «Levántate y come».', '1 Reyes 19:5-8']] },
+  { id: 'agar', lado: [-560, -2450], name: 'El pozo del Dios que me ve', entry: 'lid', hint: 'una tapa de piedra en el campo del oeste, junto a unas matas secas',
+    t: 'Agar huyó al desierto con su hijo y creyó que iban a morir de sed. Dios le abrió los ojos y vio un pozo. Ella lo llamó «el Dios que me ve».',
+    items: [['Odre de Agar', '💧', 'El odre que llenó en el pozo para darle de beber a su hijo Ismael.', 'Génesis 21:19'], ['Piedra del pozo de Lajai-roi', '🪨', '«Tú eres el Dios que me ve»: el nombre que Agar le dio al pozo.', 'Génesis 16:13-14']] },
+  { id: 'rahab', lado: [520, -3250], name: 'La azotea de Rahab', entry: 'lid', hint: 'una tapa de madera entre las piedras, en el campo del este',
+    t: 'Rahab escondió a los dos espías bajo manojos de lino en su azotea. Le pidieron atar un cordón rojo en la ventana: esa casa y toda su familia se salvaron.',
+    items: [['Cordón rojo', '🧶', 'El cordón rojo en la ventana fue la señal de que esa casa iba a ser protegida.', 'Josué 2:18-21'], ['Manojo de lino', '🌾', 'Bajo el lino que se secaba en la azotea escondió a los espías.', 'Josué 2:6']] },
+  /* el pasadizo: dos entradas muy lejos una de la otra; se entra por una y se sale por la otra (también al revés) */
+  { id: 'tunel', lado: [-700, -380], tunel: [620, -1650], name: 'El pasadizo de los mineros', entry: 'lid', hint: 'una tapa de madera cerca de la mina de cobre del oeste… y otra muy lejos, en el campo del este',
+    t: 'Un pasadizo bajo tierra, sostenido con vigas, que cruza por debajo de los campos. Job cuenta que los mineros abren galerías lejos de donde vive la gente, buscando plata y oro. Pero la sabiduría vale más que todo eso.',
+    items: [['Lámpara de minero', '🪔', 'Con lámparas así los mineros entraban a la oscuridad de la tierra.', 'Job 28:3-4'], ['Pepita de oro', '🪙', '«La sabiduría vale más que el oro; no se compra con el oro más fino.»', 'Job 28:15-18']] }
 ];
 export const ENTRY = { rock: ['Mover la roca', '🪨'], lid: ['Levantar la tapa', '🟫'], brush: ['Apartar la maleza', '🌿'] };
