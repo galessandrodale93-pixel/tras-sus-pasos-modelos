@@ -1017,6 +1017,14 @@ function campoHablar(i) {
   vilSheet(`<div class="inv-h"><b>📦 Encargo del campo ${i + 1} de ${CAMPO_L.length}</b><button class="bag-x" aria-label="Cerrar">✕</button></div><small class="vil-k">${esc(c.quien)}</small><p class="vil-p">«${esc(c.ask)}»</p><small class="vil-k">📖 ${esc(c.ref)} · Lo llevás a: ${esc(q ? q.name : '')}</small><div class="cmp-b"><button class="mis-yes" type="button">${c.item[0]} Lo llevo</button></div>`);
   const b = document.querySelector('#v3sheet .mis-yes'); if (b) b.onclick = () => { cp.lleva = 1; G().save(); const el = document.getElementById('v3sheet'); if (el) el.hidden = true; campoMarcas(); svToast(c.item[0] + ' Llevás ' + c.item[1] + ' a ' + (q ? q.name : 'su lugar') + '. Seguí la columna de luz dorada.'); tone3d(); };
 }
+/* revisión de los carteles y puntos para tocar: si alguno quedó dentro de algo sólido (una casa, un pozo), se corre al lugar
+   libre más cercano (hasta 6 m), así siempre se puede llegar */
+function loreArreglar() {
+  if (!S || !S.lore) return; const walk = (x, z) => Math.abs(x) < XW - 12 && !blockedAt(x, z); let n = 0;
+  for (const l of S.lore) { if (l.fix || walk(l.x, l.z)) continue; let best = null; for (let rr = .8; rr <= 6 && !best; rr += .6) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, x = l.x + Math.cos(a) * rr, z = l.z + Math.sin(a) * rr; if (walk(x, z)) { best = [x, z]; break; } }
+    if (best) { l.x = best[0]; l.z = best[1]; l.fix = 1; n++; } }
+  if (n) console.log('carteles corridos a un lugar libre: ' + n);
+}
 function campoTick(dt) {
   if (!S || !CAMPO.list.length || S.pocket) return; if ((CAMPO.t -= dt) > 0) return; CAMPO.t = .4; const cp = campoP(); if (!cp.lleva || cp.i >= CAMPO_L.length) return;
   const c = CAMPO_L[cp.i], q = campoSitio(c.a); if (!q) return; const a = S.av.position; if (Math.hypot(a.x - q.x, a.z - q.z) > (q.r || 10) + 6) return;
@@ -8483,6 +8491,10 @@ function skCloneShared(src) {
 const H3_BASE = window.H3_BASE || new URL('../hero/', import.meta.url).href;
 async function heroLoad() {
   if (H3.ok || H3.fail) return;
+  /* los personajes se intentan bajar hasta 3 veces (a los 2 y 5 s) antes de usar las figuras simples: un corte de red ya no deja a toda la gente con el aspecto viejo */
+  for (let k = 0; k < 3 && !H3.ok; k++) { await heroLoad1(k === 2); if (!H3.ok && k < 2) { H3.fail = false; await new Promise(r => setTimeout(r, k ? 5000 : 2000)); } }
+}
+async function heroLoad1(ultimo) {
   try {
     globalThis.__THREE = THREE; buildStep('personajes'); const mod = await withTO(import(H3_BASE + 'gltf.js'), 30000, 'gltf.js'), L = new mod.GLTFLoader(); const coarseM = matchMedia('(pointer: coarse)').matches;
     const ld = u => new Promise((r, j) => L.load((ABASE ? ABASE + 'hero/' : H3_BASE) + u, r, undefined, j));
@@ -8492,7 +8504,7 @@ async function heroLoad() {
     const xl = f => new Promise((r, j) => L.load(new URL('../hero/' + f, import.meta.url).href, r, undefined, j)).then(ex => ex.animations.forEach(c => { if (!H3.clips[c.name] && !/dance/i.test(c.name)) H3.clips[c.name] = c; })).catch(e2 => console.warn('hero3d extra', f, e2));
     buildStep('animaciones'); await withTO(Promise.all([xl('hero_anims2.glb'), xl('hero_anims3.glb')]), 25000, 'animaciones').catch(e => console.warn('hero3d extra', e));
     H3.ok = true; try { danceBuild(); } catch (e) { console.warn('bailes', e); }
-  } catch (e) { console.warn('hero3d', e); H3.fail = true; }
+  } catch (e) { console.warn('hero3d', e); H3.fail = true; if (!ultimo) H3.fail = false; }
 }
 // junta todas las piezas (cabeza, ropa, pelo) sobre un solo esqueleto
 function h3Template(scene) {
@@ -9015,7 +9027,9 @@ function grpInit() {
   if (GRP.ready) return GRP.ready; const base = grpBase(); if (!base) return (GRP.ready = Promise.resolve(null));
   const get = pre => { const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(() => ctl && ctl.abort(), 25000);
     return fetch(base + pre + 'manifest.json', { signal: ctl ? ctl.signal : undefined, mode: 'cors' }).then(r => r.ok ? r.json() : null).then(m => { clearTimeout(to); r2log(pre + 'manifest: ' + (m ? 'ok' : 'no')); if (!m || !m.slots || m.format !== 1) return null; m.pre = pre; GRP.man[pre] = m; for (const k in m.slots) GRP.slots[k] = Object.assign({ pre, m }, m.slots[k]); return m; }).catch(e => { clearTimeout(to); console.warn('R2 ' + pre + ' no disponible, sigue lo de siempre', e && e.name); return null; }); };
-  GRP.ready = Promise.all([get('grass/'), get('trees/'), get('palms/')]).then(r => r.some(Boolean) ? GRP.slots : null);
+  /* cada manifiesto se reintenta hasta 3 veces (a los 2 y 6 s); si no baja ninguno, se vuelve a probar más tarde en vez de quedar sin pasto ni árboles toda la partida */
+  const get3 = async pre => { for (let k = 0; k < 3; k++) { const m = await get(pre); if (m) return m; await new Promise(r => setTimeout(r, k ? 6000 : 2000)); } return null; };
+  GRP.ready = Promise.all([get3('grass/'), get3('trees/'), get3('palms/')]).then(r => { if (!r.some(Boolean)) setTimeout(() => { GRP.ready = null; }, 15000); return r.some(Boolean) ? GRP.slots : null; });
   return GRP.ready;
 }
 function grpWin() { return /Electron/i.test(navigator.userAgent) || !!window.TSP_DESKTOP; }
@@ -9024,6 +9038,7 @@ async function grpTex(url, srgb) {
   /* con tiempo límite y un reintento con otra dirección: a veces un pedido al servidor de archivos queda colgado para siempre, y
      el cargador de three.js pone en fila detrás de él a todos los pedidos de la misma dirección (así no cargaba el pasto en algunas compus) */
   if (!GRP.tex[url]) GRP.tex[url] = texLoader().then(K => { if (!K) throw new Error('sin KTX2'); return withTO(K.loadAsync(url), 12000, 'textura').catch(e => { r2log('reintento ' + url.split('/').slice(-2).join('/') + ': ' + ((e && e.message) || e)); return withTO(K.loadAsync(url + (url.includes('?') ? '&' : '?') + 'r=1'), 25000, 'textura'); }); }).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : (THREE.NoColorSpace || ''); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(4, S && S.renderer ? S.renderer.capabilities.getMaxAnisotropy() : 1); return t; });
+  GRP.tex[url].catch(() => { setTimeout(() => { delete GRP.tex[url]; }, 8000); }); /* si falló, más tarde se puede volver a pedir */
   return GRP.tex[url];
 }
 async function grpMat(sl, name) {
@@ -9031,7 +9046,7 @@ async function grpMat(sl, name) {
   return (GRP.mats[k] = (async () => { const d = (sl.m.mats || {})[name] || { color: name + '_color', normal: name + '_normal', orm: name + '_orm', alpha: true }, tt = d.tiers && !d.tiers.includes(tier) ? d.tiers[d.tiers.length - 1] : tier, u = GRP.base + sl.pre + 'tex/' + tt + '/';
     const [map, nor, orm] = await Promise.all([grpTex(u + d.color + '.ktx2', true), d.normal ? grpTex((d.normalTiers && !d.normalTiers.includes(tt) ? GRP.base + sl.pre + 'tex/' + d.normalTiers[d.normalTiers.length - 1] + '/' : u) + d.normal + '.ktx2').catch(() => null) : null, d.orm ? grpTex((d.ormTiers && !d.ormTiers.includes(tt) ? GRP.base + sl.pre + 'tex/' + d.ormTiers[d.ormTiers.length - 1] + '/' : u) + d.orm + '.ktx2').catch(() => null) : null]);
     const m = new THREE.MeshStandardMaterial({ name: 'grp_' + name, map, normalMap: nor, roughnessMap: orm, aoMap: orm, aoMapIntensity: .8, roughness: 1, metalness: 0, color: tint || '#FFFFFF' });
-    if (d.alpha) { m.alphaTest = .42; m.side = THREE.DoubleSide; m.alphaToCoverage = true; } if (nor) m.normalScale.set(.8, .8); m.userData.still = !!d.still; return m; })());
+    if (d.alpha) { m.alphaTest = .42; m.side = THREE.DoubleSide; m.alphaToCoverage = true; } if (nor) m.normalScale.set(.8, .8); m.userData.still = !!d.still; return m; })().catch(e => { setTimeout(() => { delete GRP.mats[k]; }, 8000); throw e; }));
 }
 // lo lejano: dos tarjetas cruzadas con el árbol dibujado (impostor), del mismo tamaño que el modelo
 async function grpImp(sl, name) {
@@ -9165,6 +9180,7 @@ function phGet(id) {
     await phAlpha(id, g.scene); if (/^(rock_face|namaqualand_cliff)/.test(id)) g.scene.traverse(o => { if (o.isMesh && o.material && o.material.map && !o.material.emissiveMap) { o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color('#8E8478'); o.material.emissiveIntensity = 1; } }); g.scene.updateMatrixWorld(true); const vars = (g.scene.children.length ? g.scene.children : [g.scene]).map(c => { const ms = []; c.traverse(o => { if (o.isMesh) ms.push({ geo: o.geometry, mat: o.material, m: o.matrixWorld.clone() }); }); return ms; }).filter(v => v.length);
     return vars;
   })).catch(e => { console.warn('ph', id, e); r2fail('ph/' + id + '.glb', e && e.message); return []; });
+  PH.cache[id].then(v => { if (!v || !v.length) setTimeout(() => { if (PH.cache[id]) delete PH.cache[id]; }, 8000); }); /* lo que no bajó se vuelve a pedir la próxima vez */
   return PH.cache[id];
 }
 function phMat(m, o) {
@@ -10492,7 +10508,7 @@ function svBuild(scene, W) {
   // tu casa, si ya la construiste
   if (S.hx) { const s = svP(); if (s.house) svPlaceHouse(scene, s.house, true);
   if (s.bag && s.bag.left > 0) svDropBag(s.bag, true); }
-  try { econBuild(scene, W); } catch (e) { console.warn('econ', e); } try { specBuild(scene, W); } catch (e) { console.warn('spec', e); } try { medBuild(scene, W); } catch (e) { console.warn('mar', e); } try { bkBuild(scene, W); } catch (e) { console.warn('hornos', e); } try { z7Central(scene, W); } catch (e) { console.warn('z7', e); } try { kidsMisBuild(scene, W); } catch (e) { console.warn('kmis', e); } try { campoBuild(scene, W); } catch (e) { console.warn('encargos del campo', e); } if (!S.hx) kidsJueBuild(scene, W).catch(e => console.warn('kjue', e)); if (S.hx) try { vilBuild(scene, W).then(() => secBuild(scene, W)).then(() => matBuild(scene, W)).catch(e => console.warn('sec', e)); } catch (e) { console.warn('vil', e); }
+  try { econBuild(scene, W); } catch (e) { console.warn('econ', e); } try { specBuild(scene, W); } catch (e) { console.warn('spec', e); } try { medBuild(scene, W); } catch (e) { console.warn('mar', e); } try { bkBuild(scene, W); } catch (e) { console.warn('hornos', e); } try { z7Central(scene, W); } catch (e) { console.warn('z7', e); } try { kidsMisBuild(scene, W); } catch (e) { console.warn('kmis', e); } try { campoBuild(scene, W); } catch (e) { console.warn('encargos del campo', e); } setTimeout(() => { try { loreArreglar(); } catch (e) {} }, 6000); setTimeout(() => { try { loreArreglar(); } catch (e) {} }, 30000); if (!S.hx) kidsJueBuild(scene, W).catch(e => console.warn('kjue', e)); if (S.hx) try { vilBuild(scene, W).then(() => secBuild(scene, W)).then(() => matBuild(scene, W)).catch(e => console.warn('sec', e)); } catch (e) { console.warn('vil', e); }
   svUI();
 }
 function svToolMesh(t) {
