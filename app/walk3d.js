@@ -4551,7 +4551,7 @@ async function mpMundo() {
     if (m.t === 'fuera') { MP.fuera = m.por; return; }
     if (m.t === 'amigos' || m.t === 'llamar' || m.t === 'colgar' || m.t === 'no' || m.t === 'convInv' || m.t === 'convLista' || m.t === 'convSale') { vozMsg(m); return; }
     if (m.t === 'juntos') { tribuJuntos(m); return; }
-    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso|exp|expAviso|expFin|barAviso|fog|fogAviso|rolOk|rolAviso)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
+    if (/^(grupo|gInv|gAviso|gSen|gPista|oveja|evento|camp|campPide|merc|mercOk|mercRecibe|mercAviso|exp|expAviso|expFin|barAviso|fog|fogAviso|rolOk|rolAviso|tea|teaAviso|ramCarga|ramAviso)$/.test(m.t)) { try { mmoMsg(m); } catch (e) { console.warn('mmo', e); } return; }
     if (m.t === 'logro') { if (m.tribu && m.tribu === MP.tribu && Array.isArray(m.logros)) tribuLogro(m.logros); return; }
     if (m.t === 'tribu') { if (m.id === MP.peer.id) { MP.tribu = TRIBU[m.tribu] ? m.tribu : ''; tribuAuraYo(); } else { const p = MP.players[m.id]; if (p && TRIBU[m.tribu]) { const info = { ...p.info, tribu: m.tribu, tlv: Math.floor(numOk(m.tlv, 0, 9)) }; const pos = p.av.position.clone(); mpDel(m.id); mpAdd(m.id, info); MP.players[m.id].av.position.copy(pos); } } return; }
     m = mpClean(m, null, m.t === 'list' ? 400000 : 12000); if (!m) return; /* el servidor ya revisa y limita; acá se vuelve a revisar todo */
@@ -4598,7 +4598,8 @@ const TRIBU_LOG = [['fam1', '👨‍👩‍👧', 'Una familia que crece', '10 m
   ['met1', '🎯', 'Meta cumplida', 'Cumplir una meta de la semana', 'metas', 1], ['met2', '🗓️', 'Un mes entero', '4 metas de la semana', 'metas', 4], ['met3', '🌱', 'Fieles en lo poco', '12 metas de la semana', 'metas', 12],
   ['exp1', '🧭', 'Exploradores', 'Terminar una expedición', 'expedicion', 1], ['exp2', '🗺️', 'Caminantes', '25 expediciones', 'expedicion', 25], ['exp3', '⛰️', 'Hasta lo último de la tierra', '100 expediciones', 'expedicion', 100],
   ['bar1', '⛵', 'Pescadores de Galilea', '10 llegadas en la carrera de barcas', 'barcas', 10], ['bar2', '🚣', 'Remando juntos', '100 llegadas en la carrera de barcas', 'barcas', 100],
-  ['rol1', '📜', 'Escribas', '10 rollos unidos', 'rollos', 10], ['rol2', '📖', 'La Palabra guardada', '100 rollos unidos', 'rollos', 100], ['fog1', '🔥', 'Junto al fuego', '10 aciertos en la fogata', 'fogata', 10], ['fog2', '🕯️', 'Sabios del camino', '100 aciertos en la fogata', 'fogata', 100]];
+  ['rol1', '📜', 'Escribas', '10 rollos unidos', 'rollos', 10], ['rol2', '📖', 'La Palabra guardada', '100 rollos unidos', 'rollos', 100], ['fog1', '🔥', 'Junto al fuego', '10 aciertos en la fogata', 'fogata', 10], ['fog2', '🕯️', 'Sabios del camino', '100 aciertos en la fogata', 'fogata', 100],
+  ['tea1', '🎭', 'Compañía de teatro', '5 funciones de parábolas', 'teatro', 5], ['tea2', '👏', 'Contadores de parábolas', '50 funciones de parábolas', 'teatro', 50], ['enr1', '🌿', 'Fiesta de las Enramadas', '5 enramadas terminadas', 'enramadas', 5], ['enr2', '🏕️', 'Pueblo en enramadas', '50 enramadas terminadas', 'enramadas', 50]];
 const MUNDO_HTTP = MUNDO_WS.replace(/^wss:/, 'https:').replace(/\/mundo$/, '');
 const tribuNv = pts => { let i = 0; TRIBU_NV.forEach((x, k) => { if (pts >= x[0]) i = k; }); return i; };
 /* insignia de la tribu en el pecho y en la espalda (como un escudo bordado): círculo del color de la tribu con su emblema */
@@ -4702,7 +4703,7 @@ async function invTribu(body) {
     ${metaHTML(t, mine)}${titHTML(TIT0)}${TOT && (TOT.comp || TOT.inv) ? `<div class="tm-tot"><span>En todo Kids &amp; Hero</span><p><b>${TOT.comp || 0}</b> amigos escucharon de Jesús</p><p><b>${TOT.inv || 0}</b> amigos invitados a la iglesia</p></div>` : ''}
     <h4 class="tr-h">🏆 Logros de la tribu</h4><div class="tr-logs">${TRIBU_LOG.map(([id, ic, n, d, k, meta]) => { const ok = D.logros && D.logros[id], v = k === 'miembros' ? D.miembros : (D.cnt[k] || 0);
       return `<div class="tr-lg${ok ? ' ok' : ''}"><span class="tr-li">${ic}</span><div><b>${n}</b><small>${ok ? 'Logrado el ' + new Date(ok + 'T12:00:00').toLocaleDateString('es-AR') : d + ' · van ' + Math.min(v, meta) + ' de ' + meta}</small></div></div>`; }).join('')}</div>
-    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾⛵🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha, los rollos partidos, la carrera de barcas y la caravana suman para las tribus de los que participan.</li><li>🔥 <b>Preguntas en la fogata:</b> cada acierto suma +3.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>🧭 <b>Expediciones:</b> en grupo, cada expedición cumplida suma +12 por cada uno de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
+    <h4 class="tr-h">✨ Cómo brilla tu tribu</h4><ul class="tr-how"><li>🙏 <b>Orar juntos:</b> 3 o más de tu tribu, cerca, arrodillados a la vez. +3 por persona.</li><li>🎉 <b>Festejar juntos:</b> 3 o más haciendo el mismo festejo, cerca. +2 por persona.</li><li>🎯 <b>La meta de la semana:</b> compartir de Jesús (+15), invitar (+6), servir (+5) y orar por otros (+2). Cuando la tribu la cumple, suma +100.</li><li>🏆 <b>Logros:</b> cada logro suma mucho más.</li><li>🐑🌾⛵🐪 <b>Eventos del mundo:</b> la oveja perdida, la cosecha, los rollos partidos, la carrera de barcas, las Enramadas y la caravana suman para las tribus de los que participan.</li><li>🔥 <b>Preguntas en la fogata:</b> cada acierto suma +3.</li><li>🎭 <b>Teatro de parábolas:</b> en el escenario del campamento, de 2 a 4 actores; si sale bien, +6 por actor.</li><li>🏆 <b>Juegos de la fiesta:</b> la tribu que más luces junta lleva el estandarte de la semana.</li><li>🏕️ <b>La casa de la tribu:</b> en el campamento, aportá materiales para agrandar la carpa de tu tribu.</li><li>🧭 <b>Expediciones:</b> en grupo, cada expedición cumplida suma +12 por cada uno de tu tribu.</li><li>⏳ Orar y festejar juntos suma una vez cada 10 minutos por persona.</li></ul>
     <h4 class="tr-h">📅 Tabla de la semana</h4><ol class="tr-rank">${rk.map(x => `<li class="${x === t ? 'yo' : ''}"><span>${tribuImg(x, 22, "tr-mini")} ${TRIBU[x].n}${(R[x] || {}).est ? ' 🏆' : ''}</span><b>${(R[x] || {}).semana || 0}</b></li>`).join('')}</ol>
     <p class="cap-note">La tabla vuelve a cero cada lunes. Tribu desde el ${new Date(mine.desde).toLocaleDateString('es-AR')}.</p>`;
   body.querySelectorAll('.tm-f').forEach(b => b.onclick = () => { body._tk = null; body.scrollTop = 0; if (b.dataset.k === 'comp' || b.dataset.k === 'inv') metaComp(body, t, b.dataset.k); else metaForm(body, b.dataset.k, t); });
@@ -4930,7 +4931,7 @@ function mundoPanel(el, close) {
   const ps = Object.entries(MP.players).sort((a, b) => a[1].av.position.distanceTo(S.av.position) - b[1].av.position.distanceTo(S.av.position)).slice(0, 25);
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>🌍 Multijugador · Mundo ${MP.mundo}</b><span>${1 + Object.keys(MP.players).length} jugadores · se ven los más cercanos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
-    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 📜 los rollos partidos, ⛵ la carrera de barcas, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🔥 Preguntas en la fogata del campamento</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span>🧭 Expediciones en grupo</span></div><button class="gd-how mu-exp">🧭 Expediciones</button><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
+    <div class="r-micbox mu-que"><b>🧭 Qué se puede hacer acá</b><div class="mu-q"><span>🙏 Orar juntos con tu tribu</span><span>🎉 Festejar juntos (desde ✦)</span><span>👋 Saludar con frases rápidas</span><span>👥 Grupos de 5 con roles</span><span>🐑 La oveja perdida, 🌾 la cosecha, 📜 los rollos partidos, ⛵ la carrera de barcas, 🌿 la fiesta de las Enramadas, 🐪 la caravana y 🏆 los Juegos de la fiesta (cada tanto)</span><span>🔥 Preguntas en la fogata y 🎭 teatro de parábolas en el campamento</span><span>🏕️ El campamento de las tribus: la casa de tu tribu</span><span>🏪 El mercado del pueblo: cambiá materiales</span><span>🏅 Títulos de la semana</span><span>🧭 Expediciones en grupo</span></div><button class="gd-how mu-exp">🧭 Expediciones</button><button class="gd-how mu-merc">🏪 Abrir el mercado${MERC.L.filter(o => !o.mia).length ? ' · ' + MERC.L.filter(o => !o.mia).length + ' ofertas' : ''}</button>${MP.tribu ? `<button class="gd-how mu-tr">${tribuImg(MP.tribu, 22, 'tr-mini')} Mi tribu: ${TRIBU[MP.tribu].n}</button>` : '<button class="gd-how mu-tr">🏳️ Elegir mi tribu</button>'}</div>
     ${vozSeccion()}
     <ul class="r-list">${ps.length ? ps.map(([id, p]) => `<li>${p.info.tribu ? tribuImg(p.info.tribu, 20, 'tr-mini') + ' ' : ''}${esc(p.info.name)} <span class="mu-acts">${MMO.l.some(x => x.id === id) ? '<em class="mu-yag">👥 En tu grupo</em>' : MMO.l.length < 5 ? `<button class="am-sm mu-ginv" data-id="${esc(id)}">👥 Invitar</button>` : ''}<button class="am-sm mu-mute" data-id="${esc(id)}">${MP.mute[id] ? '🔈 Escuchar' : '🔇 Silenciar'}</button><button class="am-sm mu-rep" data-id="${esc(id)}">🚩 Reportar</button></span></li>`).join('') : '<li><small>Todavía no hay nadie cerca. ¡Explorá el mapa!</small></li>'}</ul>
     <div class="mis-btns"><button class="mis-no r-leave">Salir del multijugador</button></div>
@@ -4987,12 +4988,14 @@ function mmoMsg(m) {
   if (m.t === 'fog' || m.t === 'fogAviso') fogMsg(m);
   if (m.t === 'rolOk') rolOk(m);
   if (m.t === 'rolAviso') rolAviso(m);
+  if (m.t === 'tea' || m.t === 'teaAviso') teaMsg(m);
+  if (m.t === 'ramCarga' || m.t === 'ramAviso') enrAviso(m);
   if (m.t === 'campPide') { if (S.W) campElegir(); else setTimeout(campElegir, 4000); }
   if (m.t === 'camp') { CAMP.c = { x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3) }; campDatos(); }
 }
 /* ---- el grupo en pantalla ---- */
 function mmoHud() {
-  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces && !XP.e && !BAR.e && !ROL.e && !(FGT.f && FGT.f.fase === 'junta'))) { if (el) el.remove(); return; }
+  let el = document.getElementById('v3grupo'); if (!MP.mundo || (!MMO.g && !(MMO.ev && MMO.ev.fase !== 'nada') && !E2.e && !CAMP.luces && !XP.e && !BAR.e && !ROL.e && !(FGT.f && FGT.f.fase === 'junta') && !TEA.t && !ENR.e)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'v3grupo'; document.body.appendChild(el); }
   const me = S.av.position, E = MMO.ev, fin = E && E.fin ? Math.max(0, Math.round((E.fin - Date.now()) / 1000)) : 0;
   const ev = E && (E.fase === 'perdida' || E.fase === 'cargada') ? `<div class="gr-ev"><b>🐑 La oveja perdida</b><small>${E.fase === 'cargada' ? (E.carga === mmoYo() ? 'La llevás vos: ¡al redil, donde está la luz!' : esc(E.cn) + ' la lleva al redil') : 'Cerca de ' + esc(E.lugar || 'acá') + ' · ' + Math.floor(fin / 60) + ':' + String(fin % 60).padStart(2, '0')}</small></div>` : '';
@@ -5002,7 +5005,7 @@ function mmoHud() {
     : `<div class="gr-ev"><b>🐪 Caravana a ${esc(X.lugar || 'la fiesta')}</b><small>${ahora < X.t0 ? 'Sale en ' + seg + ' s: andá a la luz dorada' : 'Caminá a su lado · llevás ' + Math.min(100, Math.round(E2.yoMs / Math.max(1, X.fin - X.t0) * 100)) + '% del viaje · ' + mm}</small></div>`;
   const sl = CAMP.luces ? Math.max(0, Math.round((CAMP.fin - Date.now() - CAMP.dt) / 1000)) : 0, rk = Object.entries(CAMP.tally).sort((a, b) => b[1] - a[1]);
   const ev3 = CAMP.luces ? `<div class="gr-ev"><b>🏆 Luces de la fiesta</b><small>${Math.floor(sl / 60)}:${String(sl % 60).padStart(2, '0')} · ${rk.length ? rk.slice(0, 3).map(([k, n]) => esc(TRIBU[k].n) + ' ' + n).join(' · ') : 'Juntá luces para tu tribu'}${MP.tribu && rk.findIndex(x => x[0] === MP.tribu) > 2 ? ' · ' + TRIBU[MP.tribu].n + ' ' + CAMP.tally[MP.tribu] : ''}</small></div>` : '';
-  el.innerHTML = expHud() + barHud() + rolHud() + fogHud() + ev + ev2 + ev3 + gr;
+  el.innerHTML = expHud() + barHud() + rolHud() + fogHud() + teaHud() + enrHud() + ev + ev2 + ev3 + gr;
   const q = s => el.querySelector(s); if (q('.gr-rol')) q('.gr-rol').onclick = () => mmoRoles(); if (q('.gr-exp')) q('.gr-exp').onclick = () => expAbrir(); if (q('.xp-ver')) q('.xp-ver').onclick = () => expPregunta(); if (q('.gr-sal')) q('.gr-sal').onclick = () => { MP.conn && MP.conn.send({ t: 'gSal' }); };
   if (q('.gr-sho')) q('.gr-sho').onclick = () => { MP.conn && MP.conn.send({ t: 'gSen' }); };
 }
@@ -5106,6 +5109,7 @@ const e2Pos = (E, t) => { const R = E.ruta; let d = Math.max(0, (t - E.t0) / 100
 function mmoEvento(m) {
   if (m.tipo === 'barcas') { barMsg(m); return; }
   if (m.tipo === 'rollos') { rolMsg(m); return; }
+  if (m.tipo === 'enramadas') { enrMsg(m); return; }
   const tipo = m.tipo === 'cosecha' ? 'cosecha' : m.tipo === 'caravana' ? 'caravana' : ''; if (!tipo) return; const fase = String(m.fase || ''), ev = String(m.ev || '').slice(0, 24);
   if (fase === 'semilla') { e2Semilla(m); return; }
   if (fase === 'activa') { const nueva = !E2.e || E2.e.id !== ev; if (nueva) e2Fuera(); E2.dt = numOk(m.ahora, 0, 9e15) - Date.now();
@@ -5333,12 +5337,152 @@ function fogRespuesta(a, exp, ref, tuya, tabla) {
 }
 function fogUi() {
   const C = CAMP.c; let b = document.getElementById('v3fogb'); if (!C) { if (b) b.remove(); return; } const d = Math.hypot(C.x - S.av.position.x, C.z - S.av.position.z), F = FGT.f;
-  const quiere = !sheetUp() && !document.getElementById('v3casa') && (F ? F.fase === 'junta' && !FGT.yo && d < 14 : d < 9), tx = F ? '🔥 Sumarme a la ronda' : '🔥 Preguntas en la fogata';
+  const quiere = !sheetUp() && !document.getElementById('v3casa') && (F ? F.fase === 'junta' && !FGT.yo && d < 14 : d < 7.5), tx = F ? '🔥 Sumarme a la ronda' : '🔥 Preguntas en la fogata';
   if (quiere && !b) { b = document.createElement('button'); b.id = 'v3fogb'; b.type = 'button'; b.onclick = () => { if (performance.now() - FGT.iniT < 1500) return; FGT.iniT = performance.now(); MP.conn && MP.conn.send({ t: FGT.f ? 'fogSi' : 'fogIni' }); b.remove(); }; document.body.appendChild(b); }
   else if (!quiere && b) b.remove(); if (b) b.textContent = tx;
 }
 function fogHud() { const F = FGT.f; if (!F || F.fase !== 'junta') return ''; const seg = Math.max(0, Math.round((F.next - Date.now() - FGT.dt) / 1000));
   return `<div class="gr-ev"><b>🔥 Preguntas en la fogata</b><small>Empieza en ${seg} s · ${F.part.length} ${F.part.length === 1 ? 'sumado' : 'sumados'}${FGT.yo ? ' · ¡estás adentro!' : ' · acercate al fuego del campamento'}</small></div>`; }
+/* ---------- EL TEATRO DE PARÁBOLAS ----------
+   En el escenario del campamento (13 m al sur del fuego), alguien abre una función y se suman de 2 a 4 actores. El servidor
+   reparte los papeles y va pasando la parábola paso a paso: al que le toca, va a su marca del escenario y elige su línea
+   (la que cuenta la parábola como la contó Jesús). Los demás miran: cada línea aparece arriba del actor. */
+const TEA = { t: null, dt: 0, paso: null, iniT: 0, mk: null };
+const teaEsc = () => CAMP.c ? { x: CAMP.c.x, z: CAMP.c.z + 13 } : null;
+const teaMarca = k => { const X = teaEsc(); return X ? { x: X.x + [0, -3.2, 3.2][k], z: X.z } : null; };
+/* el escenario: una tarima baja de tablas, dos postes con un telón y las tres marcas */
+function teaEscenario(g) {
+  const X = teaEsc(); if (!X) return; const H = (x, z) => S.W.hAt(x, z), y = H(X.x, X.z), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+  const tar = new THREE.Mesh(new THREE.BoxGeometry(10, .22, 5), M('#8A6440')); tar.position.set(X.x, y + .08, X.z); g.add(tar);
+  for (const sx of [-4.6, 4.6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.13, .15, 4.2, 8), M('#5A3E22')); p.position.set(X.x + sx, y + 2.1, X.z + 2.3); g.add(p); }
+  const tel = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 3.4, 12, 1), new THREE.MeshStandardMaterial({ color: '#7A2E3A', roughness: 1, side: THREE.DoubleSide })); const pos = tel.geometry.attributes.position; for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 2.2) * .12); tel.geometry.computeVertexNormals();
+  tel.position.set(X.x, y + 2.3, X.z + 2.3); g.add(tel);
+  const lab = textSprite('🎭 Teatro de parábolas', true); lab.scale.multiplyScalar(.42); lab.position.set(X.x, y + 4.9, X.z + 2.3); g.add(lab);
+  TEA.mk = [0, 1, 2].map(k => { const q = teaMarca(k), r = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 32), new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(q.x, y + .22, q.z); g.add(r); return r; });
+}
+function teaFuera() { TEA.t = null; TEA.paso = null; const b = document.getElementById('v3teab'); if (b) b.remove(); const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.tea-q')) el.hidden = true; if (TEA.mk) TEA.mk.forEach(r => { r.material.opacity = .25; }); }
+const teaYo = () => !!(TEA.t && TEA.t.act.some(x => x[0] === mmoYo()));
+function teaLinea(id, rol, tx, narr) {
+  const p = id === mmoYo() ? (S.meP || (S.meP = { av: S.av })) : MP.players[id]; const X = teaEsc(), cerca = X && Math.hypot(S.av.position.x - X.x, S.av.position.z - X.z) < 70;
+  if (p && !narr) mpBubble(p, '🎭 ' + tx.slice(0, 70) + (tx.length > 70 ? '…' : '')); if (cerca || teaYo()) G().toast((narr ? '📖 Narrador (' + rol + '): ' : '🎭 ' + rol + ': ') + '«' + tx + '»');
+}
+function teaMsg(m) {
+  if (m.t === 'teaAviso') { G().toast({ ya: '🎭 Ya hay una función armándose: sumate.', lejos: '🎭 Acercate al escenario del campamento.', pronto: '🎭 El escenario descansa un poco: otra función en ' + Math.floor(numOk(m.s, 0, 999)) + ' s.', lleno: '🎭 Ya están los 4 actores: podés mirar la función.', marca: '🎭 Primero parate en tu marca del escenario (el círculo que brilla).', mal: '🎭 Así no lo cuenta Jesús: probá otra línea.' }[m.k] || '🎭 No se pudo.'); return; }
+  const fase = String(m.fase || ''), id = String(m.id || '').slice(0, 24);
+  if (fase === 'junta') { const nueva = !TEA.t || TEA.t.id !== id; TEA.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+    TEA.t = { id, fase, n: String(m.n || '').slice(0, 40), ref: String(m.ref || '').slice(0, 30), roles: (Array.isArray(m.roles) ? m.roles : []).slice(0, 4).map(x => String(x).slice(0, 20)), next: numOk(m.next, 0, 9e15), quien: String(m.quien || '').slice(0, 16), act: (Array.isArray(m.act) ? m.act : []).slice(0, 4).map(x => [String(x[0] || '').slice(0, 40), String(x[1] || '').slice(0, 16)]) };
+    if (nueva && !teaYo()) G().toast('🎭 ' + TEA.t.quien + ' arma una función de «' + TEA.t.n + '» en el escenario del campamento. ¡Sumate como actor!'); mmoHud(); return; }
+  if (!TEA.t || TEA.t.id !== id) { if (fase === 'nada' || fase === 'fin') { /* sigue abajo */ } else return; }
+  if (fase === 'paso') { TEA.t.fase = 'paso'; TEA.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+    TEA.paso = { i: Math.floor(numOk(m.i, 0, 20)), de: Math.floor(numOk(m.de, 1, 20)), rol: String(m.rol || '').slice(0, 20), marca: Math.floor(numOk(m.marca, 0, 2)), quien: String(m.quien || '').slice(0, 40), qn: String(m.qn || '').slice(0, 16), ops: Array.isArray(m.ops) ? m.ops.slice(0, 3).map(x => String(x).slice(0, 120)) : null, next: numOk(m.next, 0, 9e15), abierto: false };
+    if (TEA.paso.ops) G().toast('🎭 ¡Te toca! Sos ' + TEA.paso.rol + ': andá a la marca que brilla en el escenario.'); mmoHud(); return; }
+  if (fase === 'linea') { if (TEA.paso) TEA.paso.ops = null; const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.tea-q')) el.hidden = true; TEA.t.fase = 'linea';
+    teaLinea(String(m.quien || ''), String(m.rol || '').slice(0, 20), String(m.tx || '').slice(0, 160), !!m.narr); mmoHud(); return; }
+  if (fase === 'nada') { const era = teaYo(); teaFuera(); mmoHud(); if (era && m.por === 'pocos') G().toast('🎭 Para la función hacen falta al menos 2 actores. ¡Invitá a alguien!'); return; }
+  if (fase === 'fin') { const yo = !!m.yo, X = teaEsc(), cerca = X && Math.hypot(S.av.position.x - X.x, S.av.position.z - X.z) < 70; teaFuera(); mmoHud(); const n = String(m.n || '').slice(0, 40), ref = String(m.ref || '').slice(0, 30), ok = Math.floor(numOk(m.ok, 0, 20)), de = Math.floor(numOk(m.de, 1, 20));
+    const act = (Array.isArray(m.actores) ? m.actores : []).slice(0, 4).map(x => String(x).slice(0, 16)).join(', ');
+    if (!yo) { if (cerca) G().toast('👏 Terminó «' + n + '» (' + ref + ') con ' + act + '. ¡Aplausos!'); return; }
+    const pr = {}; if (m.premio && typeof m.premio === 'object') for (const k of Object.keys(m.premio).slice(0, 4)) if (RES[k]) { const c = Math.floor(numOk(m.premio[k], 0, 50)); if (c) { pr[k] = c; svAdd(k, c); } } if (Object.keys(pr).length) { G().save(); svUI(); }
+    const T0 = TRIBU[MP.tribu]; if (m.tlv && T0) { MP.tribuLv = Math.floor(numOk(m.tlv, 0, 9)); tribuAuraYo(); }
+    misPop(m.bien ? '👏 ¡Bravo! Terminó la función' : '🎭 Terminó la función', '«' + n + '» (' + ref + '): ' + ok + ' de ' + de + ' líneas a la primera.' + (m.bien ? (Object.keys(pr).length ? ' Recibiste ' + mercTx(pr) + '.' : m.ya ? ' Hoy ya tenías el premio del teatro.' : '') + (T0 ? ' ' + T0.n + ' suma +' + Math.floor(numOk(m.pts, 0, 99)) + '.' : '') : ' Con la mitad de las líneas a la primera hay premio: ¡la próxima!'));
+    if (Array.isArray(m.logros) && m.logros.length) setTimeout(() => tribuLogro(m.logros), 3600);
+    if (m.bien) setTimeout(() => { try { cardShow({ t: '🎭 Actuamos «' + n + '»', ref, lines: ['En el escenario del campamento de las tribus.', 'Con ' + act + '.', ok + ' de ' + de + ' líneas a la primera'] }); } catch (e) {} }, 4200); }
+}
+function teaOps() {
+  const P = TEA.paso, el = document.getElementById('v3sheet'); if (!P || !P.ops || !el) return; P.abierto = true; S.joy.x = 0; S.joy.y = 0;
+  el.innerHTML = `<div class="bag-in mis-in xp-q tea-q"><div class="bag-h"><b>🎭 ${esc(TEA.t.n)}</b><span>Sos ${esc(P.rol)} · paso ${P.i + 1} de ${P.de}</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
+    <p class="mis-ask">¿Qué dice (o hace) ${esc(P.rol)} ahora?</p><div class="xp-ops">${P.ops.map((o, i) => `<button class="mis-no" data-r="${i}">${esc(o)}</button>`).join('')}</div><p class="cap-note">Pista: ${esc(TEA.t.ref)}.</p></div>`;
+  el.hidden = false; el.querySelector('.bag-x').onclick = () => { el.hidden = true; };
+  el.querySelectorAll('.xp-ops button').forEach(b => b.onclick = () => { b.disabled = true; MP.conn && MP.conn.send({ t: 'teaR', i: P.i, r: +b.dataset.r }); });
+}
+function teaUi() {
+  const X = teaEsc(); let b = document.getElementById('v3teab'); if (!X) { if (b) b.remove(); return null; } const me = S.av.position, d = Math.hypot(X.x - me.x, X.z - me.z), T = TEA.t, P = TEA.paso;
+  if (TEA.mk) TEA.mk.forEach((r, k) => { r.material.opacity = T && T.fase === 'paso' && P && P.marca === k ? .5 + Math.sin(performance.now() / 250) * .3 : .2; });
+  const quiere = !sheetUp() && (T ? T.fase === 'junta' && !teaYo() && d < 12 && T.act.length < 4 : d < 5.5), tx = T ? '🎭 Actuar en «' + T.n + '»' : '🎭 Teatro de parábolas';
+  if (quiere && !b) { b = document.createElement('button'); b.id = 'v3teab'; b.type = 'button'; b.onclick = () => { if (performance.now() - TEA.iniT < 1500) return; TEA.iniT = performance.now(); MP.conn && MP.conn.send({ t: TEA.t ? 'teaSi' : 'teaIni' }); b.remove(); }; document.body.appendChild(b); }
+  else if (!quiere && b) b.remove(); if (b) b.textContent = tx;
+  if (T && T.fase === 'paso' && P && P.ops) { const q = teaMarca(P.marca), dm = Math.hypot(q.x - me.x, q.z - me.z); if (dm < 2.6 && !P.abierto && !sheetUp()) teaOps(); if (dm >= 2.6) { P.abierto = false; return [q.x, q.z, '🎭 Tu marca (' + P.rol + ')']; } }
+  return null;
+}
+function teaHud() { const T = TEA.t; if (!T) return ''; const P = TEA.paso, seg = Math.max(0, Math.round(((T.fase === 'paso' && P ? P.next : T.next) - Date.now() - TEA.dt) / 1000));
+  const tx = T.fase === 'junta' ? 'Empieza en ' + seg + ' s · ' + T.act.length + ' de 4 actores' + (teaYo() ? ' · ¡actuás vos!' : '') : P ? 'Paso ' + (P.i + 1) + ' de ' + P.de + ' · le toca a ' + esc(P.qn) + ' (' + esc(P.rol) + ')' + (T.fase === 'paso' ? ' · ' + seg + ' s' : '') : '';
+  return `<div class="gr-ev"><b>🎭 ${esc(T.n)}</b><small>${tx}</small></div>`; }
+/* ---------- LA FIESTA DE LAS ENRAMADAS ----------
+   Un evento del mundo: en un lugar abierto, entre todos arman una enramada con ramas de palmera, olivo, sauce y mirto
+   (3 de cada uno), como mandaba la fiesta (Levítico 23:40-43). Cada uno lleva una rama por vez: la corta del árbol marcado
+   y la pone en la enramada. Cuando está completa, todos los que ayudaron celebran. */
+const ENR = { e: null, dt: 0, g: null, carga: -1, piezas: [], pil: [], spr: null };
+const ENR_K = [['palmera', '🌴', 'Palmera'], ['olivo', '🫒', 'Olivo'], ['sauce', '🌿', 'Sauce'], ['mirto', '🌱', 'Mirto']];
+function enrSemilla(m) {
+  const sx = numOk(m.sx, -5e3, 5e3), sz = numOk(m.sz, -5e3, 5e3), me = S.av.position, palms = FLORA.palmSpots || [], trees = chopList() || [];
+  const elegir = (x, z) => { const en = (L, a, b) => L.filter(o => { const d = Math.hypot(o.x - x, o.z - z); return d > a && d < b && !o.down; });
+    const p = en(palms, 28, 90).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0], T = en(trees, 25, 95); if (!p || T.length < 3) return null;
+    const out = [[p.x, p.z]]; for (const o of T.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))) { if (out.every(q => Math.hypot(q[0] - o.x, q[1] - o.z) > 18)) out.push([o.x, o.z]); if (out.length === 4) break; } return out.length === 4 ? out : null; };
+  let arb = null; const c = mmoBuscar(sx, sz, (x, z) => Math.hypot(x - me.x, z - me.z) > 32 && mmoOk(x, z) && [0, 1, 2, 3, 4, 5, 6, 7].filter(k => mmoOk(x + Math.cos(k * .785) * 6, z + Math.sin(k * .785) * 6)).length >= 6 && (arb = elegir(x, z)), 8);
+  let c2 = c; if (!c) { /* sin árboles comprados cargados (aparato muy flojo): los 4 árboles quedan marcados en el campo abierto */
+    c2 = mmoBuscar(sx, sz, (x, z) => Math.hypot(x - me.x, z - me.z) > 32 && mmoOk(x, z), 8); if (c2) { arb = []; for (let k = 0; k < 4; k++) { const q = mmoBuscar(c2[0] + Math.cos(k * 1.571 + .4) * 45, c2[1] + Math.sin(k * 1.571 + .4) * 45, (x, z) => mmoOk(x, z) && Math.hypot(x - c2[0], z - c2[1]) > 25 && Math.hypot(x - c2[0], z - c2[1]) < 95, 3); if (!q) { arb = null; break; } arb.push(q); } } }
+  if (!c2 || !arb || !MP.conn) { console.warn('mmo: sin lugar para la enramada'); return; } const p = mmoPoiCerca(c2[0], c2[1]);
+  MP.conn.send({ t: 'evPos', ev: String(m.ev || '').slice(0, 24), x: Math.round(c2[0]), z: Math.round(c2[1]), arb: arb.map(q => [Math.round(q[0]), Math.round(q[1])]), lugar: p ? p.name : '' });
+}
+/* la enramada: cuatro postes con travesaños; las ramas se van sumando al techo y a los costados */
+function enrArmar(E) {
+  enrFuera(true); const g = ENR.g = new THREE.Group(), y = S.W.hAt(E.x, E.z), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+  for (const [sx, sz] of [[-2, -1.6], [2, -1.6], [-2, 1.6], [2, 1.6]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 2.6, 7), M('#6B4A2A')); p.position.set(E.x + sx, y + 1.3, E.z + sz); g.add(p); }
+  for (const sz of [-1.6, 1.6]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 4.2, 6), M('#6B4A2A')); t.rotation.z = Math.PI / 2; t.position.set(E.x, y + 2.55, E.z + sz); g.add(t); }
+  const col = ['#5E8A3A', '#8E9A72', '#7DB05E', '#3F6E32'], R = rng(E.x * 13 + E.z * 7); ENR.piezas = [];
+  /* una rama: el tallo y sus hojas a los dos lados (palmera: hojas largas y finas; olivo: chicas y plateadas; sauce: caídas; mirto: tupidas) */
+  const tallo = new THREE.CylinderGeometry(.025, .04, 1, 5), hoja = [new THREE.PlaneGeometry(.75, .07), new THREE.PlaneGeometry(.26, .08), new THREE.PlaneGeometry(.5, .05), new THREE.PlaneGeometry(.2, .11)];
+  const mH = col.map((c, k) => new THREE.MeshStandardMaterial({ color: c, roughness: .95, side: THREE.DoubleSide })), mT = M('#6B5A32');
+  const rama = (k, L) => { const r = new THREE.Group(), t = new THREE.Mesh(tallo, mT); t.scale.y = L; t.rotation.z = Math.PI / 2; r.add(t); const n = Math.round(L * [9, 14, 11, 18][k]);
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5, x = u * L * .96; for (const sd of [-1, 1]) { const h = new THREE.Mesh(hoja[k], mH[k]), dr = k === 2 ? .9 : k === 0 ? .35 : .2, an = sd * (Math.PI / 2 - (k === 0 ? .5 : .9)) ;
+      h.position.set(x, -dr * .12 * Math.abs(sd), sd * hoja[k].parameters.width * .45); h.rotation.set(-Math.PI / 2 + sd * dr * .6, an, (R() - .5) * .3); r.add(h); } }
+    return r; };
+  for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { const n = k * 3 + j, techo = n < 8, fr = new THREE.Group();
+    for (let q = 0; q < (techo ? 2 : 3); q++) { const rr = rama(k, techo ? 4.3 : 2.2); if (techo) { rr.position.set(0, q * .03, (q - .5) * .22); } else { rr.rotation.z = Math.PI / 2 + (R() - .5) * .25; rr.position.set(0, 0, (q - 1) * .35); } rr.rotation.x += (R() - .5) * .25; fr.add(rr); }
+    if (techo) fr.position.set(E.x, y + 2.64 + n * .01, E.z - 1.55 + n * .44); else { const lado = n % 2 ? 1 : -1; fr.rotation.y = Math.PI / 2; fr.position.set(E.x + lado * 2.02, y + 1.3, E.z - .75 + (n > 9 ? 1.5 : 0)); }
+    fr.visible = false; fr.userData.k = k; g.add(fr); ENR.piezas.push(fr); }
+  const lab = textSprite('🌿 Fiesta de las Enramadas', true); lab.scale.multiplyScalar(.44); lab.position.set(E.x, y + 4.4, E.z); g.add(lab);
+  S.scene.add(g); ENR.pil = [mmoPilar(E.x, E.z, '#9EE6A8', 0)];
+  E.arb.forEach((q, k) => { const p = mmoPilar(q[0], q[1], ['#E9C37A', '#B8C46A', '#8FD18F', '#6FB56F'][k], 0), s = textSprite(ENR_K[k][1] + ' ' + ENR_K[k][2], true); s.scale.multiplyScalar(.4); s.position.set(q[0], S.W.hAt(q[0], q[1]) + 5.2, q[1]); S.scene.add(s); ENR.pil.push(p); ENR.pil.push({ spr: s }); });
+}
+function enrPiezas() { const E = ENR.e; if (!E) return; ENR.piezas.forEach(fr => { const k = fr.userData.k, j = ENR.piezas.filter(o => o.userData.k === k).indexOf(fr); fr.visible = j < (E.ap[k] || 0); }); }
+function enrFuera(solo3d) { if (ENR.g) { S.scene.remove(ENR.g); ENR.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); ENR.g = null; }
+  ENR.pil.forEach(p => { if (p && p.spr) S.scene.remove(p.spr); else if (p) mmoPilarFuera(p); }); ENR.pil = []; ENR.piezas = []; enrCargaVer(-1); if (solo3d) return; ENR.e = null; ENR.carga = -1; const b = document.getElementById('v3enrb'); if (b) b.remove(); }
+function enrCargaVer(k) { const meP = S.meP || (S.meP = { av: S.av }); if (ENR.spr) { S.av.remove(ENR.spr); ENR.spr = null; } if (k >= 0) { ENR.spr = textSprite(ENR_K[k][1], true); ENR.spr.scale.multiplyScalar(.5); ENR.spr.position.y = 3.3; S.av.add(ENR.spr); } }
+function enrMsg(m) {
+  const fase = String(m.fase || ''), ev = String(m.ev || '').slice(0, 24);
+  if (fase === 'semilla') { enrSemilla(m); return; }
+  if (fase === 'activa') { const nueva = !ENR.e || ENR.e.id !== ev; ENR.dt = numOk(m.ahora, 0, 9e15) - Date.now();
+    const arb = (Array.isArray(m.arb) ? m.arb : []).slice(0, 4).map(q => [numOk(q && q[0], -5e3, 5e3), numOk(q && q[1], -5e3, 5e3)]); if (arb.length !== 4) return;
+    ENR.e = { id: ev, x: numOk(m.x, -5e3, 5e3), z: numOk(m.z, -5e3, 5e3), arb, ap: (Array.isArray(m.ap) ? m.ap : [0, 0, 0, 0]).slice(0, 4).map(n => Math.floor(numOk(n, 0, 9))), c: Math.floor(numOk(m.c, 1, 9)) || 3, lugar: String(m.lugar || '').slice(0, 40), fin: numOk(m.fin, 0, 9e15) };
+    if (nueva) { enrArmar(ENR.e); misPop('🌿 ¡Fiesta de las Enramadas!', 'Entre todos, armemos una enramada' + (ENR.e.lugar ? ' cerca de ' + ENR.e.lugar : '') + ' con ramas de palmera, olivo, sauce y mirto: 3 de cada árbol. Cortá una rama del árbol marcado y llevala a la enramada. Así lo mandaba la fiesta, para recordar que Dios cuidó a su pueblo en el desierto (Levítico 23:40-43).'); }
+    enrPiezas(); mmoHud(); return; }
+  if (fase === 'avance' && ENR.e && ENR.e.id === ev) { ENR.e.ap = (Array.isArray(m.ap) ? m.ap : ENR.e.ap).slice(0, 4).map(n => Math.floor(numOk(n, 0, 9))); enrPiezas(); const k = Math.floor(numOk(m.k, 0, 3));
+    if (String(m.quien || '') && Math.hypot(S.av.position.x - ENR.e.x, S.av.position.z - ENR.e.z) < 120) G().toast('🌿 ' + String(m.quien).slice(0, 16) + ' puso una rama de ' + ENR_K[k][2].toLowerCase() + '.'); mmoHud(); return; }
+  if (fase === 'lograda' || fase === 'terminada' || fase === 'fin') { const yo = !!m.yo; enrFuera(); mmoHud();
+    if (fase === 'fin') { G().toast('🌿 Se terminó el tiempo de la fiesta y la enramada quedó sin terminar. ¡La próxima la armamos!'); return; }
+    if (!yo) { G().toast('🌿 ¡Terminaron la enramada! ' + (Array.isArray(m.nombres) ? m.nombres.slice(0, 8).map(x => String(x).slice(0, 16)).join(', ') : '') + '. La próxima, sumate con una rama.'); return; }
+    const pr = {}; if (m.premio && typeof m.premio === 'object') for (const k of Object.keys(m.premio).slice(0, 4)) if (RES[k]) { const c = Math.floor(numOk(m.premio[k], 0, 50)); if (c) { pr[k] = c; svAdd(k, c); } } if (Object.keys(pr).length) { G().save(); svUI(); }
+    const T0 = TRIBU[MP.tribu]; if (m.tlv && T0) { MP.tribuLv = Math.floor(numOk(m.tlv, 0, 9)); tribuAuraYo(); }
+    misPop('🌿 ¡La enramada está lista!', 'Pusiste ' + Math.floor(numOk(m.g, 0, 99)) + ' ' + (m.g == 1 ? 'rama' : 'ramas') + '. Durante la fiesta, el pueblo vivía en enramadas para recordar que Dios lo había sacado de Egipto y lo había cuidado en el desierto.' + (Object.keys(pr).length ? ' Recibiste ' + mercTx(pr) + '.' : m.ya ? ' Hoy ya tenías el premio de la fiesta.' : '') + (T0 ? ' ' + T0.n + ' suma +' + Math.floor(numOk(m.pts, 0, 99)) + '.' : ''));
+    if (Array.isArray(m.logros) && m.logros.length) setTimeout(() => tribuLogro(m.logros), 3600);
+    setTimeout(() => { try { cardShow({ t: '🌿 Armamos la enramada', ref: 'Levítico 23:42-43', lines: ['La fiesta de las Enramadas, todos juntos.', 'Palmera, olivo, sauce y mirto', Math.floor(numOk(m.n, 0, 99)) + ' constructores'] }); } catch (e) {} }, 4200); }
+}
+function enrAviso(m) { if (m.t === 'ramCarga') { ENR.carga = Math.floor(numOk(m.k, -1, 3)); enrCargaVer(ENR.carga); if (ENR.carga >= 0) G().toast('🌿 Tenés una rama de ' + ENR_K[ENR.carga][2].toLowerCase() + ': llevala a la enramada.'); mmoHud(); return; }
+  G().toast({ lleno: '🌿 Ya llevás una rama: primero ponela en la enramada.', lejos: '🌿 Acercate al árbol marcado.', vacio: '🌿 Primero cortá una rama de un árbol marcado.', lejosE: '🌿 Acercate a la enramada para ponerla.', sobra: '🌿 Ya hay 3 ramas de ' + (ENR_K[Math.floor(numOk(m.r, 0, 3))] || ENR_K[0])[2].toLowerCase() + ': traé de otro árbol.' }[m.k] || '🌿 No se pudo.'); }
+function enrUi() {
+  const E = ENR.e; let b = document.getElementById('v3enrb'); if (!E) { if (b) b.remove(); return null; } const me = S.av.position, dE = Math.hypot(E.x - me.x, E.z - me.z);
+  let acc = null; if (ENR.carga >= 0) { if (dE < 9) acc = ['ramPoner', '🌿 Poner la rama']; }
+  else for (let k = 0; k < 4; k++) { const q = E.arb[k]; if (Math.hypot(q[0] - me.x, q[1] - me.z) < 8 && E.ap[k] < E.c) { acc = ['ramCortar', '✂️ Cortar rama de ' + ENR_K[k][2].toLowerCase(), k]; break; } }
+  if (sheetUp()) acc = null;
+  if (acc && !b) { b = document.createElement('button'); b.id = 'v3enrb'; b.type = 'button'; b.onclick = () => { if (performance.now() - (ENR.bt || 0) < 1900) return; ENR.bt = performance.now(); const a = JSON.parse(b.dataset.a || '[]'); if (!a[0]) return; if (a[0] === 'ramCortar') { svSwing('tree'); } MP.conn && MP.conn.send(a[0] === 'ramCortar' ? { t: 'ramCortar', k: a[2] } : { t: 'ramPoner' }); }; document.body.appendChild(b); }
+  else if (!acc && b) b.remove(); if (b && acc) { b.textContent = acc[1]; b.dataset.a = JSON.stringify(acc); }
+  if (ENR.carga >= 0) return dE > 9 ? [E.x, E.z, '🌿 La enramada'] : null;
+  let best = null, bd = 1e9; E.arb.forEach((q, k) => { if (E.ap[k] >= E.c) return; const d = Math.hypot(q[0] - me.x, q[1] - me.z); if (d < bd) { bd = d; best = k; } });
+  return best != null && bd > 8 ? [E.arb[best][0], E.arb[best][1], ENR_K[best][1] + ' ' + ENR_K[best][2]] : null;
+}
+function enrHud() { const E = ENR.e; if (!E) return ''; const seg = Math.max(0, Math.round((E.fin - Date.now() - ENR.dt) / 1000)), mm = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+  return `<div class="gr-ev"><b>🌿 Fiesta de las Enramadas</b><small>${ENR_K.map((k, i) => k[1] + ' ' + Math.min(E.ap[i], E.c) + '/' + E.c).join(' · ')} · ${mm}</small>${ENR.carga >= 0 ? `<small>Llevás: ${ENR_K[ENR.carga][1]} ${ENR_K[ENR.carga][2]}</small>` : ''}</div>`; }
 /* ---------- EL CAMPAMENTO DE LAS TRIBUS y LOS JUEGOS DE LA FIESTA ----------
    Como en Números 2: las 12 tribus acampan alrededor de un centro, cada una con su estandarte. El lugar lo elige el primer juego
    y queda fijo en ese mundo. Cada carpa crece (5 niveles) con los materiales que aportan los de la tribu. La tribu que gana los
@@ -5365,6 +5509,7 @@ function campArmar() {
     const lab = textSprite(T0.n + (nv > 1 ? ' · nivel ' + nv : ''), true); lab.scale.multiplyScalar(.42); lab.position.y = 5.6; tg.add(lab);
     if (d.est) { const s = textSprite('🏆 Estandarte de la semana', true); s.scale.multiplyScalar(.4); s.position.y = 6.4; tg.add(s); const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.4, 40), new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .08; tg.add(ring); }
     tg.scale.setScalar(k); tg.position.set(x, H(x, z), z); tg.rotation.y = -a - Math.PI / 2; tg.userData.t = t; g.add(tg); });
+  try { teaEscenario(g); } catch (e) { console.warn('teatro', e); }
   S.scene.add(g);
 }
 /* la casa de la tribu: nivel, aportar materiales, quiénes construyen y quiénes están en este mundo */
@@ -5591,7 +5736,7 @@ function mercPintar() {
     mercSacar(da); G().save(); svUI(); MERC.pend = { da, t: setTimeout(() => { if (MERC.pend) { MERC.pend.chk = 1; MP.conn && MP.conn.send({ t: 'mercVer' }); } }, 12e3) }; /* si no aparece en la lista, se pregunta; recién si la lista nueva no la tiene, vuelve a la mochila */ MP.conn.send({ t: 'mercPub', da, pide }); MERC_F.da = {}; MERC_F.pide = {}; G().toast('🏪 Publicaste tu oferta.'); mercPintar(); };
 }
 /* ---- los títulos de la semana (en la pestaña Tribu) ---- */
-const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'], expedicion: ['🧭', 'Explorador de la semana', 'expedición', 'expediciones'], barcas: ['⛵', 'Remero de la semana', 'punto de carrera', 'puntos de carrera'], rollos: ['📜', 'Escriba de la semana', 'rollo', 'rollos'], fogata: ['🔥', 'Sabio de la fogata', 'acierto', 'aciertos'] };
+const TIT = { oveja: ['🐑', 'Pastor de la semana', 'oveja', 'ovejas'], cosecha: ['🌾', 'Obrero de la semana', 'gavilla', 'gavillas'], caravana: ['🐪', 'Peregrino de la semana', 'viaje', 'viajes'], luces: ['✨', 'Luz de la fiesta', 'luz', 'luces'], mensaje: ['📣', 'Mensajero de la semana', 'amigo', 'amigos'], casa: ['🔨', 'Constructor de la semana', 'material para la casa', 'materiales para la casa'], expedicion: ['🧭', 'Explorador de la semana', 'expedición', 'expediciones'], barcas: ['⛵', 'Remero de la semana', 'punto de carrera', 'puntos de carrera'], rollos: ['📜', 'Escriba de la semana', 'rollo', 'rollos'], fogata: ['🔥', 'Sabio de la fogata', 'acierto', 'aciertos'], teatro: ['🎭', 'Actor de la semana', 'función', 'funciones'], enramadas: ['🌿', 'Constructor de enramadas', 'rama', 'ramas'] };
 function titHTML(T0) { const a = (T0 && T0.act) || {}, b = (T0 && T0.ant) || {}, fila = (k, x) => `<li><span>${TIT[k][0]} ${TIT[k][1]}</span>${x ? `<b>${x.t && TRIBU[x.t] ? tribuImg(x.t, 18, 'tr-mini') + ' ' : ''}${esc(String(x.n || '').slice(0, 14))} <small>· ${Math.floor(x.q)} ${Math.floor(x.q) === 1 ? TIT[k][2] : TIT[k][3]}</small></b>` : '<em>Todavía nadie</em>'}</li>`;
   return `<h4 class="tr-h">🏅 Títulos de la semana</h4><ul class="tit-l">${Object.keys(TIT).map(k => fila(k, a[k])).join('')}</ul>${Object.keys(b).length ? `<details class="tit-ant"><summary>La semana pasada</summary><ul class="tit-l">${Object.keys(TIT).filter(k => b[k]).map(k => fila(k, b[k])).join('')}</ul></details>` : ''}`; }
 /* cada cuadro: flecha (rastreador e intercesor), ver la oveja, botón de cargar, luces que se apagan */
@@ -5606,7 +5751,7 @@ function mmoTick(t) {
   if (BAR.e) barBotes();
   if (now - MMO.t < 200) return; MMO.t = now;
   let el = document.getElementById('v3ovc'), btn = document.getElementById('v3ovb');
-  const tB = barUi(), tR = rolUi(), tX = expTick(t), t2 = tB || tR || tX || e2Tick(t) || campTick(t); if (tB || tR || tX) { e2Tick(t); campTick(t); } fogUi(); let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
+  const tB = barUi(), tR = rolUi(), tT = teaUi(), tE = enrUi(), tX = expTick(t), t2 = tT || tB || tR || tE || tX || e2Tick(t) || campTick(t); if (tB || tR || tT || tE || tX) { e2Tick(t); campTick(t); } fogUi(); let tgt = E && E.fase === 'perdida' ? [E.x, E.z] : E && E.fase === 'cargada' && E.carga === mmoYo() ? [E.rx, E.rz] : null;
   let dd = tgt ? Math.hypot(tgt[0] - me.x, tgt[1] - me.z) : 1e9, ver = tgt && !sheetUp() && (E.fase === 'cargada' || now < MMO.arrowT || (mmoRol() === 'rastreador' && dd < 70));
   if (!ver && t2 && !sheetUp()) { tgt = t2; dd = Math.hypot(t2[0] - me.x, t2[1] - me.z); ver = true; } /* la cosecha y la caravana: flecha para cualquiera que esté lejos */
   if (ver) { if (!el) { el = document.createElement('div'); el.id = 'v3ovc'; el.className = 'v3comp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; document.body.appendChild(el); }
@@ -5618,7 +5763,7 @@ function mmoTick(t) {
   else if (!puede && btn) btn.remove();
   if (now - (MMO.hudT || 0) > 1000) { MMO.hudT = now; mmoHud(); }
 }
-function mmoFuera() { try { expFuera(); } catch (e) { } try { barFuera(); } catch (e) { } try { rolFuera(); fogFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
+function mmoFuera() { try { expFuera(); } catch (e) { } try { barFuera(); } catch (e) { } try { rolFuera(); fogFuera(); teaFuera(); enrFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 function talkPeer(peer) {

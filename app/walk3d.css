@@ -2013,3 +2013,8 @@ body:has(#v3rolb) #v3exb,body:has(#v3rolb) #v3barb,body:has(#v3rolb) #v3fogb,bod
 .fog-t{display:block;height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin:2px 0 10px}.fog-t i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#FFB347,#FFE08A)}
 .fog-q .xp-ops button.fog-mia{outline:2px solid #E9C37A}.fog-q .xp-ops button.fog-ok{background:rgba(158,230,168,.28);border-color:#9EE6A8;opacity:1}.fog-q .xp-ops button.fog-mal{background:rgba(230,120,110,.25);border-color:#E6786E;opacity:1}
 .fog-tab{margin-top:10px}
+
+/* teatro de parábolas y Enramadas */
+#v3teab,#v3enrb{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:12px 22px;border-radius:99px;border:0;background:linear-gradient(180deg,#F4D9FF,#B984E0);color:#2A0E3A;font:900 16px "Nunito",sans-serif;box-shadow:0 0 24px rgba(185,132,224,.6);cursor:pointer;animation:trGlow 2s ease-in-out infinite}
+#v3enrb{background:linear-gradient(180deg,#D8F5C8,#7CC46A);color:#123A0E;box-shadow:0 0 24px rgba(124,196,106,.6)}
+body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body:has(#v3enrb) #v3cob,body:has(#v3enrb) #v3rolb{display:none}

@@ -9,6 +9,7 @@
 //  · Suspensiones del equipo: llegan como orden firmada (POST /orden) y sacan a la persona al instante.
 
 import { FOG_Q } from './fogata.js';
+import { TEA } from './teatro.js';
 
 const ORIGINS = [/^https:\/\/([\w-]+\.)?habitat-cfm\.org$/, /^https:\/\/headless-tjfrhnexbhw-galessandrodale93-1411\.wix-site-host\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const okOrigin = o => !!o && ORIGINS.some(r => r.test(o));
@@ -30,8 +31,9 @@ const LOGROS = [['fam1', 'miembros', 10, 50], ['fam2', 'miembros', 50, 150], ['f
   ['met1', 'metas', 1, 100], ['met2', 'metas', 4, 300], ['met3', 'metas', 12, 600],
   ['exp1', 'expedicion', 1, 100], ['exp2', 'expedicion', 25, 300], ['exp3', 'expedicion', 100, 600],
   ['bar1', 'barcas', 10, 100], ['bar2', 'barcas', 100, 300],
-  ['rol1', 'rollos', 10, 100], ['rol2', 'rollos', 100, 300], ['fog1', 'fogata', 10, 100], ['fog2', 'fogata', 100, 300]];
-const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1, expedicion: 12, barcas: 10, rollos: 4, fogata: 3 };
+  ['rol1', 'rollos', 10, 100], ['rol2', 'rollos', 100, 300], ['fog1', 'fogata', 10, 100], ['fog2', 'fogata', 100, 300],
+  ['tea1', 'teatro', 5, 100], ['tea2', 'teatro', 50, 300], ['enr1', 'enramadas', 5, 100], ['enr2', 'enramadas', 50, 300]];
+const PTS = { ora: 3, festejo: 2, comp: 15, inv: 6, serv: 5, orv: 2, oveja: 20, cosecha: 8, caravana: 10, luces: 1, fiesta: 50, casa: 0, casaAp: 1, expedicion: 12, barcas: 10, rollos: 4, fogata: 3, teatro: 6, enramadas: 8 };
 /* la meta de la semana: lo que cada uno hace fuera del juego (compartir de Jesús, invitar, servir, orar).
    Topes por persona y por semana (orar: una vez por día), para que cuente lo hecho de verdad y no el apuro. */
 const META_K = { comp: 3, inv: 3, serv: 5, orv: 7 };
@@ -44,7 +46,7 @@ const casaNv = pts => { let n = 1; for (let i = 1; i < CASA_NV.length; i++) if (
 const MERC_K = ['wood', 'stone', 'plank', 'block', 'viga', 'losa', 'adobe', 'barro', 'lona', 'carpa', 'soga', 'estaca', 'lana', 'lino', 'hilo', 'tela', 'trigo', 'harina', 'aceitunas', 'aceite', 'uvas', 'fruit', 'fish'];
 const mercItems = o => { const r = {}; let n = 0; if (!o || typeof o !== 'object') return null; for (const k of Object.keys(o).slice(0, 3)) { if (!MERC_K.includes(k)) return null; const q = Math.floor(+o[k]); if (!(q >= 1 && q <= 50)) return null; r[k] = q; n++; } return n ? r : null; };
 /* los títulos de la semana: quién más hizo cada cosa */
-const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa', 'expedicion', 'barcas', 'rollos', 'fogata'];
+const TIT_K = ['oveja', 'cosecha', 'caravana', 'luces', 'mensaje', 'casa', 'expedicion', 'barcas', 'rollos', 'fogata', 'teatro', 'enramadas'];
 /* las expediciones: un grupo (2 a 5) sale a una ruta de 4 tramos que arma el juego del que guía. Cada tramo pide un rol;
    si nadie del grupo tiene ese rol, lo puede hacer cualquiera. Premio fijo (sin azar), una vez por día por expedición. */
 const EXP = {
@@ -70,6 +72,10 @@ const BAR_BOYAS = 8, BAR_MAX = 16, BAR_PREMIO = { fish: 8, soga: 3, lona: 2 };
 const ROL_N = 20, ROL_PREMIO = { hilo: 3, tela: 1 };
 /* las preguntas en la fogata del campamento: una ronda de 6 preguntas, 15 segundos cada una, para los que se suman */
 const FOG_N = 6, FOG_SEG = 15, FOG_PREMIO = { fruit: 4, harina: 2 };
+/* el teatro de parábolas: en el escenario del campamento, de 2 a 4 actores representan una parábola paso a paso */
+const TEA_SEG = 30, TEA_PREMIO = { tela: 2, lino: 3 };
+/* la fiesta de las Enramadas (Levítico 23:40-43): entre todos arman una enramada con ramas de 4 árboles (3 de cada uno) */
+const ENR_K = ['palmera', 'olivo', 'sauce', 'mirto'], ENR_C = 3, ENR_PREMIO = { wood: 6, fruit: 4, aceitunas: 4 };
 const EXP_ROL = { rastro: 'rastreador', orar: 'intercesor', cargar: 'pastor', pregunta: '' };
 const diaN = () => Math.floor((Date.now() - 3 * 3600e3) / 864e5);
 const metaDe = miembros => Math.min(3000, 40 + 8 * Math.max(1, miembros));
@@ -219,6 +225,7 @@ export class Mundo {
       this.env(ws, { t: 'merc', l: this.mercPara(await this.mercLista(), a) });
       if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null; this.env(ws, this.camp ? { t: 'camp', x: this.camp.x, z: this.camp.z } : { t: 'campPide' });
       if (this.fog === undefined) this.fog = (await this.state.storage.get('fog')) || null; if (this.fog && this.fog.fase === 'junta') this.env(ws, this.fogMsgJunta());
+      if (this.tea === undefined) this.tea = (await this.state.storage.get('tea')) || null; if (this.tea && this.tea.fase === 'junta') this.env(ws, this.teaJunta());
       await this.evArmar(); if (this.ev && this.ev.fase && this.ev.fase !== 'nada' && this.ev.fase !== 'semilla') this.env(ws, this.evMsg()); return; /* lo que está pasando en el mundo */
     }
     if (m.t === 'voz') { const peer = str(m.peer, 64); if (/^[\w-]{6,64}$/.test(peer)) await this.amg('/peer', { p: a.p, peer }); return; }
@@ -351,6 +358,10 @@ export class Mundo {
         if (L < 200 || L > 900 || Math.hypot(R[0][0] - R[R.length - 1][0], R[0][1] - R[R.length - 1][1]) > 30 || Math.hypot(R[0][0] - a.x, R[0][1] - a.z) > 600) return;
         const t0 = now + (this.env_.EV_PRUEBA ? 20 : 120) * 1e3; Object.assign(E, { fase: 'activa', ruta: R, largo: Math.round(L), t0, lugar: 'Mar de Galilea', part: {}, lleg: 0, fin: t0 + (this.env_.EV_PRUEBA ? 3 : 5) * 60e3 });
         await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.alEv(t0 + 1000); return; }
+      if (E.tipo === 'enramadas') { const x = num(m.x, -5e3, 5e3), z = num(m.z, -5e3, 5e3); if (Math.hypot(x - E.sx, z - E.sz) > 260 || Math.hypot(x - a.x, z - a.z) < 30) return;
+        const arb = Array.isArray(m.arb) ? m.arb.slice(0, 4).map(q => [Math.round(num(q && q[0], -5e3, 5e3)), Math.round(num(q && q[1], -5e3, 5e3))]) : []; if (arb.length !== 4 || arb.some(q => { const d = Math.hypot(q[0] - x, q[1] - z); return d < 20 || d > 100; })) return;
+        Object.assign(E, { fase: 'activa', x: Math.round(x), z: Math.round(z), arb, lugar: str(m.lugar, 40), ap: [0, 0, 0, 0], carga: {}, part: {}, fin: now + (this.env_.EV_PRUEBA ? 3 : 10) * 60e3 });
+        await this.state.storage.put('ev', E); this.a_todos(this.evMsg(), null); await this.alEv(E.fin); return; }
       if (E.tipo === 'cosecha') { const x = num(m.x, -5e3, 5e3), z = num(m.z, -5e3, 5e3); if (Math.hypot(x - E.sx, z - E.sz) > 260 || Math.hypot(x - a.x, z - a.z) < 30) return;
         const n = this.socks().filter(w => this.att(w).in).length; Object.assign(E, { fase: 'activa', x, z, lugar: str(m.lugar, 40), meta: Math.max(20, Math.min(150, n * 10)), hecho: 0, part: {}, fin: now + (this.env_.EV_PRUEBA ? 45 : 8) * 60e3 }); }
       else { const R = Array.isArray(m.ruta) ? m.ruta.slice(0, 10).map(q => [num(q && q[0], -5e3, 5e3), num(q && q[1], -5e3, 5e3)]) : [];
@@ -372,6 +383,17 @@ export class Mundo {
       if (Object.keys(E.asig).every(id => E.hechos[id] || !this.socks().some(w => this.att(w).id === id))) await this.evFin(true); return;
     }
     if (m.t === 'fogIni' || m.t === 'fogSi' || m.t === 'fogR') { await this.fogMsg(ws, a, m); return; }
+    if (m.t === 'teaIni' || m.t === 'teaSi' || m.t === 'teaR') { await this.teaMsg(ws, a, m); return; }
+    if (m.t === 'ramCortar' || m.t === 'ramPoner') { /* la enramada: cortar una rama (de a una) y llevarla */
+      const E = this.ev, now = Date.now(); if (!E || E.tipo !== 'enramadas' || E.fase !== 'activa' || a.x == null || now - (a.ramT || 0) < 1800) return; a.ramT = now; ws.serializeAttachment(a);
+      if (m.t === 'ramCortar') { const k = Math.floor(num(m.k, 0, 3)), q = E.arb[k]; if (E.carga[a.id] != null) { this.env(ws, { t: 'ramAviso', k: 'lleno' }); return; }
+        if (Math.hypot(a.x - q[0], a.z - q[1]) > 9) { this.env(ws, { t: 'ramAviso', k: 'lejos' }); return; } E.carga[a.id] = k; await this.state.storage.put('ev', E); this.env(ws, { t: 'ramCarga', k }); return; }
+      const k = E.carga[a.id]; if (k == null) { this.env(ws, { t: 'ramAviso', k: 'vacio' }); return; } if (Math.hypot(a.x - E.x, a.z - E.z) > 10) { this.env(ws, { t: 'ramAviso', k: 'lejosE' }); return; }
+      if (E.ap[k] >= ENR_C) { this.env(ws, { t: 'ramAviso', k: 'sobra', r: k }); return; }
+      delete E.carga[a.id]; E.ap[k]++; const P = E.part[a.id] || (E.part[a.id] = { p: a.p, n: a.n, tribu: a.tribu || '', g: 0 }); P.g++;
+      this.env(ws, { t: 'ramCarga', k: -1 }); if (E.ap.every(n => n >= ENR_C)) { await this.evFin(true); return; }
+      await this.state.storage.put('ev', E); this.a_todos({ t: 'evento', tipo: 'enramadas', fase: 'avance', ev: E.id, ap: E.ap, quien: a.n, k }, null); return;
+    }
     if (m.t === 'barSubir') { /* subir a una barca en la largada, antes de la salida */
       const E = this.ev, now = Date.now(); if (!E || E.tipo !== 'barcas' || E.fase !== 'activa' || a.x == null) return;
       if (now >= E.t0) { this.env(ws, { t: 'barAviso', k: 'salio' }); return; } if (E.part[a.id]) return;
@@ -501,14 +523,15 @@ export class Mundo {
     const E = this.ev; if (!E || !E.tipo || E.tipo === 'oveja') return; if (E.tipo === 'luces') return this.lucesFin(); const now = Date.now(), dur = E.tipo === 'caravana' ? E.fin - E.t0 : 0;
     if (E.tipo === 'barcas') return this.barFin();
     if (E.tipo === 'rollos') return this.rolFin();
-    const gan = Object.entries(E.part || {}).filter(([id, P]) => E.tipo === 'cosecha' ? ok && P.g >= 3 : P.ms >= dur * .5), tribus = {}; gan.forEach(([id, P]) => { if (P.tribu) tribus[P.tribu] = (tribus[P.tribu] || 0) + 1; });
+    const gan = Object.entries(E.part || {}).filter(([id, P]) => E.tipo === 'cosecha' ? ok && P.g >= 3 : E.tipo === 'enramadas' ? ok && P.g >= 1 : P.ms >= dur * .5), tribus = {}; gan.forEach(([id, P]) => { if (P.tribu) tribus[P.tribu] = (tribus[P.tribu] || 0) + 1; });
     this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
     const TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), res = {};
     for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: E.tipo, n: tribus[t] }) })).json(); } catch (e) { } }
-    for (const [id, P] of gan) await this.semana(P, E.tipo, E.tipo === 'cosecha' ? P.g : 1);
+    const prem = {}; for (const [id, P] of gan) { await this.semana(P, E.tipo, E.tipo === 'cosecha' || E.tipo === 'enramadas' ? P.g : 1);
+      if (E.tipo === 'enramadas') { try { prem[id] = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: P.p, k: 'enramadas' }) })).json()).primera; } catch (e) { } } }
     const ids = new Set(gan.map(([id]) => id)), socks = this.socks(), nombres = gan.map(([id, P]) => P.n).slice(0, 30);
     for (const w of socks) { const b = this.att(w); if (!b.in) continue; const P = (E.part || {})[b.id];
-      this.env(w, { t: 'evento', tipo: E.tipo, fase: ids.has(b.id) ? 'lograda' : ok || E.tipo === 'caravana' ? 'terminada' : 'fin', ev: E.id, yo: ids.has(b.id) ? 1 : 0, n: gan.length, nombres, pts: PTS[E.tipo], g: P ? P.g || 0 : 0, logros: ids.has(b.id) ? ((res[b.tribu] || {}).nuevos || []) : [], tlv: (res[b.tribu] || {}).lv || 0 }); }
+      this.env(w, { t: 'evento', tipo: E.tipo, fase: ids.has(b.id) ? 'lograda' : ok || E.tipo === 'caravana' ? 'terminada' : 'fin', ev: E.id, yo: ids.has(b.id) ? 1 : 0, n: gan.length, nombres, pts: PTS[E.tipo], g: P ? P.g || 0 : 0, premio: E.tipo === 'enramadas' && prem[b.id] ? ENR_PREMIO : {}, ya: E.tipo === 'enramadas' && ids.has(b.id) && !prem[b.id], logros: ids.has(b.id) ? ((res[b.tribu] || {}).nuevos || []) : [], tlv: (res[b.tribu] || {}).lv || 0 }); }
   }
   async rolFin() {
     const E = this.ev, now = Date.now(), n = Object.keys(E.hechos || {}).length / 2; this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); await this.alEv(now + 15 * 60e3);
@@ -555,6 +578,49 @@ export class Mundo {
       if (P.ok) await this.semana(P, 'fogata', P.ok); let pr = false; if (P.ok >= 3) { try { pr = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: P.p, k: 'fogata' }) })).json()).primera; } catch (e) { } }
       this.env(w, { t: 'fog', fase: 'fin', id: F.id, ok: P.ok, de: FOG_N, pts: P.pts, puesto: T.findIndex(x => x[0] === b.id) + 1, tabla: T.slice(0, 5).map(x => x.slice(1)), premio: pr ? FOG_PREMIO : {}, ya: P.ok >= 3 && !pr, tpts: PTS.fogata * P.ok, logros: P.ok ? ((res[P.tribu] || {}).nuevos || []) : [], tlv: (res[P.tribu] || {}).lv || 0 }); }
   }
+  /* ---- el teatro de parábolas (escenario en el campamento, 13 m al sur del fuego) ---- */
+  teaEsc() { const C = this.camp; return C ? { x: C.x, z: C.z + 13 } : null; }
+  async teaMsg(ws, a, m) {
+    if (this.tea === undefined) this.tea = (await this.state.storage.get('tea')) || null; if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null;
+    const T = this.tea, X = this.teaEsc(), now = Date.now(), cerca = r => X && a.x != null && Math.hypot(a.x - X.x, a.z - X.z) <= r;
+    if (m.t === 'teaIni') {
+      if (T) { this.env(ws, { t: 'teaAviso', k: 'ya' }); return; } if (!cerca(8)) { this.env(ws, { t: 'teaAviso', k: 'lejos' }); return; }
+      const teaT = (await this.state.storage.get('teaT')) || 0; if (now - teaT < (this.env_.EV_PRUEBA ? 5e3 : 3 * 60e3)) { this.env(ws, { t: 'teaAviso', k: 'pronto', s: Math.ceil((teaT + 3 * 60e3 - now) / 1000) }); return; }
+      const nn = ((await this.state.storage.get('teaN')) || 0); await this.state.storage.put('teaN', nn + 1);
+      this.tea = { id: 't' + now.toString(36), fase: 'junta', pa: nn % TEA.length, next: now + (this.env_.EV_PRUEBA ? 3 : 25) * 1e3, act: [[a.id, a.p, a.n, a.tribu || '']], i: -1, ok: 0, quien: a.n };
+      await this.state.storage.put('tea', this.tea); this.a_todos(this.teaJunta(), null); await this.alPoner(); return;
+    }
+    if (!T) return;
+    if (m.t === 'teaSi') { if (T.fase !== 'junta' || T.act.some(x => x[0] === a.id)) return; if (!cerca(12)) { this.env(ws, { t: 'teaAviso', k: 'lejos' }); return; } if (T.act.length >= 4) { this.env(ws, { t: 'teaAviso', k: 'lleno' }); return; }
+      T.act.push([a.id, a.p, a.n, a.tribu || '']); await this.state.storage.put('tea', T); this.a_todos(this.teaJunta(), null); return; }
+    if (m.t === 'teaR') { if (T.fase !== 'paso' || Math.floor(+m.i) !== T.i || now > T.next) return; const Pa = TEA[T.pa].pasos[T.i], quien = T.act[Pa[0] % T.act.length]; if (quien[0] !== a.id) return;
+      const M = this.teaMarca(Pa[1]); if (a.x == null || Math.hypot(a.x - M.x, a.z - M.z) > 3) { this.env(ws, { t: 'teaAviso', k: 'marca' }); return; }
+      const s = (T.pa + T.i) % 3, r = Math.floor(num(m.r, 0, 2)); if ((r + s) % 3 !== 0) { T.err = (T.err || 0) + 1; await this.state.storage.put('tea', T); this.env(ws, { t: 'teaAviso', k: 'mal' }); return; }
+      if (!T.err) T.ok++; T.fase = 'linea'; T.next = now + 5000; await this.state.storage.put('tea', T);
+      this.a_todos({ t: 'tea', fase: 'linea', id: T.id, i: T.i, n: quien[2], rol: TEA[T.pa].roles[Pa[0]], tx: Pa[2], quien: quien[0] }, null); await this.alPoner(); return; }
+  }
+  teaMarca(k) { const X = this.teaEsc(); return { x: X.x + [0, -3.2, 3.2][k], z: X.z }; }
+  teaJunta() { const T = this.tea, P = TEA[T.pa]; return { t: 'tea', fase: 'junta', id: T.id, pa: T.pa, n: P.n, ref: P.ref, roles: P.roles, next: T.next, ahora: Date.now(), quien: T.quien, act: T.act.map(x => [x[0], x[2], x[3]]) }; }
+  async teaPaso() {
+    const T = this.tea, now = Date.now(); if (!T) return; const P = TEA[T.pa];
+    if (T.fase === 'junta' && T.act.length < 2) { this.tea = null; await this.state.storage.delete('tea'); this.a_todos({ t: 'tea', fase: 'nada', id: T.id, por: 'pocos' }, null); return; }
+    if (T.fase === 'paso') { /* se terminó el tiempo: el narrador dice la línea y sigue */ const Pa = P.pasos[T.i]; T.fase = 'linea'; T.next = now + 5000; await this.state.storage.put('tea', T);
+      this.a_todos({ t: 'tea', fase: 'linea', id: T.id, i: T.i, n: '', rol: P.roles[Pa[0]], tx: Pa[2], narr: 1 }, null); return; }
+    T.i++; T.err = 0;
+    if (T.i >= P.pasos.length) return this.teaFin();
+    const Pa = P.pasos[T.i], s = (T.pa + T.i) % 3, quien = T.act[Pa[0] % T.act.length], ops = [0, 1, 2].map(j => Pa[2 + (j + s) % 3]);
+    T.fase = 'paso'; T.next = now + TEA_SEG * 1000; await this.state.storage.put('tea', T);
+    for (const w of this.socks()) { const b = this.att(w); if (!b.in) continue; this.env(w, { t: 'tea', fase: 'paso', id: T.id, i: T.i, de: P.pasos.length, rol: P.roles[Pa[0]], marca: Pa[1], quien: quien[0], qn: quien[2], ops: b.id === quien[0] ? ops : null, next: T.next, ahora: now }); }
+  }
+  async teaFin() {
+    const T = this.tea, P = TEA[T.pa], now = Date.now(); this.tea = null; await this.state.storage.delete('tea'); await this.state.storage.put('teaT', now);
+    const bien = T.ok / P.pasos.length >= .5, TRo = this.env_.TRIBUS.get(this.env_.TRIBUS.idFromName('tribus')), tribus = {}, res = {}, prem = {};
+    if (bien) { T.act.forEach(x => { if (x[3]) tribus[x[3]] = (tribus[x[3]] || 0) + 1; });
+      for (const t in tribus) { try { res[t] = await (await TRo.fetch('https://t/evento', { method: 'POST', body: JSON.stringify({ t, k: 'teatro', n: tribus[t] }) })).json(); } catch (e) { } }
+      for (const x of T.act) { await this.semana({ p: x[1], n: x[2], tribu: x[3] }, 'teatro', 1); try { prem[x[0]] = (await (await TRo.fetch('https://t/expHecha', { method: 'POST', body: JSON.stringify({ p: x[1], k: 'teatro' }) })).json()).primera; } catch (e) { } } }
+    for (const w of this.socks()) { const b = this.att(w); if (!b.in) continue; const yo = T.act.find(x => x[0] === b.id);
+      this.env(w, { t: 'tea', fase: 'fin', id: T.id, n: P.n, ref: P.ref, ok: T.ok, de: P.pasos.length, bien, actores: T.act.map(x => x[2]), yo: !!yo, premio: yo && bien && prem[b.id] ? TEA_PREMIO : {}, ya: !!(yo && bien && !prem[b.id]), pts: PTS.teatro, logros: yo && bien ? ((res[yo[3]] || {}).nuevos || []) : [], tlv: yo ? (res[yo[3]] || {}).lv || 0 : 0 }); }
+  }
   async barFin() {
     const E = this.ev, now = Date.now(), gan = Object.entries(E.part || {}).filter(([id, P]) => P.pos).sort((x, y) => x[1].pos - y[1].pos), tribus = {};
     gan.forEach(([id, P]) => { if (P.tribu) tribus[P.tribu] = (tribus[P.tribu] || 0) + 1; });
@@ -568,6 +634,7 @@ export class Mundo {
         premio: P && P.pos && prem[b.id] ? BAR_PREMIO : {}, ya: !!(P && P.pos && !prem[b.id]), pts: PTS.barcas, logros: P && P.pos ? ((res[b.tribu] || {}).nuevos || []) : [], tlv: (res[b.tribu] || {}).lv || 0 }); }
   }
   evMsg() { const E = this.ev || {};
+    if (E.tipo === 'enramadas') return { t: 'evento', tipo: 'enramadas', fase: E.fase, ev: E.id, x: E.x, z: E.z, arb: E.arb, ap: E.ap, c: ENR_C, lugar: E.lugar || '', fin: E.fin, ahora: Date.now() };
     if (E.tipo === 'rollos') return { t: 'evento', tipo: 'rollos', fase: E.fase, ev: E.id, asig: E.asig, hechos: Object.keys(E.hechos || {}), fin: E.fin, ahora: Date.now() };
     if (E.tipo === 'barcas') return Object.assign(this.barRem(E, E.fase), { ruta: E.ruta, t0: E.t0, fin: E.fin, lugar: E.lugar || '', ahora: Date.now() });
     if (E.tipo === 'cosecha') return { t: 'evento', tipo: 'cosecha', fase: E.fase, ev: E.id, x: E.x, z: E.z, lugar: E.lugar || '', meta: E.meta, hecho: E.hecho, fin: E.fin, ahora: Date.now() };
@@ -581,10 +648,11 @@ export class Mundo {
   /* una sola alarma para todo: la de los eventos del mundo y la de la ronda de la fogata (la que llegue primero) */
   async evAlGet() { if (this.evAl === undefined) { this.evAl = (await this.state.storage.get('evAl')) || 0; if (!this.evAl) this.evAl = (await this.state.storage.getAlarm()) || 0; } return this.evAl; }
   async alEv(t) { this.evAl = t; await this.state.storage.put('evAl', t); await this.alPoner(); }
-  async alPoner() { const f = (this.fog && this.fog.next) || 0, e = this.evAl || 0, t = f && e ? Math.min(f, e) : f || e; if (t) await this.state.storage.setAlarm(t); }
+  async alPoner() { const L = [(this.fog && this.fog.next) || 0, (this.tea && this.tea.next) || 0, this.evAl || 0].filter(Boolean); if (L.length) await this.state.storage.setAlarm(Math.min(...L)); }
   async alarm() {
     if (this.fog === undefined) this.fog = (await this.state.storage.get('fog')) || null; const now = Date.now();
     if (this.fog && now >= this.fog.next - 50) await this.fogPaso();
+    if (this.tea === undefined) this.tea = (await this.state.storage.get('tea')) || null; if (this.tea && now >= this.tea.next - 50) await this.teaPaso();
     const ea = await this.evAlGet(); if (!ea || now >= ea - 50) { this.evAl = 0; await this.state.storage.put('evAl', 0); await this.alarmEv(); }
     await this.alPoner();
   }
@@ -598,7 +666,7 @@ export class Mundo {
     if (E && (E.fase === 'perdida' || E.fase === 'cargada' || E.fase === 'semilla')) { this.ev = { fase: 'nada', id: E.id }; await this.state.storage.put('ev', this.ev); this.a_todos({ t: E.tipo && E.tipo !== 'oveja' ? 'evento' : 'oveja', tipo: E.tipo, fase: 'fin', ev: E.id }, null); }
     if (ps.length >= 2) { /* un evento nuevo, por turno: la oveja perdida, la cosecha, la caravana. El lugar lo elige el primer juego que responde */
       if (this.camp === undefined) this.camp = (await this.state.storage.get('camp')) || null;
-      const n = (await this.state.storage.get('evN')) || 0, rot = this.camp ? ['oveja', 'luces', 'cosecha', 'rollos', 'barcas', 'caravana'] : ['oveja', 'cosecha', 'rollos', 'barcas', 'caravana'], tipo = this.env_.EV_TIPO || rot[n % rot.length]; await this.state.storage.put('evN', n + 1);
+      const n = (await this.state.storage.get('evN')) || 0, rot = this.camp ? ['oveja', 'luces', 'cosecha', 'rollos', 'barcas', 'enramadas', 'caravana'] : ['oveja', 'cosecha', 'rollos', 'barcas', 'enramadas', 'caravana'], tipo = this.env_.EV_TIPO || rot[n % rot.length]; await this.state.storage.put('evN', n + 1);
       if (tipo === 'rollos') { /* a cada uno, la mitad de un versículo; las parejas se arman de a dos (si son impares, uno se queda sin rollo) */
         const L = ps.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
         const asig = {}, k0 = Math.floor(Math.random() * ROL_N); for (let i = 0; i + 1 < L.length; i += 2) { const k = (k0 + i / 2) % ROL_N; asig[L[i].id] = [k, 0]; asig[L[i + 1].id] = [k, 1]; }
