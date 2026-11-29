@@ -1040,8 +1040,10 @@ function campoTick(dt) {
    un rincón de campo (pastor con rebaño, viajeros con su burro, corral de piedra con animales, labradores en un campo con
    muretes o animales sueltos). La gente va toda junta en pocas tandas (instanciada) y los animales con los modelos comprados,
    así no pesa más en los aparatos. Siempre lo mismo en el mismo lugar (semilla fija). */
-const LADOS = { piedras: [], hecho: false };
+const LADOS = { piedras: [], hecho: false, ims: [], CEL: 160, R: [75, 110, 170, 260] };
+function ladosCeldas(list, xz) { const M = new Map(); list.forEach(q => { const [x, z] = xz(q), k = Math.floor(x / LADOS.CEL) + ':' + Math.floor(z / LADOS.CEL); (M.get(k) || M.set(k, []).get(k)).push(q); }); return [...M.values()]; }
 function lifeLados(scene, W, hx) {
+  LADOS.piedras = []; LADOS.ims.forEach(im => { if (im.parent) im.parent.remove(im); }); LADOS.ims = []; /* si el mundo se vuelve a armar, no se duplican */
   const R = rng(9393), P = S.pois || [], L = CROWD_LOOKS, yAt = (x, z) => W.hAt(x, z), CEL = 95, near = [];
   P.forEach(p => near.push([p.x, p.z, 45])); (OL.sites || []).forEach(q => near.push([q.x, q.z, q.r + 35])); (S.lore || []).forEach(q => near.push([q.x, q.z, 30])); LIFE.flocks.forEach(q => near.push([q[0], q[1], 30]));
   const G = new Map(), gk = (x, z) => Math.floor(x / 100) + ':' + Math.floor(z / 100); near.forEach(q => { const k = gk(q[0], q[1]); (G.get(k) || G.set(k, []).get(k)).push(q); });
@@ -1065,7 +1067,8 @@ function lifeLados(scene, W, hx) {
     else { const k = yAt(x, zz) > 1.5 ? 'bighorn' : R() < .5 ? 'donkey' : 'sheep'; an(k, x, zz); an(k, x + 2.5, zz + 1.2); }
   }
   const P2 = pie.filter(q => !npcWet(q.x, q.z, .9)), S2 = sent.filter(q => !npcWet(q.x, q.z, .9));
-  crowdPlace(scene, P2, L, 'M_Standing_Idle', true); if (S2.length) crowdPlace(scene, S2, L, 'cross', true);
+  /* de a parcelas: así la gente lejana se deja de dibujar (con todo el mapa en un solo grupo se dibujaba siempre y el celular se ahogaba) */
+  ladosCeldas(P2, q => [q.x, q.z]).forEach(L2 => crowdPlace(scene, L2, L, 'M_Standing_Idle', true)); ladosCeldas(S2, q => [q.x, q.z]).forEach(L2 => crowdPlace(scene, L2, L, 'cross', true));
   P2.concat(S2).forEach(q => S.cols.push({ x0: q.x - .35, x1: q.x + .35, z0: q.z - .35, z1: q.z + .35, cx: q.x, cz: q.z, r: .3 }));
   ladosPiedras(scene, W).catch(e => console.warn('muretes', e)); console.log('vida de los costados: ' + n + ' rincones, ' + P2.length + ' de pie, ' + S2.length + ' sentados, ' + LADOS.piedras.length + ' piedras');
 }
@@ -1073,11 +1076,18 @@ const LADOS_VIA = ['Vamos a Jerusalén para la fiesta. Es un largo camino, pero 
 /* los muretes y corrales: piedras del paquete comprado, instanciadas (unas pocas llamadas de dibujo para todo el mapa) */
 async function ladosPiedras(scene, W) {
   if (!LADOS.piedras.length) return; let vars = null; try { vars = await phGet('namaqualand_rocks_01'); } catch (e) {} if (!vars || !vars.length) try { vars = await phGet('stone_01'); } catch (e) {} if (!vars || !vars.length || !S) return;
-  const R = rng(4242), per = vars.map(() => []); LADOS.piedras.forEach((q, i) => per[i % vars.length].push(q)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3();
-  vars.forEach((ms, vi) => { const LL = per[vi]; if (!LL.length) return; ms.forEach(mm => { const im = new THREE.InstancedMesh(mm.geo, phMat(mm.mat, { shadow: true }), LL.length);
-    LL.forEach(([x, z, a], k) => { const s = .55 + R() * .35; E.set(0, a + (R() - .5) * .6, 0, 'YXZ'); Q.setFromEuler(E); SC.set(s * 1.3, s * .8, s); M.compose(V.set(x, W.hAt(x, z) - .08, z), Q, SC).multiply(mm.m); im.setMatrixAt(k, M); });
-    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = QUAL.lv > 0; im.receiveShadow = true; scene.add(im); }); });
+  /* cada piedra del paquete tiene ~3000 triángulos: miles juntas eran más de 20 millones por cuadro. En Bajo y Medio va una piedra
+     sencilla (80 triángulos) con la misma textura y del mismo tamaño; en Alto y Ultra la del paquete. Siempre de a parcelas, y las lejanas no se dibujan */
+  const R = rng(4242), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3(), simple = QUAL.lv <= 1;
+  let kinds; if (simple) { const mm = vars[0][0], bb = new THREE.Box3().setFromBufferAttribute(mm.geo.attributes.position).applyMatrix4(mm.m), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    kinds = [0, 1].map(v => { const g = new THREE.IcosahedronGeometry(.5, 1), P = g.attributes.position, r = rng(77 + v); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i); const k = .78 + r() * .3; P.setXYZ(i, V.x * k, Math.max(V.y * k, -.32), V.z * k); } g.computeVertexNormals(); g.scale(sz.x, sz.y, sz.z); g.translate(c.x, c.y, c.z); return [{ geo: g, mat: mm.mat, m: new THREE.Matrix4() }]; }); }
+  else kinds = vars;
+  ladosCeldas(LADOS.piedras, q => q).forEach(cel => { const per = kinds.map(() => []); cel.forEach((q, i) => per[i % kinds.length].push(q));
+    kinds.forEach((ms, vi) => { const LL = per[vi]; if (!LL.length) return; ms.forEach(mm => { const im = new THREE.InstancedMesh(mm.geo, phMat(mm.mat, { shadow: true }), LL.length);
+      LL.forEach(([x, z, a], k) => { const s = .55 + R() * .35; E.set(0, a + (R() - .5) * .6, 0, 'YXZ'); Q.setFromEuler(E); SC.set(s * 1.3, s * .8, s); M.compose(V.set(x, W.hAt(x, z) - .08, z), Q, SC).multiply(mm.m); im.setMatrixAt(k, M); });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = QUAL.lv > 1; im.receiveShadow = true; im.visible = false; scene.add(im); LADOS.ims.push(im); }); }); });
 }
+function ladosTick() { if (!S || !LADOS.ims.length) return; const a = S.av.position, R0 = LADOS.R[QUAL.lv] || 110; for (const im of LADOS.ims) { const bs = im.boundingSphere; if (!bs) continue; const vis = Math.hypot(bs.center.x - a.x, bs.center.z - a.z) - bs.radius < R0; if (im.visible !== vis) im.visible = vis; } }
 function lifeOne(scene, kind, x, z, face, yAt, R, hx, W, b) {
   const L = CROWD_LOOKS, y = yAt(x, z), ppl = (list, anim) => crowdPlace(scene, list, L, anim, true);
   if (kind === 'gente') { const n = 2 + Math.floor(R() * 3), st = [], si = R() < .4; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(), r = 1 + R() * .4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; (si ? st : st).push({ x: px, y: yAt(px, pz), z: pz, ry: Math.atan2(x - px, z - pz), v: Math.floor(R() * L.length) }); }
@@ -10030,7 +10040,7 @@ function loop(now) {
   cineTick(dt); if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } if (S.fx) S.fx.render(dt); else S.renderer.render(S.scene, S.camera); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
-  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
+  idle(dt); misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} crowdTick(); try { ladosTick(); } catch (e) {} roomTick(dt); survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
   if (PF) { const p7 = performance.now(); PROF.add(Object.assign({ mov: p1 - p0, zonas: p2 - p1, agua_fuego: p3 - p2, avatar: p4 - p3, escena: p5 - p4, render: p6 - p5, npc_misiones: p7 - p6 }, ZZ || {})); }
 }
 
