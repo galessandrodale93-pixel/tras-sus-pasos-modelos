@@ -14,12 +14,13 @@ import type { APIRoute } from "astro";
 import { q, guardar, todos } from "../../lib/sem";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
+import { compuDe } from "../../lib/khCompu";
 
 const rem = auth.elevate(items.remove);
 const MUNDO = "https://tsp-mundo.galessandrodale-93.workers.dev";
 const NIVEL_MIN = 5;
 const MOTIVOS = ["Se comporta mal", "Molesta o persigue a otros", "Nombre o aspecto inapropiado", "Hace trampa"];
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, x-habitat-auth" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, x-habitat-auth, x-kh-compu" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
 const ID = /^[a-zA-Z0-9-]{8,60}$/;
 const s = (v: unknown, max = 80) => (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max);
@@ -50,6 +51,8 @@ async function firmar(o: Record<string, unknown>) {
 
 /* quién es: el token del socio se confirma con Wix (no se cree lo que diga el juego) */
 async function socioDe(request: Request) {
+  /* el juego de la compu (versión Unreal) se identifica con su llave (ver kh-compu.ts) */
+  if (request.headers.get("x-kh-compu")) { const c = await compuDe(request); return c ? { id: c.socio, email: c.email } : null; }
   const token = request.headers.get("x-habitat-auth");
   if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
