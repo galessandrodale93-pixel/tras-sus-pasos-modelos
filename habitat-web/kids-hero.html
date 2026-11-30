@@ -1307,7 +1307,7 @@ function abrir(v){
   if(!movil){
     h+=op('main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
     /* El juego instalado en la compu (la versión de Unreal) se vincula con la cuenta pegando este código */
-    if(KH_PC)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Acá está el código para vincular tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
+    if(KH_PC)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Así lo conectás con tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
     if(KH_DESCARGA) h+='<p class="kp-h">Mejor experiencia en la compu</p><div class="kp-dl">'
      +[mac?['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']:['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11'],mac?['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11']:['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']].map(function(x){return op('',REL+x[0],x[1],x[2],x[3],' download');}).join('')
      +'</div><p class="kp-note">El programa abre en pantalla completa, baja el mundo una sola vez y después anda más fluido. Es gratis; se entra con la misma cuenta.</p>';
@@ -1322,25 +1322,15 @@ function abrir(v){
   var pcb=box.querySelector('[data-pc]');if(pcb)pcb.addEventListener('click',function(){codigo(box.querySelector('.kp-pc'));});
   ult=document.activeElement;ov.hidden=false;requestAnimationFrame(function(){ov.classList.add('on');});box.querySelector('.kp-x').focus();
 }
-/* «Jugar en la compu»: el código de la cuenta (el id de socio de Wix, el mismo que usa el juego para el pase y el progreso) */
-function codigo(el){if(!el)return;el.hidden=false;var A=window.HabitatAuth;
-  if(!A||!A.loggedIn()){el.innerHTML='<p class="kp-note">Para ver tu código, ingresá con tu cuenta de Habitat (la misma con la que jugás).</p><a class="kp-op main" href="/ingresar.html?ret=/kids-hero.html" data-pcin>'+PC+'<span><b>Ingresar</b><small>Después volvés acá y aparece tu código</small></span></a>';
-    el.querySelector('[data-pcin]').addEventListener('click',function(){try{sessionStorage.setItem('kh:pc','1');}catch(e){}});return;}
-  el.innerHTML='<p class="kp-note">Buscando tu código…</p>';
-  A.api('GET','/members/v1/members/my').then(function(j){var id=String(((j||{}).member||{}).id||'');if(!/^[a-zA-Z0-9-]{8,64}$/.test(id))throw new Error('id');
-    el.innerHTML='<div class="kp-code"><code>'+id+'</code><button type="button" class="kp-copy">Copiar</button></div><p class="kp-note">En el juego de la compu abrí «Mi progreso» (tecla N), tocá «Tu cuenta de Habitat» y pegá este código. Es el de tu cuenta: no lo compartas.</p>';
-    var cb=el.querySelector('.kp-copy');cb.addEventListener('click',function(){var ok=function(){cb.textContent='¡Copiado!';setTimeout(function(){cb.textContent='Copiar';},1800);};
-      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(id).then(ok,function(){sel();});else sel();
-      function sel(){var r=document.createRange();r.selectNodeContents(el.querySelector('code'));var w=getSelection();w.removeAllRanges();w.addRange(r);}});
-  }).catch(function(){el.innerHTML='<p class="kp-note">No pudimos traer tu código. Volvé a ingresar y probá de nuevo.</p>';});
+/* «Jugar en la compu»: cómo se conecta el juego instalado (versión Unreal) con la cuenta */
+function codigo(el){if(!el)return;el.hidden=false;
+  el.innerHTML='<p class="kp-note">En el juego de la compu abrí «Mi progreso» (tecla N), tocá «Tu cuenta de Habitat» y después «Ingresar»: se abre una página de Habitat para conectar el juego con tu cuenta. Tu contraseña queda en la web.</p>';
 }
 function cerrar(){ov.classList.remove('on');setTimeout(function(){ov.hidden=true;},220);if(ult&&ult.focus)ult.focus();}
 ov.addEventListener('click',function(e){if(e.target===ov)cerrar();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)cerrar();});
-document.addEventListener('DOMContentLoaded',function(){try{if(KH_PC&&!movil&&sessionStorage.getItem('kh:pc')&&window.HabitatAuth&&HabitatAuth.loggedIn()){sessionStorage.removeItem('kh:pc');abrir('');codigo(box.querySelector('.kp-pc'));}}catch(e){}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-soon],[data-play]');if(!b||b.closest('.kp'))return;e.preventDefault();e.stopPropagation();var v=b.dataset.play||(b.closest('#homeView')?'kids':b.closest('#adosView')?'hero':'');abrir(v);},true);
 })();
 </script>
-<script src="/assets/auth.js"></script>
 <script src="/assets/kh-home.js"></script>
 <script src="/assets/kh-portal.js"></script>
 <script src="/assets/kh-hero.js"></script>
