@@ -4670,7 +4670,10 @@ const MUNDO_WS = 'wss://tsp-mundo.galessandrodale-93.workers.dev/mundo', MUNDO_A
 const MUNDO_MOT = ['Se comporta mal', 'Molesta o persigue a otros', 'Nombre o aspecto inapropiado', 'Hace trampa'];
 /* cerrado al público por ahora (decisión de Gui): solo el equipo de prueba. Igual, quién entra lo decide el servidor
    (cuenta, personaje de Hero, nivel 5 y sin suspensión). Para abrirlo a todos, devolver true. */
-const mundoAbierto = () => { try { return localStorage.getItem('tsp:tester') === '1'; } catch (e) { return false; } };
+/* el multijugador de Hero: los testers ya entran; para todos, desde el lanzamiento (12 de diciembre de 2026, hora de Argentina).
+   El servidor sigue pidiendo cuenta real, personaje de Hero, nivel 5 y que no esté suspendido */
+const MUNDO_LANZ = Date.parse('2026-12-12T00:00:00-03:00');
+const mundoAbierto = () => { try { if (localStorage.getItem('tsp:tester') === '1') return true; } catch (e) {} return Date.now() >= MUNDO_LANZ; };
 async function mundoToken() { try { const base = window.TSP_WIX || location.origin + '/js/wix'; const c = await import(base + '/client.js'); return await c.accessToken(); } catch (e) { return ''; } }
 async function mpMundo() {
   if (!S || !S.hx) { G().toast('El multijugador es de Hero.'); return; }
