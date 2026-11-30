@@ -1009,11 +1009,13 @@ function campoMarcas() {
   const b = CAMPO.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE08A', transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); b.position.set(q.x, Math.max(0, S.W.hAt(q.x, q.z)) + 30, q.z); S.scene.add(b);
   CAMPO.spr = textSprite(c.item[0], true); CAMPO.spr.scale.multiplyScalar(.5); CAMPO.spr.position.y = 3.3; S.av.add(CAMPO.spr);
 }
+function campoVoz(q) { return /^(Una mujer|Marta|La mujer)/.test(q || '') ? 'mujer' : 'varon'; }
 function campoHablar(i) {
   const cp = campoP(), c = CAMPO_L[i]; if (!c) return; const q = campoSitio(c.a);
   if (i < cp.i) { svToast('🙂 ' + c.quien + ': ¡Gracias otra vez por la ayuda!'); return; }
   if (i > cp.i) { const prev = CAMPO_L[cp.i]; svToast('🙂 ' + c.quien + ': Ahora no necesito nada. ' + (prev ? 'Dicen que ' + prev.quien.toLowerCase() + ' necesita ayuda.' : '')); return; }
   if (cp.lleva) { svToast('📦 Llevás ' + c.item[1] + ' para ' + (q ? q.name : 'el próximo lugar') + '. Seguí la columna de luz.'); return; }
+  try { G().voStop(); G().vo(c.ask, campoVoz(c.quien)); } catch (e) {} /* el que pide el encargo habla con su voz */
   vilSheet(`<div class="inv-h"><b>📦 Encargo del campo ${i + 1} de ${CAMPO_L.length}</b><button class="bag-x" aria-label="Cerrar">✕</button></div><small class="vil-k">${esc(c.quien)}</small><p class="vil-p">«${esc(c.ask)}»</p><small class="vil-k">📖 ${esc(c.ref)} · Lo llevás a: ${esc(q ? q.name : '')}</small><div class="cmp-b"><button class="mis-yes" type="button">${c.item[0]} Lo llevo</button></div>`);
   const b = document.querySelector('#v3sheet .mis-yes'); if (b) b.onclick = () => { cp.lleva = 1; G().save(); const el = document.getElementById('v3sheet'); if (el) el.hidden = true; campoMarcas(); svToast(c.item[0] + ' Llevás ' + c.item[1] + ' a ' + (q ? q.name : 'su lugar') + '. Seguí la columna de luz dorada.'); tone3d(); };
 }
@@ -1032,6 +1034,7 @@ function campoTick(dt) {
   if (!S || !CAMPO.list.length || S.pocket) return; if ((CAMPO.t -= dt) > 0) return; CAMPO.t = .4; const cp = campoP(); if (!cp.lleva || cp.i >= CAMPO_L.length) return;
   const c = CAMPO_L[cp.i], q = campoSitio(c.a); if (!q) return; const a = S.av.position; if (Math.hypot(a.x - q.x, a.z - q.z) > (q.r || 10) + 6) return;
   cp.lleva = 0; cp.i++; G().save(); campoMarcas(); tone3d(); glowAdd(4, 'encargo'); try { axGain('sab', 2); } catch (e) {} if (S.hx) try { svAdd('money', 15); svUI(); } catch (e) {}
+  try { const nx = CAMPO_L[CAMPO_L.indexOf(c) + 1]; G().voStop(); G().vo(c.done, campoVoz(nx ? nx.quien : c.quien)); } catch (e) {}
   vilSheet(`<div class="inv-h"><b>✅ ¡Encargo entregado en ${esc(q.name)}!</b><button class="bag-x" aria-label="Cerrar">✕</button></div><p class="vil-p">«${esc(c.done)}»</p><small class="vil-k">📖 ${esc(c.ref)} · +4 de Resplandor${S.hx ? ' · +15 denarios' : ''}</small>${cp.i < CAMPO_L.length ? `<small class="vil-k">${'❗'} ${esc(CAMPO_L[cp.i].quien)} tiene un encargo nuevo para vos, acá en ${esc(q.name)}.</small>` : '<small class="vil-k">🏆 ¡Terminaste los 12 encargos del campo!</small>'}`);
 }
 /* ---------- LA VIDA DE LOS COSTADOS ----------

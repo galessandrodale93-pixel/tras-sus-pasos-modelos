@@ -7,11 +7,11 @@ import soundfile as sf
 lang,onnx,vb=sys.argv[1:4];part=int(sys.argv[4]) if len(sys.argv)>4 else 0;parts=int(sys.argv[5]) if len(sys.argv)>5 else 1
 K=Kokoro(onnx,vb)
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..')
-D=os.path.join(R,'app','voice',lang);os.makedirs(D,exist_ok=True)
+D=os.path.join(R,'app','voice',*([] if lang=='es' else [lang]));os.makedirs(D,exist_ok=True)  # el español va en app/voice/
 # voz del juego → voz de Kokoro del idioma, velocidad y tono (los mismos ajustes que en español)
-V={'en':{'narrador':'am_santa','varon':'am_michael','mujer':'af_heart'},'pt':{'narrador':'pm_santa','varon':'pm_alex','mujer':'pf_dora'}}[lang]
+V={'es':{'narrador':'em_santa','varon':'em_alex','mujer':'ef_dora'},'en':{'narrador':'am_santa','varon':'am_michael','mujer':'af_heart'},'pt':{'narrador':'pm_santa','varon':'pm_alex','mujer':'pf_dora'}}[lang]
 AJ={'narrador':(1,1),'varon':(1,1),'mujer':(1,1),'past':(.92,.9),'merc':(1,.965),'zel':(1.05,1.06),'esc':(.89,.98),'rom':(1,.97)}
-KL={'en':'en-us','pt':'pt-br'}[lang]
+KL={'es':'es','en':'en-us','pt':'pt-br'}[lang]
 L=json.load(open(os.path.join(R,'tools','voice','lista_'+lang+'.json')));n=0
 # las que ya están grabadas (index.json del idioma) no se vuelven a grabar
 try: YA=set(json.load(open(os.path.join(D,'index.json'))))
