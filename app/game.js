@@ -3360,9 +3360,9 @@ function vo(text,voice,o){o=o||{};if(!text)return;if(I18N.LANG!=='es'){const es=
   if(o.queue)VO.q.push(it);else{voStop(true);VO.q=[it];}if(!VO.cur)voNext();}
 /* el iPhone no reproduce audio de un servidor que no responde por partes (Range): se baja el MP3 entero y se reproduce desde la memoria */
 const VOL=I18N.LANG!=='es'?I18N.LANG+'/':'';const VOB=new Map();async function voSrc(k){if(VOB.has(k))return VOB.get(k);const r=await fetch(VO.base+VOL+k+'.mp3');if(!r.ok)throw new Error('voz '+r.status);const u=URL.createObjectURL(await r.blob());VOB.set(k,u);if(VOB.size>60){const [k0,u0]=VOB.entries().next().value;VOB.delete(k0);try{URL.revokeObjectURL(u0);}catch(e){}}return u;}
-async function voNext(){const it=VO.q.shift();if(!it){VO.cur=null;voDuck(false);return;}VO.cur=it;const idx=await voIdx();if(VO.cur!==it)return;const k=voH(it.v+'|'+it.t);voDuck(true);
+async function voNext(){const it=VO.q.shift();if(!it){VO.cur=null;voDuck(false);return;}VO.cur=it;const idx=await voIdx();if(VO.cur!==it)return;let k=voH(it.v+'|'+it.t);if(!idx.has(k)){const alt=['narrador','varon','mujer'].map(v=>voH(v+'|'+it.t)).find(x=>idx.has(x));if(alt)k=alt;} /* si falta con esa voz, la misma frase con otra voz grabada antes que quedar muda */voDuck(true);
   const done=()=>{if(VO.cur!==it)return;it.o.onend&&it.o.onend();voNext();};
-  if(I18N.LANG!=='es'&&!idx.has(k)&&idx.size&&VO.falta.size<60)VO.falta.add(it.v+'|'+it.t);
+  if(!idx.has(k)&&idx.size&&VO.falta.size<60)VO.falta.add(it.v+'|'+it.t);
   if(idx.has(k)&&VO.el){let src=VO.base+VOL+k+'.mp3';try{src=await voSrc(k);}catch(e){}if(VO.cur!==it)return;try{VO.el.onended=()=>{VO.log.push('end '+k);done();};VO.el.onerror=()=>{VO.log.push('err '+k);done();};VO.el.src=src;try{VO.el.volume=window.TSP_MIX?TSP_MIX.v('sfx'):1;}catch(e){}VO.log.push('play '+k);const pr=VO.el.play();if(pr)pr.catch(e=>{VO.log.push('rej '+k+' '+(e&&e.name));if(e&&e.name==='AbortError')return;done();});return;}catch(e){}}
   VO.log.push('tts '+it.t.slice(0,30));
   return done();} /* la voz del aparato sonaba rara: ni en Kids ni en Hero se usa, solo las voces grabadas (lo demás queda en el cartel) */
