@@ -1050,6 +1050,7 @@ body{margin:0;font-family:Nunito,system-ui,sans-serif;-webkit-font-smoothing:ant
 .kp-h{margin:18px 0 8px;font:900 11px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#FFD25E}
 .kp-dl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kp-dl .kp-op{padding:12px}.kp-dl .kp-op b{font-size:14.5px}
 .kp-note{margin:8px 0 0;color:rgba(243,238,228,.62);font-size:12.5px;line-height:1.45}
+.kp-pc{margin-top:10px}.kp-code{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;border:1px dashed rgba(255,210,94,.55);background:rgba(255,210,94,.08)}.kp-code code{flex:1;min-width:0;overflow-wrap:anywhere;font:700 14px/1.35 ui-monospace,Consolas,monospace;color:#FFE3A0;user-select:all}.kp-copy{flex:none;padding:8px 14px;border-radius:999px;border:0;background:#FFD25E;color:#2a1a05;font:900 13px Nunito,sans-serif;cursor:pointer}.kp-copy:hover{filter:brightness(1.08)}
 .kp-tabs{display:flex;gap:6px;margin-bottom:10px}.kp-tabs button{flex:1;padding:9px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:inherit;font:800 14px Nunito,sans-serif;cursor:pointer;display:flex;gap:7px;align-items:center;justify-content:center}
 .kp-tabs button svg{width:17px;height:17px}.kp-tabs button[aria-selected="true"]{background:#F3EEE4;color:#1B1730;border-color:transparent}
 .kp-steps{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:p}.kp-steps[hidden]{display:none}
@@ -1291,6 +1292,7 @@ var APL='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d
 var AND='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M17.5 9.2 19 6.6a.4.4 0 0 0-.7-.4l-1.5 2.6A9 9 0 0 0 12 7.8c-1.7 0-3.3.4-4.8 1L5.7 6.2a.4.4 0 0 0-.7.4l1.5 2.6A8.4 8.4 0 0 0 2 16h20a8.4 8.4 0 0 0-4.5-6.8zM7.5 13.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>';
 var NAV='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>';
 var PLAY='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+var PC='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
 var SHR='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
 var ov=document.createElement('div');ov.className='kp-ov';ov.hidden=true;ov.innerHTML='<div class="kp" role="dialog" aria-modal="true" aria-labelledby="kpT"></div>';document.body.appendChild(ov);var box=ov.firstChild,ult=null;
 function op(cl,href,ic,b,s,extra){return (abierto&&href?'<a class="kp-op '+cl+'" href="'+href+'"'+(extra||'')+'>':'<a class="kp-op '+cl+'" role="button" aria-disabled="true" tabindex="0">')+ic+'<span><b>'+(abierto?'':'🔒 ')+b+'</b><small>'+s+'</small></span></a>';}
@@ -1302,6 +1304,8 @@ function abrir(v){
   h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':(KH_DESCARGA?'Se puede jugar en el navegador, sin instalar nada. Para una mejor experiencia en la compu, descargá el programa.':'Se juega en el navegador, sin instalar nada.'))+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
   if(!movil){
     h+=op('main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
+    /* El juego instalado en la compu (la versión de Unreal) se vincula con la cuenta pegando este código */
+    h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Acá está el código para vincular tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
     if(KH_DESCARGA) h+='<p class="kp-h">Mejor experiencia en la compu</p><div class="kp-dl">'
      +[mac?['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']:['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11'],mac?['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11']:['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']].map(function(x){return op('',REL+x[0],x[1],x[2],x[3],' download');}).join('')
      +'</div><p class="kp-note">El programa abre en pantalla completa, baja el mundo una sola vez y después anda más fluido. Es gratis; se entra con la misma cuenta.</p>';
@@ -1313,13 +1317,28 @@ function abrir(v){
   box.innerHTML=h;var tabs=box.querySelectorAll('.kp-tabs button');function tab(s){tabs.forEach(function(b){b.setAttribute('aria-selected',b.dataset.s===s?'true':'false');});box.querySelectorAll('.kp-steps').forEach(function(o){o.hidden=o.dataset.s!==s;});}
   if(tabs.length){tabs.forEach(function(b){b.addEventListener('click',function(){tab(b.dataset.s);});});tab(ios?'ios':'and');}
   box.querySelector('.kp-x').addEventListener('click',cerrar);
+  var pcb=box.querySelector('[data-pc]');if(pcb)pcb.addEventListener('click',function(){codigo(box.querySelector('.kp-pc'));});
   ult=document.activeElement;ov.hidden=false;requestAnimationFrame(function(){ov.classList.add('on');});box.querySelector('.kp-x').focus();
+}
+/* «Jugar en la compu»: el código de la cuenta (el id de socio de Wix, el mismo que usa el juego para el pase y el progreso) */
+function codigo(el){if(!el)return;el.hidden=false;var A=window.HabitatAuth;
+  if(!A||!A.loggedIn()){el.innerHTML='<p class="kp-note">Para ver tu código, ingresá con tu cuenta de Habitat (la misma con la que jugás).</p><a class="kp-op main" href="/ingresar.html?ret=/kids-hero.html" data-pcin>'+PC+'<span><b>Ingresar</b><small>Después volvés acá y aparece tu código</small></span></a>';
+    el.querySelector('[data-pcin]').addEventListener('click',function(){try{sessionStorage.setItem('kh:pc','1');}catch(e){}});return;}
+  el.innerHTML='<p class="kp-note">Buscando tu código…</p>';
+  A.api('GET','/members/v1/members/my').then(function(j){var id=String(((j||{}).member||{}).id||'');if(!/^[a-zA-Z0-9-]{8,64}$/.test(id))throw new Error('id');
+    el.innerHTML='<div class="kp-code"><code>'+id+'</code><button type="button" class="kp-copy">Copiar</button></div><p class="kp-note">En el juego de la compu abrí «Mi progreso» (tecla N), tocá «Tu cuenta de Habitat» y pegá este código. Es el de tu cuenta: no lo compartas.</p>';
+    var cb=el.querySelector('.kp-copy');cb.addEventListener('click',function(){var ok=function(){cb.textContent='¡Copiado!';setTimeout(function(){cb.textContent='Copiar';},1800);};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(id).then(ok,function(){sel();});else sel();
+      function sel(){var r=document.createRange();r.selectNodeContents(el.querySelector('code'));var w=getSelection();w.removeAllRanges();w.addRange(r);}});
+  }).catch(function(){el.innerHTML='<p class="kp-note">No pudimos traer tu código. Volvé a ingresar y probá de nuevo.</p>';});
 }
 function cerrar(){ov.classList.remove('on');setTimeout(function(){ov.hidden=true;},220);if(ult&&ult.focus)ult.focus();}
 ov.addEventListener('click',function(e){if(e.target===ov)cerrar();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)cerrar();});
+document.addEventListener('DOMContentLoaded',function(){try{if(!movil&&sessionStorage.getItem('kh:pc')&&window.HabitatAuth&&HabitatAuth.loggedIn()){sessionStorage.removeItem('kh:pc');abrir('');codigo(box.querySelector('.kp-pc'));}}catch(e){}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-soon],[data-play]');if(!b||b.closest('.kp'))return;e.preventDefault();e.stopPropagation();var v=b.dataset.play||(b.closest('#homeView')?'kids':b.closest('#adosView')?'hero':'');abrir(v);},true);
 })();
 </script>
+<script src="/assets/auth.js"></script>
 <script src="/assets/kh-home.js"></script>
 <script src="/assets/kh-portal.js"></script>
 <script src="/assets/kh-hero.js"></script>
