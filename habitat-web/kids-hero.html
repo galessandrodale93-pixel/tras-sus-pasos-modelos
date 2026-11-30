@@ -1282,6 +1282,8 @@ document.addEventListener('click',function(e){if(!e.target.closest('.learn-g art
 
 /* «¿Cómo querés jugar?»: en la compu, en el navegador (el programa para Windows/Mac vuelve cuando esté la versión nueva del juego); en el celular, jugar y el paso a paso para tenerlo en la pantalla de inicio */
 var KH_DESCARGA=false;
+/* «Jugar en la compu» (el código para vincular el juego instalado de Unreal): hasta que se lance esa versión, solo para el equipo de prueba (el mismo aviso tsp:tester del juego) */
+var KH_PC=(function(){try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
 (function(){
 var ABRE=new Date('2026-12-12T00:00:00-03:00').getTime(),abierto=Date.now()>=ABRE;
 var REL='https://github.com/galessandrodale93-pixel/tras-sus-pasos-modelos/releases/download/escritorio/';
@@ -1305,7 +1307,7 @@ function abrir(v){
   if(!movil){
     h+=op('main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
     /* El juego instalado en la compu (la versión de Unreal) se vincula con la cuenta pegando este código */
-    h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Acá está el código para vincular tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
+    if(KH_PC)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Acá está el código para vincular tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
     if(KH_DESCARGA) h+='<p class="kp-h">Mejor experiencia en la compu</p><div class="kp-dl">'
      +[mac?['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']:['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11'],mac?['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11']:['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']].map(function(x){return op('',REL+x[0],x[1],x[2],x[3],' download');}).join('')
      +'</div><p class="kp-note">El programa abre en pantalla completa, baja el mundo una sola vez y después anda más fluido. Es gratis; se entra con la misma cuenta.</p>';
@@ -1334,7 +1336,7 @@ function codigo(el){if(!el)return;el.hidden=false;var A=window.HabitatAuth;
 }
 function cerrar(){ov.classList.remove('on');setTimeout(function(){ov.hidden=true;},220);if(ult&&ult.focus)ult.focus();}
 ov.addEventListener('click',function(e){if(e.target===ov)cerrar();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)cerrar();});
-document.addEventListener('DOMContentLoaded',function(){try{if(!movil&&sessionStorage.getItem('kh:pc')&&window.HabitatAuth&&HabitatAuth.loggedIn()){sessionStorage.removeItem('kh:pc');abrir('');codigo(box.querySelector('.kp-pc'));}}catch(e){}});
+document.addEventListener('DOMContentLoaded',function(){try{if(KH_PC&&!movil&&sessionStorage.getItem('kh:pc')&&window.HabitatAuth&&HabitatAuth.loggedIn()){sessionStorage.removeItem('kh:pc');abrir('');codigo(box.querySelector('.kp-pc'));}}catch(e){}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-soon],[data-play]');if(!b||b.closest('.kp'))return;e.preventDefault();e.stopPropagation();var v=b.dataset.play||(b.closest('#homeView')?'kids':b.closest('#adosView')?'hero':'');abrir(v);},true);
 })();
 </script>
