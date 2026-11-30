@@ -8786,8 +8786,8 @@ const H3_ONCE = /^(Death01|Interact|PickUp_Table|M_Standing_Up|M_Kneeling_Down|M
 function h3idleFor(av, npc) {
   const ok = k => !!H3.clips[k];
   if (av.anim) { const l = [].concat(av.anim).filter(ok); if (l.length) return l[Math.floor(Math.random() * l.length)]; }
-  /* el personaje del jugador: los varones con la postura de pie firme (la de por defecto se veía afeminada en el varón, pedido de Gui); las chicas siguen igual */
-  if (!npc) return av.g !== 'chica' && ok('M_Standing_Idle') ? 'M_Standing_Idle' : 'Idle_Loop';
+  /* el personaje del jugador: los varones con la postura de pie firme (la de por defecto, Idle_Loop, se veía afeminada en el varón, pedido de Gui); las chicas siguen igual */
+  if (!npc) return av.g !== 'chica' && ok('M_Idle') ? 'M_Idle' : 'Idle_Loop';
   const l = H3_IDLES.filter(ok); return l[Math.floor(Math.random() * l.length)] || 'Idle_Loop';
 }
 // un NPC hace un gesto y vuelve a su idle
@@ -8821,7 +8821,7 @@ function h3pose(av, t, dt, st) {
     else if (mxWave) want = 'M_Waving';
     else if (carry && has('M_Holding_Idle')) want = 'M_Holding_Idle';
     else if (weak && has('M_Injured_Hurting_Idle')) want = 'M_Injured_Hurting_Idle';
-    else if (me && !st.talk) { st.fidT = (st.fidT || 0) + dt; if (st.fidT > 14) { st.fidT = 0; const l = ['M_Looking_Around', 'M_Yawn', 'M_Thinking', 'M_Lengthy_Head_Nod'].filter(has); if (l.length) { const k = l[Math.floor(Math.random() * l.length)]; st.actK = k; st.actT = Math.min(5, H3.clips[k].duration); st.actO = 0; st.actS = 1; want = k; } } }
+    else if (me && !st.talk) { st.fidT = (st.fidT || 0) + dt; if (st.fidT > 9) { st.fidT = 0; const l = (lookOf(G().P()).g === 'chica' ? ['M_Looking_Around', 'M_Yawn', 'M_Thinking', 'M_Lengthy_Head_Nod'] : ['M_Looking_Around', 'M_Looking', 'M_Lengthy_Head_Nod', 'M_Looking_Around']).filter(has); /* el varón: mira alrededor, otea, asiente */ if (l.length) { const k = l[Math.floor(Math.random() * l.length)]; st.actK = k; st.actT = Math.min(5, H3.clips[k].duration); st.actO = 0; st.actS = 1; want = k; } } }
   } else if (me) st.fidT = 0;
   if (st.barcaW && !air && st.pose !== 'pray') want = (me ? (st.remoT || 0) > 0 : u.moving) && has('M_Pulling_A_Rope') ? 'M_Pulling_A_Rope' : has('Sitting_Idle_Loop') ? 'Sitting_Idle_Loop' : want; /* en la barca: sentado, y rema */
   if (st.actT > 0) st.actT -= dt;
