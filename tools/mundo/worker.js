@@ -146,6 +146,16 @@ export default {
       const r = x.t ? await TR().fetch('https://t/unirse', { method: 'POST', body: JSON.stringify({ m: pase.p, t: String(x.t) }) }) : await TR().fetch('https://t/de?m=' + encodeURIComponent(pase.p)); /* la tribu es del personaje: lo acompaña en todos los cursos */
       return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
+    /* las salas con amigos: ?c=CÓDIGO&b=rama[&crear=1] (sin cuenta; el servidor solo pasa los mensajes) */
+    if (p === '/sala') {
+      if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS });
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('Se espera WebSocket', { status: 426, headers: CORS });
+      if (limited(ip, 'sala', 20, 60000)) return new Response('Demasiados pedidos', { status: 429, headers: CORS });
+      const c = String(url.searchParams.get('c') || '').toUpperCase(), b = String(url.searchParams.get('b') || '');
+      if (!/^[A-Z0-9]{6}$/.test(c) || !/^[a-z]{2,10}$/.test(b)) return new Response('Sala inválida', { status: 400, headers: CORS });
+      const h = new Headers(req.headers); h.set('x-sala', JSON.stringify({ c, b, crear: url.searchParams.get('crear') === '1' }));
+      return env.SALA.get(env.SALA.idFromName('sala-' + c)).fetch(new Request('https://s/sala', { headers: h }));
+    }
     if (p === '/mundo') {
       if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS });
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Se espera WebSocket', { status: 426, headers: CORS });
@@ -850,4 +860,61 @@ export class Amigos {
     if (path === '/convFin') { const v = this.conv.get(x.c); if (v && v.ps.has(x.p)) { v.ps.delete(x.p); for (const p of v.ps.keys()) await this.mandar(p, { t: 'convSale', c: x.c, p: x.p }); if (!v.ps.size) this.conv.delete(x.c); } return Response.json({ ok: 1 }); }
     return new Response('No', { status: 404 });
   }
+}
+
+/* ---------- las salas con amigos (hasta 5): el servidor pasa los mensajes entre todos ----------
+   Antes se conectaban los aparatos directo entre sí (PeerJS); así juegan juntos la web y el juego de la compu.
+   El que crea la sala es el anfitrión: si se va, la sala se cierra. No hace falta cuenta (también es de Kids). */
+const SALA_MAX = 5, SALA_T = ['st', 'say', 'talk', 'look', 'leg', 'x'];
+export class Sala {
+  constructor(state, env) { this.state = state; this.env_ = env; this.rl = new WeakMap(); }
+  socks() { return this.state.getWebSockets(); }
+  att(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
+  env(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { } }
+  a_todos(o, menos) { const s = JSON.stringify(o); for (const w of this.socks()) { if (w !== menos && this.att(w).in) this.env(w, s); } }
+  async fetch(req) {
+    let x; try { x = JSON.parse(req.headers.get('x-sala') || ''); } catch (e) { return new Response('Sala', { status: 400 }); }
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair), otros = this.socks();
+    this.state.acceptWebSocket(server);
+    /* el error va por el mismo WebSocket, así el juego sabe qué pasó */
+    const no = o => { this.env(server, o); try { server.close(4000, o.t); } catch (e) { } return new Response(null, { status: 101, webSocket: client }); };
+    const host = otros.map(w => this.att(w)).find(a => a.host);
+    if (x.crear) { if (otros.length) return no({ t: 'ocupado' }); }
+    else { if (!host) return no({ t: 'nosala' }); if (host.b !== x.b) return no({ t: 'branch', b: host.b }); if (otros.length >= SALA_MAX) return no({ t: 'full' }); }
+    const id = 's' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+    server.serializeAttachment({ id, b: x.b, host: !!x.crear, in: false, info: null });
+    this.env(server, { t: 'pase', id, host: !!x.crear });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  async webSocketMessage(ws, raw) {
+    const len = typeof raw === 'string' ? raw.length : raw.byteLength; if (len > 14000) return;
+    { const now = Date.now(); let q = this.rl.get(ws); if (!q || now - q.t > 1000) { q = { t: now, n: 0, x: q ? q.x : 0 }; this.rl.set(ws, q); } if (++q.n > 40) { if (++q.x > 300) { try { ws.close(1008, 'demasiados mensajes'); } catch (e) { } } return; } }
+    let m; try { m = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch (e) { return; }
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+    const a = this.att(ws); if (!a.id) return;
+    if (m.t === 'hi') {
+      if (a.in) return; const i = m.info && typeof m.info === 'object' ? m.info : {};
+      a.info = { name: str(i.name, 16) || 'Invitado', avatar: avatarOk(i.avatar), branch: a.b, hum: Math.floor(num(i.hum, 0, 999)), pid: typeof i.pid === 'string' && /^[a-zA-Z0-9-]{8,60}$/.test(i.pid) ? i.pid : '', tribu: str(i.tribu, 12), tlv: Math.floor(num(i.tlv, 0, 9)) };
+      a.in = true; ws.serializeAttachment(a);
+      const todos = this.socks().map(w => this.att(w)), host = todos.find(b => b.host);
+      this.env(ws, { t: 'list', host: host ? host.id : '', players: todos.filter(b => b.in && b.id !== a.id).map(b => ({ id: b.id, info: b.info })) });
+      this.a_todos({ t: 'hi', id: a.id, info: a.info }, ws);
+      return;
+    }
+    if (!a.in || !SALA_T.includes(m.t)) return;
+    m.id = a.id;
+    if (m.to != null) {
+      if (typeof m.to !== 'string') return;
+      for (const w of this.socks()) { if (w !== ws && this.att(w).id === m.to) this.env(w, m); }
+      return;
+    }
+    this.a_todos(m, ws);
+  }
+  salir(ws) {
+    const a = this.att(ws); try { ws.close(1000, 'chau'); } catch (e) { }
+    if (a.host) { for (const w of this.socks()) { if (w === ws) continue; this.env(w, { t: 'cerrada' }); try { w.close(4002, 'cerrada'); } catch (e) { } } return; }
+    if (a.in) this.a_todos({ t: 'bye', id: a.id }, ws);
+  }
+  async webSocketClose(ws) { this.salir(ws); }
+  async webSocketError(ws) { this.salir(ws); }
 }

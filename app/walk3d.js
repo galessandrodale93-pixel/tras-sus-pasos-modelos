@@ -4632,42 +4632,41 @@ function mpClean(m, c, cap) {
 }
 const meInfo = () => { const p = G().P(); return { name: (p.name || 'Invitado').slice(0, 16), avatar: lookOf(p), branch: G().branch, hum: (p.attr && p.attr.hum) || 0, pid: (amId() || {}).perfil || '', tribu: S && S.hx && mundoAbierto() && TRIBU[p.tribu] ? p.tribu : '', tlv: p.tribuLv || 0 }; };
 const roomLink = () => location.origin + location.pathname + '#sala-' + (G().branch === 'ados' ? 'hero' : 'kids') + '-' + MP.code;
-function mpSend(msg, except) { const d = msg; if (MP.host) { for (const id in MP.conns) if (id !== except && MP.conns[id].open) MP.conns[id].send(d); } else if (MP.conn && MP.conn.open) MP.conn.send(d); }
-async function mpCreate() {
-  try { await mpLoad(); } catch (e) { G().toast('No se pudo cargar el modo con amigos. Revisá la conexión.'); return; }
-  mpLeave(true); MP.code = mkCode(); MP.host = true; MP.peer = newPeer(pid(MP.code)); talkPeer(MP.peer);
-  MP.peer.on('open', () => { mpUI(); mpPanel(); });
-  MP.peer.on('connection', c => {
-    c.on('open', () => { if (Object.keys(MP.conns).length >= 4) { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); return; } });
-    c.on('data', m => {
-      m = mpClean(m, c); if (!m) return;
-      if (m.t === 'hi') { if (m.info.branch !== G().branch) { c.send({ t: 'branch', b: G().branch }); setTimeout(() => c.close(), 300); return; } if (Object.keys(MP.conns).length >= 4) return; MP.conns[c.peer] = c;
-        c.send({ t: 'list', host: MP.peer.id, players: [{ id: MP.peer.id, info: meInfo() }].concat(Object.entries(MP.players).map(([id, p]) => ({ id, info: p.info }))) });
-        mpAdd(c.peer, m.info); mpSend({ t: 'hi', id: c.peer, info: m.info }, c.peer); G().toast(m.info.name + ' entró a la sala.'); mpUI(); setTimeout(() => obraEnviar(c.peer), 500); amSugerir(c.peer); return; }
-      if (m.t === 'st' || m.t === 'say' || m.t === 'talk' || m.t === 'look' || m.t === 'leg') { m.id = c.peer; mpOn(m); mpSend(m, c.peer); }
-      if (m.t === 'x') xRelay(c, m);
-    });
-    c.on('close', () => { if (MP.conns[c.peer]) { delete MP.conns[c.peer]; const n = MP.players[c.peer] && MP.players[c.peer].info.name; mpDel(c.peer); mpSend({ t: 'bye', id: c.peer }); if (n) G().toast(n + ' salió de la sala.'); mpUI(); } });
-  });
-  MP.peer.on('error', e => { if (e.type === 'unavailable-id') mpCreate(); else G().toast('Hubo un problema con la sala. Probá de nuevo.'); });
+/* con el servidor de las salas, el que manda no reparte: el servidor pasa cada mensaje a los demás (o a uno, con «to») */
+function mpSend(msg) { if (MP.conn && MP.conn.open) MP.conn.send(msg); }
+/* ---------- las salas pasan por el servidor (tsp-mundo/sala): así juegan juntos la web y el juego de la compu ----------
+   El que crea la sala es el anfitrión (se juega en su mundo); si se va, la sala se cierra. Hasta 5. */
+const SALA_WS = 'wss://tsp-mundo.galessandrodale-93.workers.dev/sala';
+function salaAbrir(code, crear, intento) {
+  mpLeave(true); MP.code = code; MP.host = !!crear; MP.peer = { id: '', destroy() {} };
+  let ws; try { ws = new WebSocket(SALA_WS + '?c=' + code + '&b=' + encodeURIComponent(G().branch) + (crear ? '&crear=1' : '')); } catch (e) { G().toast('No se pudo abrir la sala. Revisá la conexión.'); MP.code = null; return; }
+  const conn = { open: false, send: o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} }, close: () => { try { ws.close(); } catch (e) {} } };
+  MP.conn = conn; let dentro = false, motivo = '';
+  const to = setTimeout(() => { if (!dentro && MP.conn === conn) { G().toast(crear ? 'No se pudo abrir la sala. Probá de nuevo.' : 'No encontramos esa sala. Revisá el código o pedí el link de nuevo.'); mpLeave(); } }, 9000);
+  ws.onmessage = ev => { if (MP.conn !== conn) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === 'pase') { MP.peer.id = ID_OK(m.id) ? m.id : ''; conn.open = true; conn.send({ t: 'hi', info: meInfo() }); talkVozPeer(); return; }
+    if (m.t === 'ocupado' || m.t === 'nosala' || m.t === 'full' || m.t === 'branch' || m.t === 'cerrada') { motivo = m.t; if (m.t === 'branch') motivo += ':' + strOk(m.b, 10); return; }
+    m = mpClean(m, null, m.t === 'list' ? 60000 : 14000); if (!m) return;
+    if (m.t === 'list') { dentro = true; clearTimeout(to); MP.hostId = crear ? MP.peer.id : (ID_OK(m.host) ? m.host : null);
+      m.players.forEach(p => { if (p.id !== MP.peer.id) { mpAdd(p.id, p.info); amSugerir(p.id); } });
+      if (crear) { mpUI(); mpPanel(); } else { G().toast('¡Entraste a la sala ' + code + '!'); mpUI(); } return; }
+    if (m.t === 'hi') { mpAdd(m.id, m.info); G().toast(m.info.name + ' entró a la sala.'); mpUI(); amSugerir(m.id); if (MP.host) setTimeout(() => obraEnviar(m.id), 500); return; }
+    if (m.t === 'bye') { const n = MP.players[m.id] && MP.players[m.id].info.name; mpDel(m.id); if (n) G().toast(n + ' salió de la sala.'); mpUI(); return; }
+    if (m.t === 'x') { if (!m.to || m.to === myId()) mpX(m); return; }
+    if (m.t === 'st' || m.t === 'say' || m.t === 'talk' || m.t === 'look' || m.t === 'leg') mpOn(m); };
+  ws.onclose = () => { if (MP.conn !== conn) return; clearTimeout(to);
+    if (motivo === 'ocupado' && (intento || 0) < 4) { salaAbrir(mkCode(), true, (intento || 0) + 1); return; }
+    mpLeave();
+    if (motivo === 'nosala') G().toast('No encontramos esa sala. Revisá el código o pedí el link de nuevo.');
+    else if (motivo === 'full') G().toast('La sala ya tiene 5 personas.');
+    else if (motivo.startsWith('branch')) G().toast(motivo.endsWith(':ados') ? 'Esa sala es de Hero. Entrá con tu perfil de Hero.' : 'Esa sala es de Kids. Entrá con tu perfil de Kids.');
+    else if (dentro || motivo === 'cerrada') G().toast('Se cerró la sala.');
+    else G().toast('No se pudo conectar con la sala. Revisá la conexión.'); };
 }
+async function mpCreate() { salaAbrir(mkCode(), true, 0); }
 async function mpJoin(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { G().toast('El código tiene 6 letras y números.'); return; }
-  try { await mpLoad(); } catch (e) { G().toast('No se pudo cargar el modo con amigos. Revisá la conexión.'); return; }
-  mpLeave(true); MP.code = code; MP.host = false; MP.peer = newPeer(); talkPeer(MP.peer);
-  MP.peer.on('open', () => { const c = MP.conn = MP.peer.connect(pid(code), { reliable: true }); let ok = false;
-    const to = setTimeout(() => { if (!ok) { G().toast('No encontramos esa sala. Revisá el código o pedí el link de nuevo.'); mpLeave(); } }, 9000);
-    c.on('open', () => { c.send({ t: 'hi', info: meInfo() }); });
-    c.on('data', m => { m = mpClean(m, c); if (!m) return; ok = true; clearTimeout(to);
-      if (m.t === 'full') { G().toast('La sala ya tiene 5 personas.'); mpLeave(); return; }
-      if (m.t === 'branch') { G().toast(m.b === 'ados' ? 'Esa sala es de Hero. Entrá con tu perfil de Hero.' : 'Esa sala es de Kids. Entrá con tu perfil de Kids.'); mpLeave(); return; }
-      if (m.t === 'list') { MP.hostId = ID_OK(m.host) ? m.host : null; m.players.forEach(p => { if (p.id !== MP.peer.id) { mpAdd(p.id, p.info); amSugerir(p.id); } }); G().toast('¡Entraste a la sala ' + code + '!'); mpUI(); return; }
-      if (m.t === 'hi') { mpAdd(m.id, m.info); G().toast(m.info.name + ' entró a la sala.'); mpUI(); amSugerir(m.id); return; }
-      if (m.t === 'bye') { const n = MP.players[m.id] && MP.players[m.id].info.name; mpDel(m.id); if (n) G().toast(n + ' salió de la sala.'); mpUI(); return; }
-      if (m.t === 'x') { mpX(m); return; }
-      mpOn(m); });
-    c.on('close', () => { if (MP.code) { G().toast('Se cerró la sala.'); mpLeave(); } }); });
-  MP.peer.on('error', e => { G().toast(e.type === 'peer-unavailable' ? 'No encontramos esa sala. Revisá el código o pedí el link de nuevo.' : 'Hubo un problema con la sala. Probá de nuevo.'); mpLeave(); });
+  salaAbrir(code, false, 0);
 }
 
 /* ---------- MULTIJUGADOR DE HERO: un mundo compartido con jugadores de todos lados ----------
@@ -5914,10 +5913,14 @@ function mmoTick(t) {
 function mmoFuera() { try { expFuera(); } catch (e) { } try { barFuera(); } catch (e) { } try { rolFuera(); fogFuera(); teaFuera(); enrFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
+/* la voz de la sala sigue yendo directo entre aparatos (PeerJS): cada uno abre su «teléfono» con el nombre tspv-<id de la sala> */
+const VPRE = 'tspv-';
+function talkVozPeer() { if (MP.vpeer || !MP.peer || !MP.peer.id) return; const myRoom = MP.code;
+  mpLoad().then(() => { if (MP.code !== myRoom || MP.vpeer || !MP.peer || !MP.peer.id) return; try { MP.vpeer = newPeer(VPRE + MP.peer.id); talkPeer(MP.vpeer); MP.vpeer.on('error', () => {}); } catch (e) { } }).catch(() => {}); }
 function talkPeer(peer) {
-  peer.on('call', c => { if (!MP.players[c.peer]) { c.close(); return; } c.answer(); c.on('stream', st => { let a = TALK.aus[c.peer]; if (!a) { a = TALK.aus[c.peer] = new Audio(); a.autoplay = true; } a.srcObject = st; a.play().catch(() => {}); }); });
+  peer.on('call', c => { const id = String(c.peer || '').startsWith(VPRE) ? c.peer.slice(VPRE.length) : ''; if (!id || !MP.players[id]) { c.close(); return; } c.answer(); c.on('stream', st => { let a = TALK.aus[id]; if (!a) { a = TALK.aus[id] = new Audio(); a.autoplay = true; } a.srcObject = st; a.play().catch(() => {}); }); });
 }
-function talkCallAll() { if (!TALK.stream || !MP.peer) return; for (const id in MP.players) if (!TALK.calls[id]) { try { const c = MP.peer.call(id, TALK.stream); if (!c) continue; TALK.calls[id] = c; c.on('close', () => { delete TALK.calls[id]; }); c.on('error', () => { delete TALK.calls[id]; }); } catch (e) {} } }
+function talkCallAll() { if (!TALK.stream || !MP.vpeer) return; for (const id in MP.players) if (!TALK.calls[id]) { try { const c = MP.vpeer.call(VPRE + id, TALK.stream); if (!c) continue; TALK.calls[id] = c; c.on('close', () => { delete TALK.calls[id]; }); c.on('error', () => { delete TALK.calls[id]; }); } catch (e) {} } }
 async function talkStart() {
   if (!MP.code || TALK.on) return; TALK.want = true;
   if (!TALK.stream) {
@@ -5936,7 +5939,8 @@ function talkUI() { const b = document.querySelector('.v3mic'); if (b) { b.class
 function talkOpen(on) { TALK.open = !!on; if (on) talkStart(); else talkStop(); talkUI(); }
 function mpLeave(silent) {
   talkEnd(); try { mmoFuera(); } catch (e) { }
-  try { for (const id in MP.conns) MP.conns[id].close(); if (MP.conn) MP.conn.close(); if (MP.peer) MP.peer.destroy(); } catch (e) {}
+  try { for (const id in MP.conns) MP.conns[id].close(); if (MP.conn) MP.conn.close(); if (MP.peer) MP.peer.destroy(); if (MP.vpeer) MP.vpeer.destroy(); } catch (e) {}
+  MP.vpeer = null;
   for (const id in MP.players) mpDel(id); MP.peer = null; MP.conn = null; MP.conns = {}; MP.code = null; MP.host = false; MP.hostId = null; if (MP.mundo) vozFin(); MP.mundo = 0; MP.mute = {}; MP.tribu = ''; MP.tribuTip = 0; try { tribuAuraYo(); } catch (e) {} obraVolver(); if (!silent) mpUI();
 }
 function mpAdd(id, info) {
@@ -11981,8 +11985,7 @@ function invAttr(body) {
 const HUM = { DAYMAX: 3 };
 function myId() { return MP.peer && MP.peer.id; }
 function pName(id) { return id === myId() ? meInfo().name : (MP.players[id] ? MP.players[id].info.name : 'Alguien'); }
-function xSend(m) { if (MP.mundo) return; m.t = 'x'; m.id = myId(); if (MP.host) { if (m.to) { if (MP.conns[m.to] && MP.conns[m.to].open) MP.conns[m.to].send(m); } else mpSend(m); } else if (MP.conn && MP.conn.open) MP.conn.send(m); }
-function xRelay(c, m) { m.id = c.peer; if (!m.to || m.to === myId()) { mpX(m); if (!m.to) mpSend(m, c.peer); } else if (MP.conns[m.to] && MP.conns[m.to].open) MP.conns[m.to].send(m); }
+function xSend(m) { if (MP.mundo) return; m.t = 'x'; m.id = myId(); mpSend(m); }
 function mpX(m) {
   if (m.k === 'offer') return xOfferIn(m);
   if (m.k === 'offerOk') return xOfferOk(m);
