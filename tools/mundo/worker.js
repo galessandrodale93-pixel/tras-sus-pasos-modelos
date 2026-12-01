@@ -13,6 +13,9 @@ import { TEA } from './teatro.js';
 
 const ORIGINS = [/^https:\/\/([\w-]+\.)?habitat-cfm\.org$/, /^https:\/\/headless-tjfrhnexbhw-galessandrodale93-1411\.wix-site-host\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const okOrigin = o => !!o && ORIGINS.some(r => r.test(o));
+/* el juego de la compu (versión Unreal) no es una página: no manda Origin y se presenta con x-kh-cliente. Igual necesita
+   el pase firmado por Habitat, que pide la llave de esa compu (cuenta real y personaje propio); un navegador siempre manda Origin */
+const okCliente = req => { const o = req.headers.get('Origin'); return okOrigin(o) || (!o && req.headers.get('x-kh-cliente') === 'compu'); };
 const cors = o => ({ 'Access-Control-Allow-Origin': okOrigin(o) ? o : 'null', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' });
 let PUB_URL = 'https://www.habitat-cfm.org/api/kh-mundo?pub=1';
 const CUPO = 100, MUNDOS = 12;
@@ -134,7 +137,7 @@ export default {
     if (p === '/tribus' && req.method === 'GET') { if (!okOrigin(o)) return new Response('Prohibido', { status: 403, headers: CORS }); const r = await TR().fetch('https://t/resumen'); return new Response(r.body, { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
     /* mi tribu (con el pase): { pase } la consulta; { pase, t } la elige o la cambia (una vez cada 30 días) */
     if (p === '/tribu' && req.method === 'POST') {
-      if (!okOrigin(o)) return new Response('Prohibido', { status: 403, headers: CORS });
+      if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS });
       if (limited(ip, 'tribu', 30, 60000)) return new Response('Demasiados pedidos', { status: 429, headers: CORS });
       let x = {}; try { x = JSON.parse((await req.text()).slice(0, 3000)); } catch (e) { }
       const pase = await abrir(x.pase || ''); if (!pase) return new Response(JSON.stringify({ error: 'pase' }), { status: 401, headers: CORS });
@@ -144,7 +147,7 @@ export default {
       return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if (p === '/mundo') {
-      if (!okOrigin(o)) return new Response('Prohibido', { status: 403, headers: CORS });
+      if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS });
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Se espera WebSocket', { status: 426, headers: CORS });
       if (limited(ip, 'ws', 20, 60000)) return new Response('Demasiados pedidos', { status: 429, headers: CORS });
       const pase = await abrir(url.searchParams.get('pase') || '');
