@@ -334,12 +334,28 @@ const KEYS=Object.keys(blank());
 /* se guarda todo el progreso: las claves de siempre y todas las que el mundo 3D fue sumando (oficios, caminos, huerta, historia…);
    lo que no se puede guardar (o es enorme) se saltea para que el guardado nunca falle */
 const NO_SAVE=new Set(['id','name','rama','avatar','demo']);
-function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);for(const k of Object.keys(p)){if(k in o||NO_SAVE.has(k))continue;const v=p[k];if(v===undefined||typeof v==='function')continue;try{const s=JSON.stringify(v);if(s!==undefined&&s.length<3e5)o[k]=v;}catch(e){}}return JSON.stringify(o);}
+/* solo datos simples (números, textos, listas y objetos comunes). Un objeto del 3D, del DOM o un arreglo binario
+   pegado al perfil hacía que JSON.stringify recorriera escenas enteras (en iPhone eso cierra la pestaña por memoria) */
+function plain(v,b){if(v===null)return true;const t=typeof v;if(t==='string'||t==='number'||t==='boolean')return true;if(t!=='object')return false;
+  if(--b.n<0)return false;const pr=Object.getPrototypeOf(v);if(Array.isArray(v)){for(let i=0;i<v.length;i++)if(v[i]!==undefined&&!plain(v[i],b))return false;return true;}
+  if(pr!==Object.prototype&&pr!==null)return false;for(const k in v){const x=v[k];if(x===undefined||typeof x==='function')continue;if(!plain(x,b))return false;}return true;}
+const SKIP=new Set();
+function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);let tot=0;
+  for(const k of Object.keys(p)){if(k in o||NO_SAVE.has(k))continue;const v=p[k];if(v===undefined||typeof v==='function')continue;
+    const b={n:2e4};let ok=false;try{ok=plain(v,b);}catch(e){}
+    if(ok){let n=0;try{n=JSON.stringify(v).length;}catch(e){ok=false;}if(ok&&n<3e5&&tot+n<15e5){o[k]=v;tot+=n;continue;}}
+    if(!SKIP.has(k)){SKIP.add(k);console.warn('guardado: se saltea',k);try{window.tspMark&&window.tspMark('sinGuardar:'+k);}catch(e){}}}
+  return JSON.stringify(o);}
+/* el guardado local se agrupa: muchas acciones seguidas del 3D escriben una sola vez (y se escribe sí o sí al salir o pasar a segundo plano) */
+let saveL=null,saveP=null;
+function saveLocal(){clearTimeout(saveL);saveL=null;const p=saveP;saveP=null;if(!p)return;try{localStorage.setItem(CACHE+':'+p.id,serialize(p));}catch(e){}}
 function save(){
   if(!current)return;
-  try{localStorage.setItem(CACHE+':'+current.id,serialize(current));}catch(e){}
+  if(saveP&&saveP!==current)saveLocal();saveP=current;
+  if(!saveL)saveL=setTimeout(saveLocal,400);
   clearTimeout(saveT);saveT=setTimeout(pushCloud,1200);
 }
+addEventListener('pagehide',()=>{if(saveL)saveLocal();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveL)saveLocal();});
 /* resumen legible para el Campus (campo "campus" de la colección Perfiles, JSON):
    horas de juego, etapas, exámenes (aprobado, nota, intentos), nivel, insignias, dones (elecciones de rol) y frutos (acciones) */
 function campusSummary(p){const ex=p.exams||{},exams={};REGIONS.forEach(R=>{const e=ex[R.id];if(e)exams[R.id]={etapa:R.name,aprobado:!!e.passed,nota:e.best||0,de:e.of||0,intentos:e.tries||(e.hist||[]).length||1,fecha:e.at||null};});
