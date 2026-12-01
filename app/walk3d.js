@@ -5949,7 +5949,10 @@ function mpAdd(id, info) {
 function mpDel(id) { if (MP.pend && MP.pend[id]) { try { Object.entries(MP.pend[id].give).forEach(([k, n]) => svAdd(k, n)); G().save(); } catch (e) {} delete MP.pend[id]; } if (TALK.calls[id]) { try { TALK.calls[id].close(); } catch (e) {} delete TALK.calls[id]; } if (TALK.aus[id]) { TALK.aus[id].srcObject = null; delete TALK.aus[id]; } const p = MP.players[id]; if (!p) return; if (S) S.scene.remove(p.av); delete MP.players[id]; }
 function mpOn(m) {
   const p = MP.players[m.id]; if (!p) return;
-  if (m.t === 'st') { const [x, y, z, yaw, mv, pose, wv, jy] = m.s; p.tgt = { x, y, z, yaw }; p.moving = !!mv; if (pose !== p.st.pose) { p.st.pose = pose; p.st.prayT = 0; } if (wv && !(p.st.waveT > 0)) p.st.waveT = 2.2; p.st.jy = jy; }
+  if (m.t === 'st') { const [x, y0, z, yaw, mv, pose, wv, jy] = m.s; let y = y0;
+    /* el juego de la compu (Unreal) no conoce el relieve de la web: se lo pone sobre el suelo de acá */
+    if (p.info && p.info.avatar && p.info.avatar.compu && S.W) { const t = Math.max(0, S.W.hAt(x, z)); try { y = Math.max(t, groundAt(x, z, t + 1.5)); } catch (e) { y = t; } }
+    p.tgt = { x, y, z, yaw }; p.moving = !!mv; if (pose !== p.st.pose) { p.st.pose = pose; p.st.prayT = 0; } if (wv && !(p.st.waveT > 0)) p.st.waveT = 2.2; p.st.jy = jy; }
   if (m.t === 'say') { if (!(MP.mute && MP.mute[m.id])) mpBubble(p, PHR[m.k] || ''); }
   if (m.t === 'leg') { legAnnounce(p, GBY[m.g]); return; }
   if (m.t === 'look' && m.avatar) { p.info.avatar = m.avatar; const pos = p.av.position.clone(), rot = p.av.rotation.y, info = p.info; S.scene.remove(p.av); delete MP.players[m.id]; mpAdd(m.id, info); const q = MP.players[m.id]; q.av.position.copy(pos); q.av.rotation.y = rot; q.tgt = p.tgt; return; }
