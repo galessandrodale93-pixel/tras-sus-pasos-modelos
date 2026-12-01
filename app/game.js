@@ -3300,7 +3300,10 @@ function openProg(){
   {const d=el.querySelector('.prog-del');if(d)d.onclick=()=>{delete p.photo;save();hudPhoto();openProg();};}
   el.onclick=e=>{if(e.target===el||e.target.closest('.prog-x')){el.hidden=true;return;}if(e.target.closest('[data-a="med"]')){el.hidden=true;renderMedals();show('medalsView');}};
 }
-$('#menu').onclick=e=>{const a=e.target.closest('[data-a]');if(e.target.id==='menu'||a)$('#menu').hidden=true;if(!a)return;
+/* el mundo 3D tapa toda la pantalla: para ver medallas, ranking, editar el personaje o cambiar de jugador se esconde
+   (sin cambiar la preferencia de 3D); al volver al mapa, enterMap lo vuelve a mostrar */
+const off3d=()=>{try{const v=document.getElementById('view3d');if(v&&!v.hidden){v.hidden=true;document.body.classList.remove('v3on','v3boot');}}catch(e){}};
+$('#menu').onclick=e=>{const a=e.target.closest('[data-a]');if(e.target.id==='menu'||a)$('#menu').hidden=true;if(!a)return;if(/^(medals|rank|edit|who)$/.test(a.dataset.a))off3d();
   ({full:()=>{try{const d=document,on=d.fullscreenElement||d.webkitFullscreenElement;if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}else{const el=d.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq){toast('Este navegador no permite pantalla completa desde el juego. Probá con F11.');}else{const r=rq.call(el,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>toast('No se pudo activar la pantalla completa. Probá con F11 (en Mac: Ctrl+Cmd+F).'));}}}catch(e){toast('No se pudo activar la pantalla completa.');}},fps:()=>{try{toast('Mostrar rendimiento: '+(W3.qFpsToggle()?'Sí':'No'));}catch(e){}},calidad:()=>{try{if(W3.qPick)W3.qPick();else toast(W3.qCycle());}catch(e){}},mundo:()=>{try{W3.dlWorld();}catch(e){}},narr:()=>voToggle(),prog:()=>openProg(),medals:()=>{renderMedals();show('medalsView');},rank:()=>{renderRank();show('rankView');},edit:()=>openCreate(true),who:()=>{pushCloud();loadProfiles();},home:()=>{pushCloud();goHome();},logout:()=>{pushCloud().then(doLogout);},close:()=>{}})[a.dataset.a]();};
 document.querySelectorAll('.back').forEach(b=>b.onclick=enterMap);
 function renderMedals(){const p=P();$('#medals').innerHTML=MEDALS.map(m=>`<div class="medal glass ${p.medals.includes(m.id)?'':'off'}">${coin(m)}<b>${m.name}</b><span>${m.desc}</span></div>`).join('');}
