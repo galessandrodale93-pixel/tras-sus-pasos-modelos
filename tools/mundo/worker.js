@@ -134,7 +134,7 @@ export default {
       return new Response(r.body, { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if (p === '/contador' && req.method === 'GET') { const j = await (await TR().fetch('https://t/resumen')).json(); return new Response(JSON.stringify({ ...j.total, semana: j.semana }), { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=120' } }); }
-    if (p === '/tribus' && req.method === 'GET') { if (!okOrigin(o)) return new Response('Prohibido', { status: 403, headers: CORS }); const r = await TR().fetch('https://t/resumen'); return new Response(r.body, { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
+    if (p === '/tribus' && req.method === 'GET') { if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS }); const r = await TR().fetch('https://t/resumen'); return new Response(r.body, { headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
     /* mi tribu (con el pase): { pase } la consulta; { pase, t } la elige o la cambia (una vez cada 30 días) */
     if (p === '/tribu' && req.method === 'POST') {
       if (!okCliente(req)) return new Response('Prohibido', { status: 403, headers: CORS });
