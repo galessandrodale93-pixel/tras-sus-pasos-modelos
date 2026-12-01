@@ -1,10 +1,9 @@
 // Cobro de cuotas por transferencia (alias habitatcfm), sin débito automático.
 // Se activa con TutConfig «cobranza» = «transferencia». Vencimiento: el 10 de cada mes.
-//  · día 1: ya se puede pagar · día 8: vence el 10 · día 10: hoy vence
+//  · día 1: ya se puede pagar · día 5: recordatorio · día 8: vence el 10 · día 10: hoy vence
 //  · cada mail trae el botón «Pagar con Mercado Pago» con el monto ya puesto (se registra solo)
-//  · día 11: falta el pago (puede tener recargo)
-//  · día 15: último aviso
-//  · día 11: además, a cada tutor la lista de su grupo que todavía no pagó
+//  · día 15: falta el pago (con recargo) · día 22: último aviso
+//  · día 15: además, a cada tutor la lista de su grupo que todavía no pagó
 // Cada aviso sale una sola vez por alumno y mes (FinAvisos).
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
@@ -34,10 +33,11 @@ export async function activa() {
 
 const PASO: Record<number, { tipo: string; asunto: (m: string) => string; titulo: string; cuerpo: (nom: string, m: string, deuda: string) => string }> = {
   1: { tipo: "inicio", asunto: (m) => "Tu cuota de " + m + " en Habitat", titulo: "Ya podés pagar tu cuota 🙌🏽", cuerpo: (n, m, d) => `${p(`Hola ${n}! Arrancó ${m} y ya podés abonar tu cuota de Habitat. Tenés tiempo hasta el <b>${VENCE} de ${m}</b>.`)}${d}` },
+  5: { tipo: "aviso5", asunto: (m) => "Tu cuota de " + m + ": pagala antes del " + VENCE, titulo: "Acordate de tu cuota 🙌🏽", cuerpo: (n, m, d) => `${p(`Hola ${n}! Te recordamos que la cuota de <b>${m}</b> vence el <b>${VENCE}</b>. Si ya la pagaste, ¡gracias! Si no, con el botón la pagás en un minuto.`)}${d}` },
   8: { tipo: "recordatorio", asunto: (m) => "Recordatorio: tu cuota de " + m + " vence el " + VENCE, titulo: "Se acerca el vencimiento", cuerpo: (n, m, d) => `${p(`Hola ${n}! Te recordamos que tu cuota de <b>${m}</b> vence el <b>${VENCE}</b>. Si ya la pagaste, ¡gracias! Mandanos el comprobante así lo registramos.`)}${d}` },
   10: { tipo: "vence", asunto: (m) => "Hoy vence tu cuota de " + m, titulo: "Hoy vence tu cuota ⏰", cuerpo: (n, m, d) => `${p(`Hola ${n}! Hoy es el último día para pagar tu cuota de <b>${m}</b>. Con el botón la pagás en un minuto.`)}${d}` },
-  11: { tipo: "vencido", asunto: (m) => "Te falta el pago de la cuota de " + m, titulo: "Te falta el pago de este mes", cuerpo: (n, m, d) => `${p(`Hola ${n}! Todavía no registramos el pago de tu cuota de <b>${m}</b>, que vencía el ${VENCE}. Pasado el vencimiento la cuota puede tener un recargo, así que te pedimos ponerte al día lo antes posible.`)}${d}${p("Si estás pasando por una dificultad, respondé este mail y lo hablamos: queremos acompañarte.")}` },
-  15: { tipo: "ultimo", asunto: (m) => "Último aviso: cuota de " + m + " pendiente", titulo: "Seguimos esperando tu pago", cuerpo: (n, m, d) => `${p(`Hola ${n}! Tu cuota de <b>${m}</b> sigue pendiente. Pasado el vencimiento puede tener un recargo. Por favor, ponete al día esta semana o escribinos si necesitás coordinar algo.`)}${d}` },
+  15: { tipo: "vencido", asunto: (m) => "Te falta el pago de la cuota de " + m, titulo: "Te falta el pago de este mes", cuerpo: (n, m, d) => `${p(`Hola ${n}! Todavía no registramos el pago de tu cuota de <b>${m}</b>, que vencía el ${VENCE}. Pasado el vencimiento la cuota puede tener un recargo, así que te pedimos ponerte al día lo antes posible.`)}${d}${p("Si estás pasando por una dificultad, respondé este mail y lo hablamos: queremos acompañarte.")}` },
+  22: { tipo: "ultimo", asunto: (m) => "Último aviso: cuota de " + m + " pendiente", titulo: "Seguimos esperando tu pago", cuerpo: (n, m, d) => `${p(`Hola ${n}! Tu cuota de <b>${m}</b> sigue pendiente. Pasado el vencimiento puede tener un recargo. Por favor, ponete al día esta semana o escribinos si necesitás coordinar algo.`)}${d}` },
 };
 const comoPagarDe = (a: Alumno) => comoPagar.replace("al alias", a.cuotaDetalle && a.cuotaDetalle !== "Becado" ? `<b>${esc(a.cuotaDetalle)}</b> al alias` : (Number(a.cuota) ? `<b>$ ${Number(a.cuota).toLocaleString("es-AR")}</b>${a.cuotaCon ? " (compartida con " + esc(String(a.cuotaCon).split(/\s+/)[0]) + ")" : ""} al alias` : "al alias"));
 const comoPagar = `<div style="background:#fff;border:1px solid #e6dccb;border-radius:14px;padding:14px 16px;margin:6px 0 14px"><p style="font:700 15px Arial;margin:0 0 6px">Si preferís transferir</p><p style="font:16px/1.6 Arial;margin:0">Transferí desde tu banco o Mercado Pago al alias <b>${ALIAS}</b> y respondé este mail con el comprobante.</p></div>`;
@@ -83,7 +83,7 @@ async function avisarTutores(hoy: string, pend: { a: Alumno & { tutores?: string
     if (!mios.length) continue;
     if (dry) { ok++; continue; }
     const lista = `<ul style="font:15px/1.7 Arial;margin:0 0 12px">${mios.map((x) => `<li><b>${esc(x.a.title || "")}</b> · ${esc(x.imp.join(", "))}</li>`).join("")}</ul>`;
-    const html = marco("Habitat · Tutores", "Quiénes de tu grupo no pagaron todavía", `${p(`Hola ${esc(String(t.title || "").split(/\s+/)[0])}! La cuota venció ayer y estos alumnos de tu grupo todavía no la tienen registrada. Un mensaje tuyo, cercano, suele ser lo que más ayuda 💛`)}${lista}${p("Ya les llegó el mail con el botón para pagar con Mercado Pago. Si alguno está pasando un momento difícil, avisale a la dirección y lo vemos.")}`, `<a href="https://www.habitat-cfm.org/tutor.html" style="color:#b8904f">habitat-cfm.org/tutor</a>`);
+    const html = marco("Habitat · Tutores", "Quiénes de tu grupo no pagaron todavía", `${p(`Hola ${esc(String(t.title || "").split(/\s+/)[0])}! La cuota venció el 10 y estos alumnos de tu grupo todavía no la tienen registrada. Un mensaje tuyo, cercano, suele ser lo que más ayuda 💛`)}${lista}${p("Ya les llegó el mail con el botón para pagar con Mercado Pago. Si alguno está pasando un momento difícil, avisale a la dirección y lo vemos.")}`, `<a href="https://www.habitat-cfm.org/tutor.html" style="color:#b8904f">habitat-cfm.org/tutor</a>`);
     const r = await mandar(t.email as string, "Cuotas pendientes de tu grupo", html, remitente, "Habitat CFM");
     if (r.ok) ok++;
   }
@@ -95,7 +95,7 @@ export async function cobranzaDiario(hoy: string, dry: boolean, remitente: strin
   const dia = +hoy.slice(8, 10), paso = PASO[dia];
   if (!paso) return { cobranza: "hoy no toca" };
   const r = await enviar(paso, hoy, dry, remitente);
-  const tutores = dia === 11 ? await avisarTutores(hoy, r.pendientes, dry, remitente) : undefined;
+  const tutores = dia === 15 ? await avisarTutores(hoy, r.pendientes, dry, remitente) : undefined;
   return { cobranza: paso.tipo, enviados: r.ok, sinEmail: r.sin, tutores };
 }
 
