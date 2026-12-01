@@ -331,7 +331,10 @@ let branch=null,profiles=[],current=null,saveT=null;
 const P=()=>current;
 const blank=()=>({done:{},visited:['start'],pos:'start',regions:{},medals:[],maps:[],verses:[],games:{},trivia:0,streak:0,best:0,rankId:null,items:{},gear:{own:[],eq:{}},missions:{},mact:null,exams:{},want:{},lvSeen:0,photo:'',surv:null,attr:null,bonus:0,ins:null,glow:null,story:null,vil:null,behav:null,dones:null,rep:null,secrets:null,relics:null,seen:null,fidDay:null,fidRun:null,fidWeek:null,prayDay:null,badges:null,playMs:0,kh:null,lastBag:null,mat:null,vida:null});
 const KEYS=Object.keys(blank());
-function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);return JSON.stringify(o);}
+/* se guarda todo el progreso: las claves de siempre y todas las que el mundo 3D fue sumando (oficios, caminos, huerta, historia…);
+   lo que no se puede guardar (o es enorme) se saltea para que el guardado nunca falle */
+const NO_SAVE=new Set(['id','name','rama','avatar','demo']);
+function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);for(const k of Object.keys(p)){if(k in o||NO_SAVE.has(k))continue;const v=p[k];if(v===undefined||typeof v==='function')continue;try{const s=JSON.stringify(v);if(s!==undefined&&s.length<3e5)o[k]=v;}catch(e){}}return JSON.stringify(o);}
 function save(){
   if(!current)return;
   try{localStorage.setItem(CACHE+':'+current.id,serialize(current));}catch(e){}
