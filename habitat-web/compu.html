@@ -54,23 +54,28 @@
 <script>
 /* El juego Kids & Hero de la compu (versión Unreal) abre esta página con un número de un solo uso (#n=…).
    Con la sesión iniciada, «Conectar el juego» le avisa a la web que esa compu es de esta cuenta; el juego lo ve solo
-   y queda conectado. El número vence a los 10 minutos y sirve una sola vez. */
+   y queda conectado. El número vence a los 10 minutos y sirve una sola vez.
+   Si el juego trae un personaje nuevo (#c=…: rama, apodo, edad y avatar), al conectar también se crea en tu cuenta,
+   con tu sesión: así es tuyo y lo ves también en la web. */
 (function(){
 var A=window.HabitatAuth,$=function(i){return document.getElementById(i);};
-var n=(location.hash.match(/n=([a-f0-9]{32})/)||[])[1]||'';
-try{if(n)sessionStorage.setItem('kh:compu',n);else n=sessionStorage.getItem('kh:compu')||'';}catch(e){}
+var n=(location.hash.match(/n=([a-f0-9]{32})/)||[])[1]||'',cr=null,cs=(location.hash.match(/c=([A-Za-z0-9_-]{4,3000})/)||[])[1]||'';
+try{if(n){sessionStorage.setItem('kh:compu',n);sessionStorage.setItem('kh:compuC',cs);}else{n=sessionStorage.getItem('kh:compu')||'';cs=sessionStorage.getItem('kh:compuC')||'';}}catch(e){}
+try{if(cs){var b64=cs.replace(/-/g,'+').replace(/_/g,'/');cr=JSON.parse(decodeURIComponent(escape(atob(b64+'==='.slice((b64.length+3)%4)))));if(!cr||!cr.a||(cr.r!=='kids'&&cr.r!=='ados'))cr=null;}}catch(e){cr=null;}
 function msg(t,ok){var m=$('cpMsg');m.textContent=t;m.style.color=ok?'#8fd19e':'';}
 if(!n){$('cpTxt').textContent='Para conectar el juego, abrí esta página desde el juego de la compu: «Mi progreso» (tecla N) → «Tu cuenta de Habitat» → «Ingresar».';return;}
 if(!A||!A.loggedIn()){try{sessionStorage.setItem('habitat:ret','/compu.html');}catch(e){}$('cpTxt').textContent='Entrá con tu cuenta de Habitat (la misma con la que jugás) y después conectás el juego.';$('cpIn').hidden=false;return;}
 A.api('GET','/members/v1/members/my').then(function(j){
   var m=(j&&j.member)||{},mail=m.loginEmail||'';
-  $('cpTxt').textContent='¿Conectar el juego de esta compu con la cuenta '+(mail||'de Habitat')+'? Vas a jugar con tu pase, tu progreso y tu personaje.';
+  $('cpTxt').textContent=cr?'¿Conectar el juego de esta compu con la cuenta '+(mail||'de Habitat')+'? Tu personaje «'+cr.a+'» ('+(cr.r==='kids'?'Kids':'Hero')+') queda guardado en tu cuenta: lo vas a poder jugar en la compu y en la web.':'¿Conectar el juego de esta compu con la cuenta '+(mail||'de Habitat')+'? Vas a jugar con tu pase, tu progreso y tu personaje.';
   var b=$('cpGo');b.hidden=false;
   b.onclick=function(){b.disabled=true;b.textContent='Conectando…';msg('');
     var tk='';try{tk=JSON.parse(localStorage.getItem('habitat:mtok')).a;}catch(e){}
     fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify({k:'vincular',n:n})})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(x){return {ok:r.ok,x:x};});})
-      .then(function(r){if(r.ok&&r.x.ok){try{sessionStorage.removeItem('kh:compu');}catch(e){}b.hidden=true;$('cpTxt').textContent='¡Listo! Ya podés volver al juego: en unos segundos aparece conectado.';msg('Podés cerrar esta página.',true);}
+      .then(function(r){if(r.ok&&r.x.ok&&cr){return fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify({k:'crear',n:n,rama:cr.r,apodo:cr.a,edad:cr.e||0,avatar:JSON.stringify(cr.v||{})})})
+          .then(function(r2){return r2.json().catch(function(){return {};}).then(function(x2){return x2&&x2.ok?r:{ok:false,x:{msg:(x2&&x2.msg)||'El juego quedó conectado, pero no pudimos guardar tu personaje. Probá de nuevo desde el juego.'}};});});}return r;})
+      .then(function(r){if(r.ok&&r.x.ok){try{sessionStorage.removeItem('kh:compu');sessionStorage.removeItem('kh:compuC');}catch(e){}b.hidden=true;$('cpTxt').textContent=cr?'¡Listo! «'+cr.a+'» ya está en tu cuenta. Volvé al juego: en unos segundos aparece conectado.':'¡Listo! Ya podés volver al juego: en unos segundos aparece conectado.';msg('Podés cerrar esta página.',true);}
         else{b.disabled=false;b.textContent='Conectar el juego';msg(r.x.msg||'No pudimos conectar el juego. Probá de nuevo desde el juego.');}})
       .catch(function(){b.disabled=false;b.textContent='Conectar el juego';msg('No pudimos conectar el juego. Revisá la conexión.');});
   };
