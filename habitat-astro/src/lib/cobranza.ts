@@ -11,7 +11,7 @@ import { items } from "@wix/data";
 import { mandar, marco, p } from "./sem";
 import { esc } from "./vol";
 import { estadoMes, type Plan, type Cobro } from "./fin";
-import { linkPago, montoDe } from "./pagoCuota";
+import { linkPago, montoDe, totalDe, conRecargo, RECARGO } from "./pagoCuota";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -51,17 +51,20 @@ async function enviar(paso: Paso, hoy: string, dry: boolean, remitente: string, 
   const pendientes: { a: Alumno; imp: string[] }[] = [];
   for (const a of al.filter((x) => x.activo !== false)) {
     const ps = planes.filter((x) => x.alumnoId === a._id);
-    const imp = ps.flatMap((pl) => { const L: string[] = []; for (let m = 1; m <= +hoyMes.slice(5, 7); m++) { const mm = hoyMes.slice(0, 4) + "-" + String(m).padStart(2, "0"); const e = estadoMes(pl, cobros, mm, hoyMes); if (e === "debe" || e === "pendiente") L.push(pl.escuela + " · " + MS[m - 1]); } return L; });
+    const meses = new Set<string>();
+    const imp = ps.flatMap((pl) => { const L: string[] = []; for (let m = 1; m <= +hoyMes.slice(5, 7); m++) { const mm = hoyMes.slice(0, 4) + "-" + String(m).padStart(2, "0"); const e = estadoMes(pl, cobros, mm, hoyMes); if (e === "debe" || e === "pendiente") { L.push(pl.escuela + " · " + MS[m - 1]); meses.add(mm); } } return L; });
     if (!imp.length) continue; // al día, becado o de baja
     if (soloMes && !imp.some((x) => x.endsWith(mesTxt))) continue;
     pendientes.push({ a, imp });
     if (hechos.has(a._id)) continue;
     if (!a.email) { sin++; continue; }
     if (dry) { ok++; continue; }
-    const deuda = imp.length > 1 ? `${p("Lo que figura pendiente:")}<ul style="font:16px/1.7 Arial;margin:0 0 12px">${imp.map((x) => "<li>" + esc(x) + "</li>").join("")}</ul>` : "";
+    // todo lo adeudado: la lista de meses, el total (con el recargo si debe meses anteriores) y un solo botón que paga todo
+    const ML = [...meses].sort(), total = montoDe(a) ? totalDe(a, ML, hoy) : 0, rec = conRecargo(ML, hoy);
+    const deuda = imp.length > 1 ? `${p("Lo que figura pendiente:")}<ul style="font:16px/1.7 Arial;margin:0 0 12px">${imp.map((x) => "<li>" + esc(x) + "</li>").join("")}</ul>${total ? p(`<b>Total para ponerte al día: $ ${total.toLocaleString("es-AR")}</b>${rec ? ` (incluye $ ${RECARGO.toLocaleString("es-AR")} de recargo por cada mes vencido)` : ""}.`) : ""}` : "";
     const nom = esc(String(a.title || "").split(/\s+/)[0]);
-    const link = await linkPago(a, hoyMes).catch(() => "");
-    const boton = link ? `<p style="margin:18px 0 6px"><a href="${link}" style="background:#009ee3;color:#fff;font:700 16px Arial;padding:14px 22px;border-radius:999px;text-decoration:none;display:inline-block">💳 Pagar $ ${montoDe(a).toLocaleString("es-AR")} con Mercado Pago</a></p><p style="font:13px Arial;color:#5d6b64;margin:0 0 14px">Tarjeta, débito o dinero en cuenta. Queda registrado solo, no hace falta mandar comprobante${a.cuotaCon ? " (cubre también a " + esc(String(a.cuotaCon).split(/\s+/)[0]) + ")" : ""}.</p>` : "";
+    const link = await linkPago(a, ML.length ? ML : [hoyMes]).catch(() => "");
+    const boton = link ? `<p style="margin:18px 0 6px"><a href="${link}" style="background:#009ee3;color:#fff;font:700 16px Arial;padding:14px 22px;border-radius:999px;text-decoration:none;display:inline-block">💳 Pagar $ ${(total || montoDe(a)).toLocaleString("es-AR")} con Mercado Pago</a></p><p style="font:13px Arial;color:#5d6b64;margin:0 0 14px">Tarjeta, débito o dinero en cuenta. Queda registrado solo, no hace falta mandar comprobante${a.cuotaCon ? " (cubre también a " + esc(String(a.cuotaCon).split(/\s+/)[0]) + ")" : ""}.</p>` : "";
     const html = marco("Habitat · Tu cuota", paso.titulo, `${paso.cuerpo(nom, mesTxt, deuda)}${boton}${comoPagarDe(a)}<p style="margin:18px 0"><a href="https://www.habitat-cfm.org/campus.html#cuotaSec" style="background:#10251d;color:#fbf8f2;font:700 15px Arial;padding:12px 20px;border-radius:999px;text-decoration:none">Ver mi cuota en el Campus</a></p>`, `<a href="https://www.habitat-cfm.org/campus.html" style="color:#b8904f">habitat-cfm.org/campus</a>`);
     const r = await mandar(a.email, paso.asunto(mesTxt), html, remitente, "Habitat CFM");
     if (r.ok) { ok++; await save("FinAvisos", { _id: hoyMes + "|" + paso.tipo + "|" + a._id, mes: hoyMes, tipo: paso.tipo, alumnoId: a._id, fecha: hoy }); }
