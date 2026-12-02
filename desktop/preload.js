@@ -19,3 +19,28 @@ try {
     env(); window.addEventListener('beforeunload', env);
   }
 } catch (e) {}
+
+/* versión de la Microsoft Store: en los juegos la Store exige su propio sistema de cobro, así que dentro del programa
+   se oculta el precio y el botón «Pagar» del Pase Kids & Hero; en su lugar queda un aviso (el pase se activa desde la cuenta) */
+try {
+  if (/(^|\.)habitat-cfm\.org$/.test(location.hostname) && ipcRenderer.sendSync('kh-tienda')) {
+    const TXT = {
+      es: 'El pase lo activa una persona adulta de la familia desde su cuenta de Habitat. Cuando esté activo, se habilita solo acá.',
+      en: 'An adult in the family activates the pass from their Habitat account. Once it is active, it unlocks here automatically.',
+      pt: 'Um adulto da família ativa o passe pela conta da Habitat. Quando estiver ativo, ele libera aqui automaticamente.'
+    };
+    const aviso = () => { let l = 'es'; try { l = localStorage.getItem('tsp:lang') || 'es'; } catch (e) {} return TXT[l] || TXT.es; };
+    const css = '.khp .kh-price,.khp .kh-adult,.khp .kh-go:not(.kh-login){display:none!important}.khp .kh-tienda{margin:.4em 0 0;opacity:.9}';
+    const arreglar = () => {
+      document.querySelectorAll('.khp .kh-act').forEach(box => {
+        if (box.querySelector('.kh-login') || box.querySelector('.kh-tienda')) return;
+        const p = document.createElement('p'); p.className = 'kh-note kh-tienda'; p.textContent = aviso(); box.appendChild(p);
+      });
+    };
+    window.addEventListener('DOMContentLoaded', () => {
+      const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+      new MutationObserver(arreglar).observe(document.body, { childList: true, subtree: true });
+      arreglar();
+    });
+  }
+} catch (e) {}

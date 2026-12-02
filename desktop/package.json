@@ -116,10 +116,10 @@
     ],
     "appx": {
       "applicationId": "KidsAndHero",
-      "displayName": "Kids &amp; Hero",
-      "identityName": "HabitatCFM.KidsHero",
-      "publisher": "CN=00000000-0000-0000-0000-000000000000",
-      "publisherDisplayName": "Habitat CFM",
+      "displayName": "Kids & Hero",
+      "identityName": "GuidoDal.KidsHero",
+      "publisher": "CN=F6712A0A-B73A-4D08-AE3B-AF878203FE86",
+      "publisherDisplayName": "Guido Dalé",
       "backgroundColor": "#130f18",
       "languages": [
         "es-AR",
