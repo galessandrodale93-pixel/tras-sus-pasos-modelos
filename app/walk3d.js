@@ -501,13 +501,13 @@ function sidePaths(allPts, hAt, roadAt, dAt) {
 }
 function spDist(x, z) { if (!SP.S.length) return 99; const i0 = Math.floor(x / SPC), j0 = Math.floor(z / SPC); let bd = 1e9; for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const L = SP.B.get(trlKey(i, j)); if (!L) continue; for (const q of L) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) bd = d; } } return Math.sqrt(bd); }
 function waterPlan(pois) {
-  WATER.basins = []; WATER.river = null; WATER.mats = []; WATER.canyon = null;
+  WATER.basins = []; WATER.galA = null; WATER.river = null; WATER.mats = []; WATER.canyon = null;
   try { if (G().branch === 'ados') MED.forEach(([x, z]) => WATER.basins.push({ x, z, r: MED_R, med: 1 })); } catch (e) {} /* el mar Mediterráneo, al este del mapa, frente a Jope */
   for (const p of pois) if (p.k === 'desert') WATER.canyon = { x: p.x, z: p.z, sd: p.side || -1 }; /* el desierto es un cañón */
   TRL.defs = null; TRL.city = pois.find(q => q.k === 'temple') || null; for (const p of pois) if (p.k === 'desert') trailPlan(p); /* y desde el fondo del cañón suben los senderos del Monte de la Tentación */
   WATER.hill = null; for (const p of pois) if (p.k === 'golgota') WATER.hill = { x: p.x, z: p.z }; /* el Gólgota se levanta como una loma que se ve desde lejos */
   WATER.quarry = null; for (const p of pois) if (p.k === 'tomb') { const th = p.side > 0 ? -Math.PI / 2 : Math.PI / 2; WATER.quarry = { x: p.x, z: p.z, c: Math.cos(th), s: Math.sin(th) }; } /* la tumba, en una cantera de caliza */
-  for (const p of pois) { if (p.k === 'lake') { WATER.basins.push({ x: p.x, z: p.z, r: 30 }); galSea(p).forEach(c => WATER.basins.push(c)); } /* el lago se abre hacia afuera, pasando las piedras, hasta el horizonte: un mar de verdad */ if (p.k === 'shore') { WATER.basins.push({ x: p.x + p.side * 8, z: p.z, r: 10.5 }); WATER.basins.push({ x: p.x + p.side * 80, z: p.z + 6, r: 66, sea: 1 }); } /* la orilla de Juan 21 da al mismo mar abierto, no a un estanque */ if (p.k === 'river') WATER.river = p.pts; }
+  for (const p of pois) { if (p.k === 'lake') { WATER.basins.push({ x: p.x, z: p.z, r: 30 }); galSea(p).forEach(c => WATER.basins.push(c)); WATER.galA = Object.assign({ sd: p.side || 1 }, galSea(p)[0]); } /* el lago se abre hacia afuera, pasando las piedras, hasta el horizonte: un mar de verdad */ if (p.k === 'shore') { WATER.basins.push({ x: p.x + p.side * 8, z: p.z, r: 10.5 }); WATER.basins.push({ x: p.x + p.side * 80, z: p.z + 6, r: 66, sea: 1 }); } /* la orilla de Juan 21 da al mismo mar abierto, no a un estanque */ if (p.k === 'river') WATER.river = p.pts; }
   WATER.riverIn = null; { const rv = pois.find(q => q.k === 'river'), lk = pois.find(q => q.k === 'lake'); if (rv && lk && rv.pts && rv.pts.length > 2) { WATER.riverIn = riverToSea(rv.pts, galSea(lk)[0]); rv.wet = rv.pts.concat(WATER.riverIn); WATER.river = rv.wet; } } /* el Jordán sigue hasta el Mar de Galilea y desemboca en la orilla norte */
 }
 /* el Mar de Galilea, grande como el de verdad (más largo que ancho): dos círculos que salen de la orilla del pueblo de pescadores */
@@ -516,6 +516,9 @@ function galSea(p) { const s = p.side || 1; return [{ x: p.x + s * 128, z: p.z +
 function riverToSea(pts, A) { const e = pts[pts.length - 1], dx = e[0] - A.x, dz = e[1] - A.z, l = Math.hypot(dx, dz) || 1, tx0 = A.x + dx / l * A.r * .92, tx = Math.min(tx0, XB + 26), tz = tx === tx0 ? A.z + dz / l * A.r * .92 : A.z + Math.sign(dz) * Math.sqrt(Math.max(0, (A.r * .92) ** 2 - (tx - A.x) ** 2)), /* la desembocadura dentro de la grilla del valle (el cauce se cava ahí) */ L = Math.hypot(tx - e[0], tz - e[1]), nx = -(tz - e[1]) / L, nz = (tx - e[0]) / L, out = [];
   for (let s = 1.5; s <= L; s += 1.5) { const u = s / L, w = Math.sin(u * Math.PI) * Math.sin(u * Math.PI * 2.2) * 9; out.push([e[0] + (tx - e[0]) * u + nx * w, e[1] + (tz - e[1]) * u + nz * w]); } return out; }
 /* lo que va por tierra (senderos de afuera) rodea el mar: un punto que cae en el agua se corre hasta la orilla */
+/* la montaña de la otra orilla: un acantilado que sale del agua justo detrás de la boca de la gruta y sube a una montaña (la gruta queda adentro de la montaña, como antes) */
+function galCliff(x, z) { const A = WATER.galA; if (!A) return 0; const dx = x - A.x, dz = z - A.z; if (dx * A.sd <= 0) return 0; const s = Math.hypot(dx, dz) - (A.r - 14); if (s < -1 || s > 100) return 0;
+  const al = Math.exp(-(dz * dz) / 1300), up = sstep(-.5, 7, s), down = 1 - sstep(45, 100, s); return al * up * down * (30 + fbm(x * .05 + 7, z * .05 - 3) * 12); }
 function seaPush(x, z) { for (let k = 0; k < 6; k++) { let best = null, bd = 0; for (const b of WATER.basins) { if (!b.gal) continue; const d = Math.hypot(x - b.x, z - b.z), lim = b.r * 1.3 + 3; if (d < lim && lim - d > bd) { bd = lim - d; best = b; } } if (!best) break; const d = Math.hypot(x - best.x, z - best.z) || 1; x = best.x + (x - best.x) / d * (best.r * 1.3 + 3.5); z = best.z + (z - best.z) / d * (best.r * 1.3 + 3.5); } return [x, z]; }
 // mapa de normales que se repite sin costura (suma de ondas con frecuencias enteras)
 function waterNormalTex() {
@@ -674,6 +677,7 @@ function olH(h1, x, z) {
   if (h > -.5) { const b = sstep(OL.X1, OL.X1 + 90, ax), v = fbm(x * .0032 + 17, z * .0032 - 9), w = vnoise(x * .009 - 4, z * .009 + 2); h = h * (1 - b) + b * (h * (.3 + .85 * v) + (v * 9 - 3 + w * 4) * kk); }
   const L = OL.sg.get(Math.floor(x / 128) + ':' + Math.floor(z / 128)); if (L) for (const s of L) { const d = Math.hypot(x - s.x, z - s.z); if (d < s.r * 1.7) { const k = 1 - sstep(s.r, s.r * 1.7, d); h += (s.y - h) * k; } }
   const u = (ax - XW) / 150; let sea = 0; for (const b of WATER.basins) if (b.med) sea = Math.max(sea, 1 - sstep(1.02, 1.4, Math.hypot(x - b.x, z - b.z) / b.r)); if (u > -.25 && sea < .999) { const r = 1 - Math.abs(vnoise(x * .018 + 11, z * .014) * 2 - 1), n = fbm(x * .011 + 5, z * .009), rr = 1 - Math.abs(vnoise(x * .05 - 3, z * .05) * 2 - 1); h += sstep(-.25, .6, u) * (12 + n * 38 + r * r * 34 + rr * 7) * (kk < 1 ? .6 : 1) * (1 - sea); }
+  h += galCliff(x, z) * (kk < 1 ? .7 : 1); /* la montaña de la gruta */
   return h;
 }
 function olInit(HW, Q, hx) {
@@ -3898,7 +3902,8 @@ function lakeLife(scene, p, hx2, hz, yAt, hx) {
 function buildLake(scene, cx, cz, side, hx, yAt, HWm) {
   const R = 30, y0 = WATER.WL - .42;
   const uni = { t: { value: 0 } }; waterLake(scene, cx, cz, R * 1.2, hx, yAt); const GS = galSea({ x: cx, z: cz, side }), A = GS[0], SC = GS.reduce((o, c) => [o[0] + c.x / GS.length, o[1] + c.z / GS.length], [0, 0]), SR0 = Math.max(...GS.map(c => Math.hypot(c.x - SC[0], c.z - SC[1]) + c.r)) * 1.12; waterLake(scene, SC[0], SC[1], SR0, hx, (x, z) => HWm && HWm.mtnH && Math.abs(x) > HWm.X1 ? HWm.mtnH(x, z) : yAt(x, z)); /* el mar grande: un solo espejo de agua que cubre los dos círculos (la orilla la marca el terreno) */
-  S.sea = { x: A.x, z: A.z, list: GS }; { const mx = A.x + side * (A.r - 3), mz = A.z; /* la gruta, en la otra orilla del mar */ try { grotMouth(scene, mx, mz, side); } catch (e) {} S.grot = { x: mx - side * 4.6, z: mz, bx: mx - side * 12, side }; }
+  S.sea = { x: A.x, z: A.z, list: GS }; { const mx = A.x + side * (A.r - 14), mz = A.z; /* la gruta, en la otra orilla del mar: la boca mira al agua honda y dos murallones de roca (de la tierra hasta lo hondo) no dejan entrar de costado; solo se entra nadando */ try { grotMouth(scene, mx, mz, side, yAt); } catch (e) {}
+    for (const sz of [-1, 1]) S.cols.push({ x0: Math.min(mx - side * 18, mx + side * 30), x1: Math.max(mx - side * 18, mx + side * 30), z0: mz + sz * 8 - 1.4, z1: mz + sz * 8 + 1.4 }); S.cols.push({ x0: Math.min(mx + side * 28.6, mx + side * 31.4), x1: Math.max(mx + side * 28.6, mx + side * 31.4), z0: mz - 9.4, z1: mz + 9.4 }); S.grot = { x: mx - side * 4.6, z: mz, bx: mx - side * 12, side }; }
   // muelle de tablas que entra al agua
   const dock = new THREE.Group(), dx = cx - side * (R - 3.5), len = 12; /* en la orilla del pueblo de pescadores: del otro lado el lago se abre al mar y el muelle quedaba flotando */ for (let i = 0; i < 24; i++) bx(.48, .1, 2.2, WOODL(), -len / 2 + i * .5, 0, 0, dock).rotation.y = (i % 3 - 1) * .02; for (let i = 0; i < 7; i++) [-1, 1].forEach(s => cy(.1, .1, 1.6, WOOD(), -len / 2 + i * 2, -.6, s * 1.05, dock, 7));
   dock.position.set(dx, y0 + .62, cz + 4); scene.add(dock); const df = { x0: dx - len / 2, x1: dx + len / 2, z0: cz + 4 - 1.1, z1: cz + 4 + 1.1, y: y0 + .67 }; S.floors.push(df);
@@ -10446,7 +10451,7 @@ function swimTick(dt, a) {
   S.swim = deep; S.swimMv = deep && mov; S.swimK = (S.swimK || 0) + ((deep ? (mov ? 1 : .3) : 0) - (S.swimK || 0)) * Math.min(1, dt * (deep ? 3.5 : 10)); if (!deep && S.swimK < .03) S.swimK = 0; S.swimUp = (S.swimUp || 0) + ((deep ? 1 : 0) - (S.swimUp || 0)) * Math.min(1, dt * (deep ? 4 : 10)); /* al salir del agua, la postura de nado se suelta enseguida */ S.swimPh = (S.swimPh || 0) + dt * (mov ? 2.9 : 1.5);
   if (!deep && !S.pocket && S.gy > WATER.RL - .5 && !blockedAt(a.x, a.z)) S.land = [a.x, a.z];
   av.rotation.order = 'YXZ'; av.rotation.x = S.swimK * 1.22; if (S.swimUp > .01) { const tg = WATER.RL - 1.3 + Math.max(0, Math.min(1, (S.swimK - .3) / .7)) * 1.02 + Math.sin(performance.now() / 420) * .04; a.y += (tg - a.y) * S.swimUp; } /* nadando, el cuerpo queda a ras del agua con la cabeza afuera; flotando, con el agua al cuello */
-  if (S.grot && !S.pocket && performance.now() > (S.grotT || 0) && (a.x - S.grot.x) ** 2 + (a.z - S.grot.z) ** 2 < 16) { try { grotEnter(); } catch (e) { S.grotT = performance.now() + 4000; console.warn('[gruta]', e); } return; }
+  if (S.grot && !S.pocket && S.swim && performance.now() > (S.grotT || 0) && (a.x - S.grot.x) ** 2 + (a.z - S.grot.z) ** 2 < 16) { try { grotEnter(); } catch (e) { S.grotT = performance.now() + 4000; console.warn('[gruta]', e); } return; }
   if (!S.hx) return; const full = 30 * agiMul() * (legOn('perla') ? 2 : 1);
   /* nadar gasta aliento; quedarse quieto flotando lo recupera, y en tierra vuelve más rápido */
   if (deep && mov) S.stam = Math.max(0, (S.stam ?? 1) - dt / full); else S.stam = Math.min(1, (S.stam ?? 1) + dt / (deep ? 20 : 14));
@@ -13427,13 +13432,17 @@ function pocketEnter(e) {
 function seaOk(x, z) { const q = S.sea; return !!q && !!S.W && (q.list || [{ x: q.x, z: q.z, r: 70 }]).some(c => Math.hypot(x - c.x, z - c.z) < c.r - 1.5) && S.W.hAt(x, z) < WATER.RL - .9; }
 function grotGlowTex() { if (grotGlowTex.t) return grotGlowTex.t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return grotGlowTex.t = new THREE.CanvasTexture(c); }
 function grotGlow(col, s, op) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: grotGlowTex(), color: col, transparent: true, opacity: op ?? .8, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(s); return sp; }
-function grotMouth(scene, x, z, side) {
+function grotMouth(scene, x, z, side, yAt) {
   const g = new THREE.Group(), R = rng(8123), rt = texL('rock.jpg', 4), m = new THREE.MeshStandardMaterial({ map: rt, color: '#8E836E', roughness: 1, flatShading: true });
   const rock = (px, py, pz, s) => { const o = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), m); o.position.set(px, py, pz); o.rotation.set(R() * 3, R() * 3, R() * 3); o.scale.y = .8 + R() * .5; o.castShadow = o.receiveShadow = true; g.add(o); };
   for (let i = 0; i <= 12; i++) { const an = i / 12 * Math.PI; rock(side * (.4 + R() * 1.4), Math.sin(an) * 3.9 - .4, Math.cos(an) * 4.6, 1.5 + R() * .9); }
   for (let i = 0; i < 14; i++) rock(side * (2.6 + R() * 6), -.6 + R() * 4.2, (R() - .5) * 15, 2.6 + R() * 2);
   const dk = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshBasicMaterial({ color: '#03080A' })); dk.rotation.y = -side * Math.PI / 2; dk.position.set(side * .9, .5, 0); g.add(dk);
   const gl = grotGlow('#58E6D6', 5.5, .55); gl.position.set(side * .2, .9, 0); g.add(gl); const l = new THREE.PointLight('#4FE0D0', 7, 18, 1.6); l.position.set(-side * 1.5, 1.2, 0); g.add(l);
+  /* los murallones de los costados y el de atrás: rocas pegadas, sobre el agua o sobre la tierra (los choques los pone buildLake) */
+  const wr = (u, w, s) => { const wy = yAt ? Math.max(yAt(x + side * u, z + w), WATER.RL - 1.5) - WATER.RL : 0; rock(side * u, wy + .9 + Math.sin(u * .9 + w) * .7, w, s); };
+  for (const sz of [-1, 1]) for (let u = -18; u <= 30; u += 2.4) wr(u, sz * (8 + Math.sin(u * 1.7) * .6), 2.3 + Math.sin(u * 2.3 + sz) * .6);
+  for (let w = -8; w <= 8; w += 2.4) wr(30, w, 2.8);
   g.position.set(x, WATER.RL, z); scene.add(g); return g;
 }
 function grotEnter() {
