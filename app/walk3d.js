@@ -4633,7 +4633,17 @@ function mpClean(m, c, cap) {
 const meInfo = () => { const p = G().P(); return { name: (p.name || 'Invitado').slice(0, 16), avatar: lookOf(p), branch: G().branch, hum: (p.attr && p.attr.hum) || 0, pid: (amId() || {}).perfil || '', tribu: S && S.hx && mundoAbierto() && TRIBU[p.tribu] ? p.tribu : '', tlv: p.tribuLv || 0 }; };
 const roomLink = () => location.origin + location.pathname + '#sala-' + (G().branch === 'ados' ? 'hero' : 'kids') + '-' + MP.code;
 function mpSend(msg, except) { const d = msg; if (MP.host) { for (const id in MP.conns) if (id !== except && MP.conns[id].open) MP.conns[id].send(d); } else if (MP.conn && MP.conn.open) MP.conn.send(d); }
+/* Pase Kids & Hero: cuando se terminó la parte gratis y el pase no está activo, las salas con amigos y el multijugador
+   quedan cerrados (decisión de Gui). Vale para la web y para el programa de escritorio. Si se cierra mientras está en una sala, sale. */
+function paseCerrado() { try { return !!(G() && G().khLocked && G().khLocked()); } catch (e) { return false; } }
+function paseAviso() {
+  const kid = !(S && S.hx);
+  misPop('Pase Kids & Hero', kid ? 'Jugar con amigos está incluido en el pase. Cuando tu familia lo active, vas a poder crear salas y unirte.'
+    : 'Las salas con amigos y el multijugador están incluidos en el pase. Cuando lo actives, vas a poder entrar.');
+}
+setInterval(() => { try { if (MP && MP.code && paseCerrado()) { mpLeave(true); paseAviso(); try { mpUI(); } catch (e) {} } } catch (e) {} }, 5000);
 async function mpCreate() {
+  if (paseCerrado()) { paseAviso(); return; }
   try { await mpLoad(); } catch (e) { G().toast('No se pudo cargar el modo con amigos. Revisá la conexión.'); return; }
   mpLeave(true); MP.code = mkCode(); MP.host = true; MP.peer = newPeer(pid(MP.code)); talkPeer(MP.peer);
   MP.peer.on('open', () => { mpUI(); mpPanel(); });
@@ -4652,6 +4662,7 @@ async function mpCreate() {
   MP.peer.on('error', e => { if (e.type === 'unavailable-id') mpCreate(); else G().toast('Hubo un problema con la sala. Probá de nuevo.'); });
 }
 async function mpJoin(code) {
+  if (paseCerrado()) { paseAviso(); return; }
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { G().toast('El código tiene 6 letras y números.'); return; }
   try { await mpLoad(); } catch (e) { G().toast('No se pudo cargar el modo con amigos. Revisá la conexión.'); return; }
   mpLeave(true); MP.code = code; MP.host = false; MP.peer = newPeer(); talkPeer(MP.peer);
@@ -4684,6 +4695,7 @@ const MUNDO_LANZ = Date.parse('2026-12-12T00:00:00-03:00');
 const mundoAbierto = () => { try { if (localStorage.getItem('tsp:tester') === '1') return true; } catch (e) {} return Date.now() >= MUNDO_LANZ; };
 async function mundoToken() { try { const base = window.TSP_WIX || location.origin + '/js/wix'; const c = await import(base + '/client.js'); return await c.accessToken(); } catch (e) { return ''; } }
 async function mpMundo() {
+  if (paseCerrado()) { paseAviso(); return; }
   if (!S || !S.hx) { G().toast('El multijugador es de Hero.'); return; }
   const id = amId(); if (!id) { G().toast('Para entrar al multijugador hace falta iniciar sesión con tu cuenta.'); return; }
   mpLeave(true); G().toast('Entrando al multijugador…');
@@ -5979,6 +5991,7 @@ function mpUI() {
 /* el micrófono queda pegado arriba del botón de amigos */
 function micPlace() { const m = document.querySelector('.v3mic'), b = document.querySelector('#v3acts [data-a="room"]'); if (!m || m.hidden) return; const r = b && b.getBoundingClientRect(); if (!r || !r.width) { m.style.right = '18px'; m.style.left = 'auto'; m.style.bottom = '150px'; return; } m.style.left = (r.left + r.width / 2) + 'px'; m.style.right = 'auto'; m.style.bottom = (innerHeight - r.top + 10) + 'px'; }
 function mpPanel() {
+  if (!MP.code && !MP.mundo && paseCerrado()) { paseAviso(); return; }
   const el = document.getElementById('v3sheet'); if (!el) return; S.joy.x = 0; S.joy.y = 0; const close = () => { el.hidden = true; };
   if (MP.mundo) { mundoPanel(el, close); return; }
   if (!MP.code) {
