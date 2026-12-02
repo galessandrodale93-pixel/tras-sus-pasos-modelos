@@ -517,8 +517,15 @@ function riverToSea(pts, A) { const e = pts[pts.length - 1], dx = e[0] - A.x, dz
   for (let s = 1.5; s <= L; s += 1.5) { const u = s / L, w = Math.sin(u * Math.PI) * Math.sin(u * Math.PI * 2.2) * 9; out.push([e[0] + (tx - e[0]) * u + nx * w, e[1] + (tz - e[1]) * u + nz * w]); } return out; }
 /* lo que va por tierra (senderos de afuera) rodea el mar: un punto que cae en el agua se corre hasta la orilla */
 /* la montaña de la otra orilla: un acantilado que sale del agua justo detrás de la boca de la gruta y sube a una montaña (la gruta queda adentro de la montaña, como antes) */
-function galCliff(x, z) { const A = WATER.galA; if (!A) return 0; const dx = x - A.x, dz = z - A.z; if (dx * A.sd <= 0) return 0; const s = Math.hypot(dx, dz) - (A.r - 14); if (s < -1 || s > 100) return 0;
-  const al = Math.exp(-(dz * dz) / 1300), up = sstep(-.5, 7, s), down = 1 - sstep(45, 100, s); return al * up * down * (30 + fbm(x * .05 + 7, z * .05 - 3) * 12); }
+/* la montaña de la gruta: un macizo a lo largo de la orilla de afuera del mar (como el Arbel sobre el lago): pared de roca hacia el agua, cumbre unos 80 m atrás y un lomo largo que baja suave hasta el campo; junto a la boca de la gruta la pared nace en el agua */
+function galCliff(x, z) { const A = WATER.galA; if (!A) return 0; const sd = A.sd; if ((x - A.x) * sd <= 0) return 0; let xs = -1e9, zN = -1e9, zS = 1e9;
+  for (const b of WATER.basins) { if (!b.gal) continue; zN = Math.max(zN, b.z + b.r); zS = Math.min(zS, b.z - b.r); const q = b.r * b.r - (z - b.z) * (z - b.z); xs = Math.max(xs, sd * b.x + Math.sqrt(Math.max(0, q)) - (q < 0 ? Math.sqrt(-q) * .6 : 0)); }
+  const dz = z - A.z, u = sd * x - xs + (-6 + 20 * Math.exp(-(dz * dz) / 1300)); if (u < -1 || u > 380) return 0;
+  const T = (1 - sstep(zN - 100, zN - 26, z)) * sstep(zS + 2, zS + 75, z), up = sstep(-.5, 7, u), face = 30 + fbm(x * .05 + 7, z * .05 - 3) * 12;
+  /* el macizo: una cúpula alargada de contorno irregular, con crestas */
+  const zc = (zN + zS) / 2 - 8, wq = (fbm(x * .013 + 31, z * .013 - 17) - .5) * .5, q = Math.hypot((u - 105) / (u < 105 ? 150 : 250), (z - zc) / ((zN - zS) / 2 - 22)) + wq, dome = (1 - sstep(.22, 1, q)) * (1 - sstep(zN - 45, zN - 18, z)) * sstep(zS - 40, zS + 10, z);
+  const rg = 1 - Math.abs(vnoise(x * .021 + 3, z * .017 - 8) * 2 - 1), crest = sstep(4, 85, u);
+  return up * Math.max(T * (1 - sstep(55, 190, u)) * face, dome * (face + crest * (13 + rg * rg * 14 + fbm(x * .012 - 2, z * .012 + 5) * 8))); }
 function seaPush(x, z) { for (let k = 0; k < 6; k++) { let best = null, bd = 0; for (const b of WATER.basins) { if (!b.gal) continue; const d = Math.hypot(x - b.x, z - b.z), lim = b.r * 1.3 + 3; if (d < lim && lim - d > bd) { bd = lim - d; best = b; } } if (!best) break; const d = Math.hypot(x - best.x, z - best.z) || 1; x = best.x + (x - best.x) / d * (best.r * 1.3 + 3.5); z = best.z + (z - best.z) / d * (best.r * 1.3 + 3.5); } return [x, z]; }
 // mapa de normales que se repite sin costura (suma de ondas con frecuencias enteras)
 function waterNormalTex() {
