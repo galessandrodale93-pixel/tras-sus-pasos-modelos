@@ -4637,7 +4637,17 @@ function mpSend(msg) { if (MP.conn && MP.conn.open) MP.conn.send(msg); }
 /* ---------- las salas pasan por el servidor (tsp-mundo/sala): así juegan juntos la web y el juego de la compu ----------
    El que crea la sala es el anfitrión (se juega en su mundo); si se va, la sala se cierra. Hasta 5. */
 const SALA_WS = 'wss://tsp-mundo.galessandrodale-93.workers.dev/sala';
+/* Pase Kids & Hero: cuando se terminó la parte gratis y el pase no está activo, las salas con amigos y el multijugador
+   quedan cerrados (decisión de Gui). Vale para la web y para el programa de escritorio. Si se cierra mientras está en una sala, sale. */
+function paseCerrado() { try { return !!(G() && G().khLocked && G().khLocked()); } catch (e) { return false; } }
+function paseAviso() {
+  const kid = !(S && S.hx);
+  misPop('Pase Kids & Hero', kid ? 'Jugar con amigos está incluido en el pase. Cuando tu familia lo active, vas a poder crear salas y unirte.'
+    : 'Las salas con amigos y el multijugador están incluidos en el pase. Cuando lo actives, vas a poder entrar.');
+}
+setInterval(() => { try { if (MP && MP.code && paseCerrado()) { mpLeave(true); paseAviso(); try { mpUI(); } catch (e) {} } } catch (e) {} }, 5000);
 function salaAbrir(code, crear, intento) {
+  if (paseCerrado()) { paseAviso(); return; }
   mpLeave(true); MP.code = code; MP.host = !!crear; MP.peer = { id: '', destroy() {} };
   let ws; try { ws = new WebSocket(SALA_WS + '?c=' + code + '&b=' + encodeURIComponent(G().branch) + (crear ? '&crear=1' : '')); } catch (e) { G().toast('No se pudo abrir la sala. Revisá la conexión.'); MP.code = null; return; }
   const conn = { open: false, send: o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} }, close: () => { try { ws.close(); } catch (e) {} } };
@@ -4683,6 +4693,7 @@ const MUNDO_LANZ = Date.parse('2026-12-12T00:00:00-03:00');
 const mundoAbierto = () => { try { if (localStorage.getItem('tsp:tester') === '1') return true; } catch (e) {} return Date.now() >= MUNDO_LANZ; };
 async function mundoToken() { try { const base = window.TSP_WIX || location.origin + '/js/wix'; const c = await import(base + '/client.js'); return await c.accessToken(); } catch (e) { return ''; } }
 async function mpMundo() {
+  if (paseCerrado()) { paseAviso(); return; }
   if (!S || !S.hx) { G().toast('El multijugador es de Hero.'); return; }
   const id = amId(); if (!id) { G().toast('Para entrar al multijugador hace falta iniciar sesión con tu cuenta.'); return; }
   mpLeave(true); G().toast('Entrando al multijugador…');
@@ -5983,6 +5994,7 @@ function mpUI() {
 /* el micrófono queda pegado arriba del botón de amigos */
 function micPlace() { const m = document.querySelector('.v3mic'), b = document.querySelector('#v3acts [data-a="room"]'); if (!m || m.hidden) return; const r = b && b.getBoundingClientRect(); if (!r || !r.width) { m.style.right = '18px'; m.style.left = 'auto'; m.style.bottom = '150px'; return; } m.style.left = (r.left + r.width / 2) + 'px'; m.style.right = 'auto'; m.style.bottom = (innerHeight - r.top + 10) + 'px'; }
 function mpPanel() {
+  if (!MP.code && !MP.mundo && paseCerrado()) { paseAviso(); return; }
   const el = document.getElementById('v3sheet'); if (!el) return; S.joy.x = 0; S.joy.y = 0; const close = () => { el.hidden = true; };
   if (MP.mundo) { mundoPanel(el, close); return; }
   if (!MP.code) {
