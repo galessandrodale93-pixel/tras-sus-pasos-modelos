@@ -921,10 +921,40 @@ def limpiar_restos():
 
 
 # ---------------------------------------------------------------- ciclo
+def proceso_vivo(pid):
+    """¿Sigue andando la pasada anterior? (si la compu se reinició o el programa se cerró, el candado no vale)."""
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % int(pid), "/NH"], capture_output=True, text=True,
+                                 creationflags=0x08000000).stdout
+            return str(int(pid)) in out and "python" in out.lower()
+        os.kill(int(pid), 0)
+        return True
+    except Exception:
+        return False
+
+
+def sumar_diapositivas(nombre):
+    """Si la clase se preparó sin presentación y después la agregaron en Presentaciones, la suma
+    (sin volver a transcribir). Solo mientras espera la decisión de los cortes."""
+    cd = os.path.join(TRABAJO, nombre)
+    an = leer(os.path.join(cd, "analisis.json"))
+    if not an or an.get("diapositivas"):
+        return
+    imgs, docs, de = buscar_presentacion(an["clase"].get("title", ""), nombre)
+    if not de:
+        return
+    log("Diapositivas nuevas para", nombre, ":", de)
+    slides = diapositivas(imgs, docs, os.path.join(cd, "diapos"))
+    an["diapositivas"] = [{"n": s["n"], "archivo": s["archivo"], "original": s["original"]} for s in slides]
+    an["en_la_tele"] = []
+    escribir(os.path.join(cd, "analisis.json"), an)
+
+
 def una_pasada():
     os.makedirs(TRABAJO, exist_ok=True)
     lock = os.path.join(TRABAJO, "_corriendo.lock")
-    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 8 * 3600:
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 8 * 3600 and proceso_vivo(open(lock).read().strip()):
         return
     open(lock, "w").write(str(os.getpid()))
     try:
@@ -938,7 +968,19 @@ def una_pasada():
             e = leer(cd, {}) or {}
             paso = e.get("paso")
             try:
-                if paso == "esperando-decision" and os.path.exists(os.path.join(os.path.dirname(cd), "decision.json")):
+                if paso == "preparando":  # la pasada anterior se cortó a mitad (se apagó o suspendió la compu)
+                    n_prep = int(e.get("cortes_prep", 0)) + 1
+                    if n_prep > 3:
+                        estado(os.path.dirname(cd), paso="error", error="La preparación se cortó 3 veces sin terminar.", en="preparar")
+                        avisar_problema(nombre, "La preparación de esta clase se cortó 3 veces sin terminar (¿la compu se apaga o se suspende?). Cuando esté resuelto, se reintenta con «reintentar.bat».")
+                        continue
+                    log("Retomo la preparación que se había cortado:", nombre)
+                    shutil.rmtree(os.path.join(os.path.dirname(cd), "_tmp"), ignore_errors=True)
+                    estado(os.path.dirname(cd), cortes_prep=n_prep)
+                    preparar(nombre)
+                elif paso == "esperando-decision" and not os.path.exists(os.path.join(os.path.dirname(cd), "decision.json")):
+                    sumar_diapositivas(nombre)
+                elif paso == "esperando-decision" and os.path.exists(os.path.join(os.path.dirname(cd), "decision.json")):
                     armar(nombre)
                     subir(nombre)
                 elif paso == "subiendo":
