@@ -7,7 +7,7 @@ Ciclo de cada clase (una carpeta dentro de Entrada\\):
                    en qué momento aparece cada diapositiva en la tele. Deja analisis.json.
   2. (Claude)   -> una tarea programada de Claude lee el análisis y escribe decision.json
                    (qué se corta, dónde va cada diapositiva, en cuántas partes se divide).
-  3. armar      -> arma el video con ffmpeg (diapositivas con fundido, H.264, partes de menos de 4 GB).
+  3. armar      -> arma el video con ffmpeg (diapositivas con fundido, H.264, partes de menos de 3 GB).
   4. subir      -> sube cada parte a Wix y avisa a la web, que le manda el mail de aprobación a Cris.
 
 Uso:
@@ -28,7 +28,7 @@ PRESENTACIONES = CFG.get("presentaciones") or os.path.join(os.path.dirname(ENTRA
 HECHAS_P = os.path.join(TRABAJO, "_clases_hechas.json")  # clases ya editadas (sus originales quedan en su lugar)
 LOG = os.path.join(BASE, "registro.log")
 WEB = CFG.get("web", "https://www.habitat-cfm.org")
-MAX_PARTE = float(CFG.get("max_gb_parte", 3.8)) * 1024 ** 3
+MAX_PARTE = float(CFG.get("max_gb_parte", 2.75)) * 1024 ** 3  # cada bloque pesa menos de 3 GB
 VIDEO_EXT = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts")
 AUDIO_EXT = (".mp3", ".m4a", ".wav", ".aac", ".mp4", ".ogg", ".flac")
 IMG_EXT = (".png", ".jpg", ".jpeg")
@@ -788,7 +788,7 @@ def armar_parte(an, dec, piezas, out, enc):
         filt.append("[%s][o%d]overlay=eof_action=pass:enable='between(t,%.3f,%.3f)'[c%d]" % (last, ov, t_o, t_o + dur, ov))
         last = "c%d" % ov
         ov += 1
-    # bitrate para no pasar los 4 GB
+    # bitrate para no pasar los 3 GB
     br = min(float(CFG.get("mbps", 7.5)), (MAX_PARTE * 8 / max(60.0, t_out)) / 1e6 * 0.92 - 0.2)
     br = max(1.5, br)
     venc = (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-b:v", "%.2fM" % br, "-maxrate", "%.2fM" % (br * 1.3), "-bufsize", "%.2fM" % (br * 2)]
@@ -827,8 +827,8 @@ def armar(nombre):
             shutil.rmtree(out_dir, ignore_errors=True)
             raise
         size = os.path.getsize(out)
-        if size > 3.95 * 1024 ** 3:
-            raise RuntimeError("La %s salió de %.2f GB (más de 4 GB)." % (tit, size / 1024 ** 3))
+        if size >= 3.0e9:
+            raise RuntimeError("La %s salió de %.2f GB (más de 3 GB)." % (tit, size / 1e9))
         real = probe(out)["dur"]
         if abs(real - dur) > 2:
             raise RuntimeError("La %s salió de %s en vez de %s." % (tit, hms(real), hms(dur)))

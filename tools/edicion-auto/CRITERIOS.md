@@ -60,7 +60,8 @@ Ante la duda, **no cortar**. Es preferible un video un poco más largo que perde
   **20 segundos**: 10 segundos encima del final de la parte 1 (mientras termina de hablar o agradecer) y 10 segundos
   más, quieta y en silencio, al final de la parte 1.
 - Si no hay break y la clase dura más de 75 minutos, dividirla en una pausa natural (cambio de tema).
-- Cada parte tiene que durar menos de ~80 minutos (para que pese menos de 4 GB).
+- Cada parte tiene que pesar menos de 3 GB: que dure menos de ~60 minutos (ideal entre 45 y 60). Si la clase
+  da para más, dividila en 3 partes en pausas naturales (cambio de tema, fin de una oración, el break).
 
 ## Formato de decision.json
 
