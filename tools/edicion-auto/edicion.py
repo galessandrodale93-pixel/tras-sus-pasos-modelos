@@ -23,6 +23,8 @@ ENTRADA = CFG.get("entrada") or os.path.join(BASE, "Entrada")
 TRABAJO = os.path.join(BASE, "Trabajo")
 # los videos terminados se guardan acá (además de subirse a Wix). Nunca se borran.
 TERMINADAS = CFG.get("terminadas") or os.path.join(BASE, "Terminadas")
+# las diapositivas se buscan acá, por el título de la clase (una carpeta o un PDF/PowerPoint por presentación)
+PRESENTACIONES = CFG.get("presentaciones") or os.path.join(os.path.dirname(ENTRADA), "Presentaciones")
 HECHAS_P = os.path.join(TRABAJO, "_clases_hechas.json")  # clases ya editadas (sus originales quedan en su lugar)
 LOG = os.path.join(BASE, "registro.log")
 WEB = CFG.get("web", "https://www.habitat-cfm.org")
@@ -151,25 +153,76 @@ def avisar_problema(clase, detalle):
 
 
 # ---------------------------------------------------------------- 0. encontrar clases nuevas
-def clases_nuevas():
-    """Carpetas de Entrada que ya terminaron de copiarse (tamaño quieto 10 minutos)."""
+MEDIA_EXT = tuple(set(VIDEO_EXT + AUDIO_EXT))
+DOC_EXT = IMG_EXT + (".pdf", ".pptx", ".ppt")
+
+
+def clave_suelto(f):
+    """Archivos sueltos: 'Video - Bajo la superficie - Liderazgo - Parte 1.MOV' y
+    'Audio I Bajo la superficie - Liderazgo.mp4' son de la misma clase."""
+    n = sin_acento(os.path.splitext(f)[0])
+    n = re.sub(r"^\s*(video|audio|presentacion|diapositivas?)\b\s*(-|\bi\b|\|)?\s*", "", n)
+    n = re.sub(r"\bparte\s*\d+\b", " ", n)
+    partes = [re.sub(r"\s+", " ", x).strip(" .,_") for x in re.split(r"\s-\s|-|\|", n)]
+    return " - ".join(x for x in partes if x)
+
+
+def nombre_suelto(f):
+    """Nombre lindo de la clase a partir de un video suelto: 'Liderazgo - Bajo la superficie'."""
+    n = os.path.splitext(f)[0]
+    n = re.sub(r"^\s*(video|audio)\b\s*(-|\bI\b|\|)?\s*", "", n, flags=re.I)
+    n = re.sub(r"\bparte\s*\d+\b", " ", n, flags=re.I)
+    trozos = [re.sub(r"\s+", " ", x).strip(" .,_") for x in re.split(r"\s-\s|\|", n)]
+    trozos = [x for x in trozos if x]
+    prog = [x for x in trozos if sin_acento(x) in [sin_acento(p) for p in PROGRAMAS]]
+    resto = [x for x in trozos if x not in prog]
+    return " - ".join(prog[:1] + resto) or n.strip()
+
+
+def entradas():
+    """Cada clase que hay en "Para editar": {nombre: [archivos]}.
+    Sirve una carpeta por clase o los archivos sueltos (se agrupan por el título)."""
     os.makedirs(ENTRADA, exist_ok=True)
+    out, sueltos = {}, {}
+    for d in sorted(os.listdir(ENTRADA)):
+        full = os.path.join(ENTRADA, d)
+        if d.startswith("_") or d.startswith("~"):
+            continue
+        if os.path.isdir(full):
+            out[d] = [os.path.join(r, f) for r, _, fs in os.walk(full) for f in fs]
+        elif d.lower().endswith(MEDIA_EXT + DOC_EXT):
+            sueltos.setdefault(clave_suelto(d), []).append(full)
+    # audio o diapositivas sin la carrera en el nombre: van con el video del mismo título
+    progs = [sin_acento(p) for p in PROGRAMAS]
+    titulo = lambda k: " - ".join(x for x in k.split(" - ") if x not in progs)
+    con_video = [k for k, arch in sueltos.items() if any(a.lower().endswith(VIDEO_EXT) and "audio" not in sin_acento(os.path.basename(a)) for a in arch)]
+    for k in [k for k in sueltos if k not in con_video]:
+        par = [v for v in con_video if titulo(v) == titulo(k)]
+        if len(par) == 1:
+            sueltos[par[0]] += sueltos.pop(k)
+    for clave, arch in sueltos.items():
+        vids = [a for a in arch if a.lower().endswith(VIDEO_EXT) and "audio" not in sin_acento(os.path.basename(a))]
+        if not vids:
+            continue  # un audio o diapositivas solas esperan a que llegue el video
+        vids.sort(key=lambda a: nat_key(os.path.basename(a)))
+        out[nombre_suelto(os.path.basename(vids[0]))] = sorted(arch)
+    return out
+
+
+def clases_nuevas():
+    """Clases de "Para editar" que ya terminaron de copiarse (tamaño quieto 10 minutos)."""
     vistos_p = os.path.join(TRABAJO, "_tamanos.json")
     vistos = leer(vistos_p, {}) or {}
     hechas = set(leer(HECHAS_P, []) or [])
     listas, nuevos = [], {}
-    for d in sorted(os.listdir(ENTRADA)):
-        full = os.path.join(ENTRADA, d)
-        if not os.path.isdir(full) or d.startswith("_"):
-            continue
+    for d, arch in entradas().items():
         if d in hechas or os.path.exists(os.path.join(TRABAJO, d, "estado.json")):
             continue
         tam, ult = 0, 0
-        for root, _, files in os.walk(full):
-            for f in files:
-                st = os.stat(os.path.join(root, f))
-                tam += st.st_size
-                ult = max(ult, st.st_mtime)
+        for a in arch:
+            st = os.stat(a)
+            tam += st.st_size
+            ult = max(ult, st.st_mtime, st.st_ctime)  # en Windows ctime es cuando se copió
         firma = "%d" % tam
         nuevos[d] = firma
         if vistos.get(d) == firma and time.time() - ult > 600 and tam > 0:
@@ -203,11 +256,48 @@ def datos_de_nombre(nombre, archivos):
 
 
 # ---------------------------------------------------------------- 1. preparar
-def clasificar(origen):
+VACIAS = set("de la el los las y en del al a un una con por para presentacion diapositivas diapos clase parte i".split())
+
+
+def palabras(t):
+    return {w for w in re.findall(r"[a-z0-9]+", sin_acento(t)) if len(w) > 1 and w not in VACIAS}
+
+
+def buscar_presentacion(*titulos):
+    """Diapositivas de la clase en la carpeta Presentaciones: la carpeta o el archivo cuyo nombre
+    mejor coincide con el título (por ejemplo "Discernimiento Espiritual Presentación")."""
+    if not os.path.isdir(PRESENTACIONES):
+        return [], [], None
+    mejor, puntaje = None, 0.0
+    for d in os.listdir(PRESENTACIONES):
+        full = os.path.join(PRESENTACIONES, d)
+        if not (os.path.isdir(full) or d.lower().endswith((".pdf", ".pptx", ".ppt"))):
+            continue
+        cand = palabras(os.path.splitext(d)[0] if os.path.isfile(full) else d)
+        for t in titulos:
+            tw = palabras(t)
+            if not tw or not cand:
+                continue
+            sc = len(tw & cand) / len(tw) + 0.01 * len(tw & cand) / len(cand)
+            if sc > puntaje:
+                mejor, puntaje = full, sc
+    if not mejor or puntaje < 0.6:
+        return [], [], None
+    if os.path.isfile(mejor):
+        return [], [mejor], mejor
+    arch = [os.path.join(mejor, f) for f in os.listdir(mejor) if os.path.isfile(os.path.join(mejor, f))]
+    if not any(a.lower().endswith(DOC_EXT) for a in arch):  # imágenes solo en subcarpetas
+        arch = [os.path.join(r, f) for r, _, fs in os.walk(mejor) for f in fs]
+    imgs = sorted([a for a in arch if a.lower().endswith(IMG_EXT)], key=lambda a: nat_key(os.path.basename(a)))
+    docs = [a for a in arch if a.lower().endswith((".pdf", ".pptx", ".ppt"))]
+    return imgs, ([] if imgs else docs[:1]), mejor
+
+
+def clasificar(archivos):
     vids, auds, imgs, docs = [], [], [], []
-    for root, _, files in os.walk(origen):
-        for f in files:
-            p = os.path.join(root, f)
+    if True:
+        for p in archivos:
+            f = os.path.basename(p)
             ext = os.path.splitext(f)[1].lower()
             if ext in IMG_EXT:
                 imgs.append(p)
@@ -224,7 +314,7 @@ def clasificar(origen):
                     auds.append((p, info))
     vids.sort(key=lambda x: nat_key(os.path.basename(x[0])))
     auds.sort(key=lambda x: -x[1]["dur"])
-    imgs.sort(key=lambda p: nat_key(os.path.relpath(p, origen)))
+    imgs.sort(key=lambda p: nat_key(os.path.basename(p)))
     return vids, auds, imgs, docs
 
 
@@ -501,18 +591,21 @@ def hms(t):
 def preparar(nombre):
     import numpy as np
     cd = os.path.join(TRABAJO, nombre)
-    origen = os.path.join(ENTRADA, nombre)  # los originales se leen ahí mismo: nunca se mueven ni se borran
-    if not os.path.isdir(origen):
-        raise RuntimeError("No encontré la carpeta de la clase en " + ENTRADA)
+    archivos = entradas().get(nombre)  # los originales se leen ahí mismo: nunca se mueven ni se borran
+    if not archivos:
+        raise RuntimeError("No encontré los archivos de la clase en " + ENTRADA)
     os.makedirs(cd, exist_ok=True)
     estado(cd, paso="preparando", nombre=nombre)
     log("Preparando:", nombre)
-    vids, auds, imgs, docs = clasificar(origen)
+    vids, auds, imgs, docs = clasificar(archivos)
     if not vids:
         raise RuntimeError("No encontré videos de la clase en la carpeta.")
     prog, fecha = datos_de_nombre(nombre, [v[0] for v in vids])
     clase = api("clase", programa=prog, fecha=fecha).get("clase")
     log("  Clase:", clase.get("programa"), clase.get("fecha"), clase.get("title"))
+    if not imgs and not docs:
+        imgs, docs, de = buscar_presentacion(clase.get("title", ""), nombre)
+        log("  Diapositivas:", de or "no encontré la presentación en " + PRESENTACIONES)
     slides = diapositivas(imgs, docs, os.path.join(cd, "diapos"))
     # línea de tiempo: los videos uno atrás del otro
     inicios, t = [], 0.0
@@ -810,7 +903,7 @@ def revisar_aprobacion(nombre):
     an = leer(os.path.join(cd, "analisis.json"), {}) or {}
     c = an.get("clase") or e.get("clase") or {}
     r = api("clase", programa=c.get("programa", ""), fecha=c.get("fecha", ""))
-    if r.get("estado") == "Subida":
+    if r.get("estado") == "Subida" or r.get("aprobado"):
         limpiar(nombre, "publicada en el Campus")
     else:
         estado(cd, revisado=time.time())
