@@ -21,6 +21,9 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE, "config.json")) else {}
 ENTRADA = CFG.get("entrada") or os.path.join(BASE, "Entrada")
 TRABAJO = os.path.join(BASE, "Trabajo")
+# los videos terminados se guardan acá (además de subirse a Wix). Nunca se borran.
+TERMINADAS = CFG.get("terminadas") or os.path.join(BASE, "Terminadas")
+HECHAS_P = os.path.join(TRABAJO, "_clases_hechas.json")  # clases ya editadas (sus originales quedan en su lugar)
 LOG = os.path.join(BASE, "registro.log")
 WEB = CFG.get("web", "https://www.habitat-cfm.org")
 MAX_PARTE = float(CFG.get("max_gb_parte", 3.8)) * 1024 ** 3
@@ -153,10 +156,13 @@ def clases_nuevas():
     os.makedirs(ENTRADA, exist_ok=True)
     vistos_p = os.path.join(TRABAJO, "_tamanos.json")
     vistos = leer(vistos_p, {}) or {}
+    hechas = set(leer(HECHAS_P, []) or [])
     listas, nuevos = [], {}
     for d in sorted(os.listdir(ENTRADA)):
         full = os.path.join(ENTRADA, d)
         if not os.path.isdir(full) or d.startswith("_"):
+            continue
+        if d in hechas or os.path.exists(os.path.join(TRABAJO, d, "estado.json")):
             continue
         tam, ult = 0, 0
         for root, _, files in os.walk(full):
@@ -495,10 +501,10 @@ def hms(t):
 def preparar(nombre):
     import numpy as np
     cd = os.path.join(TRABAJO, nombre)
-    origen = os.path.join(cd, "origen")
+    origen = os.path.join(ENTRADA, nombre)  # los originales se leen ahí mismo: nunca se mueven ni se borran
+    if not os.path.isdir(origen):
+        raise RuntimeError("No encontré la carpeta de la clase en " + ENTRADA)
     os.makedirs(cd, exist_ok=True)
-    if not os.path.exists(origen):
-        shutil.move(os.path.join(ENTRADA, nombre), origen)  # misma unidad: es instantáneo
     estado(cd, paso="preparando", nombre=nombre)
     log("Preparando:", nombre)
     vids, auds, imgs, docs = clasificar(origen)
@@ -764,39 +770,35 @@ def subir(nombre):
         estado(cd, salida=e["salida"])
         partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
     r = api("listo", clase=c["id"], partes=partes, informe=dec.get("informe", []))
-    # los videos ya están en Wix: se borran de la PC (si hay que rehacer algo, se arman de nuevo)
-    shutil.rmtree(os.path.join(cd, "salida"), ignore_errors=True)
+    # los videos terminados se guardan en "Clases COMPLETAS 2026" (no se borran nunca)
+    os.makedirs(TERMINADAS, exist_ok=True)
+    for s in e.get("salida", []):
+        if os.path.exists(s["archivo"]):
+            final = os.path.join(TERMINADAS, os.path.basename(s["archivo"]))
+            if os.path.exists(final):
+                final = final[:-4] + " (%s).mp4" % datetime.datetime.now().strftime("%Y-%m-%d %H%M")
+            shutil.move(s["archivo"], final)
+            s["guardado"] = final
+            log("  Guardado en", final)
+    estado(cd, salida=e["salida"])
+    shutil.rmtree(os.path.join(cd, "salida"), ignore_errors=True)  # solo quedan temporales del armado
     estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"), revisado=time.time())
     log("  Subido y avisado a", r.get("a"))
 
 
 # ---------------------------------------------------------------- 5. limpiar
 def limpiar(nombre, motivo):
-    """La clase ya está publicada: se borra todo lo que se usó para editarla.
-    Los videos editados quedan en Wix. Las grabaciones originales se borran
-    o se guardan según config.json ("originales": "borrar" o una carpeta)."""
+    """La clase ya está publicada: se borran solo los temporales de la edición
+    (la carpeta Trabajo de la clase). Los originales y los videos terminados no se tocan."""
     cd = os.path.join(TRABAJO, nombre)
-    origen = os.path.join(cd, "origen")
-    destino = CFG.get("originales", "borrar")
-    liberado = 0
-    for root, _, files in os.walk(cd):
-        for f in files:
-            try:
-                liberado += os.path.getsize(os.path.join(root, f))
-            except OSError:
-                pass
-    if destino != "borrar" and os.path.isdir(origen):
-        os.makedirs(destino, exist_ok=True)
-        final = os.path.join(destino, nombre)
-        if os.path.exists(final):
-            final += " (%s)" % datetime.date.today().isoformat()
-        shutil.move(origen, final)
-        liberado -= sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(final) for f in fs)
-        log("  Grabaciones originales guardadas en", final)
+    liberado = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(cd) for f in fs)
+    hechas = leer(HECHAS_P, []) or []
+    if nombre not in hechas:
+        escribir(HECHAS_P, hechas + [nombre])
     shutil.rmtree(cd, ignore_errors=True)
     if os.path.exists(cd):  # algún archivo quedó tomado: se reintenta en la próxima pasada
         raise RuntimeError("No pude borrar del todo la carpeta de trabajo (algún archivo está abierto).")
-    log("Limpieza de %s (%s): se liberaron %.1f GB" % (nombre, motivo, liberado / 1024 ** 3))
+    log("Limpieza de temporales de %s (%s): se liberaron %.2f GB" % (nombre, motivo, liberado / 1024 ** 3))
 
 
 def revisar_aprobacion(nombre):
@@ -890,8 +892,7 @@ if __name__ == "__main__":
         if nuevo:
             estado(cd, paso=nuevo, intentos=0, error="")
         else:
-            shutil.move(os.path.join(cd, "origen"), os.path.join(ENTRADA, n))
-            shutil.rmtree(cd, ignore_errors=True)
+            shutil.rmtree(cd, ignore_errors=True)  # solo temporales: los originales siguen en su carpeta
         print("Listo, se reintenta en la próxima pasada.")
     else:
         una_pasada()
