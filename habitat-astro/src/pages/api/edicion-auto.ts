@@ -15,7 +15,7 @@ const fetchAuth = auth.elevate(httpClient.fetchWithAuth);
 const save = auth.elevate(items.save);
 const WEB = "https://www.habitat-cfm.org";
 const MAIL_CRIS = "criscastriota95@gmail.com"; // TutConfig "edAutoMail" lo puede cambiar (varios separados por coma)
-const CARPETA = "E:\\Edicion automatica\\Entrada";
+const CARPETA = "E:\\Audios y Videos Clases\\Para editar";
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const html = (titulo: string, cuerpo: string, status = 200) => new Response(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(titulo)} · Habitat</title></head><body style="margin:0;background:#efe9dd;padding:24px">${marco("Habitat · Edición de videos", esc(titulo), cuerpo, `<a href="${WEB}/edicion.html" style="color:#b8904f">habitat-cfm.org/edicion</a>`)}</body></html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 const s = (v: unknown, max = 300) => (typeof v === "string" ? v : v == null ? "" : String(v)).trim().slice(0, max);
