@@ -1,0 +1,835 @@
+# -*- coding: utf-8 -*-
+"""
+Edición automática de las clases de Habitat CFM (corre solo en la PC de Habitat).
+
+Ciclo de cada clase (una carpeta dentro de Entrada\\):
+  1. preparar   -> sincroniza el audio del grabador con los videos, transcribe la clase y detecta
+                   en qué momento aparece cada diapositiva en la tele. Deja analisis.json.
+  2. (Claude)   -> una tarea programada de Claude lee el análisis y escribe decision.json
+                   (qué se corta, dónde va cada diapositiva, en cuántas partes se divide).
+  3. armar      -> arma el video con ffmpeg (diapositivas con fundido, H.264, partes de menos de 4 GB).
+  4. subir      -> sube cada parte a Wix y avisa a la web, que le manda el mail de aprobación a Cris.
+
+Uso:
+  python edicion.py            # un pasada: hace lo que haya pendiente (lo llama la tarea de Windows)
+  python edicion.py --estado   # muestra en qué está cada clase
+  python edicion.py --reintentar "nombre de carpeta"
+"""
+import json, os, re, sys, glob, time, math, shutil, subprocess, unicodedata, datetime, traceback, uuid
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE, "config.json")) else {}
+ENTRADA = CFG.get("entrada") or os.path.join(BASE, "Entrada")
+TRABAJO = os.path.join(BASE, "Trabajo")
+HECHAS = os.path.join(BASE, "Hechas")
+LOG = os.path.join(BASE, "registro.log")
+WEB = CFG.get("web", "https://www.habitat-cfm.org")
+MAX_PARTE = float(CFG.get("max_gb_parte", 3.8)) * 1024 ** 3
+VIDEO_EXT = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts")
+AUDIO_EXT = (".mp3", ".m4a", ".wav", ".aac", ".mp4", ".ogg", ".flac")
+IMG_EXT = (".png", ".jpg", ".jpeg")
+DIAS = {2: "Liderazgo", 3: "Adoración"}  # miércoles y jueves
+PROGRAMAS = ["Liderazgo", "Adoración", "Maranata"]
+SR = 16000
+
+
+# ---------------------------------------------------------------- utilidades
+def log(*a):
+    t = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = t + "  " + " ".join(str(x) for x in a)
+    print(line, flush=True)
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
+
+
+def sin_acento(t):
+    return "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn").lower()
+
+
+def nat_key(s):
+    return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
+
+
+def run(cmd, **kw):
+    kw.setdefault("stdout", subprocess.PIPE)
+    kw.setdefault("stderr", subprocess.PIPE)
+    r = subprocess.run(cmd, **kw)
+    if r.returncode != 0:
+        raise RuntimeError("Falló: " + " ".join(cmd[:6]) + " …\n" + (r.stderr or b"")[-1500:].decode("utf-8", "replace"))
+    return r
+
+
+def _buscar(exe):
+    w = shutil.which(exe)
+    if w:
+        return w
+    for patron in (os.path.join(os.path.expandvars("%LOCALAPPDATA%"), "Microsoft", "WinGet", "Packages", "Gyan.FFmpeg*", "**", "bin", exe + ".exe"),
+                   os.path.join("C:" + os.sep, "ffmpeg", "**", "bin", exe + ".exe")):
+        hits = glob.glob(patron, recursive=True)
+        if hits:
+            return hits[0]
+    return exe
+
+
+FFMPEG = _buscar("ffmpeg")
+FFPROBE = _buscar("ffprobe")
+
+
+def probe(path):
+    r = run([FFPROBE, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path])
+    j = json.loads(r.stdout)
+    v = [s for s in j.get("streams", []) if s.get("codec_type") == "video" and s.get("disposition", {}).get("attached_pic", 0) == 0]
+    a = [s for s in j.get("streams", []) if s.get("codec_type") == "audio"]
+    dur = float(j.get("format", {}).get("duration") or 0)
+    info = {"dur": dur, "video": bool(v), "audio": bool(a)}
+    if v:
+        s = v[0]
+        info.update(w=s.get("width"), h=s.get("height"), trc=s.get("color_transfer", ""), pix=s.get("pix_fmt", ""))
+        # video "de verdad": más de 1 fps de frames (algunos audios traen una imagen fija)
+        try:
+            n, d = (s.get("avg_frame_rate") or "0/1").split("/")
+            info["fps"] = float(n) / float(d) if float(d) else 0
+        except Exception:
+            info["fps"] = 0
+        if info["fps"] < 2:
+            info["video"] = False
+    return info
+
+
+def leer(path, defecto=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return defecto
+
+
+def escribir(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def estado(clase_dir, **kw):
+    p = os.path.join(clase_dir, "estado.json")
+    e = leer(p, {}) or {}
+    e.update(kw)
+    e["actualizado"] = datetime.datetime.now().isoformat(timespec="seconds")
+    escribir(p, e)
+    return e
+
+
+def api(op, **datos):
+    import requests
+    r = requests.post(WEB + "/api/edicion-auto", json=dict(op=op, **datos), headers={"x-edicion-key": CFG.get("clave", "")}, timeout=120)
+    try:
+        j = r.json()
+    except Exception:
+        j = {"error": r.text[:300]}
+    if r.status_code >= 400 and op != "problema":
+        raise RuntimeError("La web respondió %s: %s" % (r.status_code, j.get("error") or j))
+    return j
+
+
+def avisar_problema(clase, detalle):
+    try:
+        api("problema", asunto="Edición automática: hace falta algo en «%s»" % clase, detalle=detalle)
+    except Exception as e:
+        log("No pude avisar el problema por mail:", e)
+
+
+# ---------------------------------------------------------------- 0. encontrar clases nuevas
+def clases_nuevas():
+    """Carpetas de Entrada que ya terminaron de copiarse (tamaño quieto 10 minutos)."""
+    os.makedirs(ENTRADA, exist_ok=True)
+    vistos_p = os.path.join(TRABAJO, "_tamanos.json")
+    vistos = leer(vistos_p, {}) or {}
+    listas, nuevos = [], {}
+    for d in sorted(os.listdir(ENTRADA)):
+        full = os.path.join(ENTRADA, d)
+        if not os.path.isdir(full) or d.startswith("_"):
+            continue
+        tam, ult = 0, 0
+        for root, _, files in os.walk(full):
+            for f in files:
+                st = os.stat(os.path.join(root, f))
+                tam += st.st_size
+                ult = max(ult, st.st_mtime)
+        firma = "%d" % tam
+        nuevos[d] = firma
+        if vistos.get(d) == firma and time.time() - ult > 600 and tam > 0:
+            listas.append(d)
+    os.makedirs(TRABAJO, exist_ok=True)
+    escribir(vistos_p, nuevos)
+    return listas
+
+
+def datos_de_nombre(nombre, archivos):
+    """Programa y fecha a partir del nombre de la carpeta (o del día en que se grabó)."""
+    n = sin_acento(nombre)
+    prog = next((p for p in PROGRAMAS if sin_acento(p) in n), "")
+    fecha = ""
+    m = re.search(r"(20\d\d)[-_. ](\d{1,2})[-_. ](\d{1,2})", nombre)
+    if m:
+        fecha = "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3)))
+    else:
+        m = re.search(r"\b(\d{1,2})[-_./](\d{1,2})(?:[-_./](20\d\d|\d\d))?\b", nombre)
+        if m:
+            y = m.group(3) or str(datetime.date.today().year)
+            y = ("20" + y) if len(y) == 2 else y
+            fecha = "%s-%02d-%02d" % (y, int(m.group(2)), int(m.group(1)))
+    if not fecha and archivos:
+        t = min(os.stat(a).st_mtime for a in archivos)
+        # el video se termina de grabar a la noche: usamos la fecha local de ese momento
+        fecha = datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d")
+    if not prog and fecha:
+        prog = DIAS.get(datetime.date.fromisoformat(fecha).weekday(), "")
+    return prog, fecha
+
+
+# ---------------------------------------------------------------- 1. preparar
+def clasificar(origen):
+    vids, auds, imgs, docs = [], [], [], []
+    for root, _, files in os.walk(origen):
+        for f in files:
+            p = os.path.join(root, f)
+            ext = os.path.splitext(f)[1].lower()
+            if ext in IMG_EXT:
+                imgs.append(p)
+            elif ext in (".pdf", ".pptx", ".ppt"):
+                docs.append(p)
+            elif ext in VIDEO_EXT or ext in AUDIO_EXT:
+                try:
+                    info = probe(p)
+                except Exception:
+                    continue
+                if info["video"] and info["dur"] > 60 and "audio" not in sin_acento(f):
+                    vids.append((p, info))
+                elif info["audio"] and info["dur"] > 60:
+                    auds.append((p, info))
+    vids.sort(key=lambda x: nat_key(os.path.basename(x[0])))
+    auds.sort(key=lambda x: -x[1]["dur"])
+    imgs.sort(key=lambda p: nat_key(os.path.relpath(p, origen)))
+    return vids, auds, imgs, docs
+
+
+def diapositivas(imgs, docs, dest):
+    """Deja las diapositivas como PNG 1920x1080 numeradas en dest. Devuelve la lista (sin las en blanco)."""
+    import cv2
+    import numpy as np
+    os.makedirs(dest, exist_ok=True)
+    fuentes = list(imgs)
+    if not fuentes:
+        for d in docs:
+            if d.lower().endswith(".pdf"):
+                import fitz  # PyMuPDF
+                pdf = fitz.open(d)
+                for i, pg in enumerate(pdf):
+                    pix = pg.get_pixmap(matrix=fitz.Matrix(1920 / pg.rect.width, 1920 / pg.rect.width))
+                    out = os.path.join(dest, "_pdf_%03d.png" % (i + 1))
+                    pix.save(out)
+                    fuentes.append(out)
+                break
+            if d.lower().endswith((".pptx", ".ppt")):
+                try:
+                    import win32com.client
+                    pp = win32com.client.Dispatch("PowerPoint.Application")
+                    pres = pp.Presentations.Open(os.path.abspath(d), WithWindow=False)
+                    tmp = os.path.join(dest, "_ppt")
+                    pres.Export(tmp, "PNG", 1920, 1080)
+                    pres.Close()
+                    fuentes = sorted(glob.glob(os.path.join(tmp, "*.png")) + glob.glob(os.path.join(tmp, "*.PNG")), key=nat_key)
+                except Exception as e:
+                    log("No pude exportar el PowerPoint:", e)
+                break
+    salida = []
+    for p in fuentes:
+        im = cv2.imdecode(np.fromfile(p, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if im is None:
+            continue
+        if float(im.std()) < 4:  # diapositiva en blanco
+            continue
+        h, w = im.shape[:2]
+        k = min(1920 / w, 1080 / h)
+        im2 = cv2.resize(im, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
+        canvas = np.zeros((1080, 1920, 3), np.uint8)
+        y0, x0 = (1080 - im2.shape[0]) // 2, (1920 - im2.shape[1]) // 2
+        canvas[y0:y0 + im2.shape[0], x0:x0 + im2.shape[1]] = im2
+        n = len(salida) + 1
+        out = os.path.join(dest, "%02d.png" % n)
+        cv2.imencode(".png", canvas)[1].tofile(out)
+        salida.append({"n": n, "archivo": out, "original": os.path.basename(p)})
+    # hoja de contacto para que Claude vea las diapositivas de un vistazo
+    if salida:
+        cols, tw, th = 4, 480, 270
+        rows = math.ceil(len(salida) / cols)
+        sheet = np.full((rows * (th + 30), cols * tw, 3), 255, np.uint8)
+        for i, s in enumerate(salida):
+            im = cv2.resize(cv2.imdecode(np.fromfile(s["archivo"], dtype=np.uint8), cv2.IMREAD_COLOR), (tw - 10, th - 10))
+            r, c = divmod(i, cols)
+            sheet[r * (th + 30) + 25:r * (th + 30) + 25 + th - 10, c * tw + 5:c * tw + tw - 5] = im
+            cv2.putText(sheet, str(s["n"]), (c * tw + 8, r * (th + 30) + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+        cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tofile(os.path.join(os.path.dirname(dest), "diapositivas.jpg"))
+    return salida
+
+
+def a_wav16(src, dst):
+    run([FFMPEG, "-v", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le", dst])
+
+
+def leer_wav(p):
+    import numpy as np, wave
+    w = wave.open(p)
+    return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+
+
+def envolvente(x):
+    import numpy as np
+    n = len(x) // 160  # 100 por segundo
+    e = np.abs(x[:n * 160]).reshape(n, 160).mean(1)
+    return np.log(e + 1e-4)
+
+
+def sincronizar(cam_env, ext_env):
+    """Sincronía cámara -> grabador: ext_t = cam_t + off + deriva*cam_t.
+    Mide en ventanas de 2 minutos a lo largo del video y ajusta una recta (por si los relojes se corren)."""
+    import numpy as np
+    from scipy.signal import fftconvolve
+    E = (ext_env - ext_env.mean()) / (ext_env.std() + 1e-9)
+    L, win = len(cam_env), 12000
+    if L < 3000:
+        return None, 0.0, 0.0
+    win = min(win, L)
+    pts = []
+    for a in range(0, max(1, L - win + 1), max(1, (L - win) // 8 or 1)):
+        seg = cam_env[a:a + win]
+        if seg.std() < 1e-6 or len(E) < len(seg):
+            continue
+        seg = (seg - seg.mean()) / seg.std()
+        r = fftconvolve(E, seg[::-1], mode="valid") / len(seg)
+        k = int(r.argmax())
+        pts.append(((a + win / 2) / 100.0, (k - a) / 100.0, float(r.max())))
+    if len(pts) < 2:
+        return None, 0.0, 0.0
+    offs = np.array([o for _, o, _ in pts])
+    med = float(np.median(offs))
+    ok = [(t, o, sc) for t, o, sc in pts if abs(o - med) < 1.5 and sc > 0.2]
+    if len(ok) < 2:
+        return None, 0.0, round(len(ok) / len(pts), 2)
+    T = np.array([t for t, _, _ in ok]); O = np.array([o for _, o, _ in ok])
+    b, a = np.polyfit(T, O, 1) if len(ok) >= 3 else (0.0, float(O.mean()))
+    res = np.abs(O - (a + b * T))
+    if res.max() > 0.15:  # sacamos los que no cierran y volvemos a ajustar
+        keep = res < 0.15
+        if keep.sum() >= 2:
+            T, O = T[keep], O[keep]
+            b, a = np.polyfit(T, O, 1) if len(T) >= 3 else (0.0, float(O.mean()))
+    conf = round(len(T) / len(pts) * float(np.mean([sc for _, _, sc in ok])), 3)
+    return float(a), float(b), conf
+
+
+def tramos_con_sonido(x, umbral_db=-55, min_seg=2.0):
+    """Tramos (s) donde el audio tiene señal (para saber dónde el grabador no grabó)."""
+    import numpy as np
+    n = len(x) // SR
+    rms = np.sqrt((x[:n * SR].reshape(n, SR) ** 2).mean(1) + 1e-12)
+    db = 20 * np.log10(rms)
+    ok = db > umbral_db
+    out, i = [], 0
+    while i < n:
+        if ok[i]:
+            j = i
+            while j < n and (ok[j] or (j + 5 < n and ok[j:j + 5].any())):
+                j += 1
+            if j - i >= min_seg:
+                out.append([float(i), float(j)])
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def transcribir(wav, idioma="es"):
+    from faster_whisper import WhisperModel
+    modelo = CFG.get("modelo_whisper", "small")
+    try:
+        m = WhisperModel(modelo, device="cuda", compute_type="float16")
+        segs, _ = m.transcribe(leer_wav(wav), language=idioma, beam_size=1, vad_filter=True, word_timestamps=True)
+        segs = list(segs)
+    except Exception:
+        m = WhisperModel(modelo, device="cpu", compute_type="int8")
+        segs, _ = m.transcribe(leer_wav(wav), language=idioma, beam_size=1, vad_filter=True, word_timestamps=True)
+        segs = list(segs)
+    out = []
+    for s in segs:
+        out.append({"s": round(s.start, 2), "e": round(s.end, 2), "t": s.text.strip(),
+                    "w": [[round(w.start, 2), round(w.end, 2), w.word.strip()] for w in (s.words or [])]})
+    return out
+
+
+def tele_razonable(H, shape):
+    """La diapositiva proyectada tiene que verse como una tele: convexa, apaisada y de un tamaño lógico."""
+    import cv2
+    import numpy as np
+    q = cv2.perspectiveTransform(np.float32([[0, 0], [640, 0], [640, 360], [0, 360]]).reshape(-1, 1, 2), H).reshape(4, 2)
+    if not cv2.isContourConvex(q.astype(np.float32)):
+        return False
+    area = cv2.contourArea(q.astype(np.float32)) / float(shape[0] * shape[1])
+    w = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2
+    h = (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2
+    return 0.01 < area < 0.7 and h > 0 and 1.2 < w / h < 2.4
+
+
+def detectar_diapos(vids, inicios, slides, dest, cada=2.0):
+    """Para cada video, busca la tele (homografía con ORB) y después compara la tele con cada diapositiva."""
+    import cv2
+    import numpy as np
+    if not slides:
+        return []
+    orb = cv2.ORB_create(nfeatures=4000)
+    bf = cv2.BFMatcher(cv2.NORM_HAMMING)
+    S = []
+    for s in slides:
+        im = cv2.imdecode(np.fromfile(s["archivo"], dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+        small = cv2.resize(im, (640, 360))
+        kp, de = orb.detectAndCompute(small, None)
+        S.append((s["n"], small, kp, de, cv2.resize(im, (160, 90)).astype(np.float32)))
+    det = []
+    for (vp, info), t0 in zip(vids, inicios):
+        tmp = os.path.join(dest, "_frames")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        vf = "fps=%g,scale=1280:-2" % (1.0 / cada)
+        if info.get("trc") in ("arib-std-b67", "smpte2084"):
+            vf = "fps=%g,scale=1280:-2,format=gray" % (1.0 / cada)
+        run([FFMPEG, "-v", "error", "-i", vp, "-vf", vf, "-q:v", "4", os.path.join(tmp, "%06d.jpg")])
+        frames = sorted(glob.glob(os.path.join(tmp, "*.jpg")))
+        # 1) ubicar la tele: probamos frames repartidos hasta juntar varias homografías buenas
+        Hs = []
+        for fp in frames[::max(1, len(frames) // 60)]:
+            g = cv2.imread(fp, cv2.IMREAD_GRAYSCALE)
+            kp, de = orb.detectAndCompute(g, None)
+            if de is None or len(kp) < 20:
+                continue
+            mejor = None
+            for n, small, skp, sde, _ in S:
+                if sde is None:
+                    continue
+                ms = bf.knnMatch(sde, de, k=2)
+                good = [m for m, *r in ms if r and m.distance < 0.75 * r[0].distance]
+                if len(good) < 20:
+                    continue
+                src = np.float32([skp[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+                dst = np.float32([kp[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+                H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
+                if H is None or mask.sum() < 25 or not tele_razonable(H, g.shape):
+                    continue
+                if mejor is None or mask.sum() > mejor[0]:
+                    mejor = (int(mask.sum()), H)
+            if mejor:
+                Hs.append(mejor[1])
+            if len(Hs) >= 8:
+                break
+        if not Hs:
+            log("  No encontré la tele en", os.path.basename(vp), "(se ubican las diapositivas por lo que se dice)")
+            shutil.rmtree(tmp, ignore_errors=True)
+            continue
+        corners = np.float32([[0, 0], [640, 0], [640, 360], [0, 360]]).reshape(-1, 1, 2)
+        quads = np.array([cv2.perspectiveTransform(corners, H).reshape(4, 2) for H in Hs])
+        quad = np.median(quads, axis=0).astype(np.float32)
+        M = cv2.getPerspectiveTransform(quad, np.float32([[0, 0], [160, 0], [160, 90], [0, 90]]))
+        # 2) cada frame: recorte de la tele contra cada diapositiva (correlación normalizada)
+        for i, fp in enumerate(frames):
+            g = cv2.imread(fp, cv2.IMREAD_GRAYSCALE)
+            tv = cv2.warpPerspective(g, M, (160, 90)).astype(np.float32)
+            if tv.std() < 5:
+                continue
+            tvz = (tv - tv.mean()) / tv.std()
+            sc = []
+            for n, *_, ref in S:
+                rz = (ref - ref.mean()) / (ref.std() + 1e-6)
+                sc.append((float((tvz * rz).mean()), n))
+            sc.sort(reverse=True)
+            if sc[0][0] > 0.45 and (len(sc) == 1 or sc[0][0] - sc[1][0] > 0.05):
+                det.append([round(t0 + i * cada, 1), sc[0][1], round(sc[0][0], 2)])
+        shutil.rmtree(tmp, ignore_errors=True)
+    # tramos: diapositiva estable al menos 3 muestras seguidas
+    tramos = []
+    for t, n, s in det:
+        if tramos and tramos[-1]["diapo"] == n and t - tramos[-1]["hasta"] <= cada * 3:
+            tramos[-1]["hasta"] = t
+            tramos[-1]["muestras"] += 1
+        else:
+            tramos.append({"desde": t, "hasta": t, "diapo": n, "muestras": 1})
+    return [x for x in tramos if x["muestras"] >= 3]
+
+
+def texto_transcripcion(segs, cada=30):
+    lines, cur, buf = [], None, []
+    for s in segs:
+        if cur is None:
+            cur = s["s"]
+        if s["s"] - cur >= cada and buf:
+            lines.append("[%s] %s" % (hms(cur), " ".join(buf)))
+            cur, buf = s["s"], []
+        buf.append(s["t"])
+    if buf:
+        lines.append("[%s] %s" % (hms(cur), " ".join(buf)))
+    return "\n".join(lines)
+
+
+def hms(t):
+    t = max(0, t)
+    return "%d:%02d:%02d" % (t // 3600, t % 3600 // 60, t % 60)
+
+
+def preparar(nombre):
+    import numpy as np
+    cd = os.path.join(TRABAJO, nombre)
+    origen = os.path.join(cd, "origen")
+    os.makedirs(cd, exist_ok=True)
+    if not os.path.exists(origen):
+        shutil.move(os.path.join(ENTRADA, nombre), origen)  # misma unidad: es instantáneo
+    estado(cd, paso="preparando", nombre=nombre)
+    log("Preparando:", nombre)
+    vids, auds, imgs, docs = clasificar(origen)
+    if not vids:
+        raise RuntimeError("No encontré videos de la clase en la carpeta.")
+    prog, fecha = datos_de_nombre(nombre, [v[0] for v in vids])
+    clase = api("clase", programa=prog, fecha=fecha).get("clase")
+    log("  Clase:", clase.get("programa"), clase.get("fecha"), clase.get("title"))
+    slides = diapositivas(imgs, docs, os.path.join(cd, "diapos"))
+    # línea de tiempo: los videos uno atrás del otro
+    inicios, t = [], 0.0
+    for _, info in vids:
+        inicios.append(round(t, 3))
+        t += info["dur"]
+    total = t
+    tmpd = os.path.join(cd, "_tmp")
+    os.makedirs(tmpd, exist_ok=True)
+    partes = []
+    ext = None
+    if auds:
+        ext_wav = os.path.join(tmpd, "ext.wav")
+        a_wav16(auds[0][0], ext_wav)
+        ext = leer_wav(ext_wav)
+        ext_env = envolvente(ext)
+        ext_ok = tramos_con_sonido(ext)
+    master = np.zeros(int(total * SR) + SR, np.float32)
+    for i, ((vp, info), t0) in enumerate(zip(vids, inicios)):
+        cw = os.path.join(tmpd, "cam%d.wav" % i)
+        a_wav16(vp, cw)
+        cam = leer_wav(cw)
+        off, deriva, conf = (None, 0.0, 0.0)
+        if ext is not None:
+            off, deriva, conf = sincronizar(envolvente(cam), ext_env)
+        # elegir fuente segundo a segundo: grabador si hay sonido ahí, si no la cámara
+        fuente = []
+        n = int(info["dur"])
+        usa_ext = np.zeros(n, bool)
+        if off is not None:
+            for a, b in ext_ok:
+                lo, hi = max(0, int(math.ceil(a - off))), min(n, int(b - off))
+                if hi > lo:
+                    usa_ext[lo:hi] = True
+        k = 0
+        while k < n:
+            j = k
+            # tramos de hasta 2 minutos, cada uno con su sincronía (corrige la deriva de los relojes)
+            while j < n and usa_ext[j] == usa_ext[k] and (not usa_ext[k] or j - k < 120):
+                j += 1
+            f = {"desde": round(t0 + k, 2), "hasta": round(t0 + (j if j < n else info["dur"]), 2), "audio": "grabador" if usa_ext[k] else "camara"}
+            if usa_ext[k]:
+                f["off"] = round(off + deriva * ((k + j) / 2.0), 3)
+            fuente.append(f)
+            k = j
+        for f in fuente:
+            a, b = int((f["desde"] - t0) * SR), int((f["hasta"] - t0) * SR)
+            if f["audio"] == "grabador":
+                ea, eb = a + int(f["off"] * SR), b + int(f["off"] * SR)
+                seg = ext[max(0, ea):max(0, eb)]
+            else:
+                seg = cam[a:b]
+            m0 = int(f["desde"] * SR)
+            master[m0:m0 + len(seg)] = seg[:len(master) - m0]
+        partes.append({"archivo": vp, "inicio": t0, "dur": round(info["dur"], 3), "w": info.get("w"), "h": info.get("h"),
+                       "hdr": info.get("trc") in ("arib-std-b67", "smpte2084"), "offset_grabador": off, "deriva": deriva, "confianza_sync": conf, "audio_por_tramo": fuente})
+        log("  Video %d: %s · %s · sync %s (confianza %.2f)" % (i + 1, os.path.basename(vp), hms(info["dur"]), "%.2f s" % off if off is not None else "no", conf))
+    import wave
+    mw = os.path.join(tmpd, "master.wav")
+    with wave.open(mw, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.clip(master, -1, 1) * 32767).astype(np.int16).tobytes())
+    log("  Transcribiendo…")
+    segs = transcribir(mw)
+    log("  Buscando las diapositivas en la tele…")
+    det = detectar_diapos(vids, inicios, slides, tmpd)
+    an = {"version": 1, "nombre": nombre, "clase": clase, "total": round(total, 2), "partes": partes,
+          "grabador": {"archivo": auds[0][0], "dur": auds[0][1]["dur"], "tramos_con_sonido": ext_ok} if auds else None,
+          "diapositivas": [{"n": s["n"], "archivo": s["archivo"], "original": s["original"]} for s in slides],
+          "en_la_tele": det, "transcripcion": segs}
+    escribir(os.path.join(cd, "analisis.json"), an)
+    with open(os.path.join(cd, "transcripcion.txt"), "w", encoding="utf-8") as f:
+        f.write(texto_transcripcion(segs))
+    shutil.rmtree(tmpd, ignore_errors=True)
+    estado(cd, paso="esperando-decision", clase=clase, total=round(total, 1))
+    log("  Listo para decidir los cortes:", nombre)
+
+
+# ---------------------------------------------------------------- 3. armar
+def encoder():
+    if CFG.get("encoder"):
+        return CFG["encoder"]
+    try:
+        run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=black:s=256x144:d=0.2", "-c:v", "h264_nvenc", "-f", "null", "-"])
+        return "h264_nvenc"
+    except Exception:
+        return "libx264"
+
+
+def plan_partes(an, dec):
+    """Lista de partes; cada una es una lista de piezas: video (con su fuente de audio) o imagen fija."""
+    partes = an["partes"]
+    tramos = dec.get("tramos") or [{"desde": 0, "hasta": an["total"]}]
+    cortes_partes = sorted(float(x) for x in dec.get("nueva_parte_en", []))
+    piezas = []
+    for tr in tramos:
+        if "imagen" in tr:
+            piezas.append({"tipo": "imagen", "n": int(tr["imagen"]), "dur": float(tr.get("dur", 10)), "fundido": tr.get("fundido", True)})
+            continue
+        a, b = float(tr["desde"]), float(tr["hasta"])
+        # partir por video y por cambio de fuente de audio
+        for p in partes:
+            for f in p["audio_por_tramo"]:
+                lo, hi = max(a, f["desde"]), min(b, f["hasta"])
+                if hi - lo > 0.04:
+                    piezas.append({"tipo": "video", "parte": partes.index(p), "desde": lo, "hasta": hi, "audio": f["audio"], "off": f.get("off")})
+    # dividir en partes de salida
+    salida, cur = [], []
+    for pz in piezas:
+        if pz["tipo"] == "video":
+            for c in cortes_partes:
+                if pz["desde"] < c < pz["hasta"] - 0.04:
+                    p1 = dict(pz, hasta=c)
+                    cur.append(p1)
+                    salida.append(cur)
+                    cur = []
+                    pz = dict(pz, desde=c)
+                elif abs(pz["desde"] - c) < 0.04 and cur:
+                    salida.append(cur)
+                    cur = []
+        cur.append(pz)
+    if cur:
+        salida.append(cur)
+    return salida
+
+
+def armar_parte(an, dec, piezas, out, enc):
+    partes = an["partes"]
+    diap = {d["n"]: d["archivo"] for d in an["diapositivas"]}
+    inputs, filt, labels = [], [], []
+    t_out = 0.0
+    mapa = []  # (t_fuente_desde, t_fuente_hasta, t_salida_desde)
+    norm_v = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1,format=yuv420p"
+    tonemap = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+    for k, pz in enumerate(piezas):
+        if pz["tipo"] == "imagen":
+            i = inputs.count("-i")
+            inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % pz["dur"], "-i", diap[pz["n"]]]
+            fo = ",fade=t=out:st=%.3f:d=1" % max(0, pz["dur"] - 1) if pz.get("fundido") else ""
+            filt.append("[%d:v]%s%s[v%d]" % (i, norm_v, fo, k))
+            filt.append("anullsrc=r=48000:cl=stereo,atrim=0:%.3f[a%d]" % (pz["dur"], k))
+            labels.append("[v%d][a%d]" % (k, k))
+            t_out += pz["dur"]
+            continue
+        p = partes[pz["parte"]]
+        ss, du = pz["desde"] - p["inicio"], pz["hasta"] - pz["desde"]
+        i = inputs.count("-i")
+        inputs += ["-ss", "%.3f" % ss, "-t", "%.3f" % du, "-i", p["archivo"]]
+        filt.append("[%d:v]%s%s[v%d]" % (i, tonemap if p.get("hdr") else "", norm_v, k))
+        if pz["audio"] == "grabador" and an.get("grabador"):
+            inputs += ["-ss", "%.3f" % (ss + pz["off"]), "-t", "%.3f" % du, "-i", an["grabador"]["archivo"]]
+            ai = inputs.count("-i") - 1
+            filt.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f[a%d]" % (ai, du, k))
+        else:
+            vi = i
+            filt.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f[a%d]" % (vi, du, k))
+        labels.append("[v%d][a%d]" % (k, k))
+        mapa.append((pz["desde"], pz["hasta"], t_out))
+        t_out += du
+    filt.append("%sconcat=n=%d:v=1:a=1[vb][ab]" % ("".join(labels), len(labels)))
+    # diapositivas encima, con fundido de entrada y salida
+    last = "vb"
+    ov = 0
+    for d in dec.get("diapositivas", []):
+        n, t_src, dur = int(d["n"]), float(d["en"]), float(d.get("dur", 8))
+        t_o = None
+        for a, b, o in mapa:
+            if a - 0.05 <= t_src < b:
+                t_o = o + (t_src - a)
+                break
+        if t_o is None or n not in diap:
+            continue
+        dur = min(dur, max(1.5, t_out - t_o))
+        ii = inputs.count("-i")
+        inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % dur, "-i", diap[n]]
+        fi = d.get("fundido_entrada", True)
+        fo = d.get("fundido_salida", True)
+        fx = ("fade=t=in:st=0:d=1:alpha=1," if fi else "") + ("fade=t=out:st=%.3f:d=1:alpha=1," % max(0, dur - 1) if fo else "")
+        filt.append("[%d:v]scale=1920:1080,format=rgba,%ssetpts=PTS-STARTPTS+%.3f/TB[o%d]" % (ii, fx, t_o, ov))
+        filt.append("[%s][o%d]overlay=eof_action=pass:enable='between(t,%.3f,%.3f)'[c%d]" % (last, ov, t_o, t_o + dur, ov))
+        last = "c%d" % ov
+        ov += 1
+    # bitrate para no pasar los 4 GB
+    br = min(float(CFG.get("mbps", 7.5)), (MAX_PARTE * 8 / max(60.0, t_out)) / 1e6 * 0.92 - 0.2)
+    br = max(1.5, br)
+    venc = (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-b:v", "%.2fM" % br, "-maxrate", "%.2fM" % (br * 1.3), "-bufsize", "%.2fM" % (br * 2)]
+            if enc == "h264_nvenc" else
+            ["-c:v", "libx264", "-preset", CFG.get("x264_preset", "veryfast"), "-b:v", "%.2fM" % br, "-maxrate", "%.2fM" % (br * 1.3), "-bufsize", "%.2fM" % (br * 2)])
+    cmd = [FFMPEG, "-v", "error", "-y"] + inputs + ["-filter_complex", ";".join(filt), "-map", "[%s]" % last, "-map", "[ab]"] + venc + \
+          ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]
+    script = out + ".filtro.txt"
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(" ".join('"%s"' % c if " " in c else c for c in cmd))
+    run(cmd)
+    return t_out
+
+
+def armar(nombre):
+    cd = os.path.join(TRABAJO, nombre)
+    an = leer(os.path.join(cd, "analisis.json"))
+    dec = leer(os.path.join(cd, "decision.json"))
+    estado(cd, paso="armando")
+    enc = encoder()
+    log("Armando el video:", nombre, "con", enc)
+    out_dir = os.path.join(cd, "salida")
+    shutil.rmtree(out_dir, ignore_errors=True)
+    os.makedirs(out_dir)
+    planes = plan_partes(an, dec)
+    titulos = dec.get("titulos") or []
+    c = an["clase"]
+    base = re.sub(r'[\\/:*?"<>|]+', "-", "%s - %s" % (c.get("programa", ""), c.get("title", "Clase")))
+    hechas = []
+    for i, pzs in enumerate(planes):
+        tit = titulos[i] if i < len(titulos) else ("Parte %d" % (i + 1) if len(planes) > 1 else "Clase completa")
+        out = os.path.join(out_dir, "%s - %s.mp4" % (base, tit if len(planes) > 1 else "Clase"))
+        dur = armar_parte(an, dec, pzs, out, enc)
+        size = os.path.getsize(out)
+        if size > 3.95 * 1024 ** 3:
+            raise RuntimeError("La %s salió de %.2f GB (más de 4 GB)." % (tit, size / 1024 ** 3))
+        real = probe(out)["dur"]
+        if abs(real - dur) > 2:
+            raise RuntimeError("La %s salió de %s en vez de %s." % (tit, hms(real), hms(dur)))
+        hechas.append({"archivo": out, "titulo": tit, "duracion": round(real, 1), "gb": round(size / 1024 ** 3, 2)})
+        log("  %s: %s, %.2f GB" % (tit, hms(real), size / 1024 ** 3))
+    estado(cd, paso="subiendo", salida=hechas)
+    return hechas
+
+
+# ---------------------------------------------------------------- 4. subir
+def subir(nombre):
+    import requests
+    cd = os.path.join(TRABAJO, nombre)
+    e = leer(os.path.join(cd, "estado.json"), {})
+    an = leer(os.path.join(cd, "analisis.json"))
+    dec = leer(os.path.join(cd, "decision.json"), {})
+    c = an["clase"]
+    partes = []
+    for s in e.get("salida", []):
+        if s.get("url"):
+            partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
+            continue
+        log("  Subiendo", os.path.basename(s["archivo"]), "(%.2f GB)…" % s["gb"])
+        u = api("subir", clase=c["id"], nombre=os.path.basename(s["archivo"]))["uploadUrl"]
+        url = u + ("&" if "?" in u else "?") + "filename=" + requests.utils.quote(os.path.basename(s["archivo"]))
+        with open(s["archivo"], "rb") as f:
+            r = requests.put(url, data=f, headers={"Content-Type": "video/mp4"}, timeout=6 * 3600)
+        j = r.json()
+        if not (j.get("file") or {}).get("url"):
+            raise RuntimeError("Wix no devolvió el link del video: " + r.text[:300])
+        s["url"] = j["file"]["url"]
+        estado(cd, salida=e["salida"])
+        partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
+    r = api("listo", clase=c["id"], partes=partes, informe=dec.get("informe", []))
+    estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"))
+    log("  Subido y avisado a", r.get("a"))
+
+
+# ---------------------------------------------------------------- ciclo
+def una_pasada():
+    os.makedirs(TRABAJO, exist_ok=True)
+    os.makedirs(HECHAS, exist_ok=True)
+    lock = os.path.join(TRABAJO, "_corriendo.lock")
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 8 * 3600:
+        return
+    open(lock, "w").write(str(os.getpid()))
+    try:
+        for nombre in clases_nuevas():
+            try:
+                preparar(nombre)
+            except Exception as ex:
+                fallo(nombre, "preparar", ex)
+        for cd in sorted(glob.glob(os.path.join(TRABAJO, "*", "estado.json"))):
+            nombre = os.path.basename(os.path.dirname(cd))
+            e = leer(cd, {}) or {}
+            paso = e.get("paso")
+            try:
+                if paso == "esperando-decision" and os.path.exists(os.path.join(os.path.dirname(cd), "decision.json")):
+                    armar(nombre)
+                    subir(nombre)
+                elif paso == "subiendo":
+                    subir(nombre)
+                elif paso == "esperando-aprobacion":
+                    pass
+            except Exception as ex:
+                fallo(nombre, paso, ex)
+    finally:
+        try:
+            os.remove(lock)
+        except Exception:
+            pass
+
+
+def fallo(nombre, paso, ex):
+    cd = os.path.join(TRABAJO, nombre)
+    os.makedirs(cd, exist_ok=True)
+    e = leer(os.path.join(cd, "estado.json"), {}) or {}
+    intentos = int(e.get("intentos", 0)) + 1
+    detalle = "%s: %s" % (type(ex).__name__, ex)
+    log("ERROR en", nombre, "(" + str(paso) + "):", detalle)
+    log(traceback.format_exc())
+    if intentos >= 3 or isinstance(ex, RuntimeError) and "No encontré" in str(ex) or "clase cargada" in str(ex) or "más de una clase" in str(ex):
+        estado(cd, paso="error", error=detalle, en=paso, intentos=intentos)
+        avisar_problema(nombre, "No pude seguir con esta clase (%s).\n\n%s\n\nCuando esté resuelto, se reintenta con «reintentar.bat»." % (paso, detalle))
+    else:
+        estado(cd, intentos=intentos, ultimo_error=detalle)
+
+
+def mostrar_estado():
+    for cd in sorted(glob.glob(os.path.join(TRABAJO, "*", "estado.json"))):
+        e = leer(cd, {})
+        print("%-55s %-22s %s" % (os.path.basename(os.path.dirname(cd))[:55], e.get("paso"), e.get("error", "")))
+
+
+if __name__ == "__main__":
+    if "--estado" in sys.argv:
+        mostrar_estado()
+    elif "--reintentar" in sys.argv:
+        n = sys.argv[sys.argv.index("--reintentar") + 1]
+        cd = os.path.join(TRABAJO, n)
+        e = leer(os.path.join(cd, "estado.json"), {}) or {}
+        nuevo = "esperando-decision" if os.path.exists(os.path.join(cd, "analisis.json")) else None
+        if e.get("en") == "subiendo":
+            nuevo = "subiendo"
+        if nuevo:
+            estado(cd, paso=nuevo, intentos=0, error="")
+        else:
+            shutil.move(os.path.join(cd, "origen"), os.path.join(ENTRADA, n))
+            shutil.rmtree(cd, ignore_errors=True)
+        print("Listo, se reintenta en la próxima pasada.")
+    else:
+        una_pasada()

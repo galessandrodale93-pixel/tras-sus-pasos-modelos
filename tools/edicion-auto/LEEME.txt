@@ -1,0 +1,16 @@
+EDICIÓN AUTOMÁTICA DE CLASES · HABITAT
+
+1. Una carpeta por clase dentro de "E:\Audios y Videos Clases\Para editar".
+   Nombre: Carrera - Fecha - Título.  Ejemplo:  Liderazgo - 2026-12-10 - Discernimiento Espiritual
+   (si no ponen la carrera, los miércoles se toma Liderazgo y los jueves Adoración)
+
+2. Adentro: los videos de la cámara (Parte 1, Parte 2...), el audio del grabador y las diapositivas
+   (las imágenes PNG, o el PDF, o el PowerPoint).
+
+3. Listo. La compu la toma sola cuando termina de copiarse. Prepara la clase, Claude decide los cortes y las
+   diapositivas, la compu arma el video, lo sube a la web y a Cris le llega un mail para aprobarlo.
+   Al aprobarlo, el video aparece en el Campus.
+
+Para ver en qué está cada clase: estado.bat
+Si una clase dio error y ya se arregló: reintentar.bat
+El detalle de todo lo que hace queda en registro.log
