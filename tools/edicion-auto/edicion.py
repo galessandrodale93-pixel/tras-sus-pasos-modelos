@@ -21,7 +21,6 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE, "config.json")) else {}
 ENTRADA = CFG.get("entrada") or os.path.join(BASE, "Entrada")
 TRABAJO = os.path.join(BASE, "Trabajo")
-HECHAS = os.path.join(BASE, "Hechas")
 LOG = os.path.join(BASE, "registro.log")
 WEB = CFG.get("web", "https://www.habitat-cfm.org")
 MAX_PARTE = float(CFG.get("max_gb_parte", 3.8)) * 1024 ** 3
@@ -39,6 +38,12 @@ def log(*a):
     line = t + "  " + " ".join(str(x) for x in a)
     print(line, flush=True)
     try:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 2 * 1024 ** 2:  # el registro no pasa de 2 MB
+            with open(LOG, "rb") as f:
+                f.seek(-1024 ** 2, 2)
+                resto = f.read()
+            with open(LOG, "wb") as f:
+                f.write(resto[resto.find(b"\n") + 1:])
         with open(LOG, "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except Exception:
@@ -717,7 +722,11 @@ def armar(nombre):
     for i, pzs in enumerate(planes):
         tit = titulos[i] if i < len(titulos) else ("Parte %d" % (i + 1) if len(planes) > 1 else "Clase completa")
         out = os.path.join(out_dir, "%s - %s.mp4" % (base, tit if len(planes) > 1 else "Clase"))
-        dur = armar_parte(an, dec, pzs, out, enc)
+        try:
+            dur = armar_parte(an, dec, pzs, out, enc)
+        except Exception:
+            shutil.rmtree(out_dir, ignore_errors=True)
+            raise
         size = os.path.getsize(out)
         if size > 3.95 * 1024 ** 3:
             raise RuntimeError("La %s salió de %.2f GB (más de 4 GB)." % (tit, size / 1024 ** 3))
@@ -755,14 +764,66 @@ def subir(nombre):
         estado(cd, salida=e["salida"])
         partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
     r = api("listo", clase=c["id"], partes=partes, informe=dec.get("informe", []))
-    estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"))
+    # los videos ya están en Wix: se borran de la PC (si hay que rehacer algo, se arman de nuevo)
+    shutil.rmtree(os.path.join(cd, "salida"), ignore_errors=True)
+    estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"), revisado=time.time())
     log("  Subido y avisado a", r.get("a"))
+
+
+# ---------------------------------------------------------------- 5. limpiar
+def limpiar(nombre, motivo):
+    """La clase ya está publicada: se borra todo lo que se usó para editarla.
+    Los videos editados quedan en Wix. Las grabaciones originales se borran
+    o se guardan según config.json ("originales": "borrar" o una carpeta)."""
+    cd = os.path.join(TRABAJO, nombre)
+    origen = os.path.join(cd, "origen")
+    destino = CFG.get("originales", "borrar")
+    liberado = 0
+    for root, _, files in os.walk(cd):
+        for f in files:
+            try:
+                liberado += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    if destino != "borrar" and os.path.isdir(origen):
+        os.makedirs(destino, exist_ok=True)
+        final = os.path.join(destino, nombre)
+        if os.path.exists(final):
+            final += " (%s)" % datetime.date.today().isoformat()
+        shutil.move(origen, final)
+        liberado -= sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(final) for f in fs)
+        log("  Grabaciones originales guardadas en", final)
+    shutil.rmtree(cd, ignore_errors=True)
+    if os.path.exists(cd):  # algún archivo quedó tomado: se reintenta en la próxima pasada
+        raise RuntimeError("No pude borrar del todo la carpeta de trabajo (algún archivo está abierto).")
+    log("Limpieza de %s (%s): se liberaron %.1f GB" % (nombre, motivo, liberado / 1024 ** 3))
+
+
+def revisar_aprobacion(nombre):
+    """Cada 2 horas pregunta a la web si Cris ya aprobó y publicó la clase."""
+    cd = os.path.join(TRABAJO, nombre)
+    e = leer(os.path.join(cd, "estado.json"), {}) or {}
+    if time.time() - float(e.get("revisado", 0)) < 2 * 3600:
+        return
+    an = leer(os.path.join(cd, "analisis.json"), {}) or {}
+    c = an.get("clase") or e.get("clase") or {}
+    r = api("clase", programa=c.get("programa", ""), fecha=c.get("fecha", ""))
+    if r.get("estado") == "Subida":
+        limpiar(nombre, "publicada en el Campus")
+    else:
+        estado(cd, revisado=time.time())
+
+
+def limpiar_restos():
+    """Por si un corte de luz dejó temporales sueltos."""
+    for d in glob.glob(os.path.join(TRABAJO, "*", "_tmp")) + glob.glob(os.path.join(TRABAJO, "*", "_tmp", "_frames")):
+        if time.time() - os.path.getmtime(d) > 12 * 3600:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- ciclo
 def una_pasada():
     os.makedirs(TRABAJO, exist_ok=True)
-    os.makedirs(HECHAS, exist_ok=True)
     lock = os.path.join(TRABAJO, "_corriendo.lock")
     if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 8 * 3600:
         return
@@ -784,9 +845,10 @@ def una_pasada():
                 elif paso == "subiendo":
                     subir(nombre)
                 elif paso == "esperando-aprobacion":
-                    pass
+                    revisar_aprobacion(nombre)
             except Exception as ex:
                 fallo(nombre, paso, ex)
+        limpiar_restos()
     finally:
         try:
             os.remove(lock)

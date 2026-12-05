@@ -16,8 +16,8 @@ if not defined PY (
   pause & exit /b 1
 )
 echo  Python: %PY%
-"%PY%" -m pip install --upgrade pip >nul
-"%PY%" -m pip install faster-whisper opencv-python-headless numpy scipy requests pymupdf pywin32
+"%PY%" -m pip install --no-cache-dir --upgrade pip >nul
+"%PY%" -m pip install --no-cache-dir faster-whisper opencv-python-headless numpy scipy requests pymupdf pywin32
 if errorlevel 1 ( echo  Fallo la instalacion de paquetes. & pause & exit /b 1 )
 set "PYW=%PY:python.exe=pythonw.exe%"
 if not exist "%PYW%" set "PYW=%PY%"

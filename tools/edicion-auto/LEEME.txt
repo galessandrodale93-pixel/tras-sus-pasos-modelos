@@ -11,6 +11,10 @@ EDICIÓN AUTOMÁTICA DE CLASES · HABITAT
    diapositivas, la compu arma el video, lo sube a la web y a Cris le llega un mail para aprobarlo.
    Al aprobarlo, el video aparece en el Campus.
 
+4. Limpieza: al subir, la compu borra los videos editados (quedan en la web). Cuando Cris aprueba,
+   borra todo lo temporal y mueve las grabaciones originales a "E:\Audios y Videos Clases\Originales".
+   Esa carpeta la vacían ustedes cuando quieran.
+
 Para ver en qué está cada clase: estado.bat
 Si una clase dio error y ya se arregló: reintentar.bat
 El detalle de todo lo que hace queda en registro.log
