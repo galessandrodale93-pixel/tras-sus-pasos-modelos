@@ -5,7 +5,7 @@ clase y dejó en `Trabajo\<clase>\` estos archivos:
 
 - `analisis.json`: los videos uno atrás del otro (`partes`, con `inicio` y `dur`), qué audio se usa en cada tramo,
   la transcripción con el tiempo de cada palabra (`transcripcion[].w = [inicio, fin, palabra]`), las diapositivas
-  (`diapositivas[].n`) y en qué momento se vio cada una en la tele (`en_la_tele`).
+  (`diapositivas[].n`) y en qué momento se vio cada una en la tele (`en_la_tele`, solo como dato de apoyo).
 - `transcripcion.txt`: la misma transcripción en renglones de 30 segundos, para leerla rápido.
 - `diapositivas.jpg`: todas las diapositivas numeradas.
 
@@ -42,10 +42,12 @@ Ante la duda, **no cortar**. Es preferible un video un poco más largo que perde
 
 - Cada diapositiva aparece **en pantalla completa unos segundos** cuando el profe empieza a hablar de ella:
   8 segundos en general, 10 si tiene mucho texto.
-- Usar `en_la_tele` como guía principal: el momento en que la diapositiva aparece en la tele es cuando se la está
-  explicando. Ponerla 1 o 2 segundos después de que aparece en la tele, en el arranque de la frase.
-- Si no hay `en_la_tele` (no se ve la tele), ubicarla por lo que se dice: leer las diapositivas en `diapositivas.jpg`
-  y buscar en la transcripción cuándo el profe arranca ese tema.
+- **La guía es lo que dice el profe, nunca la tele.** Leer cada diapositiva en `diapositivas.jpg` y buscar en la
+  transcripción el momento en que el profe **entra en ese tema o lo nombra** (por ejemplo, dice el título o la
+  palabra clave de la diapositiva, lee el versículo, o anuncia "el segundo punto es…"). Ahí va la diapositiva, en el
+  arranque de esa frase.
+- Muchas veces el profe pasa las diapositivas en la tele antes o después de hablar del tema: por eso `en_la_tele`
+  no sirve para ubicarlas. Usarlo solo para confirmar el orden o para desempatar si el profe nunca nombra el tema.
 - Si una diapositiva es una lista (por ejemplo, varios puntos) y el profe vuelve a ella para cada punto, mostrarla
   de nuevo (8 s) cada vez que arranca un punto nuevo.
 - Si el profe cita algo que está en una diapositiva anterior (una definición, un versículo), se puede volver a mostrar.

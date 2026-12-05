@@ -839,6 +839,19 @@ def armar(nombre):
 
 
 # ---------------------------------------------------------------- 4. subir
+def guardar_terminado(s):
+    """El video terminado se guarda en "Clases COMPLETAS 2026" (no se borra nunca)."""
+    if s.get("guardado") or not os.path.exists(s["archivo"]):
+        return
+    os.makedirs(TERMINADAS, exist_ok=True)
+    final = os.path.join(TERMINADAS, os.path.basename(s["archivo"]))
+    if os.path.exists(final):
+        final = final[:-4] + " (%s).mp4" % datetime.datetime.now().strftime("%Y-%m-%d %H%M")
+    shutil.move(s["archivo"], final)
+    s["guardado"] = final
+    log("  Guardado en", final)
+
+
 def subir(nombre):
     import requests
     cd = os.path.join(TRABAJO, nombre)
@@ -849,7 +862,8 @@ def subir(nombre):
     partes = []
     for s in e.get("salida", []):
         if s.get("url"):
-            partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
+            guardar_terminado(s)
+            partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"], "archivo": s.get("guardado", "")})
             continue
         log("  Subiendo", os.path.basename(s["archivo"]), "(%.2f GB)…" % s["gb"])
         u = api("subir", clase=c["id"], nombre=os.path.basename(s["archivo"]))["uploadUrl"]
@@ -860,20 +874,10 @@ def subir(nombre):
         if not (j.get("file") or {}).get("url"):
             raise RuntimeError("Wix no devolvió el link del video: " + r.text[:300])
         s["url"] = j["file"]["url"]
+        guardar_terminado(s)
         estado(cd, salida=e["salida"])
-        partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"]})
+        partes.append({"url": s["url"], "titulo": s["titulo"], "duracion": s["duracion"], "archivo": s.get("guardado", "")})
     r = api("listo", clase=c["id"], partes=partes, informe=dec.get("informe", []))
-    # los videos terminados se guardan en "Clases COMPLETAS 2026" (no se borran nunca)
-    os.makedirs(TERMINADAS, exist_ok=True)
-    for s in e.get("salida", []):
-        if os.path.exists(s["archivo"]):
-            final = os.path.join(TERMINADAS, os.path.basename(s["archivo"]))
-            if os.path.exists(final):
-                final = final[:-4] + " (%s).mp4" % datetime.datetime.now().strftime("%Y-%m-%d %H%M")
-            shutil.move(s["archivo"], final)
-            s["guardado"] = final
-            log("  Guardado en", final)
-    estado(cd, salida=e["salida"])
     shutil.rmtree(os.path.join(cd, "salida"), ignore_errors=True)  # solo quedan temporales del armado
     estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"), revisado=time.time())
     log("  Subido y avisado a", r.get("a"))

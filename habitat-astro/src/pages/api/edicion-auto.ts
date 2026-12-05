@@ -24,7 +24,7 @@ const fl = (f: string) => { const d = new Date(f + "T12:00:00Z"); return d.getUT
 const sinAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const btn = (href: string, t: string, claro = false) => `<a href="${href}" style="display:inline-block;margin:4px 6px 4px 0;background:${claro ? "#fbf8f2" : "#10251d"};color:${claro ? "#10251d" : "#fbf8f2"};border:1px solid #10251d;font:700 15px Arial;padding:12px 20px;border-radius:999px;text-decoration:none">${t}</a>`;
 
-type Parte = { url: string; titulo?: string; duracion?: number };
+type Parte = { url: string; titulo?: string; duracion?: number; archivo?: string };
 type Auto = { partes: Parte[]; informe?: string; listo?: string; aprobado?: string; aprobadoPor?: string; otras?: string[]; publicadoEn?: string[] };
 
 async function cfg(id: string) { const r = (await q("TutConfig").eq("_id", id).limit(1).find()).items[0] as { valor?: string } | undefined; return (r && r.valor) || ""; }
@@ -106,7 +106,7 @@ export const GET: APIRoute = async ({ url }) => {
     if (a.aprobado) return html("Ya está publicada", p(`El video de <b>${esc(c.title)}</b> ya está en el Campus desde el ${esc(fl(a.aprobado))}.`));
     if (!v.autoToken || v.autoToken !== t) return html("Link vencido", p("Este link ya no sirve: puede que la clase se haya vuelto a editar. Fijate en el mail más nuevo."), 403);
     // Página de confirmación: el botón hace un POST, así los antivirus del mail no aprueban solos al abrir el link.
-    const partes = a.partes.map((pt, i) => `<li><a href="${esc(pt.url)}" style="color:#10251d">${esc(pt.titulo || "Parte " + (i + 1))}</a>${pt.duracion ? " · " + hhmm(pt.duracion) : ""}</li>`).join("");
+    const partes = a.partes.map((pt, i) => `<li><a href="${esc(pt.url)}" style="color:#10251d">▶ ${esc(pt.titulo || "Parte " + (i + 1))}</a>${pt.duracion ? " · " + hhmm(pt.duracion) : ""}${pt.archivo ? `<br><span style="font-size:13px;color:#6b6457">En la compu: ${esc(pt.archivo)}</span>` : ""}</li>`).join("");
     // Todas las carreras y escuelas de Wix: en cada una se elige la clase donde va el video.
     const { L, progs } = await programasWix();
     const marcadas = (s(url.searchParams.get("en"), 400) || c._id).split(",");
@@ -169,7 +169,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
       case "listo": { // edición terminada y subida: queda "Editada" y le llega el mail a Cris
         const c = await claseDe(s(x.clase, 80)); if (!c) return json({ error: "clase" }, 404);
-        const partes = (Array.isArray(x.partes) ? x.partes : []).map((pt) => { const o = (pt || {}) as Record<string, unknown>; return { url: s(o.url, 600), titulo: s(o.titulo, 80), duracion: Math.round(Number(o.duracion) || 0) }; }).filter((pt) => /^https:\/\/\S+$/.test(pt.url)).slice(0, 6);
+        const partes = (Array.isArray(x.partes) ? x.partes : []).map((pt) => { const o = (pt || {}) as Record<string, unknown>; return { url: s(o.url, 600), titulo: s(o.titulo, 80), duracion: Math.round(Number(o.duracion) || 0), archivo: s(o.archivo, 300) }; }).filter((pt) => /^https:\/\/\S+$/.test(pt.url)).slice(0, 6);
         if (!partes.length) return json({ error: "partes" }, 400);
         const informe = (Array.isArray(x.informe) ? x.informe : []).map((l) => s(l, 300)).filter(Boolean).slice(0, 60);
         const v = await edDe(c), token = crypto.randomUUID().replace(/-/g, "");
@@ -178,7 +178,7 @@ export const POST: APIRoute = async ({ request }) => {
         await guardar("EdVideos", { ...v, estado: "Editada", auto: JSON.stringify(a), autoToken: token, autoInforme: informe.join("\n").slice(0, 3000), entregado: v.entregado || hoyAR() } as unknown as Record<string, unknown>);
         const link = `${WEB}/api/edicion-auto?clase=${encodeURIComponent(c._id)}&t=${token}`;
         const ver = partes.map((pt, i) => btn(esc(pt.url), "▶ Ver " + esc(pt.titulo || "parte " + (i + 1)) + (pt.duracion ? " (" + hhmm(pt.duracion) + ")" : ""), true)).join("");
-        const cuerpo = `${p(`Terminé de editar <b>${esc(c.programa)} · ${esc(c.title)}</b>${c.profe ? " con " + esc(c.profe) : ""} (clase del ${esc(fl(c.fecha))}).`)}<p style="margin:14px 0">${ver}</p>${informe.length ? p("<b>Qué hice:</b>") + `<ul style="font:14px/1.6 Arial;margin:0 0 12px">${informe.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}${p("Miralo y, si está bien, aprobalo. Al aprobarlo aparece en el Campus de los alumnos. Si hay que cambiar algo, respondé este mail contando qué y en qué minuto.")}<div style="margin:18px 0">${otras.length
+        const cuerpo = `${p(`Terminé de editar <b>${esc(c.programa)} · ${esc(c.title)}</b>${c.profe ? " con " + esc(c.profe) : ""} (clase del ${esc(fl(c.fecha))}).`)}${p("<b>Dónde mirarlo:</b> tocá cada botón y el video se abre en el navegador (en la compu o en el celular).")}<p style="margin:10px 0 14px">${ver}</p>${partes.some((pt) => pt.archivo) ? p("También está guardado en la compu de Habitat:") + `<ul style="font:14px/1.6 Arial;margin:0 0 12px">${partes.filter((pt) => pt.archivo).map((pt) => `<li><code style="font-size:13px">${esc(pt.archivo)}</code></li>`).join("")}</ul>` : ""}${informe.length ? p("<b>Qué hice:</b>") + `<ul style="font:14px/1.6 Arial;margin:0 0 12px">${informe.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}${p("Miralo y, si está bien, aprobalo. Al aprobarlo aparece en el Campus de los alumnos. Si hay que cambiar algo, respondé este mail contando qué y en qué minuto.")}<div style="margin:18px 0">${otras.length
           ? p(`Este tema también se da en ${otras.map((o) => "<b>" + esc(o.programa) + "</b>").join(" y ")}. Elegí dónde publicarlo:`) + [c, ...otras].map((k) => btn(link + "&en=" + encodeURIComponent(k._id), "✔ Publicar en " + esc(k.programa))).join("") + btn(link + "&en=" + encodeURIComponent([c, ...otras].map((k) => k._id).join(",")), "✔ Publicar en " + ([c, ...otras].length > 2 ? "todas" : "las dos"))
           : btn(link, "✔ Aprobar y publicar en " + esc(c.programa))}${btn(link, "Elegir otra carrera o escuela", true)}</div>`;
         const rem = (await cfg("remitente")) || "info@habitat-cfm.org", para = await destinatarios();
