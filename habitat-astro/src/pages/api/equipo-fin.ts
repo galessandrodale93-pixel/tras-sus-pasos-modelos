@@ -4,7 +4,7 @@
 import type { APIRoute } from "astro";
 import { emailDe } from "../../lib/profe";
 import { q, save } from "../../lib/sem";
-import { CATEGORIAS, COL, EV_ID, evento, mailInvitacion, mandar, numeros, plantel, sortear, titulo, type Ev, type Ficha } from "../../lib/equipoFin";
+import { CATEGORIAS, COL, EV_ID, evento, mailCarta, mailInvitacion, mandar, numeros, plantel, sortear, titulo, type Ev, type Ficha } from "../../lib/equipoFin";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const s = (v: unknown, max = 300) => (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max);
@@ -56,7 +56,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     const vienen = L.filter((f) => f.va === "si").map((f) => String(f.title || "").split(/\s+/)[0]);
     return json({
       evento: vistaEv(e), categorias: CATEGORIAS,
-      yo: { id: yo._id, nombre: yo.title, va: yo.va || "", carta: yo.carta || "", votos: votosDe(yo) },
+      yo: { id: yo._id, nombre: yo.title, va: yo.va || "", carta: yo.carta || "", votos: votosDe(yo), mandada: !!yo.cartaMandada },
       para: para ? { nombre: nombre(para), origen: para.origen } : null,
       equipo: L.filter((f) => f._id !== yo._id).map((f) => ({ id: f._id, nombre: f.title })),
       vienen,
@@ -85,8 +85,19 @@ export const POST: APIRoute = async ({ request }) => {
         CATEGORIAS.forEach(([c]) => { const id = s(raw[c], 80); if (id && ids.has(id) && id !== yo._id) v[c] = id; });
         it.votos = JSON.stringify(v);
       }
+      // pasado el encuentro, la carta nueva le llega por mail a quien la recibe (una sola vez)
+      let mandada = false;
+      if (op === "carta" && it.carta && it.para && !it.cartaMandada) {
+        const e = await evento();
+        const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+        const para = L.find((f) => f._id === it.para);
+        if (e && hoy > e.fecha && para && para.email) {
+          const r = await mandar(para.email, "Tu carta del amigo invisible 💌", mailCarta(para, it.carta), await remitente());
+          if (r.ok) { it.cartaMandada = hoy; mandada = true; }
+        }
+      }
       await save(COL, it as unknown as Record<string, unknown>);
-      return json({ ok: true, va: it.va || "", carta: it.carta || "", votos: votosDe(it) });
+      return json({ ok: true, va: it.va || "", carta: it.carta || "", votos: votosDe(it), mandada: mandada || !!it.cartaMandada });
     }
     if (!(await esDir(request))) return json({ error: "Esto lo maneja la dirección." }, 403);
     if (op === "evento") {

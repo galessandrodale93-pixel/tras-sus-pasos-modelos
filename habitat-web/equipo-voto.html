@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sumamos al equipo · Habitat</title>
+<meta name="description" content="Votación del equipo de Habitat: a quiénes de los estudiantes sumamos.">
+<meta property="og:title" content="Sumamos al equipo · Habitat">
+<meta property="og:description" content="Votación del equipo de Habitat: a quiénes de los estudiantes sumamos.">
+<meta property="og:image" content="https://static.wixstatic.com/media/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d~mv2.jpg/v1/fill/w_1200,h_630,al_c,q_82,enc_auto/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d.jpg">
+<meta name="theme-color" content="#10251d">
+<link rel="icon" type="image/png" href="https://static.wixstatic.com/media/43ca3b_2d985f94c5e04a82b1434561cce4cc35~mv2.png"><link rel="apple-touch-icon" href="https://static.wixstatic.com/media/43ca3b_2d985f94c5e04a82b1434561cce4cc35~mv2.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Raleway:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/assets/campus.css">
+<link rel="stylesheet" href="/assets/tutor.css">
+<style>
+[hidden]{display:none!important}
+.tt-v>*{min-width:0;max-width:100%}.tt-card{overflow:hidden}
+.ev-top{background:radial-gradient(120% 140% at 85% 0%,#3b2a12 0,#10251d 55%)}
+.ev-top h1{font-style:italic}
+.ev-cd{display:flex;gap:10px}.ev-cd div{min-width:78px;padding:12px 10px;border-radius:16px;background:rgba(246,240,228,.08);border:1px solid rgba(246,240,228,.2);text-align:center;color:var(--cream)}
+.ev-cd b{display:block;font:500 2.2rem/1 var(--serif);color:var(--gold-2)}.ev-cd small{font:600 .7rem var(--sans);letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.ev-crit{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:14px 0 4px}
+.ev-cr{padding:16px;border-radius:16px;background:linear-gradient(180deg,#fffaf0,#fff);border:1px solid var(--line);display:grid;gap:4px;transition:transform .25s,box-shadow .25s}
+.ev-cr:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,37,29,.08)}
+.ev-cr em{font-style:normal;font-size:1.5rem}.ev-cr b{font:500 1.25rem/1.2 var(--serif);color:var(--ink)}.ev-cr small{color:var(--muted);font-size:.9rem;line-height:1.45}
+.ev-tray{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;background:var(--ink);color:var(--cream);margin:12px 0}
+.ev-tray>span{font:600 .78rem var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--gold-2);margin-right:4px}
+.ev-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 12px;border-radius:999px;background:rgba(246,240,228,.12);border:1px solid rgba(246,240,228,.25);font:600 .88rem var(--sans);animation:evp .35s ease}
+.ev-chip button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(246,240,228,.18);color:var(--cream);cursor:pointer;font-size:.8rem}
+.ev-slot{padding:7px 14px;border-radius:999px;border:1px dashed rgba(246,240,228,.35);font:500 .85rem var(--sans);opacity:.6}
+.ev-tray .tt-btn{margin-left:auto;background:linear-gradient(180deg,#f3dfa6,#d9b36a 55%,#b8904f);color:#10251d}
+.ev-tray .tt-btn:disabled{opacity:.45;cursor:default}
+.ev-q{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font:400 1rem var(--sans);color:var(--ink)}
+.ev-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px}
+.ev-p{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .2s,background .2s,transform .15s}
+.ev-p:hover{transform:translateY(-1px)}.ev-p:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ev-av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--paper);font:500 1.1rem var(--serif);color:var(--ink);border:1px solid var(--line);transition:background .2s,color .2s}
+.ev-p b{display:block;font:600 .95rem var(--sans)}.ev-p small{display:block;color:var(--muted);font-size:.78rem}
+.ev-p.on{border-color:var(--gold);background:#fffaf0}.ev-p.on .ev-av{background:var(--ink);color:var(--gold-2);border-color:var(--ink)}
+.ev-p.off{opacity:.45}
+.ev-ok{text-align:center;padding:26px 10px}.ev-ok b{display:block;font:500 2.2rem var(--serif);color:var(--ink);margin:6px 0}
+.ev-bar{display:grid;grid-template-columns:minmax(0,180px) 1fr auto;gap:10px;align-items:center;margin:6px 0;font-size:.92rem}
+.ev-bar i{display:block;height:12px;border-radius:999px;background:linear-gradient(90deg,#d9b36a,#b8904f)}
+.ev-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0 14px}.ev-st div{padding:12px;border-radius:14px;background:var(--paper);border:1px solid var(--line)}.ev-st b{display:block;font:500 1.7rem var(--serif)}.ev-st small{color:var(--muted);font-weight:600}
+@keyframes evp{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@media(max-width:640px){.ev-cd div{min-width:64px}.ev-tray .tt-btn{margin-left:0;width:100%}.ev-bar{grid-template-columns:minmax(0,1fr) 80px auto}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-solid="1" class="campus tutor">
+<header class="top"><div class="wrap">
+<a class="brand brand-top" href="/index.html" aria-label="Habitat · Centro de Formación Ministerial"><img src="https://static.wixstatic.com/media/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f~mv2.jpg/v1/fill/w_120,h_120,al_c,q_82,enc_auto/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f.jpg" alt="Habitat"></a>
+<button class="burger" aria-label="Menú" aria-expanded="false"><span></span><span></span><span></span></button>
+<nav class="nav" aria-label="Principal">
+<div class="nav-main"><a href="/index.html">Inicio</a><div class="dd"><a class="ddt" href="/institucional.html">Institucional</a><div class="dd-m"><a href="/institucional.html#historia">Nuestra historia</a><a href="/institucional.html#mision">Misión y visión</a><a href="/institucional.html#valores">Nuestros valores</a><a href="/institucional.html#fe">Declaración de fe</a><a href="/institucional.html#equipo">Equipo directivo</a><a href="/voluntarios.html">Sé parte del equipo</a></div></div><div class="dd"><a class="ddt" href="/formacion.html">Formación</a><div class="dd-m"><a href="/formacion.html#carreras">Carreras ministeriales</a><a href="/formacion.html#escuelas">Escuelas ministeriales</a><a href="/formacion.html#cursos">Cursos online</a></div></div><a href="/libro.html">Libro</a><a href="/sembradores.html">Sembradores</a><a href="/ubicacion.html">Ubicación</a></div>
+<div class="nav-side"><a class="kh" href="/kids-hero.html">Kids &amp; Hero</a><a class="in" href="/ingresar.html">Ingresar</a></div>
+</nav></div></header>
+<main>
+<section class="tt-top ev-top"><div class="wrap">
+  <div class="tt-hi"><p class="tt-k">Equipo Habitat · votación</p><h1>Sumamos al equipo</h1><p id="vWho">Cargando…</p></div>
+  <div class="ev-cd" id="vCd" hidden><div><b id="cdD">–</b><small>días</small></div><div><b id="cdH">–</b><small>horas</small></div><div><b id="cdM">–</b><small>min</small></div></div>
+</div></section>
+<div class="tt-main"><div class="wrap tt-v">
+  <div class="tt-card" id="vCrit" hidden></div>
+  <div class="tt-card" id="vVoto" hidden></div>
+  <div class="tt-card" id="vAdm" hidden></div>
+</div></div>
+<div class="tt-toast" id="ttToast" role="status" aria-live="polite"></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="g">
+<div><a class="brand" href="/index.html"><img src="https://static.wixstatic.com/media/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f~mv2.jpg/v1/fill/w_120,h_120,al_c,q_82,enc_auto/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f.jpg" alt=""><span><b>HABITAT</b><small>CENTRO DE FORMACIÓN MINISTERIAL</small></span></a>
+<p class="ver">“Yo amo la habitación de tu casa y el lugar dónde habita tu gloria”<span>Salmo 26:8</span></p></div>
+<div><h4>Habitat</h4><a href="/institucional.html#historia">Nuestra historia</a><a href="/institucional.html#valores">Valores</a><a href="/institucional.html#fe">Declaración de fe</a><a href="/institucional.html#equipo">Equipo</a><a href="/voluntarios.html">Voluntarios</a></div>
+<div><h4>Formación</h4><a href="/formacion.html#carreras">Carreras</a><a href="/formacion.html#escuelas">Escuelas</a><a href="/formacion.html#cursos">Cursos online</a><a href="/libro.html">Libro Asombro</a><a href="/kids-hero.html">Kids &amp; Hero</a></div>
+<div><h4>Visitanos</h4><a href="/ubicacion.html">Av. Juan Bautista Justo 8177, CABA</a><a href="https://wa.me/5491171637995">+54 9 11 7163-7995</a><a href="https://www.instagram.com/habitat_cfm" target="_blank" rel="noopener">Instagram @habitat_cfm</a><a href="/ingresar.html">Campus de alumnos</a></div>
+</div>
+<div class="bt"><span>© <span id="yr">2026</span> Habitat · Centro de Formación Ministerial</span><span><a href="/privacidad.html">Política de privacidad</a></span><span>Hecho con amor para Su presencia</span></div>
+</div></footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/auth.js"></script>
+<script>
+(async function(){
+var A=window.HabitatAuth,$=function(s,r){return (r||document).querySelector(s);},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function toast(t){var e=$('#ttToast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},2800);}
+function nrm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+var U=new URLSearchParams(location.search),K=U.get('k')||'';try{if(K)sessionStorage.setItem('ev:k',K);else K=sessionStorage.getItem('ev:k')||sessionStorage.getItem('ef:k')||'';}catch(e){}
+var tk='';if(A&&A.loggedIn()){try{await A.api('GET','/members/v1/members/my');tk=JSON.parse(localStorage.getItem('habitat:mtok')).a;}catch(e){}}
+if(!K&&!tk){try{sessionStorage.setItem('habitat:ret','/equipo-voto.html');}catch(e){}location.replace('/ingresar.html?ret=/equipo-voto.html');return;}
+async function api(m,b,qs){var r=await fetch('/api/equipo-voto'+(qs||(m==='GET'&&K?'?k='+encodeURIComponent(K):'')),{method:m,headers:{'content-type':'application/json','x-habitat-auth':tk},body:b?JSON.stringify(Object.assign({k:K},b)):undefined});var j={};try{j=await r.json();}catch(e){}if(!r.ok)throw new Error(j.error||'No se guardó. Revisá la conexión.');return j;}
+var D=null,AD=null;
+try{D=await api('GET');}catch(e){D={error:e.message};}
+if(tk){try{AD=await api('GET',null,'?admin=1');}catch(e){}}
+var HASTA=(D&&D.hasta)||(AD&&AD.hasta)||'2026-12-20',FIN=new Date(HASTA+'T23:59:00-03:00');
+var ML=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var hastaTxt=(function(){var p=HASTA.split('-');return +p[2]+' de '+ML[+p[1]-1];})();
+function head(){
+  $('#vWho').textContent=D&&D.nombre?'¡Hola '+D.nombre+'! Queremos que el equipo siga creciendo con gente que ya está sirviendo con el corazón. Tu mirada importa.':(D&&D.error&&!AD?D.error:'Así va la votación del equipo.');
+  var cd=$('#vCd');cd.hidden=false;var tick=function(){var ms=FIN-Date.now();if(ms<=0){cd.innerHTML='<div style="min-width:auto;padding:12px 18px"><b>Cerrada</b></div>';return;}$('#cdD').textContent=Math.floor(ms/864e5);$('#cdH').textContent=Math.floor(ms/36e5)%24;$('#cdM').textContent=Math.floor(ms/6e4)%60;};tick();setInterval(tick,30000);
+}
+function crit(){
+  var C=(D&&D.criterios)||[];if(!C.length)return;var b=$('#vCrit');b.hidden=false;
+  b.innerHTML='<h2 class="tt-h">💛 Lo que buscamos</h2><p class="tt-tip">Pensá en quienes ya vemos así, sirviendo desde el corazón. Nadie tiene que cumplir todo: es una brújula para mirar con los ojos de la visión.</p><div class="ev-crit">'+C.map(function(c){return '<div class="ev-cr"><em>'+c[0]+'</em><b>'+esc(c[1])+'</b><small>'+esc(c[2])+'</small></div>';}).join('')+'</div>';
+}
+var SEL=[],Q='',GUARDADO=false;
+function voto(){
+  if(!D||!D.candidatos)return;var b=$('#vVoto');b.hidden=false;var M=D.max||3,P={};D.candidatos.forEach(function(c){P[c.id]=c;});
+  if(!D.abierta){b.innerHTML='<div class="ev-ok"><span style="font-size:2rem">🗳️</span><b>La votación cerró</b><p class="tt-tip">Gracias por tu mirada. La dirección va a compartir los resultados con el equipo.</p></div>';return;}
+  if(GUARDADO){b.innerHTML='<div class="ev-ok"><span style="font-size:2.4rem">🙌🏽</span><b>¡Tu voto quedó guardado!</b><p class="tt-tip">Elegiste a '+SEL.map(function(id){return '<strong>'+esc(P[id]?P[id].nombre:'')+'</strong>';}).join(', ').replace(/, ([^,]*)$/,' y $1')+'. Es anónimo: nadie sabe a quién votaste.<br>Podés cambiarlo hasta el '+hastaTxt+'.</p><button class="tt-btn s" type="button" id="vEd">Cambiar mi voto</button></div>';$('#vEd').onclick=function(){GUARDADO=false;voto();};return;}
+  var lista=D.candidatos.filter(function(c){return !Q||nrm(c.nombre+' '+c.carrera).indexOf(nrm(Q))>=0;});
+  var slots='';for(var i=0;i<M;i++){var id=SEL[i];slots+=id?'<span class="ev-chip">'+esc(P[id].nombre.split(' ')[0])+'<button type="button" data-x="'+esc(id)+'" aria-label="Quitar">✕</button></span>':'<span class="ev-slot">'+(i===0?'Tu elección':'Opcional')+'</span>';}
+  b.innerHTML='<h2 class="tt-h">🗳️ ¿A quiénes sumarías?</h2><p class="tt-tip">Elegí de 1 a '+M+' estudiantes. Tu voto es anónimo: la dirección solo ve los totales. Tenés tiempo hasta el '+hastaTxt+'.</p>'+
+   '<div class="ev-tray"><span>Tus elegidos '+SEL.length+'/'+M+'</span>'+slots+'<button class="tt-btn" type="button" id="vG"'+(SEL.length?'':' disabled')+'>Guardar mi voto</button></div>'+
+   '<input class="ev-q" id="vQ" type="search" placeholder="Buscá por nombre o carrera ('+D.candidatos.length+' estudiantes)" value="'+esc(Q)+'" aria-label="Buscar estudiante">'+
+   '<div class="ev-list">'+(lista.length?lista.map(function(c){var on=SEL.indexOf(c.id)>=0,off=!on&&SEL.length>=M;var ini=c.nombre.split(/\s+/).slice(0,2).map(function(w){return w[0]||'';}).join('').toUpperCase();return '<button type="button" class="ev-p'+(on?' on':'')+(off?' off':'')+'" data-id="'+esc(c.id)+'" aria-pressed="'+on+'"><span class="ev-av">'+(on?'✓':esc(ini))+'</span><span><b>'+esc(c.nombre)+'</b>'+(c.carrera?'<small>'+esc(c.carrera)+'</small>':'')+'</span></button>';}).join(''):'<p class="tt-tip">No encontramos a nadie con ese nombre.</p>')+'</div>';
+  var q=$('#vQ');q.oninput=function(){Q=q.value;var pos=q.selectionStart;voto();var n=$('#vQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
+  $$('[data-id]',b).forEach(function(x){x.onclick=function(){var id=x.dataset.id,i=SEL.indexOf(id);if(i>=0)SEL.splice(i,1);else if(SEL.length<M)SEL.push(id);else{toast('Podés elegir hasta '+M+'. Quitá a alguien para sumar a otra persona.');return;}voto();};});
+  $$('[data-x]',b).forEach(function(x){x.onclick=function(){SEL=SEL.filter(function(id){return id!==x.dataset.x;});voto();};});
+  $('#vG').onclick=async function(){this.disabled=true;this.textContent='Guardando…';try{var r=await api('POST',{ids:SEL});SEL=r.elegidos;GUARDADO=true;voto();toast('¡Gracias! Tu voto quedó guardado 🙌🏽');if(AD){AD=await api('GET',null,'?admin=1');adm();}}catch(e){toast(e.message);this.disabled=false;this.textContent='Guardar mi voto';}};
+}
+function adm(){
+  if(!AD)return;var b=$('#vAdm');b.hidden=false;var R=AD.ranking||[],mx=R.length?R[0].n:1;
+  b.innerHTML='<h2 class="tt-h">Para la dirección</h2><p class="tt-tip">Esto lo ven solo ustedes tres. Los votos son anónimos: acá están solo los totales.</p>'+
+   '<div class="ev-st"><div><b>'+AD.votantes+'/'+AD.equipo+'</b><small>ya votaron</small></div><div><b>'+R.length+'</b><small>estudiantes con votos</small></div><div><b>'+(AD.abierta?'Abierta':'Cerrada')+'</b><small>hasta el '+hastaTxt+'</small></div></div>'+
+   (R.length?R.map(function(r,i){return '<div class="ev-bar"><span><b>'+(i<3?['🥇','🥈','🥉'][i]+' ':'')+esc(r.nombre)+'</b>'+(r.carrera?'<br><small class="tt-tip">'+esc(r.carrera)+'</small>':'')+'</span><i style="width:'+Math.max(6,Math.round(r.n/mx*100))+'%"></i><span>'+r.n+' voto'+(r.n===1?'':'s')+'</span></div>';}).join(''):'<p class="tt-tip">Todavía no votó nadie.</p>');
+}
+if(D&&D.elegidos&&D.elegidos.length){SEL=D.elegidos.slice();GUARDADO=true;}
+head();crit();voto();adm();
+})();
+</script>
+</body>
+</html>
