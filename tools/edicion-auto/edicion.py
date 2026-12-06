@@ -15,7 +15,7 @@ Uso:
   python edicion.py --estado   # muestra en qué está cada clase
   python edicion.py --reintentar "nombre de carpeta"
 """
-import json, os, re, sys, glob, time, math, shutil, subprocess, unicodedata, datetime, traceback, uuid
+import json, os, re, sys, glob, time, math, shutil, subprocess, unicodedata, datetime, traceback, uuid, threading, zipfile
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE, "config.json")) else {}
@@ -38,7 +38,11 @@ SR = 16000
 
 
 # ---------------------------------------------------------------- utilidades
+ULTIMO_AVANCE = [time.time()]
+
+
 def log(*a):
+    ULTIMO_AVANCE[0] = time.time()
     t = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     line = t + "  " + " ".join(str(x) for x in a)
     print(line, flush=True)
@@ -271,7 +275,7 @@ def buscar_presentacion(*titulos):
     mejor, puntaje = None, 0.0
     for d in os.listdir(PRESENTACIONES):
         full = os.path.join(PRESENTACIONES, d)
-        if not (os.path.isdir(full) or d.lower().endswith((".pdf", ".pptx", ".ppt"))):
+        if not (os.path.isdir(full) or d.lower().endswith((".pdf", ".pptx", ".ppt", ".zip"))):
             continue
         cand = palabras(os.path.splitext(d)[0] if os.path.isfile(full) else d)
         for t in titulos:
@@ -283,6 +287,17 @@ def buscar_presentacion(*titulos):
                 mejor, puntaje = full, sc
     if not mejor or puntaje < 0.6:
         return [], [], None
+    if mejor.lower().endswith(".zip"):  # carpeta comprimida: se extrae a una carpeta temporal (el zip no se toca)
+        dest = os.path.join(TRABAJO, "_zip", re.sub(r"[^\w.-]+", "_", os.path.basename(mejor)))
+        shutil.rmtree(dest, ignore_errors=True)
+        with zipfile.ZipFile(mejor) as z:
+            for m in z.namelist():
+                if m.lower().endswith(DOC_EXT) and not m.startswith("__MACOSX"):
+                    z.extract(m, dest)
+        arch = [os.path.join(r, f) for r, _, fs in os.walk(dest) for f in fs]
+        imgs = sorted([a for a in arch if a.lower().endswith(IMG_EXT)], key=lambda a: nat_key(os.path.basename(a)))
+        docs = [a for a in arch if a.lower().endswith((".pdf", ".pptx", ".ppt"))]
+        return imgs, ([] if imgs else docs[:1]), mejor
     if os.path.isfile(mejor):
         return [], [mejor], mejor
     arch = [os.path.join(mejor, f) for f in os.listdir(mejor) if os.path.isfile(os.path.join(mejor, f))]
@@ -951,7 +966,30 @@ def sumar_diapositivas(nombre):
     escribir(os.path.join(cd, "analisis.json"), an)
 
 
+def sin_suspender():
+    """Mientras el programa trabaja, Windows no suspende la compu."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        except Exception:
+            pass
+
+
+def vigilante(limite=4 * 3600):
+    """Si el programa pasa 4 horas sin avanzar (se trabó), se cierra solo: la próxima revisión retoma la clase."""
+    def mirar():
+        while True:
+            time.sleep(60)
+            if time.time() - ULTIMO_AVANCE[0] > limite:
+                log("Me trabé más de 4 horas sin avanzar: me cierro y la próxima revisión retoma.")
+                os._exit(3)
+    threading.Thread(target=mirar, daemon=True).start()
+
+
 def una_pasada():
+    sin_suspender()
+    vigilante()
     os.makedirs(TRABAJO, exist_ok=True)
     lock = os.path.join(TRABAJO, "_corriendo.lock")
     if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 8 * 3600 and proceso_vivo(open(lock).read().strip()):
@@ -983,6 +1021,10 @@ def una_pasada():
                 elif paso == "esperando-decision" and os.path.exists(os.path.join(os.path.dirname(cd), "decision.json")):
                     armar(nombre)
                     subir(nombre)
+                elif paso == "armando":  # el armado se cortó a mitad: se vuelve a armar
+                    log("Retomo el armado que se había cortado:", nombre)
+                    armar(nombre)
+                    subir(nombre)
                 elif paso == "subiendo":
                     subir(nombre)
                 elif paso == "esperando-aprobacion":
@@ -990,6 +1032,7 @@ def una_pasada():
             except Exception as ex:
                 fallo(nombre, paso, ex)
         limpiar_restos()
+        shutil.rmtree(os.path.join(TRABAJO, "_zip"), ignore_errors=True)
     finally:
         try:
             os.remove(lock)
