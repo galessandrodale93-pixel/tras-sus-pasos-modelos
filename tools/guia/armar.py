@@ -57,10 +57,10 @@ def body(L):
 toc=''.join(f'<li><span>{k+1:02d}</span>{html.escape(s["t"])}{" <em>nuevo</em>" if s["t"] in NUEVOS else ""}</li>' for k,s in enumerate(sec))
 pages=''.join(f'<section class="cap"><div class="num">{k+1:02d}{" · <em>nuevo</em>" if s["t"] in NUEVOS else ""}</div><h2>{html.escape(s["t"])}</h2>{body(s["L"])}</section>' for k,s in enumerate(sec))
 css=fonts+"""
-@page{size:A4;margin:16mm 17mm 18mm}
+@page{size:A4;margin:16mm 17mm 18mm} @page :first{margin:0}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Nunito Sans',sans-serif;font-size:9.6pt;line-height:1.55;color:#2b2622}
-.portada{page-break-after:always;height:263mm;margin:-16mm -17mm 0;padding:0;background:#16120e;color:#f2e7d0;position:relative;overflow:hidden}
+.portada{page-break-after:always;height:297mm;margin:0;padding:0;background:#16120e;color:#f2e7d0;position:relative;overflow:hidden}
 .portada .bg{position:absolute;inset:0;height:80mm;background:url(PORTADA) center/cover;opacity:.85}
 .portada .bg:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,18,14,.1),#16120e)}
 .portada .in{position:relative;padding:54mm 18mm 0}
@@ -72,7 +72,7 @@ body{margin:0;font-family:'Nunito Sans',sans-serif;font-size:9.6pt;line-height:1
 .portada li span{color:#e9c46a;font-weight:800;min-width:6mm}
 .portada li em{font-style:normal;color:#16120e;background:#e9c46a;border-radius:2mm;padding:0 1.4mm;font-size:6pt;font-weight:800;margin-left:1.5mm;align-self:center}
 .portada .pie{position:absolute;left:18mm;right:18mm;bottom:10mm;display:flex;justify-content:space-between;letter-spacing:.25em;font-size:6.6pt;color:#d6b25e;font-weight:700}
-.cap{page-break-before:always}
+.cap{margin-top:10mm;padding-top:5mm;border-top:.3mm solid #e6d6b0} .portada + .cap{margin-top:0;padding-top:0;border-top:0} .num,h2,h3{break-after:avoid;page-break-after:avoid} p,li{orphans:3;widows:3}
 .num{color:#c08a2b;font-weight:800;font-size:8pt;letter-spacing:.08em}
 .num em{font-style:normal;background:#f3e7c9;color:#8a5a12;border-radius:2mm;padding:0 1.6mm}
 h2{font-family:Cinzel;font-weight:700;font-variant:small-caps;font-size:17pt;margin:1mm 0 4mm;color:#1f1b17;letter-spacing:.01em}
@@ -101,7 +101,7 @@ async def pdf():
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         pg=await b.new_page(); await pg.goto('file://'+D+'/guia.html'); await pg.wait_for_timeout(800)
         foot='<div style="width:100%;font-family:sans-serif;font-size:7px;color:#9a8f82;padding:0 17mm;display:flex;justify-content:space-between"><span>Kids &amp; Hero · Guía completa del juego</span><span class="pageNumber"></span></div>'
-        await pg.pdf(path=f'{D}/kids-hero-guia-completa.pdf',format='A4',print_background=True,display_header_footer=True,header_template='<span></span>',footer_template=foot,margin={'top':'16mm','bottom':'18mm','left':'17mm','right':'17mm'})
+        await pg.pdf(path=f'{D}/kids-hero-guia-completa.pdf',format='A4',print_background=True,display_header_footer=True,header_template='<span></span>',footer_template=foot,prefer_css_page_size=True)
         await b.close()
 asyncio.run(pdf())
 print('ok', len(sec))
