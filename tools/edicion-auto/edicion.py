@@ -500,6 +500,21 @@ def tele_razonable(H, shape):
     return 0.01 < area < 0.7 and h > 0 and 1.2 < w / h < 2.4
 
 
+INCLINACION = {}  # video -> grados que está torcida la imagen (medido con los bordes de la tele)
+
+
+def inclinacion_tele(quad):
+    """Cuánto está girada la cámara, mirando los bordes de la tele: los de arriba y abajo tienen que ser
+    horizontales y los de los costados verticales. Devuelve grados (positivo = torcida en sentido horario)."""
+    import numpy as np
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = quad
+    arriba = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    abajo = math.degrees(math.atan2(y2 - y3, x2 - x3))
+    izq = math.degrees(math.atan2(x0 - x3, y3 - y0))   # vertical torcida hacia la derecha = sentido horario
+    der = math.degrees(math.atan2(x1 - x2, y2 - y1))
+    return float(np.median([arriba, abajo, izq, der]))
+
+
 def detectar_diapos(vids, inicios, slides, dest, cada=2.0):
     """Para cada video, busca la tele (homografía con ORB) y después compara la tele con cada diapositiva."""
     import cv2
@@ -557,6 +572,10 @@ def detectar_diapos(vids, inicios, slides, dest, cada=2.0):
         corners = np.float32([[0, 0], [640, 0], [640, 360], [0, 360]]).reshape(-1, 1, 2)
         quads = np.array([cv2.perspectiveTransform(corners, H).reshape(4, 2) for H in Hs])
         quad = np.median(quads, axis=0).astype(np.float32)
+        giro = inclinacion_tele(quad)
+        if 0.6 <= abs(giro) <= 12:
+            INCLINACION[vp] = round(giro, 2)
+            log("  La imagen está torcida %.1f° en %s: la enderezo." % (giro, os.path.basename(vp)))
         M = cv2.getPerspectiveTransform(quad, np.float32([[0, 0], [160, 0], [160, 90], [0, 90]]))
         # 2) cada frame: recorte de la tele contra cada diapositiva (correlación normalizada)
         for i, fp in enumerate(frames):
@@ -622,15 +641,8 @@ def preparar(nombre):
         imgs, docs, de = buscar_presentacion(clase.get("title", ""), nombre)
         log("  Diapositivas:", de or "no encontré la presentación en " + PRESENTACIONES)
     slides = diapositivas(imgs, docs, os.path.join(cd, "diapos"))
-    # línea de tiempo: los videos uno atrás del otro
-    inicios, t = [], 0.0
-    for _, info in vids:
-        inicios.append(round(t, 3))
-        t += info["dur"]
-    total = t
     tmpd = os.path.join(cd, "_tmp")
     os.makedirs(tmpd, exist_ok=True)
-    partes = []
     ext = None
     if auds:
         ext_wav = os.path.join(tmpd, "ext.wav")
@@ -638,15 +650,60 @@ def preparar(nombre):
         ext = leer_wav(ext_wav)
         ext_env = envolvente(ext)
         ext_ok = tramos_con_sonido(ext)
-    master = np.zeros(int(total * SR) + SR, np.float32)
-    for i, ((vp, info), t0) in enumerate(zip(vids, inicios)):
+    # 1) sincronizar cada video con el grabador
+    cams, syncs = [], []
+    for i, (vp, info) in enumerate(vids):
         cw = os.path.join(tmpd, "cam%d.wav" % i)
         a_wav16(vp, cw)
         cam = leer_wav(cw)
         off, deriva, conf = (None, 0.0, 0.0)
         if ext is not None:
             off, deriva, conf = sincronizar(envolvente(cam), ext_env)
-        # elegir fuente segundo a segundo: grabador si hay sonido ahí, si no la cámara
+        cams.append(cam)
+        syncs.append((off, deriva, conf))
+    # 2) línea de tiempo. Si el grabador tiene la clase donde la cámara no grabó (antes, entre videos o
+    #    después del último), esos tramos entran igual como "solo audio": se ven con la diapositiva del tema
+    #    de fondo, así la clase se escucha completa.
+    segmentos = []  # ("video", i) o ("audio", desde_grabador, hasta_grabador)
+    if ext is not None and all(o is not None for o, _, _ in syncs):
+        ext_dur = len(ext) / float(SR)
+        orden = sorted(range(len(vids)), key=lambda k: syncs[k][0])
+        cubierto = [(syncs[k][0], syncs[k][0] + vids[k][1]["dur"]) for k in orden]
+        huecos, ini = [], 0.0
+        for a, b in cubierto:
+            if a - ini > 30:
+                huecos.append((ini, a))
+            ini = max(ini, b)
+        if ext_dur - ini > 30:
+            huecos.append((ini, ext_dur))
+        con_sonido = lambda a, b: sum(max(0, min(b, y) - max(a, x)) for x, y in ext_ok)
+        huecos = [(a, b) for a, b in huecos if con_sonido(a, b) > 20]
+        eventos = [(syncs[k][0], ("video", k)) for k in orden] + [(a, ("audio", a, b)) for a, b in huecos]
+        segmentos = [e for _, e in sorted(eventos, key=lambda x: x[0])]
+    else:
+        segmentos = [("video", k) for k in range(len(vids))]
+    total = sum(vids[e[1]][1]["dur"] if e[0] == "video" else e[2] - e[1] for e in segmentos)
+    master = np.zeros(int(total * SR) + SR, np.float32)
+    partes, inicios_v, vids_ord, t0 = [], [], [], 0.0
+    for e in segmentos:
+        if e[0] == "audio":
+            a, b = e[1], e[2]
+            # misma regla que en los videos: tiempo del grabador = (t - inicio) + off
+            f = {"desde": round(t0, 2), "hasta": round(t0 + (b - a), 2), "audio": "grabador", "off": round(a, 3)}
+            seg = ext[int(a * SR):int(b * SR)]
+            m0 = int(t0 * SR)
+            master[m0:m0 + len(seg)] = seg[:len(master) - m0]
+            partes.append({"archivo": None, "solo_audio": True, "inicio": round(t0, 3), "dur": round(b - a, 3),
+                           "offset_grabador": round(a, 3), "audio_por_tramo": [f]})
+            log("  Solo audio (sin cámara): %s a %s del grabador" % (hms(a), hms(b)))
+            t0 += b - a
+            continue
+        i = e[1]
+        vp, info = vids[i]
+        cam = cams[i]
+        off, deriva, conf = syncs[i]
+        inicios_v.append(round(t0, 3))
+        vids_ord.append((vp, info))
         fuente = []
         n = int(info["dur"])
         usa_ext = np.zeros(n, bool)
@@ -675,9 +732,10 @@ def preparar(nombre):
                 seg = cam[a:b]
             m0 = int(f["desde"] * SR)
             master[m0:m0 + len(seg)] = seg[:len(master) - m0]
-        partes.append({"archivo": vp, "inicio": t0, "dur": round(info["dur"], 3), "w": info.get("w"), "h": info.get("h"),
+        partes.append({"archivo": vp, "inicio": round(t0, 3), "dur": round(info["dur"], 3), "w": info.get("w"), "h": info.get("h"),
                        "hdr": info.get("trc") in ("arib-std-b67", "smpte2084"), "offset_grabador": off, "deriva": deriva, "confianza_sync": conf, "audio_por_tramo": fuente})
         log("  Video %d: %s · %s · sync %s (confianza %.2f)" % (i + 1, os.path.basename(vp), hms(info["dur"]), "%.2f s" % off if off is not None else "no", conf))
+        t0 += info["dur"]
     import wave
     mw = os.path.join(tmpd, "master.wav")
     with wave.open(mw, "wb") as w:
@@ -686,7 +744,10 @@ def preparar(nombre):
     log("  Transcribiendo…")
     segs = transcribir(mw)
     log("  Buscando las diapositivas en la tele…")
-    det = detectar_diapos(vids, inicios, slides, tmpd)
+    det = detectar_diapos(vids_ord, inicios_v, slides, tmpd)
+    for p in partes:
+        if p.get("archivo") in INCLINACION:
+            p["enderezar"] = INCLINACION[p["archivo"]]
     an = {"version": 1, "nombre": nombre, "clase": clase, "total": round(total, 2), "partes": partes,
           "grabador": {"archivo": auds[0][0], "dur": auds[0][1]["dur"], "tramos_con_sonido": ext_ok} if auds else None,
           "diapositivas": [{"n": s["n"], "archivo": s["archivo"], "original": s["original"]} for s in slides],
@@ -700,6 +761,32 @@ def preparar(nombre):
 
 
 # ---------------------------------------------------------------- 3. armar
+def enderezar(p):
+    """Si la cámara quedó torcida (se mide con la tele), gira la imagen y la agranda apenas para que no
+    queden esquinas negras."""
+    g = float(p.get("enderezar") or 0)
+    if not g:
+        return ""
+    w, h = float(p.get("w") or 1920), float(p.get("h") or 1080)
+    if w < h:
+        w, h = h, w
+    r = math.radians(abs(g))
+    z = math.cos(r) + (w / h) * math.sin(r)
+    return "rotate=%.6f:c=black,scale=iw*%.4f:ih*%.4f,crop=iw/%.4f:ih/%.4f," % (-math.radians(g), z, z, z, z)
+
+
+def diapositiva_de_fondo(dec, diap, t):
+    """Para los tramos sin cámara: la que diga decision.json en "fondo", si no la última diapositiva
+    que se mostró antes de ese momento, y si no la de título."""
+    for f in sorted(dec.get("fondo", []), key=lambda f: -float(f["desde"])):
+        if float(f["desde"]) <= t + 0.05 and int(f["n"]) in diap:
+            return diap[int(f["n"])]
+    previas = [d for d in dec.get("diapositivas", []) if float(d["en"]) <= t + 0.05 and int(d["n"]) in diap]
+    if previas:
+        return diap[int(max(previas, key=lambda d: float(d["en"]))["n"])]
+    return diap.get(1) or (diap[min(diap)] if diap else None)
+
+
 def encoder():
     if CFG.get("encoder"):
         return CFG["encoder"]
@@ -767,9 +854,24 @@ def armar_parte(an, dec, piezas, out, enc):
             continue
         p = partes[pz["parte"]]
         ss, du = pz["desde"] - p["inicio"], pz["hasta"] - pz["desde"]
+        if p.get("solo_audio"):  # sin cámara: diapositiva del tema de fondo y el audio del grabador
+            i = inputs.count("-i")
+            fondo = diapositiva_de_fondo(dec, diap, pz["desde"])
+            if fondo:
+                inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % du, "-i", fondo]
+                filt.append("[%d:v]%s[v%d]" % (i, norm_v, k))
+            else:
+                filt.append("color=c=black:s=1920x1080:r=30:d=%.3f,format=yuv420p,setsar=1[v%d]" % (du, k))
+            inputs += ["-ss", "%.3f" % (ss + pz["off"]), "-t", "%.3f" % du, "-i", an["grabador"]["archivo"]]
+            ai = inputs.count("-i") - 1
+            filt.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f[a%d]" % (ai, du, k))
+            labels.append("[v%d][a%d]" % (k, k))
+            mapa.append((pz["desde"], pz["hasta"], t_out))
+            t_out += du
+            continue
         i = inputs.count("-i")
         inputs += ["-ss", "%.3f" % ss, "-t", "%.3f" % du, "-i", p["archivo"]]
-        filt.append("[%d:v]%s%s[v%d]" % (i, tonemap if p.get("hdr") else "", norm_v, k))
+        filt.append("[%d:v]%s%s%s[v%d]" % (i, tonemap if p.get("hdr") else "", enderezar(p), norm_v, k))
         if pz["audio"] == "grabador" and an.get("grabador"):
             inputs += ["-ss", "%.3f" % (ss + pz["off"]), "-t", "%.3f" % du, "-i", an["grabador"]["archivo"]]
             ai = inputs.count("-i") - 1

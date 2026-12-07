@@ -55,6 +55,23 @@ Ante la duda, **no cortar**. Es preferible un video un poco más largo que perde
 - Nunca superponer dos diapositivas: dejar al menos 2 segundos entre una y otra.
 - Todas entran y salen con fundido (es automático; no hace falta pedirlo).
 
+## Cuando no hay cámara (tramos "solo audio")
+
+- Si la cámara dejó de grabar (o arrancó tarde) pero el grabador siguió, esos tramos aparecen en `analisis.json`
+  como partes con `"solo_audio": true`, y están en la transcripción como cualquier otro tramo.
+- **Nunca se corta contenido de la clase porque falte la imagen.** El tema se tiene que escuchar completo: el video
+  muestra de fondo la diapositiva del tema (aunque quede 20 minutos o más) con el audio del grabador.
+- Se aplican los mismos criterios de siempre: en un tramo solo audio también se cortan el break, la charla de antes
+  de empezar y la logística del final.
+- La diapositiva de fondo es automática: la última que se mostró antes de ese momento (o la de título). Si conviene
+  otra, indicarla en `fondo`: `[{"desde": <tiempo de origen>, "n": <diapositiva>}]`. Las diapositivas que el profe
+  va nombrando en ese tramo se pueden poner igual en `diapositivas`, y quedan encima.
+
+## Cámara torcida
+
+- Si la cámara quedó torcida, el programa la endereza solo (mide la inclinación con los bordes de la tele).
+  No hace falta pedirlo en decision.json.
+
 ## Partes y break
 
 - Si la clase tiene break, el video se divide en **dos partes**: la parte 2 arranca donde se retoma después del break.
