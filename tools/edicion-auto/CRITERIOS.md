@@ -72,6 +72,11 @@ Ante la duda, **no cortar**. Es preferible un video un poco más largo que perde
 - Si la cámara quedó torcida, el programa la endereza solo (mide la inclinación con los bordes de la tele).
   No hace falta pedirlo en decision.json.
 
+## Títulos
+
+- El nombre de los archivos y el título del video llevan solo el nombre de la clase y la parte (por ejemplo
+  "Bajo la superficie - Parte 1"), **nunca la carrera**: hay clases que se comparten entre carreras. Es automático.
+
 ## Partes y break
 
 - Si la clase tiene break, el video se divide en **dos partes**: la parte 2 arranca donde se retoma después del break.

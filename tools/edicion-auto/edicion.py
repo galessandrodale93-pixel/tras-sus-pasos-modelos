@@ -834,7 +834,7 @@ def plan_partes(an, dec):
     return salida
 
 
-def armar_parte(an, dec, piezas, out, enc):
+def armar_parte(an, dec, piezas, out, enc, titulo=""):
     partes = an["partes"]
     diap = {d["n"]: d["archivo"] for d in an["diapositivas"]}
     inputs, filt, labels = [], [], []
@@ -912,7 +912,7 @@ def armar_parte(an, dec, piezas, out, enc):
             if enc == "h264_nvenc" else
             ["-c:v", "libx264", "-preset", CFG.get("x264_preset", "veryfast"), "-b:v", "%.2fM" % br, "-maxrate", "%.2fM" % (br * 1.3), "-bufsize", "%.2fM" % (br * 2)])
     cmd = [FFMPEG, "-v", "error", "-y"] + inputs + ["-filter_complex", ";".join(filt), "-map", "[%s]" % last, "-map", "[ab]"] + venc + \
-          ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]
+          ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-metadata", "title=" + (titulo or os.path.splitext(os.path.basename(out))[0]), "-movflags", "+faststart", out]
     script = out + ".filtro.txt"
     with open(script, "w", encoding="utf-8") as f:
         f.write(" ".join('"%s"' % c if " " in c else c for c in cmd))
@@ -933,13 +933,15 @@ def armar(nombre):
     planes = plan_partes(an, dec)
     titulos = dec.get("titulos") or []
     c = an["clase"]
-    base = re.sub(r'[\\/:*?"<>|]+', "-", "%s - %s" % (c.get("programa", ""), c.get("title", "Clase")))
+    # sin la carrera en el nombre: hay clases que se comparten entre carreras, y el nombre del archivo es lo
+    # que muestran los reproductores al empezar el video
+    base = re.sub(r'[\\/:*?"<>|]+', "-", c.get("title") or "Clase")
     hechas = []
     for i, pzs in enumerate(planes):
         tit = titulos[i] if i < len(titulos) else ("Parte %d" % (i + 1) if len(planes) > 1 else "Clase completa")
         out = os.path.join(out_dir, "%s - %s.mp4" % (base, tit if len(planes) > 1 else "Clase"))
         try:
-            dur = armar_parte(an, dec, pzs, out, enc)
+            dur = armar_parte(an, dec, pzs, out, enc, os.path.splitext(os.path.basename(out))[0])
         except Exception:
             shutil.rmtree(out_dir, ignore_errors=True)
             raise
