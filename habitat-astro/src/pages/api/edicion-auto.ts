@@ -74,6 +74,17 @@ async function hermanas(c: Clase) {
   return out;
 }
 
+// Si la clase se volvió a editar antes de que Cris la aprobara, los videos de la versión anterior
+// (subidos ocultos a Wix y nunca publicados) se mandan a la papelera de Wix. En la PC no se toca nada.
+const idWix = (u: string) => (u.match(/video\.wixstatic\.com\/video\/([^/]+)\//) || [])[1] || "";
+async function borrarVersionAnterior(prev: Auto, nuevas: string[]) {
+  if (prev.aprobado) return;
+  const ids = (prev.partes || []).filter((pt) => !nuevas.includes(pt.url)).map((pt) => idWix(pt.url)).filter(Boolean);
+  if (!ids.length) return;
+  const r = await fetchAuth("https://www.wixapis.com/site-media/v1/bulk/files/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileIds: ids }) }).catch((e) => { console.error("No pude borrar la versión anterior", e); return null; });
+  if (r && !r.ok) console.error("Wix no borró la versión anterior (" + r.status + "): " + (await r.text()).slice(0, 200));
+}
+
 // Publica: en cada clase elegida, cada parte queda como material de video en el Campus.
 async function publicarEn(c: Clase, a: Auto, por: string, origen: Clase) {
   const v = await edDe(c), n = a.partes.length;
@@ -173,6 +184,7 @@ export const POST: APIRoute = async ({ request }) => {
         if (!partes.length) return json({ error: "partes" }, 400);
         const informe = (Array.isArray(x.informe) ? x.informe : []).map((l) => s(l, 300)).filter(Boolean).slice(0, 60);
         const v = await edDe(c), token = crypto.randomUUID().replace(/-/g, "");
+        await borrarVersionAnterior(leerAuto(v), partes.map((pt) => pt.url));
         const otras = await hermanas(c);
         const a: Auto = { partes, informe: informe.join("\n"), listo: hoyAR(), otras: otras.map((o) => o._id) };
         await guardar("EdVideos", { ...v, estado: "Editada", auto: JSON.stringify(a), autoToken: token, autoInforme: informe.join("\n").slice(0, 3000), entregado: v.entregado || hoyAR() } as unknown as Record<string, unknown>);
