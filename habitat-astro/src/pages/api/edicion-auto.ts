@@ -44,7 +44,7 @@ async function recordatorio(dry: boolean) {
   const cuerpo = (n: string) => `${p(`Hola ${esc(n)}! No te olvides de dejar los videos y el audio de las clases de esta semana para editar:`)}<ul style="font:15px/1.7 Arial"><li><b>Miércoles:</b> Liderazgo</li><li><b>Jueves:</b> Adoración</li></ul>${p(`Carpeta en la compu de Habitat: <b>${esc(CARPETA)}</b>`)}${p("Los videos y el audio, con la carrera en el nombre. Por ejemplo: <i>Video - Vulnerabilidad - Liderazgo - Parte 1</i>. Las diapositivas las tomo de la carpeta <b>Presentaciones</b>.")}${p("Yo la edito y te aviso por mail para que la apruebes. ¡Gracias! 🙌🏽")}`;
   for (const d of await destinatarios()) {
     if (dry) { out.push({ para: d.email, status: 200, dry: true }); continue; }
-    const r = await mandar(d.email, "Recordatorio: dejá las clases de esta semana para editar", marco("Habitat · Edición de videos", "Clases de la semana 🎬", cuerpo(d.nombre), `<a href="${WEB}/edicion.html" style="color:#b8904f">habitat-cfm.org/edicion</a>`), rem, "Habitat CFM · Edición de videos");
+    const r = await mandar(d.email, "Recordatorio: dejá las clases de esta semana para editar", marco("Habitat · Edición de videos", "Clases de la semana 🎬", cuerpo(d.nombre), `<a href="${WEB}/edicion.html" style="color:#b8904f">habitat-cfm.org/edicion</a>`), rem, "Habitat CFM · Edición de videos", true);
     out.push({ para: d.email, status: r.status });
   }
   if (!dry) await guardar("TutConfig", { _id: "edRecordatorio", title: "Último recordatorio de edición", valor: hoy });
@@ -183,13 +183,13 @@ export const POST: APIRoute = async ({ request }) => {
           : btn(link, "✔ Aprobar y publicar en " + esc(c.programa))}${btn(link, "Elegir otra carrera o escuela", true)}</div>`;
         const rem = (await cfg("remitente")) || "info@habitat-cfm.org", para = await destinatarios();
         const envios = [];
-        for (const d of para) envios.push(await mandar(d.email, "Clase editada para aprobar: " + (c.title || c.programa), marco("Habitat · Edición de videos", "Edición lista, falta tu aprobación 🎬", `${p(`Hola ${esc(d.nombre)}!`)}${cuerpo}`, `<a href="${WEB}/edicion.html" style="color:#b8904f">habitat-cfm.org/edicion</a>`), rem, "Habitat CFM · Edición de videos"));
+        for (const d of para) envios.push(await mandar(d.email, "Clase editada para aprobar: " + (c.title || c.programa), marco("Habitat · Edición de videos", "Edición lista, falta tu aprobación 🎬", `${p(`Hola ${esc(d.nombre)}!`)}${cuerpo}`, `<a href="${WEB}/edicion.html" style="color:#b8904f">habitat-cfm.org/edicion</a>`), rem, "Habitat CFM · Edición de videos", true));
         return json({ ok: true, enviados: envios.filter((r) => r.ok).length, a: para.map((d) => d.email) });
       }
       case "problema": { // la PC no pudo seguir con una clase: avisa a Cris
         const asunto = s(x.asunto, 120) || "Edición automática: hace falta algo", detalle = s(x.detalle, 1500);
         const rem = (await cfg("remitente")) || "info@habitat-cfm.org";
-        for (const d of await destinatarios()) await mandar(d.email, asunto, marco("Habitat · Edición de videos", esc(asunto), p(esc(detalle).replace(/\n/g, "<br>"))), rem, "Habitat CFM · Edición de videos");
+        for (const d of await destinatarios()) await mandar(d.email, asunto, marco("Habitat · Edición de videos", esc(asunto), p(esc(detalle).replace(/\n/g, "<br>"))), rem, "Habitat CFM · Edición de videos", true);
         return json({ ok: true });
       }
     }

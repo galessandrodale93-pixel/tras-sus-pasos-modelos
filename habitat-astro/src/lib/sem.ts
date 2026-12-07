@@ -40,12 +40,12 @@ async function config() {
 }
 
 /* ---------------- mails ---------------- */
-export async function mandar(to: string, asunto: string, html: string, remitente: string, nombre = "Habitat CFM · Sembradores") {
+export async function mandar(to: string, asunto: string, html: string, remitente: string, nombre = "Habitat CFM · Sembradores", respaldoGmail = false) {
   const body = {
     emailTransmission: { emailSubject: asunto, emailHtmlContent: html, senderName: nombre, senderEmailAddress: remitente, toRecipients: [{ emailAddress: String(to).split(/[,;\s]+/)[0] }], type: "TRANSACTIONAL" },
     idempotencyKey: crypto.randomUUID(),
   };
-  const r = await enviarTransmision(body);
+  const r = await enviarTransmision(body, respaldoGmail);
   return { ok: r.ok, status: r.status, resp: r.ok ? "ok" : (await r.text()).slice(0, 300) };
 }
 
