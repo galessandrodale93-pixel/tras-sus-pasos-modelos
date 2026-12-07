@@ -15,6 +15,9 @@ async function valor(id: string) {
   try { return String(((await get("TutConfig", id)) as { valor?: string } | null)?.valor || ""); } catch { return ""; }
 }
 
+// Gmail rompe los emojis (🎬, 🙌🏽) si van como caracteres: van como entidades HTML.
+const entidades = (h: string) => h.replace(/[\u{10000}-\u{10FFFF}]/gu, (c) => "&#x" + c.codePointAt(0)!.toString(16) + ";");
+
 async function porGmail(body: Transmision) {
   const hook = await valor("gmailWebhook");
   if (!hook) return null;
@@ -22,7 +25,7 @@ async function porGmail(body: Transmision) {
   const r = await fetch(hook, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ clave: await valor("cronKey"), to: t.toRecipients.map((x) => x.emailAddress), asunto: t.emailSubject, html: t.emailHtmlContent, nombre: t.senderName || "Habitat CFM" }),
+    body: JSON.stringify({ clave: await valor("cronKey"), to: t.toRecipients.map((x) => x.emailAddress), asunto: t.emailSubject, html: entidades(t.emailHtmlContent), nombre: t.senderName || "Habitat CFM" }),
     redirect: "follow",
   });
   let j: { ok?: boolean; error?: string } = {};
