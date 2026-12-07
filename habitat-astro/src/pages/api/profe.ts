@@ -6,6 +6,7 @@ import { items } from "@wix/data";
 import { esClase, esDe, emailDe, hoyAR, json, organiza, profeDe, q, s, todos, type Clase, type Profe } from "../../lib/profe";
 import { animo, esc, progsDe } from "../../lib/vol";
 import { materialYa } from "../../lib/material";
+import { enviarTransmision } from "../../lib/correo";
 
 const save = auth.elevate(items.save);
 const rem = auth.elevate(items.remove);
@@ -38,7 +39,7 @@ ${P("Además, una semana antes de cada clase te llega un recordatorio por mail."
 <p style="font:italic 17px/1.6 Georgia;border-left:3px solid #b8904f;padding-left:14px;margin:20px 0">Gracias por sembrar la Palabra en esta generación.</p>
 </div>`;
   const body = { emailTransmission: { emailSubject: "Bienvenido al Campus de Habitat 🎓", emailHtmlContent: html, senderName: "Habitat CFM", senderEmailAddress: C.remitente || "info@habitat-cfm.org", toRecipients: [{ emailAddress: email }], type: "TRANSACTIONAL" }, idempotencyKey: crypto.randomUUID() };
-  const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await enviarTransmision(body);
   return { ok: r.ok, status: r.status };
 }
 

@@ -997,7 +997,10 @@ def subir(nombre):
     r = api("listo", clase=c["id"], partes=partes, informe=dec.get("informe", []))
     shutil.rmtree(os.path.join(cd, "salida"), ignore_errors=True)  # solo quedan temporales del armado
     estado(cd, paso="esperando-aprobacion", mail_a=r.get("a"), revisado=time.time())
-    log("  Subido y avisado a", r.get("a"))
+    if r.get("enviados") == 0:
+        log("  Subido, pero el mail de aviso NO salió (revisar el cupo de mails). Igual se puede aprobar desde habitat-cfm.org/edicion")
+    else:
+        log("  Subido y avisado a", r.get("a"))
 
 
 # ---------------------------------------------------------------- 5. limpiar

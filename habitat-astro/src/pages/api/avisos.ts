@@ -19,6 +19,7 @@ import { especialesSemana, materialDiario } from "../../lib/material";
 import { cobranzaDiario, cobranzaReabre } from "../../lib/cobranza";
 import { equipoDiario } from "../../lib/equipoFin";
 import { cumpleDiario } from "../../lib/cumple";
+import { enviarTransmision } from "../../lib/correo";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -84,7 +85,7 @@ async function semanal(lun: string, dry: boolean, remitente: string) {
       },
       idempotencyKey: crypto.randomUUID(),
     };
-    const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await enviarTransmision(body);
     const t = await r.text();
     if (r.ok) for (const y of ts) await save("VolTurnos", { _id: y._id, fecha: y.fecha, tarea: y.tarea, voluntarioId: y.voluntarioId, nota: y.nota || "", avisado: marca });
     out.push({ vid, status: r.status, resp: r.ok ? "ok" : t.slice(0, 300) });

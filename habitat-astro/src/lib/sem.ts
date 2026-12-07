@@ -3,6 +3,7 @@
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { esc } from "./vol";
+import { enviarTransmision } from "./correo";
 
 export const q = auth.elevate(items.query);
 export const save = auth.elevate(items.save);
@@ -44,7 +45,7 @@ export async function mandar(to: string, asunto: string, html: string, remitente
     emailTransmission: { emailSubject: asunto, emailHtmlContent: html, senderName: nombre, senderEmailAddress: remitente, toRecipients: [{ emailAddress: String(to).split(/[,;\s]+/)[0] }], type: "TRANSACTIONAL" },
     idempotencyKey: crypto.randomUUID(),
   };
-  const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await enviarTransmision(body);
   return { ok: r.ok, status: r.status, resp: r.ok ? "ok" : (await r.text()).slice(0, 300) };
 }
 

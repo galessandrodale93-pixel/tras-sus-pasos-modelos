@@ -7,6 +7,7 @@ import type { APIRoute } from "astro";
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { alumnosLista, esc, esLista, modoLista } from "../../lib/vol";
+import { enviarTransmision } from "../../lib/correo";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -82,7 +83,7 @@ export const GET: APIRoute = async ({ url }) => {
         },
         idempotencyKey: crypto.randomUUID(),
       };
-      const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await enviarTransmision(body);
       const txt = await r.text();
       if (r.ok) for (const t of ts) { const { _createdDate, _updatedDate, _owner, ...rest } = t; await save("VolTurnos", { ...rest, avisoLista: marca }); }
       out.push({ vid, status: r.status, resp: r.ok ? "ok" : txt.slice(0, 300) });
