@@ -629,7 +629,22 @@ def preparar(nombre):
     if not archivos:
         raise RuntimeError("No encontré los archivos de la clase en " + ENTRADA)
     os.makedirs(cd, exist_ok=True)
-    estado(cd, paso="preparando", nombre=nombre)
+    previo = leer(os.path.join(cd, "estado.json"), {}) or {}
+    rehacer = bool(previo.get("salida"))
+    # si la clase se vuelve a preparar, la decisión anterior ya no sirve (cambia la línea de tiempo)
+    if os.path.exists(os.path.join(cd, "decision.json")):
+        os.replace(os.path.join(cd, "decision.json"), os.path.join(cd, "decision_anterior.json"))
+    if rehacer:  # los videos de la edición anterior quedan guardados como "versión anterior"
+        for sv in previo.get("salida", []):
+            g = sv.get("guardado") or ""
+            for cand in (g, os.path.join(os.path.dirname(g), sin_carrera(os.path.basename(g)))):
+                if cand and os.path.exists(cand):
+                    nuevo = os.path.splitext(cand)[0] + " (versión anterior).mp4"
+                    if not os.path.exists(nuevo):
+                        os.rename(cand, nuevo)
+                        log("  Edición anterior guardada como", os.path.basename(nuevo))
+                    break
+    estado(cd, paso="preparando", nombre=nombre, salida=[], intentos=0)
     log("Preparando:", nombre)
     vids, auds, imgs, docs = clasificar(archivos)
     if not vids:
@@ -1028,7 +1043,11 @@ def revisar_aprobacion(nombre):
         return
     an = leer(os.path.join(cd, "analisis.json"), {}) or {}
     c = an.get("clase") or e.get("clase") or {}
-    r = api("clase", programa=c.get("programa", ""), fecha=c.get("fecha", ""))
+    try:
+        r = api("clase", programa=c.get("programa", ""), fecha=c.get("fecha", ""))
+    except requests.exceptions.RequestException as ex:  # sin internet un rato: se vuelve a preguntar después
+        log("  No pude consultar la web por", nombre, "(%s); pruebo más tarde." % type(ex).__name__)
+        return
     if r.get("estado") == "Subida" or r.get("aprobado"):
         limpiar(nombre, "publicada en el Campus")
     else:
@@ -1043,6 +1062,41 @@ def limpiar_restos():
 
 
 # ---------------------------------------------------------------- ciclo
+def sin_carrera(nombre_archivo):
+    """'Adoración - Bajo la superficie - Parte 1.mp4' -> 'Bajo la superficie - Parte 1.mp4'"""
+    for p in PROGRAMAS:
+        for v in {p, sin_acento(p).capitalize()}:
+            if nombre_archivo.startswith(v + " - "):
+                return nombre_archivo[len(v) + 3:]
+    return nombre_archivo
+
+
+def renombrar_terminados():
+    """Una sola vez: los videos ya terminados pierden la carrera del nombre (hay clases compartidas)."""
+    if not os.path.isdir(TERMINADAS):
+        return
+    for f in os.listdir(TERMINADAS):
+        nuevo = sin_carrera(f)
+        if nuevo != f and f.lower().endswith(".mp4"):
+            a, b = os.path.join(TERMINADAS, f), os.path.join(TERMINADAS, nuevo)
+            if os.path.exists(b):
+                continue
+            try:
+                os.rename(a, b)
+            except OSError:
+                continue  # abierto en algún reproductor: se intenta en la próxima pasada
+            log("Renombrado sin la carrera:", nuevo)
+            for est in glob.glob(os.path.join(TRABAJO, "*", "estado.json")):
+                e = leer(est, {}) or {}
+                cambio = False
+                for sv in e.get("salida", []):
+                    if sv.get("guardado") == a:
+                        sv["guardado"] = b
+                        cambio = True
+                if cambio:
+                    estado(os.path.dirname(est), salida=e["salida"])
+
+
 def proceso_vivo(pid):
     """¿Sigue andando la pasada anterior? (si la compu se reinició o el programa se cerró, el candado no vale)."""
     try:
@@ -1139,6 +1193,7 @@ def una_pasada():
             except Exception as ex:
                 fallo(nombre, paso, ex)
         limpiar_restos()
+        renombrar_terminados()
         shutil.rmtree(os.path.join(TRABAJO, "_zip"), ignore_errors=True)
     finally:
         try:
