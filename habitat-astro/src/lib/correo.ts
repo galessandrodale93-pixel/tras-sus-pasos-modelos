@@ -1,6 +1,5 @@
-// Envío de mails del sitio por Wix. Los avisos de la edición automática de clases tienen respaldo: si Wix no puede
-// (por ejemplo, se quedó sin cupo de mails), salen por Gmail (cuenta habitat.coye@gmail.com) a través de un
-// Apps Script publicado en esa cuenta, que solo le escribe a Cris.
+// Envío de mails del sitio por Wix. Los avisos de la edición automática de clases a Cris salen siempre por Gmail
+// (cuenta habitat.coye@gmail.com) a través de un Apps Script publicado en esa cuenta, que solo le escribe a Cris.
 // (TutConfig "gmailWebhook" = URL del script; la clave compartida es "cronKey").
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
@@ -33,12 +32,12 @@ async function porGmail(body: Transmision) {
   return new Response(JSON.stringify({ via: "gmail", ...j }), { status: j.ok ? 200 : 502, headers: { "Content-Type": "application/json" } });
 }
 
-/** Igual que el POST a email-transmissions de Wix, con Gmail como respaldo. Devuelve una Response. */
-export async function enviarTransmision(body: unknown, respaldoGmail = false): Promise<Response> {
-  const r = await fetchAuth(WIX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (r.ok || !respaldoGmail) return r;
-  const motivo = await r.clone().text().catch(() => "");
-  console.error("Wix no mandó el mail (" + r.status + "): " + motivo.slice(0, 200) + " → pruebo por Gmail");
-  const g = await porGmail(body as Transmision).catch((e) => { console.error("Gmail tampoco", e); return null; });
-  return g || r;
+/** Manda un mail. Los avisos de la edición a Cris (porGmailSolo = true) salen siempre por Gmail
+ * (habitat.coye@gmail.com), sin pasar por Wix. El resto de los mails del sitio salen por Wix. */
+export async function enviarTransmision(body: unknown, porGmailSolo = false): Promise<Response> {
+  if (porGmailSolo) {
+    const g = await porGmail(body as Transmision).catch((e) => { console.error("No salió por Gmail", e); return null; });
+    return g || new Response(JSON.stringify({ via: "gmail", ok: false, error: "sin gmailWebhook o sin respuesta" }), { status: 502, headers: { "Content-Type": "application/json" } });
+  }
+  return fetchAuth(WIX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
