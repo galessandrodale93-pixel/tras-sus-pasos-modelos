@@ -26,7 +26,8 @@ silencio entre el final de una palabra y el comienzo de la siguiente, nunca en e
 - **Interrupciones:** problemas técnicos (micrófono, Zoom, proyector), alguien que entra o pregunta algo que no tiene
   que ver con la clase, celulares, pedidos de silencio. Avisos administrativos en el medio de la clase.
 - **Desvíos largos del tema** (más de ~1 minuto) que no aportan a la enseñanza.
-- **Silencios** de más de 6 segundos: se acortan a ~1 segundo (cortar el medio del silencio).
+- **Silencios** largos, de más de 15 segundos: se acortan a ~1 segundo. Los silencios más cortos se dejan: cada corte
+  en medio de la cámara se nota (la imagen salta), así que se corta solo lo que vale la pena.
 
 ## Qué NO se corta nunca
 
@@ -53,6 +54,8 @@ Ante la duda, **no cortar**. Es preferible un video un poco más largo que perde
 - Si el profe cita algo que está en una diapositiva anterior (una definición, un versículo), se puede volver a mostrar.
 - No mostrar diapositivas que el profe no llegó a dar.
 - Nunca superponer dos diapositivas: dejar al menos 2 segundos entre una y otra.
+- Los cortes en medio de la cámara no tienen que notarse: el programa hace un fundido muy corto en cada corte, y si
+  una diapositiva cae en los 4 segundos después de un corte, la adelanta para que tape el corte (es automático).
 - Todas entran y salen con fundido (es automático; no hace falta pedirlo).
 
 ## Cuando no hay cámara (tramos "solo audio")

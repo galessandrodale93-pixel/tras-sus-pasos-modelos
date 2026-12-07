@@ -634,16 +634,8 @@ def preparar(nombre):
     # si la clase se vuelve a preparar, la decisión anterior ya no sirve (cambia la línea de tiempo)
     if os.path.exists(os.path.join(cd, "decision.json")):
         os.replace(os.path.join(cd, "decision.json"), os.path.join(cd, "decision_anterior.json"))
-    if rehacer:  # los videos de la edición anterior quedan guardados como "versión anterior"
-        for sv in previo.get("salida", []):
-            g = sv.get("guardado") or ""
-            for cand in (g, os.path.join(os.path.dirname(g), sin_carrera(os.path.basename(g)))):
-                if cand and os.path.exists(cand):
-                    nuevo = os.path.splitext(cand)[0] + " (versión anterior).mp4"
-                    if not os.path.exists(nuevo):
-                        os.rename(cand, nuevo)
-                        log("  Edición anterior guardada como", os.path.basename(nuevo))
-                    break
+    if rehacer:
+        guardar_version_anterior(previo)
     estado(cd, paso="preparando", nombre=nombre, salida=[], intentos=0)
     log("Preparando:", nombre)
     vids, auds, imgs, docs = clasificar(archivos)
@@ -857,6 +849,15 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
     mapa = []  # (t_fuente_desde, t_fuente_hasta, t_salida_desde)
     norm_v = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1,format=yuv420p"
     tonemap = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+    # saltos: donde dos pedazos de video seguidos no son continuos (hubo un corte). Ahí la imagen hace un
+    # fundido corto a negro y vuelve, y el sonido un fundido cortito, para que el corte no se vea de golpe.
+    salto = [False] * (len(piezas) + 1)  # salto[k]: hay corte justo antes de la pieza k
+    for k in range(1, len(piezas)):
+        a, b = piezas[k - 1], piezas[k]
+        if a["tipo"] == "video" and b["tipo"] == "video" and (a["parte"] != b["parte"] or abs(a["hasta"] - b["desde"]) > 0.05):
+            salto[k] = True
+    cortes_salida = []
+    DIP = 0.3
     for k, pz in enumerate(piezas):
         if pz["tipo"] == "imagen":
             i = inputs.count("-i")
@@ -886,7 +887,13 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
             continue
         i = inputs.count("-i")
         inputs += ["-ss", "%.3f" % ss, "-t", "%.3f" % du, "-i", p["archivo"]]
-        filt.append("[%d:v]%s%s%s[v%d]" % (i, tonemap if p.get("hdr") else "", enderezar(p), norm_v, k))
+        fx = ""
+        if salto[k] and du > 2 * DIP:
+            fx += ",fade=t=in:st=0:d=%.2f" % DIP
+            cortes_salida.append(t_out)
+        if salto[k + 1] and du > 2 * DIP:
+            fx += ",fade=t=out:st=%.3f:d=%.2f" % (du - DIP, DIP)
+        filt.append("[%d:v]%s%s%s%s[v%d]" % (i, tonemap if p.get("hdr") else "", enderezar(p), norm_v, fx, k))
         if pz["audio"] == "grabador" and an.get("grabador"):
             inputs += ["-ss", "%.3f" % (ss + pz["off"]), "-t", "%.3f" % du, "-i", an["grabador"]["archivo"]]
             ai = inputs.count("-i") - 1
@@ -894,6 +901,13 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
         else:
             vi = i
             filt.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:%.3f[a%d]" % (vi, du, k))
+        if (salto[k] or salto[k + 1]) and du > 1:
+            af = []
+            if salto[k]:
+                af.append("afade=t=in:st=0:d=0.08")
+            if salto[k + 1]:
+                af.append("afade=t=out:st=%.3f:d=0.08" % (du - 0.08))
+            filt[-1] = filt[-1].replace("[a%d]" % k, ",".join([""] + af) + "[a%d]" % k)
         labels.append("[v%d][a%d]" % (k, k))
         mapa.append((pz["desde"], pz["hasta"], t_out))
         t_out += du
@@ -901,6 +915,7 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
     # diapositivas encima, con fundido de entrada y salida
     last = "vb"
     ov = 0
+    fin_ultima = -99.0
     for d in dec.get("diapositivas", []):
         n, t_src, dur = int(d["n"]), float(d["en"]), float(d.get("dur", 8))
         t_o = None
@@ -910,6 +925,14 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
                 break
         if t_o is None or n not in diap:
             continue
+        # si la diapositiva llega justo después de un corte, la adelantamos para que el corte quede tapado
+        for c in cortes_salida:
+            if c - 1.0 < t_o <= c + 4.0:
+                nuevo = max(0.0, c - 1.3)
+                if nuevo >= fin_ultima + 0.5:
+                    dur += t_o - nuevo
+                    t_o = nuevo
+                break
         dur = min(dur, max(1.5, t_out - t_o))
         ii = inputs.count("-i")
         inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % dur, "-i", diap[n]]
@@ -919,6 +942,7 @@ def armar_parte(an, dec, piezas, out, enc, titulo=""):
         filt.append("[%d:v]scale=1920:1080,format=rgba,%ssetpts=PTS-STARTPTS+%.3f/TB[o%d]" % (ii, fx, t_o, ov))
         filt.append("[%s][o%d]overlay=eof_action=pass:enable='between(t,%.3f,%.3f)'[c%d]" % (last, ov, t_o, t_o + dur, ov))
         last = "c%d" % ov
+        fin_ultima = t_o + dur
         ov += 1
     # bitrate para no pasar los 3 GB
     br = min(float(CFG.get("mbps", 7.5)), (MAX_PARTE * 8 / max(60.0, t_out)) / 1e6 * 0.92 - 0.2)
@@ -939,7 +963,10 @@ def armar(nombre):
     cd = os.path.join(TRABAJO, nombre)
     an = leer(os.path.join(cd, "analisis.json"))
     dec = leer(os.path.join(cd, "decision.json"))
-    estado(cd, paso="armando")
+    previo = leer(os.path.join(cd, "estado.json"), {}) or {}
+    if any(sv.get("guardado") for sv in previo.get("salida", [])):
+        guardar_version_anterior(previo)
+    estado(cd, paso="armando", salida=[])
     enc = encoder()
     log("Armando el video:", nombre, "con", enc)
     out_dir = os.path.join(cd, "salida")
@@ -1062,6 +1089,19 @@ def limpiar_restos():
 
 
 # ---------------------------------------------------------------- ciclo
+def guardar_version_anterior(previo):
+    """Cuando una clase se vuelve a editar, los videos de la edición anterior quedan como "(versión anterior)"."""
+    for sv in previo.get("salida", []):
+        g = sv.get("guardado") or ""
+        for cand in (g, os.path.join(os.path.dirname(g), sin_carrera(os.path.basename(g)))):
+            if cand and os.path.exists(cand):
+                nuevo = os.path.splitext(cand)[0] + " (versión anterior).mp4"
+                if not os.path.exists(nuevo):
+                    os.rename(cand, nuevo)
+                    log("  Edición anterior guardada como", os.path.basename(nuevo))
+                break
+
+
 def sin_carrera(nombre_archivo):
     """'Adoración - Bajo la superficie - Parte 1.mp4' -> 'Bajo la superficie - Parte 1.mp4'"""
     for p in PROGRAMAS:
