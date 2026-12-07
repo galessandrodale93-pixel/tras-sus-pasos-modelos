@@ -75,13 +75,13 @@ async function hermanas(c: Clase) {
 }
 
 // Si la clase se volvió a editar antes de que Cris la aprobara, los videos de la versión anterior
-// (subidos ocultos a Wix y nunca publicados) se mandan a la papelera de Wix. En la PC no se toca nada.
+// (subidos ocultos a Wix y nunca publicados) se borran de Wix del todo, sin pasar por la papelera. En la PC no se toca nada.
 const idWix = (u: string) => (u.match(/video\.wixstatic\.com\/video\/([^/]+)\//) || [])[1] || "";
 async function borrarVersionAnterior(prev: Auto, nuevas: string[]) {
   if (prev.aprobado) return;
   const ids = (prev.partes || []).filter((pt) => !nuevas.includes(pt.url)).map((pt) => idWix(pt.url)).filter(Boolean);
   if (!ids.length) return;
-  const r = await fetchAuth("https://www.wixapis.com/site-media/v1/bulk/files/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileIds: ids }) }).catch((e) => { console.error("No pude borrar la versión anterior", e); return null; });
+  const r = await fetchAuth("https://www.wixapis.com/site-media/v1/bulk/files/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileIds: ids, permanent: true }) }).catch((e) => { console.error("No pude borrar la versión anterior", e); return null; });
   if (r && !r.ok) console.error("Wix no borró la versión anterior (" + r.status + "): " + (await r.text()).slice(0, 200));
 }
 
