@@ -657,6 +657,15 @@ def preparar(nombre):
         ext = leer_wav(ext_wav)
         ext_env = envolvente(ext)
         ext_ok = tramos_con_sonido(ext)
+        # Para elegir el audio, los silencios cortos del grabador (pausas, oración en voz baja) siguen siendo
+        # del grabador: pasar a la cámara un rato se nota. Solo se usa la cámara donde el grabador no grabó
+        # (antes de arrancar, después de cortar, o un hueco de más de 60 s).
+        ext_continuo = []
+        for a, b in ext_ok:
+            if ext_continuo and a - ext_continuo[-1][1] < 60:
+                ext_continuo[-1][1] = b
+            else:
+                ext_continuo.append([a, b])
     # 1) sincronizar cada video con el grabador
     cams, syncs = [], []
     for i, (vp, info) in enumerate(vids):
@@ -715,7 +724,7 @@ def preparar(nombre):
         n = int(info["dur"])
         usa_ext = np.zeros(n, bool)
         if off is not None:
-            for a, b in ext_ok:
+            for a, b in ext_continuo:
                 lo, hi = max(0, int(math.ceil(a - off))), min(n, int(b - off))
                 if hi > lo:
                     usa_ext[lo:hi] = True
