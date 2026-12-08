@@ -86,6 +86,36 @@ async function borrarVersionAnterior(prev: Auto, nuevas: string[]) {
 }
 
 // Publica: en cada clase elegida, cada parte queda como material de video en el Campus.
+// Los bloques del Campus son los Programas Online de Wix: "Carrera de Adoración", "Carrera de Liderazgo",
+// "Escuela Maranata", con una sección por bloque ("Bloque 3 I Sanidad interior"). Cada parte del video
+// queda como un paso de video al final de la sección del bloque de la clase ("Título - Parte N").
+const OP = "https://www.wixapis.com/online-programs/v3";
+async function opPost(path: string, body: unknown) {
+  const r = await fetchAuth(OP + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(path + " " + r.status + " " + JSON.stringify(j).slice(0, 200));
+  return j as Record<string, unknown>;
+}
+async function alBloque(c: Clase, a: Auto): Promise<string> {
+  const nb = (String(c.bloque || "").match(/bloque\s*(\d+)/i) || [])[1];
+  if (!nb) return "la clase no tiene bloque en el calendario";
+  const prog = sinAcento(String(c.programa || ""));
+  const progs = ((await opPost("/programs/query", { query: { cursorPaging: { limit: 100 } } })).programs || []) as { id: string; status?: string; description?: { title?: string } }[];
+  const pr = progs.filter((x) => x.status === "PUBLISHED").find((x) => { const t = sinAcento(String(x.description?.title || "")); return t === "carrera de " + prog || t === "escuela " + prog; });
+  if (!pr) return "no encontré el programa de " + c.programa + " en el Campus";
+  const secs = ((await opPost("/sections/query", { query: { filter: { programId: pr.id }, cursorPaging: { limit: 100 } } })).sections || []) as { id: string; description?: { title?: string } }[];
+  const sec = secs.find((x) => (String(x.description?.title || "").match(/bloque\s*(\d+)/i) || [])[1] === nb);
+  if (!sec) return "no encontré el Bloque " + nb + " en " + (pr.description?.title || c.programa);
+  const ya = ((await opPost("/steps/query", { query: { filter: { sectionId: sec.id }, cursorPaging: { limit: 100 } } })).steps || []) as { description?: { title?: string } }[];
+  const n = a.partes.length;
+  for (let i = 0; i < n; i++) {
+    const pt = a.partes[i], id = idWix(pt.url), titulo = n > 1 ? c.title + " - Parte " + (i + 1) : String(c.title || "Clase");
+    if (!id || ya.some((x) => x.description?.title === titulo)) continue;
+    await opPost("/steps", { step: { sectionId: sec.id, description: { title: titulo }, stepType: "VIDEO", videoOptions: { video: { id, url: "video/" + id + "/720p/mp4/file.mp4" }, requiredCompletionPercentage: 0, durationInMilliseconds: Math.round((pt.duracion || 0) * 1000) } } });
+  }
+  return "";
+}
+
 async function publicarEn(c: Clase, a: Auto, por: string, origen: Clase) {
   const v = await edDe(c), n = a.partes.length;
   for (let i = 0; i < n; i++) {
@@ -94,12 +124,17 @@ async function publicarEn(c: Clase, a: Auto, por: string, origen: Clase) {
   }
   const hoy = hoyAR(), it = { ...v, estado: "Subida", url: a.partes[0].url, subido: hoy, entregado: v.entregado || hoy, auto: JSON.stringify({ ...a, aprobado: hoy, aprobadoPor: por, ...(c._id !== origen._id ? { grabacionDe: origen._id } : {}) }), autoToken: "" };
   await guardar("EdVideos", it as unknown as Record<string, unknown>);
+  const falta = await alBloque(c, a).catch((e) => { console.error("bloque del Campus", e); return "no pude cargarlo en el bloque"; });
+  if (falta) console.error("Campus " + c._id + ": " + falta);
   await avisarSubida(it, (await cfg("remitente")) || "info@habitat-cfm.org").catch(() => null);
+  return falta;
 }
 async function publicar(c: Clase, v: EdVideo, a: Auto, por: string, en: Clase[]) {
-  for (const k of en) await publicarEn(k, a, por, c);
+  const faltas: string[] = [];
+  for (const k of en) { const f = await publicarEn(k, a, por, c); if (f) faltas.push(k.programa + ": " + f); }
   if (!en.some((k) => k._id === c._id)) // la grabación es de esta clase pero se publicó solo en la otra carrera
     await guardar("EdVideos", { ...v, auto: JSON.stringify({ ...a, aprobado: hoyAR(), aprobadoPor: por, publicadoEn: en.map((k) => k._id) }), autoToken: "" } as unknown as Record<string, unknown>);
+  return faltas;
 }
 const fichaCarrera = (k: Clase) => `<b>${esc(k.programa)}</b> · ${esc(k.title)} (clase del ${esc(fl(k.fecha))}${k.profe ? ", " + esc(k.profe) : ""})`;
 
@@ -151,8 +186,8 @@ export const POST: APIRoute = async ({ request }) => {
         if (!en.some((x) => x._id === k._id)) en.push(k);
       }
       if (!en.length) return html("Elegí dónde publicarla", p("Marcá al menos una carrera o escuela para publicar el video. Volvé atrás y probá de nuevo."), 400);
-      await publicar(c, v, a, "Aprobación por mail", en);
-      return html("¡Publicada! 🎬", p(`El video de <b>${esc(c.title)}</b> ya está en el Campus de ${en.map((k) => "<b>" + esc(k.programa) + "</b>").join(" y ")}. Gracias por revisarlo 🙌🏽`));
+      const faltas = await publicar(c, v, a, "Aprobación por mail", en);
+      return html("¡Publicada! 🎬", p(`El video de <b>${esc(c.title)}</b> ya está en el Campus de ${en.map((k) => "<b>" + esc(k.programa) + "</b>").join(" y ")}, dentro de su bloque. Gracias por revisarlo 🙌🏽`) + (faltas.length ? p("Ojo: no lo pude poner en el bloque de " + faltas.map(esc).join("; ") + ". Está en «Material de tus clases»; avisale a Gui.") : ""));
     }
 
     // Todo lo demás lo pide el programa de la PC.
