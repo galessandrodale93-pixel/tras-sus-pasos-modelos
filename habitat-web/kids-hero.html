@@ -1284,6 +1284,9 @@ document.addEventListener('click',function(e){if(!e.target.closest('.learn-g art
 var KH_DESCARGA=false;
 /* «Jugar en la compu» (el código para vincular el juego instalado de Unreal): hasta que se lance esa versión, solo para el equipo de prueba (el mismo aviso tsp:tester del juego) */
 var KH_PC=(function(){try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
+/* El juego para Windows (versión Unreal, zip en R2): el botón de descarga aparece solo cuando el archivo ya está publicado */
+var KH_UE='https://tsp-assets.galessandrodale-93.workers.dev/descargas/KidsHero_TrasSusPasos.zip',KH_UE_OK=false,KH_UE_GB='';
+try{fetch(KH_UE,{method:'HEAD'}).then(function(r){if(r.ok){KH_UE_OK=true;var n=+r.headers.get('Content-Length');if(n)KH_UE_GB=Math.round(n/1073741824)+' GB · ';}}).catch(function(){});}catch(e){}
 (function(){
 var ABRE=new Date('2026-12-12T00:00:00-03:00').getTime(),abierto=Date.now()>=ABRE;
 var REL='https://github.com/galessandrodale93-pixel/tras-sus-pasos-modelos/releases/download/escritorio/';
@@ -1305,9 +1308,12 @@ function abrir(v){
   var nom=v==='kids'?'Kids':v==='ados'||v==='hero'?'Hero':'Kids &amp; Hero',jug='/jugar.html'+(v==='kids'?'?v=kids':v==='ados'||v==='hero'?'?v=hero':''),h;
   h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':(KH_DESCARGA?'Se puede jugar en el navegador, sin instalar nada. Para una mejor experiencia en la compu, descargá el programa.':'Se juega en el navegador, sin instalar nada.'))+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
   if(!movil){
-    h+=op('main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
+    var ue=KH_UE_OK&&!mac;
+    if(ue)h+=op('main',KH_UE,WIN,'Descargar para Windows','La mejor calidad · '+KH_UE_GB+'Windows 10 y 11',' download')
+      +'<p class="kp-note">Descomprimí el archivo y abrí <b>TrasSusPasos.exe</b>. Es gratis y pesa bastante: conviene bajarlo con wifi.</p>';
+    h+=op(ue?'':'main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
     /* El juego instalado en la compu (la versión de Unreal) se vincula con la cuenta pegando este código */
-    if(KH_PC)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Así lo conectás con tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
+    if(KH_PC||ue)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Así lo conectás con tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
     if(KH_DESCARGA) h+='<p class="kp-h">Mejor experiencia en la compu</p><div class="kp-dl">'
      +[mac?['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']:['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11'],mac?['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11']:['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']].map(function(x){return op('',REL+x[0],x[1],x[2],x[3],' download');}).join('')
      +'</div><p class="kp-note">El programa abre en pantalla completa, baja el mundo una sola vez y después anda más fluido. Es gratis; se entra con la misma cuenta.</p>';
