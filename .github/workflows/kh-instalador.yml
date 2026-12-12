@@ -1,0 +1,28 @@
+name: Kids & Hero - instalador de Windows (juego Unreal)
+# Arma el instalador chico (Inno Setup) que baja el juego desde R2, lo instala y deja el acceso directo.
+# Queda como archivo de la corrida; la firma se hace después en la PC de Habitat, antes de publicarlo.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["instalador/**", ".github/workflows/kh-instalador.yml"]
+jobs:
+  armar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            instalador
+      - name: Compilar con Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "instalador\KidsHero.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kids-and-hero-instalador
+          path: instalador/salida/Kids-and-Hero-Instalador.exe
+          retention-days: 30
