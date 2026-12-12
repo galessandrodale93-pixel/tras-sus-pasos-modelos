@@ -1163,7 +1163,7 @@ body{margin:0;font-family:Nunito,system-ui,sans-serif;-webkit-font-smoothing:ant
       <button class="hbx-soon wide" type="button" data-soon><span>Jugar</span><small>Ya disponible</small></button>
       <a class="hbx-pdf" href="/materiales/kids-hero-familias.pdf" target="_blank" rel="noopener"><span class="pi" aria-hidden="true">📄</span><span><b>Guía para familias</b><small>Qué es, cómo se aprende y por qué lo hacemos · PDF</small></span></a>
       <div class="hbx-faq">
-        <details><summary>¿En qué se juega?</summary><p>En el navegador, desde el celular, la tablet o la computadora, sin instalar nada.</p></details>
+        <details><summary>¿En qué se juega?</summary><p>En la computadora, con el programa de Kids &amp; Hero para Windows (gratis, se descarga desde esta página). En el celular o la tablet, en el navegador, sin instalar nada.</p></details>
         <details><summary>¿Qué Biblia usa?</summary><p>Los versículos citados son de la Nueva Traducción Viviente (NTV). Cada respuesta muestra el pasaje para buscarlo en la Biblia.</p></details>
         <details><summary>¿Es seguro para los chicos?</summary><p>Cada chico juega con su propio perfil. Las salas para jugar con amigos son privadas y solo entra quien tiene el código. En el multijugador de Hero (desde el 12 de diciembre) se entra con cuenta y desde el nivel 5, no hay chat libre (solo frases armadas), la voz es solo entre amigos que se aceptaron, cualquiera puede reportar o silenciar a otro y el equipo de Habitat modera y puede suspender cuentas.</p></details>
         <details><summary>¿Se puede jugar con otros?</summary><p>Sí, de tres formas. Individual: tu mundo, y lo que construís queda guardado. Con amigos (Kids y Hero): una sala privada de hasta 5, en el mundo de quien la crea; los demás ven sus casas y le aportan materiales. Multijugador (solo Hero, desde el 12 de diciembre): hasta 100 jugadores por mundo, sin construir, con las 12 tribus.</p></details>
@@ -1285,8 +1285,9 @@ var KH_DESCARGA=false;
 /* «Jugar en la compu» (el código para vincular el juego instalado de Unreal): hasta que se lance esa versión, solo para el equipo de prueba (el mismo aviso tsp:tester del juego) */
 var KH_PC=(function(){try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
 /* El juego para Windows (versión Unreal, zip en R2): el botón de descarga aparece solo cuando el archivo ya está publicado */
-var KH_UE='https://tsp-assets.galessandrodale-93.workers.dev/descargas/KidsHero_TrasSusPasos.zip',KH_UE_OK=false,KH_UE_GB='';
-try{fetch(KH_UE,{method:'HEAD'}).then(function(r){if(r.ok){KH_UE_OK=true;var n=+r.headers.get('Content-Length');if(n)KH_UE_GB=Math.round(n/1073741824)+' GB · ';}}).catch(function(){});}catch(e){}
+/* En la compu se ofrece solo el juego para Windows: primero el instalador (si ya está publicado), si no el zip */
+var KH_DL='https://tsp-assets.galessandrodale-93.workers.dev/descargas/',KH_INST=KH_DL+'Kids-and-Hero-Instalador.exe',KH_UE=KH_DL+'KidsHero_TrasSusPasos.zip',KH_UE_OK=false,KH_UE_GB='',KH_ES_INST=false;
+try{fetch(KH_INST,{method:'HEAD'}).then(function(r){if(r.ok){KH_UE_OK=true;KH_ES_INST=true;KH_UE=KH_INST;}else throw 0;}).catch(function(){return fetch(KH_UE,{method:'HEAD'}).then(function(r){if(r.ok){KH_UE_OK=true;var n=+r.headers.get('Content-Length');if(n)KH_UE_GB=Math.round(n/1073741824)+' GB · ';}});}).catch(function(){});}catch(e){}
 (function(){
 var ABRE=new Date('2026-12-12T00:00:00-03:00').getTime(),abierto=Date.now()>=ABRE;
 var REL='https://github.com/galessandrodale93-pixel/tras-sus-pasos-modelos/releases/download/escritorio/';
@@ -1306,17 +1307,18 @@ function pasos(sis){return sis==='ios'
   :'<ol class="kp-steps" data-s="and"><li><span>Abrí el juego en <b>Chrome</b> con «Jugar ahora».</span></li><li><span>Tocá los <b>tres puntitos ⋮</b> arriba a la derecha.</span></li><li><span>Elegí <b>«Agregar a la pantalla principal»</b> (en algunos teléfonos dice <b>«Instalar app»</b>).</span></li><li><span>Confirmá con <b>«Agregar»</b> o <b>«Instalar»</b>: el ícono queda en tu pantalla, como una app.</span></li></ol>';}
 function abrir(v){
   var nom=v==='kids'?'Kids':v==='ados'||v==='hero'?'Hero':'Kids &amp; Hero',jug='/jugar.html'+(v==='kids'?'?v=kids':v==='ados'||v==='hero'?'?v=hero':''),h;
-  h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':(KH_DESCARGA?'Se puede jugar en el navegador, sin instalar nada. Para una mejor experiencia en la compu, descargá el programa.':'Se juega en el navegador, sin instalar nada.'))+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
+  h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':'En la compu se juega con el programa de Kids &amp; Hero para Windows.')+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
   if(!movil){
-    var ue=KH_UE_OK&&!mac;
-    if(ue)h+=op('main',KH_UE,WIN,'Descargar para Windows','La mejor calidad · '+KH_UE_GB+'Windows 10 y 11',' download')
-      +'<p class="kp-note">Descomprimí el archivo y abrí <b>Kids &amp; Hero.exe</b>. Es gratis y pesa bastante: conviene bajarlo con wifi.</p>';
-    h+=op(ue?'':'main',jug,NAV,'Jugar en el navegador','Sin instalar nada, desde esta misma página');
-    /* El juego instalado en la compu (la versión de Unreal) se vincula con la cuenta pegando este código */
-    if(KH_PC||ue)h+='<p class="kp-h">Jugar en la compu</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Jugar en la compu</b><small>¿Ya tenés el juego instalado? Así lo conectás con tu cuenta</small></span></button><div class="kp-pc" hidden></div>';
-    if(KH_DESCARGA) h+='<p class="kp-h">Mejor experiencia en la compu</p><div class="kp-dl">'
-     +[mac?['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']:['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11'],mac?['Kids-and-Hero-Windows.exe',WIN,'Descargar para Windows','Windows 10 y 11']:['Kids-and-Hero-Mac.dmg',APL,'Descargar para Mac','macOS 11 o más nuevo']].map(function(x){return op('',REL+x[0],x[1],x[2],x[3],' download');}).join('')
-     +'</div><p class="kp-note">El programa abre en pantalla completa, baja el mundo una sola vez y después anda más fluido. Es gratis; se entra con la misma cuenta.</p>';
+    if(mac){
+      h+='<p class="kp-note">Por ahora el juego para la compu está disponible solo para <b>Windows</b>. La versión para Mac llega pronto; mientras tanto se puede jugar desde el celular o la tablet.</p>';
+    } else if(KH_UE_OK){
+      h+=op('main',KH_UE,WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · '+KH_UE_GB+'la mejor calidad',' download')
+        +'<p class="kp-note">'+(KH_ES_INST?'Abrí el instalador: baja el juego, lo instala y deja el acceso directo <b>Kids &amp; Hero</b> en el escritorio.':'Descomprimí el archivo y abrí <b>Kids &amp; Hero.exe</b>.')+' Es gratis y pesa bastante: conviene bajarlo con wifi.</p>';
+    } else {
+      h+=op('main','',WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · la descarga se está publicando, probá en un rato');
+    }
+    /* El juego instalado en la compu se vincula con la cuenta */
+    if(!mac)h+='<p class="kp-h">¿Ya lo tenés instalado?</p><button class="kp-op" type="button" data-pc>'+PC+'<span><b>Conectar con tu cuenta</b><small>Así el juego de la compu guarda tu progreso en tu cuenta de Habitat</small></span></button><div class="kp-pc" hidden></div>';
   } else {
     h+=op('main',jug,PLAY,'Jugar ahora','En el navegador, sin instalar nada')
      +'<p class="kp-h">Tenelo en tu pantalla de inicio</p><div class="kp-tabs" role="tablist"><button type="button" role="tab" data-s="ios" aria-selected="'+(ios?'true':'false')+'">'+APL+'iPhone</button><button type="button" role="tab" data-s="and" aria-selected="'+(ios?'false':'true')+'">'+AND+'Android</button></div>'+pasos('ios')+pasos('and')
