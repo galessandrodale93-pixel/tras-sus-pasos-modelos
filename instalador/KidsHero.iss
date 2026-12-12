@@ -14,6 +14,8 @@ PrivilegesRequired=lowest
 OutputDir=salida
 OutputBaseFilename=Kids-and-Hero-Instalador
 SetupIconFile=icono.ico
+WizardImageFile=lateral.bmp
+WizardSmallImageFile=chica.bmp
 WizardStyle=modern
 UninstallDisplayIcon={app}\KidsHero\Kids & Hero.exe
 UninstallDisplayName=Kids & Hero
@@ -25,6 +27,7 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
 Source: "icono.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "banner.bmp"; Flags: dontcopy
 
 [Icons]
 Name: "{autodesktop}\Kids & Hero"; Filename: "{app}\KidsHero\Kids & Hero.exe"; WorkingDir: "{app}\KidsHero"; IconFilename: "{app}\icono.ico"
@@ -40,6 +43,7 @@ Type: files; Name: "{app}\descarga.zip"
 [Code]
 var
   Pagina: TOutputProgressWizardPage;
+  Cartel: TBitmapImage;
 
 function TamMB(const Archivo: String): Integer;
 var
@@ -91,6 +95,16 @@ begin
   Total := DownloadTemporaryFileSize('{#Url}');
   TotalMB := Total div 1048576;
   Pagina := CreateOutputProgressPage('Descargando Kids & Hero', 'Se baja una sola vez. Si se corta internet, sigue desde donde quedó.');
+  { el cartel de Kids & Hero (cielo y bronce) debajo de la barra, mientras baja e instala }
+  ExtractTemporaryFile('banner.bmp');
+  Cartel := TBitmapImage.Create(Pagina);
+  Cartel.Parent := Pagina.Surface;
+  Cartel.Bitmap.LoadFromFile(ExpandConstant('{tmp}\banner.bmp'));
+  Cartel.Stretch := True;
+  Cartel.Left := 0;
+  Cartel.Width := Pagina.SurfaceWidth;
+  Cartel.Height := Pagina.SurfaceWidth div 3;
+  Cartel.Top := Pagina.SurfaceHeight - Cartel.Height;
   Pagina.Show;
   try
     Listo := False;
