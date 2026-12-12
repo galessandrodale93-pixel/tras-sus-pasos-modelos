@@ -532,6 +532,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0
 /* ---------- Kids: arreglo del título dorado en iPhone ---------- */
 .epic em{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#FFD25E!important;filter:none!important;text-shadow:0 0 28px rgba(255,200,90,.6),0 4px 22px rgba(20,32,90,.45);animation:up2 1s .26s backwards!important}
 .home .epic em{font-family:"Baloo 2","Nunito",sans-serif;font-style:normal;letter-spacing:0}
+.epic-nube img{display:block;width:clamp(230px,64vw,560px);height:auto;margin:0 auto;filter:drop-shadow(0 10px 34px rgba(20,32,90,.55)) drop-shadow(0 0 26px rgba(255,255,255,.35));animation:up2 1s .26s backwards}
 
 /* ---------- Portada neutral: Kids y Hero lado a lado ---------- */
 #hubView.hub2{background:#0E0E11}
@@ -1181,7 +1182,7 @@ body{margin:0;font-family:Nunito,system-ui,sans-serif;-webkit-font-smoothing:ant
     <button class="back-hub" data-hub><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Kids &amp; Hero</button>
     <div class="wrap">
       <span class="badge"><i></i>Habitat · de 6 a 11 años</span>
-      <h1 class="epic"><em>Kids</em></h1>
+      <h1 class="epic epic-nube"><img src="/assets/kh/kids-nube.webp" alt="Kids" width="799" height="266"></h1>
       <p class="tag">La Biblia como nunca la jugaste. Creá tu personaje, recorré los caminos de Galilea y viví cada historia desde adentro.</p>
       <div class="hero-cta"><button class="btn-epic" id="heroGo" data-play="kids">Empezar la aventura</button></div>
       <div class="session glass"><span>Ya disponible · Tras sus pasos, el primer curso</span></div>
