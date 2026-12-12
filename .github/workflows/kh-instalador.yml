@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ["instalador/**", ".github/workflows/kh-instalador.yml"]
+permissions:
+  contents: write
 jobs:
   armar:
     runs-on: windows-latest
@@ -26,3 +28,11 @@ jobs:
           name: kids-and-hero-instalador
           path: instalador/salida/Kids-and-Hero-Instalador.exe
           retention-days: 30
+      - name: Dejar el instalador en la rama instalador-salida
+        shell: bash
+        run: |
+          mkdir fuera && cp instalador/salida/Kids-and-Hero-Instalador.exe fuera/
+          cd fuera && git init -q && git checkout -q -b instalador-salida
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Instalador armado (${GITHUB_SHA::7})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" instalador-salida
