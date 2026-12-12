@@ -63,7 +63,7 @@ var
 begin
   Marca := ExpandConstant('{tmp}\fin.txt');
   DeleteFile(Marca);
-  Linea := '/c "' + Orden + ' & echo %errorlevel% > "' + Marca + '""';
+  Linea := '/c "' + Orden + ' && (echo 0 > "' + Marca + '") || (echo 1 > "' + Marca + '")"';
   Exec(ExpandConstant('{cmd}'), Linea, '', SW_HIDE, ewNoWait, RC);
   while not FileExists(Marca) do
   begin

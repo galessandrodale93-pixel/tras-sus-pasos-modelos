@@ -18,12 +18,12 @@ export default {
     const url = new URL(req.url), key = decodeURIComponent(url.pathname.slice(1));
     if (key === '' || key === 'salud') return new Response('ok', { headers: CORS });
     /* El juego para la compu (Windows): descarga pública desde descargas/, por partes (Range) para poder retomarla */
-    if (/^descargas\/[\w\-.]+\.zip$/.test(key)) {
+    if (/^descargas\/[\w\-.]+\.(zip|exe)$/.test(key)) {
       const rg = req.headers.get('Range');
       let obj = null;
       try { obj = req.method === 'HEAD' ? await env.B.head(key) : await env.B.get(key, rg ? { range: req.headers } : undefined); } catch (e) { obj = null; }
       if (!obj) return new Response('No encontrado', { status: 404, headers: CORS });
-      const hz = { ...CORS, 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="' + key.split('/').pop() + '"', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'public, max-age=300' };
+      const hz = { ...CORS, 'Content-Type': key.endsWith('.exe') ? 'application/octet-stream' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + key.split('/').pop() + '"', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'public, max-age=300' };
       if (req.method === 'HEAD') { hz['Content-Length'] = String(obj.size); return new Response(null, { headers: hz }); }
       if (rg && obj.range && obj.range.length !== undefined && obj.range.length < obj.size) {
         const o = obj.range.offset || 0, l = obj.range.length;
