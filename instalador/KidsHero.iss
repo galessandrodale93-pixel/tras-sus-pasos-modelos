@@ -60,25 +60,25 @@ type
   end;
 
 function KHCreateWindowEx(ExStyle: DWORD; ClassName, WindowName: String; Style: DWORD; X, Y, W, H: Integer; Parent: HWND; Menu, Inst, Param: Longint): HWND; external 'CreateWindowExW@user32.dll stdcall';
-function KHShowWindow(Wnd: HWND; Cmd: Integer): BOOL; external 'ShowWindow@user32.dll stdcall';
-function KHSetWindowPos(Wnd, After: HWND; X, Y, CX, CY: Integer; Flags: UINT): BOOL; external 'SetWindowPos@user32.dll stdcall';
-function KHGetWindowRect(Wnd: HWND; var R: TKHRect): BOOL; external 'GetWindowRect@user32.dll stdcall';
+function KHShowWindow(Wnd: HWND; Cmd: Integer): Integer; external 'ShowWindow@user32.dll stdcall';
+function KHSetWindowPos(Wnd, After: HWND; X, Y, CX, CY: Integer; Flags: UINT): Integer; external 'SetWindowPos@user32.dll stdcall';
+function KHGetWindowRect(Wnd: HWND; var R: TKHRect): Integer; external 'GetWindowRect@user32.dll stdcall';
 function KHGetDC(Wnd: HWND): Longint; external 'GetDC@user32.dll stdcall';
 function KHReleaseDC(Wnd: HWND; DC: Longint): Integer; external 'ReleaseDC@user32.dll stdcall';
 function KHCreateCompatibleDC(DC: Longint): Longint; external 'CreateCompatibleDC@gdi32.dll stdcall';
 function KHSelectObject(DC, Obj: Longint): Longint; external 'SelectObject@gdi32.dll stdcall';
-function KHDeleteDC(DC: Longint): BOOL; external 'DeleteDC@gdi32.dll stdcall';
+function KHDeleteDC(DC: Longint): Integer; external 'DeleteDC@gdi32.dll stdcall';
 function KHLoadImage(Inst: Longint; Name: String; Tipo: UINT; CX, CY: Integer; Flags: UINT): Longint; external 'LoadImageW@user32.dll stdcall';
-function KHUpdateLayeredWindow(Wnd: HWND; DCDst: Longint; var PDst: TKHPunto; var Tam: TKHPunto; DCSrc: Longint; var PSrc: TKHPunto; Key: DWORD; var Blend: TKHBlend; Flags: DWORD): BOOL; external 'UpdateLayeredWindow@user32.dll stdcall';
+function KHUpdateLayeredWindow(Wnd: HWND; DCDst: Longint; var PDst: TKHPunto; var Tam: TKHPunto; DCSrc: Longint; var PSrc: TKHPunto; Key: DWORD; var Blend: TKHBlend; Flags: DWORD): Integer; external 'UpdateLayeredWindow@user32.dll stdcall';
 function KHMci(Cmd: String; Ret: Longint; Len: UINT; Wnd: HWND): DWORD; external 'mciSendStringW@winmm.dll stdcall';
 function KHSetTimer(Wnd: HWND; Id: UINT_PTR; Ms: UINT; Proc: Longword): UINT_PTR; external 'SetTimer@user32.dll stdcall';
-function KHKillTimer(Wnd: HWND; Id: UINT_PTR): BOOL; external 'KillTimer@user32.dll stdcall';
+function KHKillTimer(Wnd: HWND; Id: UINT_PTR): Integer; external 'KillTimer@user32.dll stdcall';
 function KHGetAsyncKeyState(Key: Integer): Smallint; external 'GetAsyncKeyState@user32.dll stdcall';
-function KHGetCursorPos(var P: TKHPunto): BOOL; external 'GetCursorPos@user32.dll stdcall';
+function KHGetCursorPos(var P: TKHPunto): Integer; external 'GetCursorPos@user32.dll stdcall';
 function KHGetForegroundWindow: HWND; external 'GetForegroundWindow@user32.dll stdcall';
-function KHSetForegroundWindow(Wnd: HWND): BOOL; external 'SetForegroundWindow@user32.dll stdcall';
+function KHSetForegroundWindow(Wnd: HWND): Integer; external 'SetForegroundWindow@user32.dll stdcall';
 function KHGetTickCount: DWORD; external 'GetTickCount@kernel32.dll stdcall';
-function KHIsIconic(Wnd: HWND): BOOL; external 'IsIconic@user32.dll stdcall';
+function KHIsIconic(Wnd: HWND): Integer; external 'IsIconic@user32.dll stdcall';
 
 const
   { el tablero del marco (el mismo de la entrada del juego) y la tarjeta del instalador adentro }
@@ -283,7 +283,7 @@ begin
   Tam.X := R(TW); Tam.Y := R(TH);
   PSrc.X := 0; PSrc.Y := 0;
   Blend.BlendOp := 0; Blend.BlendFlags := 0; Blend.SourceConstantAlpha := 255; Blend.AlphaFormat := 1;
-  if KHUpdateLayeredWindow(Marco, DCPant, PDst, Tam, DCMem, PSrc, 0, Blend, 2) then
+  if KHUpdateLayeredWindow(Marco, DCPant, PDst, Tam, DCMem, PSrc, 0, Blend, 2) <> 0 then
     Anotar('marco: ventana ' + IntToStr(Marco) + ', imagen ' + IntToStr(Bmp) + ', capa puesta')
   else
     Anotar('marco: ventana ' + IntToStr(Marco) + ', imagen ' + IntToStr(Bmp) + ', LA CAPA NO SE PUDO PONER');
@@ -570,7 +570,7 @@ begin
   Tics := Tics + 1;
   { arrastrar la ventana tomándola del marco }
   Abajo := KHGetAsyncKeyState(1) < 0;
-  if (Marco <> 0) and (not KHIsIconic(WizardForm.Handle)) then
+  if (Marco <> 0) and (KHIsIconic(WizardForm.Handle) = 0) then
   begin
     KHGetCursorPos(P);
     KHGetWindowRect(WizardForm.Handle, WR);
