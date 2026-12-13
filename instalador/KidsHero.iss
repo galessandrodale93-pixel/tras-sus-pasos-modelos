@@ -79,6 +79,7 @@ function KHGetForegroundWindow: HWND; external 'GetForegroundWindow@user32.dll s
 function KHSetForegroundWindow(Wnd: HWND): Integer; external 'SetForegroundWindow@user32.dll stdcall';
 function KHGetTickCount: DWORD; external 'GetTickCount@kernel32.dll stdcall';
 function KHIsIconic(Wnd: HWND): Integer; external 'IsIconic@user32.dll stdcall';
+function KHGetSystemMetrics(Index: Integer): Integer; external 'GetSystemMetrics@user32.dll stdcall';
 
 const
   { el tablero del marco (el mismo de la entrada del juego) y la tarjeta del instalador adentro }
@@ -677,7 +678,7 @@ var
   SW, SH, Ancho, Alto: Integer;
 begin
   { la escala más grande que entra cómoda en la pantalla }
-  SW := GetSystemMetrics(0); SH := GetSystemMetrics(1);
+  SW := KHGetSystemMetrics(0); SH := KHGetSystemMetrics(1);
   Esc := 45;
   if (SW >= 1500) and (SH >= 1000) then Esc := 60;
   if (SW >= 2300) and (SH >= 1380) then Esc := 80;
