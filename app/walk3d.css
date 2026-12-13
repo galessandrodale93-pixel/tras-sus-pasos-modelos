@@ -107,6 +107,7 @@ body.v3pray .v3ui,body.v3pray .v3hint{display:none}
 body:not(.v3on) .v3wp{display:none}
 .v3mis.tap{pointer-events:auto;cursor:pointer;border-color:#FFD25E}
 .cap-note{margin:4px 0 10px;font:700 12.5px/1.45 "Nunito",sans-serif;color:#9AA3B8}
+.cap-note.tm-verdad{color:#E9CB84;font-weight:600;border-left:3px solid rgba(233,203,132,.6);padding:4px 0 4px 10px}
 .cap-rec{display:flex;align-items:center;gap:10px;justify-content:center;margin:8px 0;font:900 26px "Nunito",sans-serif;color:#EEF1F8}
 .cap-dot{width:14px;height:14px;border-radius:50%;background:#5A5F6E}
 .cap-rec.on .cap-dot{background:#EF4444;animation:capb 1s infinite}
