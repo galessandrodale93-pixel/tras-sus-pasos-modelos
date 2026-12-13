@@ -1295,8 +1295,9 @@ var KH_DESCARGA=false;
    (un texto chico, Tools/PUBLICAR_TODO.bat). La descarga vuelve cuando esa marca dice «G… LISTO» (después de que Gui pruebe
    el instalador nuevo) o poniendo acá KH_WIN_PAUSA=false */
 /* 13/12 09:20: Gui pidió abrir la descarga de Windows (juego con menú de datos reales e instalador nuevo, probados con una instalación real en la PC de Habitat) */
-/* 13/12 18:00: Gui pidió pausar la descarga de Windows hasta la versión con actualizador automático (las copias de antes no se actualizan solas) */
-var KH_WIN_PAUSA=true;
+/* 13/12 18:00: Gui pidió pausar la descarga de Windows hasta la versión con actualizador automático (las copias de antes no se actualizan solas).
+   13/12 19:48: publicada la versión 207 con actualizador (probada contra el servidor): la descarga vuelve */
+var KH_WIN_PAUSA=false;
 try{(function(){var f=function(){var e=document.getElementById('khFaqWin');if(e)e.textContent='En la computadora con Windows, con el programa de Kids & Hero, que tiene la mejor calidad. Y también en el navegador de la compu, el celular o la tablet, sin instalar nada.';};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',f);else f();})();}catch(e){}
 var KH_PC=(function(){try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
 /* El juego para Windows (versión Unreal, zip en R2): el botón de descarga aparece solo cuando el archivo ya está publicado */
