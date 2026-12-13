@@ -80,6 +80,7 @@ function KHSetForegroundWindow(Wnd: HWND): Integer; external 'SetForegroundWindo
 function KHGetTickCount: DWORD; external 'GetTickCount@kernel32.dll stdcall';
 function KHIsIconic(Wnd: HWND): Integer; external 'IsIconic@user32.dll stdcall';
 function KHGetSystemMetrics(Index: Integer): Integer; external 'GetSystemMetrics@user32.dll stdcall';
+function KHIsWindowVisible(Wnd: HWND): Integer; external 'IsWindowVisible@user32.dll stdcall';
 
 const
   { el tablero del marco (el mismo de la entrada del juego) y la tarjeta del instalador adentro }
@@ -359,6 +360,7 @@ end;
 procedure Vista(E: Integer);
 begin
   Estado := E;
+  Anotar('estado ' + IntToStr(E));
   LEstado.Visible := (E = 1) or (E = 2) or (E = 3) or (E = 9);
   LDer.Visible := (E = 1) or (E = 2);
   LDesc.Visible := (E = 1) or (E = 2) or (E = 3);
@@ -569,6 +571,18 @@ var
   Frente: HWND;
 begin
   Tics := Tics + 1;
+  { al aparecer: la ventana queda justo debajo de su marco y pasa al frente }
+  if (Tics = 2) or (Tics = 20) then
+  begin
+    KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
+    if Tics = 2 then
+      KHSetForegroundWindow(WizardForm.Handle);
+  end;
+  if (Tics = 60) and (PruebaLog <> '') then
+  begin
+    KHGetWindowRect(WizardForm.Handle, WR);
+    Anotar('ventana: visible ' + IntToStr(KHIsWindowVisible(WizardForm.Handle)) + ', en ' + IntToStr(WR.Left) + ',' + IntToStr(WR.Top) + ' a ' + IntToStr(WR.Right) + ',' + IntToStr(WR.Bottom) + '; pantalla ' + IntToStr(KHGetSystemMetrics(0)) + 'x' + IntToStr(KHGetSystemMetrics(1)) + '; escala ' + IntToStr(Esc));
+  end;
   { arrastrar la ventana tomándola del marco }
   Abajo := KHGetAsyncKeyState(1) < 0;
   if (Marco <> 0) and (KHIsIconic(WizardForm.Handle) = 0) then
@@ -759,6 +773,7 @@ begin
     PonerMarco;
     PonerVideo;
     Reloj := KHSetTimer(0, 0, 16, CreateCallback(@Tic));
+    Anotar('reloj ' + IntToStr(Reloj));
   end;
 end;
 
