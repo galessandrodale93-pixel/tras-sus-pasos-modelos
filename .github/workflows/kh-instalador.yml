@@ -41,6 +41,7 @@ jobs:
             $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
             $bmp.Save("$PWD\fotos\$n.png"); $g.Dispose(); $bmp.Dispose()
           }
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
           $p = Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt" -PassThru
           Start-Sleep 3;  Foto "a_inicio"
           Start-Sleep 7;  Foto "b_descarga"

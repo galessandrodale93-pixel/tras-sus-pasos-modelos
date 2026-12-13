@@ -563,7 +563,7 @@ begin
   end;
 end;
 
-procedure Tic(Wnd: HWND; Msg: UINT; Id: UINT_PTR; Tiempo: DWORD);
+procedure TicDentro;
 var
   P: TKHPunto;
   WR: TKHRect;
@@ -621,6 +621,18 @@ begin
       EmpezarDescarga
     else
       Avance;
+  end;
+end;
+
+procedure Tic(Wnd: HWND; Msg: UINT; Id: UINT_PTR; Tiempo: DWORD);
+begin
+  if Tics = 0 then
+    Anotar('primer tic');
+  try
+    TicDentro;
+  except
+    if Tics < 400 then
+      Anotar('tic ' + IntToStr(Tics) + ': ' + GetExceptionMessage);
   end;
 end;
 
@@ -762,6 +774,7 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  Anotar('pagina ' + IntToStr(CurPageID));
   if WizardSilent then exit;
   if CurPageID = wpFinished then
     Terminado := True;
