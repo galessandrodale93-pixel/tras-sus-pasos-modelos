@@ -1288,8 +1288,9 @@ var KH_DESCARGA=false;
    13/12: la PC de Habitat, al terminar de publicar el juego nuevo y el instalador nuevo, deja la marca descargas/kh-version.zip
    (un texto chico, Tools/PUBLICAR_TODO.bat). La descarga vuelve cuando esa marca dice «G… LISTO» (después de que Gui pruebe
    el instalador nuevo) o poniendo acá KH_WIN_PAUSA=false */
-var KH_WIN_PAUSA=true;
-try{fetch('https://tsp-assets.galessandrodale-93.workers.dev/descargas/kh-version.zip',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){if(/^G\d+ LISTO/.test(t)){KH_WIN_PAUSA=false;var f=document.getElementById('khFaqWin');if(f)f.textContent='En la computadora con Windows, con el programa de Kids & Hero, que tiene la mejor calidad. Y también en el navegador de la compu, el celular o la tablet, sin instalar nada.';}}).catch(function(){});}catch(e){}
+/* 13/12 09:20: Gui pidió abrir la descarga de Windows (juego con menú de datos reales e instalador nuevo, probados con una instalación real en la PC de Habitat) */
+var KH_WIN_PAUSA=false;
+try{(function(){var f=function(){var e=document.getElementById('khFaqWin');if(e)e.textContent='En la computadora con Windows, con el programa de Kids & Hero, que tiene la mejor calidad. Y también en el navegador de la compu, el celular o la tablet, sin instalar nada.';};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',f);else f();})();}catch(e){}
 var KH_PC=(function(){try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
 /* El juego para Windows (versión Unreal, zip en R2): el botón de descarga aparece solo cuando el archivo ya está publicado */
 /* En la compu se ofrece solo el juego para Windows: primero el instalador (si ya está publicado), si no el zip */
