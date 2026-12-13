@@ -784,7 +784,8 @@ begin
   if (Marco = 0) and (Estado >= 0) then
   begin
     PonerMarco;
-    PonerVideo;
+    if ExpandConstant('{param:SINVIDEO|0}') <> '1' then
+      PonerVideo;
     Reloj := KHSetTimer(0, 0, 16, CreateCallback(@Tic));
     Anotar('reloj ' + IntToStr(Reloj));
   end;

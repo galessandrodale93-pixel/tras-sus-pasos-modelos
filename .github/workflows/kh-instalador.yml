@@ -41,13 +41,36 @@ jobs:
             $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
             $bmp.Save("$PWD\fotos\$n.png"); $g.Dispose(); $bmp.Dispose()
           }
+          Add-Type @"
+          using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+          public class KHW { public delegate bool E(IntPtr h, IntPtr l);
+          [DllImport("user32.dll")] public static extern bool EnumWindows(E e, IntPtr l);
+          [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+          [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+          [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+          [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+          public struct RECT { public int L, T, R, B; }
+          public static List<string> All() { var o = new List<string>(); EnumWindows((h, l) => { var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200); uint pid; GetWindowThreadProcessId(h, out pid); RECT r; GetWindowRect(h, out r); o.Add(pid + " | visible " + IsWindowVisible(h) + " | " + c + " | " + t + " | " + r.L + "," + r.T + "," + r.R + "," + r.B); return true; }, IntPtr.Zero); return o; } }
+          "@
+          function Ventanas($n) {
+            $ids = (Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" }).Id
+            Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | ForEach-Object { "$($_.Id) $($_.ProcessName) responde=$($_.Responding) ventana=$($_.MainWindowHandle)" } | Out-File -Append "fotos\$n.txt"
+            [KHW]::All() | Where-Object { $l = $_; ($ids | Where-Object { $l.StartsWith("$_ |") }) } | Out-File -Append "fotos\$n.txt"
+          }
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
-          $p = Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt" -PassThru
+          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt"
           Start-Sleep 3;  Foto "a_inicio"
-          Start-Sleep 7;  Foto "b_descarga"
+          Start-Sleep 7;  Foto "b_descarga"; Ventanas "ventanas"
           Start-Sleep 9;  Foto "c_instala"
           Start-Sleep 10; Foto "d_listo"
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/SINVIDEO=1", "/ANOTAR=$PWD\fotos\anotar_sinvideo.txt"
+          Start-Sleep 10; Foto "e_sinvideo"; Ventanas "ventanas_sinvideo"
+          Start-Sleep 12; Foto "f_sinvideo"
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-Content fotos\*.txt
           if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }
           Get-ChildItem fotos
       - uses: actions/upload-artifact@v4
