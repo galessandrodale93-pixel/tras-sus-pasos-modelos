@@ -337,7 +337,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0
 .note{font-size:13px;color:var(--ink-2);margin-top:14px;font-weight:700}
 .foot{margin-top:24px;font-size:12px;color:var(--ink-2);text-align:center;font-weight:700}
 #fx{position:fixed;inset:0;z-index:60;pointer-events:none}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 
 /* Portada de Tras Sus Pasos: cielo épico de amanecer, mundos flotantes, puertas por rama. */
 .home{padding:0;max-width:none;overflow-x:hidden}
@@ -669,7 +669,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0
   .hx-photo{background-position:70% 32%}
   .hx-grade{background:linear-gradient(90deg,rgba(8,6,4,.92) 0%,rgba(8,6,4,.7) 34%,rgba(8,6,4,.1) 62%,rgba(8,6,4,.2) 100%),linear-gradient(180deg,rgba(8,6,4,.6),rgba(8,6,4,0) 25%,rgba(8,6,4,0) 70%,#0B0907 100%)}
 }
-@media (prefers-reduced-motion:reduce){.hx-photo,.hx-shafts,.hx-leaves svg{animation:none}}
+
 
 /* Portada Habitat CFM Training: oscura, con Hero y Kids juntos, valores, pulso semanal y familia. */
 #hubView.hub3{--h-bg:#0A0E1A;--h-s1:#111729;--h-s2:#18203A;--h-line:rgba(255,255,255,.09);--h-ink:#EEF1F8;--h-mute:#9AA3B8;--h-gold:#E9C37A;--h-kids:#FFB547;background:var(--h-bg);color:var(--h-ink)}
@@ -682,7 +682,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0
 .hub3 .stage::after{right:-30vmax;top:5vmax;background:radial-gradient(circle,rgba(90,110,230,.5),transparent 65%);animation:hubDrift 22s ease-in-out infinite alternate-reverse}
 @keyframes hubDrift{to{transform:translate(12vmax,8vmax) scale(1.15)}}
 .hub3 #hubSky{-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
-@media (prefers-reduced-motion:reduce){.hub3 .stage::before,.hub3 .stage::after{animation:none}}
+
 .hub3 .head{text-align:center;padding-block:clamp(56px,10vw,100px) clamp(56px,8vw,88px);display:grid;justify-items:center;gap:clamp(24px,3.2vw,34px)}
 .hub3 .head h1{margin:0;font:800 clamp(32px,8.6vw,64px)/1.04 "Archivo","Nunito",sans-serif;letter-spacing:-.01em;text-wrap:balance;max-width:16ch}
 .hub3 .head h1 em{font-style:normal;background:linear-gradient(90deg,var(--h-gold),#FFD9A0 45%,var(--h-kids));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1340,8 +1340,8 @@ ov.addEventListener('click',function(e){if(e.target===ov)cerrar();});document.ad
 document.addEventListener('click',function(e){var b=e.target.closest('[data-soon],[data-play]');if(!b||b.closest('.kp'))return;e.preventDefault();e.stopPropagation();var v=b.dataset.play||(b.closest('#homeView')?'kids':b.closest('#adosView')?'hero':'');abrir(v);},true);
 })();
 </script>
-<script src="/assets/kh-home.js"></script>
-<script src="/assets/kh-portal.js"></script>
-<script src="/assets/kh-hero.js"></script>
+<script src="/assets/kh-home.js?v=20261212"></script>
+<script src="/assets/kh-portal.js?v=20261212"></script>
+<script src="/assets/kh-hero.js?v=20261212"></script>
 </body>
 </html>

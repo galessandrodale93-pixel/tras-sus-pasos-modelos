@@ -1,6 +1,6 @@
 /* Lámpara Kids: cielo animado, mundos flotantes y arte de las puertas. */
 (function(){
-var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var reduce=false; /* el movimiento del fondo va siempre (pedido de Gui, 12/12/2026) */
 
 /* ===== Cielo del hero ===== */
 var cv=document.getElementById('heroSky');

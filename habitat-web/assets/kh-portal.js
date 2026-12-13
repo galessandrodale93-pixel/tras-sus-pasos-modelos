@@ -1,6 +1,6 @@
 /* Lámpara: portada principal (portales Kids / Ados) y página Ados (noche épica). */
 (function(){
-var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var reduce=false; /* el movimiento del fondo va siempre (pedido de Gui, 12/12/2026) */
 var L=window.LAMP||{};
 function rnd(a,b){return a+Math.random()*(b-a);}
 function seeded(s){return function(){s=(s*16807)%2147483647;return (s-1)/2147483646;};}

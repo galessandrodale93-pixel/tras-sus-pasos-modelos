@@ -1,7 +1,7 @@
 /* Hero: polvo en la luz, brasas, bruma, parallax de la foto y expediciones. */
 (function(){
 var view=document.getElementById('adosView');if(!view)return;
-var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var reduce=false; /* el movimiento del fondo va siempre (pedido de Gui, 12/12/2026) */
 var IMG='https://static.wixstatic.com/media/43ca3b_f37cfa4de4704761b516348e5400c95b~mv2.png/v1/fill/w_2000,h_1200,al_c,q_82/h.jpg';
 var IMG_S='https://static.wixstatic.com/media/43ca3b_f37cfa4de4704761b516348e5400c95b~mv2.png/v1/fill/w_900,h_1400,al_c,q_80/hs.jpg';
 document.documentElement.style.setProperty('--hx-img','url("'+(innerWidth<700?IMG_S:IMG)+'")');
