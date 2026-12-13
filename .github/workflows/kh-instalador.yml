@@ -63,7 +63,28 @@ jobs:
           Start-Sleep 4;  Foto "a_inicio"; Ventanas "ventanas"
           Start-Sleep 7;  Foto "b_descarga"
           Start-Sleep 9;  Foto "c_instala"
-          Start-Sleep 12; Foto "d_listo"
+          Start-Sleep 12; Foto "d_instala2"
+          Start-Sleep 10; Foto "e_listo"
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          # el camino completo con un juego de mentira (chico), servido desde esta misma máquina
+          New-Item -ItemType Directory -Force zp\KidsHero, srv | Out-Null
+          Copy-Item "$env:WINDIR\System32\notepad.exe" "zp\KidsHero\Kids & Hero.exe"
+          $r = New-Object byte[] (120MB); (New-Object Random).NextBytes($r)
+          1..3 | ForEach-Object { [IO.File]::WriteAllBytes("$PWD\zp\KidsHero\datos$_.bin", $r) }
+          tar -a -cf srv\KidsHero_TrasSusPasos.zip -C zp KidsHero
+          Start-Process python -ArgumentList "-m", "http.server", "8123", "--directory", "srv" -WindowStyle Hidden
+          Start-Sleep 2
+          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/AUTO=1", "/URL=http://127.0.0.1:8123/KidsHero_TrasSusPasos.zip", "/ANOTAR=$PWD\fotos\anotar_real.txt"
+          Start-Sleep 8;  Foto "f_real_8s"
+          Start-Sleep 6;  Foto "g_real_14s"
+          Start-Sleep 12; Foto "h_real_26s"; Ventanas "ventanas_real"
+          $app = "$env:LOCALAPPDATA\Programs\Kids and Hero"
+          "juego instalado: " + (Test-Path "$app\KidsHero\Kids & Hero.exe") | Out-File -Append fotos\real.txt
+          "datos: " + ((Get-ChildItem "$app\KidsHero" -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) | Out-File -Append fotos\real.txt
+          "zip borrado: " + (-not (Test-Path "$app\descarga.zip")) | Out-File -Append fotos\real.txt
+          "desinstalador: " + (Test-Path "$app\unins000.exe") | Out-File -Append fotos\real.txt
+          "acceso directo: " + (Test-Path "$env:USERPROFILE\Desktop\Kids & Hero.lnk") | Out-File -Append fotos\real.txt
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-Content fotos\*.txt
           if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }

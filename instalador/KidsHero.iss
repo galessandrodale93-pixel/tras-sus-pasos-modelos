@@ -105,7 +105,8 @@ var
   T0, TVel: DWORD;
   ArrX, ArrY, UltX, UltY: Integer;
   ZipArchivo, DestinoApp, MarcaFin: String;
-  PruebaLog: String;
+  PruebaLog, UrlJuego: String;
+  Auto: Boolean;
 
 function TamMB(const Archivo: String): Integer;
 var
@@ -418,7 +419,7 @@ procedure EmpezarDescarga;
 begin
   Vista(1);
   LEstado.WordWrap := False;
-  LEstado.SetBounds(TX(26), TY(512), TX(466) - TX(26), TY(550) - TY(512));
+  LEstado.SetBounds(TX(26), TY(512), TX(336) - TX(26), TY(550) - TY(512));
   LEstado.Font.Height := -R(29);
   LEstado.Alignment := taLeftJustify;
   LEstado.Caption := 'Descargando el juego…';
@@ -427,7 +428,7 @@ begin
   T0 := KHGetTickCount; TVel := T0; BytesAntes := -1;
   if Prueba then exit;
   ForceDirectories(DestinoApp);
-  Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "{#Url}"');
+  Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "' + UrlJuego + '"');
 end;
 
 procedure EmpezarInstalacion;
@@ -532,7 +533,7 @@ begin
         if Intentos > 40 then
           Fallo('No se pudo terminar la descarga. Revisá la conexión y tocá Reintentar: sigue desde donde quedó.')
         else
-          Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "{#Url}"');
+          Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "' + UrlJuego + '"');
       end;
     end;
   end
@@ -564,6 +565,8 @@ begin
     end;
   end;
 end;
+
+procedure TocarBoton(Sender: TObject); forward;
 
 procedure TicDentro;
 var
@@ -627,6 +630,8 @@ begin
   begin
     if Prueba and (Estado = 0) and (Tics >= 300) then
       EmpezarDescarga
+    else if Auto and (Estado = 0) and (Tics >= 180) then
+      TocarBoton(nil)
     else
       Avance;
   end;
@@ -648,13 +653,13 @@ var
 begin
   if (Estado = 0) or (Estado = 9) then
   begin
-    if (not Prueba) and GetSpaceOnDisk64(ExtractFileDrive(DestinoApp) + '\', Libre, Total) and (Libre < 50000000000) and (TamMB(ZipArchivo) < 1000) then
+    if (not Prueba) and (not Auto) and GetSpaceOnDisk64(ExtractFileDrive(DestinoApp) + '\', Libre, Total) and (Libre < 50000000000) and (TamMB(ZipArchivo) < 1000) then
     begin
       MsgBox('Hacen falta unos 50 GB libres en el disco para bajar e instalar el juego. Elegí otra carpeta o liberá espacio.', mbError, MB_OK);
       exit;
     end;
     if TotalBytes <= 0 then
-      TotalBytes := DownloadTemporaryFileSize('{#Url}');
+      TotalBytes := DownloadTemporaryFileSize(UrlJuego);
     if TotalBytes <= 0 then
     begin
       Fallo('No hay conexión con la web de Habitat. Revisá internet y tocá Reintentar.');
@@ -750,8 +755,8 @@ begin
   ImgCerrar := Imagen('bclo', TX(CW0 - 50), TY(6));
   ImgCerrar.Cursor := crHand; ImgCerrar.OnClick := @TocarCerrar;
 
-  LEstado := Rotulo(26, 512, 440, 38, 29, $A4DDF4, True, taLeftJustify);
-  LDer := Rotulo(470, 516, 324, 32, 22, $E4C6D3, False, taRightJustify);
+  LEstado := Rotulo(26, 512, 310, 38, 29, $A4DDF4, True, taLeftJustify);
+  LDer := Rotulo(340, 516, 454, 32, 22, $E4C6D3, False, taRightJustify);
   LDesc := Rotulo(542, 566, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LInst := Rotulo(542, 610, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LPie := Rotulo(26, 654, 768, 34, 20, $CBAEB9, False, taCenter);
@@ -780,6 +785,11 @@ begin
   Marco := 0; Estado := -1;
   Prueba := ExpandConstant('{param:PRUEBA|0}') = '1';
   PruebaLog := ExpandConstant('{param:ANOTAR|}');
+  { para probar el camino completo con un archivo chico: /URL=... /AUTO=1 }
+  UrlJuego := ExpandConstant('{param:URL|}');
+  if UrlJuego = '' then
+    UrlJuego := '{#Url}';
+  Auto := ExpandConstant('{param:AUTO|0}') = '1';
   if WizardSilent then exit;
   ArmarVentana;
   if Prueba then
