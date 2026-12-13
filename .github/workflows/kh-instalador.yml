@@ -16,6 +16,11 @@ jobs:
         with:
           sparse-checkout: |
             instalador
+      - name: Arte del instalador (PNG a BMP)
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python instalador\armar_ui.py
       - name: Compilar con Inno Setup
         shell: pwsh
         run: |
@@ -23,6 +28,28 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           & $iscc "instalador\KidsHero.iss"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Probar la ventana (modo de prueba, sin bajar nada) y sacar fotos
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force fotos | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Foto($n) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $op = [System.Drawing.CopyPixelOperation]::SourceCopy -bor [System.Drawing.CopyPixelOperation]::CaptureBlt
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size, $op)
+            $bmp.Save("$PWD\fotos\$n.png"); $g.Dispose(); $bmp.Dispose()
+          }
+          $p = Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt" -PassThru
+          Start-Sleep 3;  Foto "a_inicio"
+          Start-Sleep 7;  Foto "b_descarga"
+          Start-Sleep 9;  Foto "c_instala"
+          Start-Sleep 10; Foto "d_listo"
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }
+          Get-ChildItem fotos
       - uses: actions/upload-artifact@v4
         with:
           name: kids-and-hero-instalador
@@ -32,6 +59,7 @@ jobs:
         shell: bash
         run: |
           mkdir fuera && cp instalador/salida/Kids-and-Hero-Instalador.exe fuera/
+          if [ -d fotos ]; then cp -r fotos fuera/fotos; fi
           cd fuera && git init -q && git checkout -q -b instalador-salida
           git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
           git add . && git commit -qm "Instalador armado (${GITHUB_SHA::7})"
