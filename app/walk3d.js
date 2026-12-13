@@ -4937,7 +4937,6 @@ function metaForm(body, k, t) {
   const F = META_F[k], kids = !S.hx; let sel = '';
   body.innerHTML = `<div class="tm-form" style="--tc:${TRIBU[t].c}"><button class="tm-back">← Volver a mi tribu</button><div class="tm-ttl"><span>${F.ic}</span><b>${F.n}</b></div><p class="mis-ask">${k === 'orv' ? 'Buscá un momento tranquilo y hablale a Dios con tus palabras. Contale lo que te preocupa de esa persona y pedile que la bendiga.' : k === 'inv' ? 'Invitar es abrir la puerta: a la iglesia, a tu grupo o a orar juntos. Lo demás lo hace Dios.' : '«El Hijo del Hombre no vino para que le sirvan, sino para servir a otros.» (Marcos 10:45)'}</p>
     <p class="tm-q">¿Qué hiciste?</p><div class="tm-ops">${F.op.map(o => `<button class="tm-op" data-s="${o[0]}"><span>${o[1]}</span>${o[2]}</button>`).join('')}</div>
-    <p class="cap-note tm-verdad">🤍 <i>«El Señor detesta los labios mentirosos, pero se deleita en los que dicen la verdad»</i> (Proverbios 12:22). Sumá solo lo que hiciste de verdad: tu tribu confía en vos, y Dios lo ve todo.</p>
     <label class="cap-chk"><input type="checkbox" class="tm-ok"> ${k === 'orv' ? 'Ya oré' : 'Ya lo hice'}. Lo marco porque es verdad.</label><p class="cap-err" hidden></p>
     <div class="mis-btns"><button class="mis-yes tm-go" disabled>Sumar a mi tribu (+${F.pts})</button></div></div>`;
   const go = body.querySelector('.tm-go'), ok = body.querySelector('.tm-ok'), err = body.querySelector('.cap-err'), upd = () => { go.disabled = !(sel && ok.checked); };
@@ -5001,12 +5000,11 @@ function metaComp(body, t, k) {
     <p class="tm-q">¿Qué pasó?</p><div class="tm-ops">${F.op.map(o => `<button class="tm-op" data-s="${o[0]}"><span>${o[1]}</span>${o[2]}</button>`).join('')}</div>` : `<p class="mis-ask">Contale a un amigo o amiga quién es Jesús. Si está de acuerdo, sacate una foto con él o ella. Tiene que ser alguien distinto de las fotos de tus misiones.</p>
     ${capHow(kids)}`}
     <p class="cap-note">La foto se revisa en tu ${kids ? 'aparato' : 'celular'} y no se manda a ningún lado: tu tribu solamente ve que alguien de la tribu ${inv ? 'invitó a un amigo' : 'le habló de Jesús a un amigo'}.</p>
-    <p class="cap-note tm-verdad">🤍 <i>«El Señor detesta los labios mentirosos, pero se deleita en los que dicen la verdad»</i> (Proverbios 12:22). Sumá solo lo que hiciste de verdad: tu tribu confía en vos, y Dios lo ve todo.</p>
-    <label class="cap-chk"><input type="checkbox" class="c1"> ${inv ? 'Mi amigo o amiga vino conmigo' : 'Le hablé de Jesús'}</label><label class="cap-chk"><input type="checkbox" class="c2"> Mi amigo o amiga aceptó sacarse la foto</label><label class="cap-chk"><input type="checkbox" class="c3"> Lo marco porque es verdad</label>
+    <label class="cap-chk"><input type="checkbox" class="c1"> ${inv ? 'Mi amigo o amiga vino conmigo' : 'Le hablé de Jesús'}</label><label class="cap-chk"><input type="checkbox" class="c2"> Mi amigo o amiga aceptó sacarse la foto</label>
     <img class="cap-img" alt="Foto con tu amigo" hidden><input type="file" accept="image/*" capture="user" class="cap-file" hidden><p class="tm-rev" hidden>🔎 Revisando la foto en tu ${kids ? 'aparato' : 'celular'}…</p><p class="cap-err" hidden></p>
     <div class="mis-btns"><button class="mis-yes cap-go">📷 Abrir la cámara</button><button class="mis-no cap-save" hidden>Sumar a mi tribu (+${pts})</button></div></div>`;
-  const go = body.querySelector('.cap-go'), save = body.querySelector('.cap-save'), file = body.querySelector('.cap-file'), img = body.querySelector('.cap-img'), err = body.querySelector('.cap-err'), rev = body.querySelector('.tm-rev'), c1 = body.querySelector('.c1'), c2 = body.querySelector('.c2'), c3 = body.querySelector('.c3');
-  let res = null; const ready = () => { save.hidden = !res; save.disabled = !(res && sel && c1.checked && c2.checked && c3.checked); }; c1.onchange = c2.onchange = c3.onchange = ready;
+  const go = body.querySelector('.cap-go'), save = body.querySelector('.cap-save'), file = body.querySelector('.cap-file'), img = body.querySelector('.cap-img'), err = body.querySelector('.cap-err'), rev = body.querySelector('.tm-rev'), c1 = body.querySelector('.c1'), c2 = body.querySelector('.c2');
+  let res = null; const ready = () => { save.hidden = !res; save.disabled = !(res && sel && c1.checked && c2.checked); }; c1.onchange = c2.onchange = ready;
   body.querySelector('.tm-back').onclick = () => invTribu(body);
   body.querySelectorAll('.tm-op').forEach(b => b.onclick = () => { sel = b.dataset.s; body.querySelectorAll('.tm-op').forEach(x => x.classList.toggle('on', x === b)); ready(); });
   const fallo = m => { err.hidden = false; err.textContent = m; };
@@ -5015,7 +5013,7 @@ function metaComp(body, t, k) {
     let r; try { const cv = await blobCanvas(f); img.src = cv.toDataURL('image/jpeg', .7); img.hidden = false; r = await compRevisar(cv, f, k); } catch (e) { r = { msg: 'No pudimos abrir la foto. Probá sacarla de nuevo.' }; }
     rev.hidden = true; go.disabled = false; go.textContent = '📷 Sacar otra';
     if (!r.ok) { fallo(r.msg); return; } res = r; ready(); };
-  save.onclick = async () => { if (!res || !sel || !c1.checked || !c2.checked || !c3.checked) return; save.disabled = true; save.textContent = 'Sumando…';
+  save.onclick = async () => { if (!res || !sel || !c1.checked || !c2.checked) return; save.disabled = true; save.textContent = 'Sumando…';
     const r = await metaMandar(k, inv ? sel : '');
     if (!r.ok) { fallo(r.error === 'tope' ? 'Ya llegaste al máximo de esta semana: ¡gracias! El lunes empieza otra.' : 'No se pudo sumar. Revisá la conexión y probá de nuevo.'); save.disabled = false; save.textContent = 'Sumar a mi tribu (+' + pts + ')'; return; }
     try { const key = mkey(inv ? 'inv-hechas' : 'comp-hechas'), prev = (await mget(key).catch(() => null)) || []; prev.unshift({ h: res.h, c: res.caras, at: Date.now() }); await mput(key, prev.slice(0, 60)); } catch (e) { }
