@@ -85,14 +85,14 @@ function KHIsWindowVisible(Wnd: HWND): Integer; external 'IsWindowVisible@user32
 const
   { el tablero del marco (el mismo de la entrada del juego) y la tarjeta del instalador adentro }
   TW = 2218; TH = 1520;
-  CX0 = 664; CY0 = 508; CW0 = 916; CH0 = 700;
+  CX0 = 712; CY0 = 508; CW0 = 820; CH0 = 700;
   FLAT = $270D16;   { el color parejo de la tarjeta, en BGR }
 
 var
   Pagina: TOutputProgressWizardPage;
   Cartel: TBitmapImage;
   { --- v2 }
-  Esc: Integer;              { escala del arte, en por ciento: 45, 60 u 80 }
+  Esc: Integer;              { escala del arte, en por ciento: 45, 50, 60, 70 u 85 }
   Base, VideoCaja: TPanel;
   ImgCard, ImgPanel, ImgBoton, ImgFill1, ImgFill2, ImgMin, ImgCerrar: TBitmapImage;
   LEstado, LDer, LDesc, LInst, LPie, LCarpeta, LCambiar: TLabel;
@@ -339,7 +339,7 @@ begin
   ExtractTemporaryFile(Nombre + '_' + IntToStr(Esc) + '.bmp');
   ImgBoton.Bitmap.LoadFromFile(Arch(Nombre));
   ImgBoton.Left := R(CX0 + 10 + X) - R(CX0);
-  ImgBoton.Top := R(CY0 + 556 + Y) - R(CY0);
+  ImgBoton.Top := R(CY0 + 504 + Y) - R(CY0);
   ImgBoton.Visible := True;
 end;
 
@@ -347,7 +347,7 @@ procedure Barra(Img: TBitmapImage; Parte, Total: Int64);
 var
   Ancho: Integer;
 begin
-  Ancho := TX(180 + 500) - TX(180);
+  Ancho := TX(200 + 330) - TX(200);
   if Total <= 0 then
     Img.Width := 0
   else if Parte >= Total then
@@ -372,7 +372,7 @@ begin
   ImgFill2.Visible := False;
   if E = 0 then
   begin
-    Panel('pa'); Boton('bi', 318, 76);
+    Panel('pa'); Boton('bi', 250, 104);
   end
   else if (E = 1) or (E = 2) or (E = 3) then
   begin
@@ -380,11 +380,11 @@ begin
   end
   else if E = 4 then
   begin
-    Panel('pc'); Boton('bj', 318, 70);
+    Panel('pc'); Boton('bj', 250, 96);
   end
   else
   begin
-    Panel('pe'); Boton('br', 318, 80);
+    Panel('pe'); Boton('br', 250, 108);
   end;
 end;
 
@@ -393,7 +393,8 @@ begin
   Vista(9);
   LEstado.Alignment := taCenter;
   LEstado.WordWrap := True;
-  LEstado.SetBounds(TX(26), TY(562), TX(892) - TX(26), TY(634) - TY(562));
+  LEstado.SetBounds(TX(26), TY(510), TX(794) - TX(26), TY(604) - TY(510));
+  LEstado.Font.Height := -R(23);
   LEstado.Caption := Texto;
   Anotar('fallo: ' + Texto);
 end;
@@ -417,7 +418,8 @@ procedure EmpezarDescarga;
 begin
   Vista(1);
   LEstado.WordWrap := False;
-  LEstado.SetBounds(TX(26), TY(566), TX(496) - TX(26), TY(596) - TY(566));
+  LEstado.SetBounds(TX(26), TY(512), TX(466) - TX(26), TY(550) - TY(512));
+  LEstado.Font.Height := -R(29);
   LEstado.Alignment := taLeftJustify;
   LEstado.Caption := 'Descargando el juego…';
   LPie.Caption := 'Si se corta internet, sigue desde donde quedó. Podés minimizar esta ventana.';
@@ -570,14 +572,20 @@ var
   Abajo, Nuestro: Boolean;
   Frente: HWND;
 begin
-  Tics := Tics + 1;
-  { al aparecer: la ventana queda justo debajo de su marco y pasa al frente }
-  if (Tics = 2) or (Tics = 20) then
+  { cuando la ventana ya está a la vista: el marco (justo encima) y el video }
+  if Marco = 0 then
   begin
+    if KHIsWindowVisible(WizardForm.Handle) = 0 then exit;
+    PonerMarco;
     KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
-    if Tics = 2 then
-      KHSetForegroundWindow(WizardForm.Handle);
+    KHSetForegroundWindow(WizardForm.Handle);
+    if ExpandConstant('{param:SINVIDEO|0}') <> '1' then
+      PonerVideo;
+    Tics := 0;
   end;
+  Tics := Tics + 1;
+  if Tics = 20 then
+    KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
   if (Tics = 60) and (PruebaLog <> '') then
   begin
     KHGetWindowRect(WizardForm.Handle, WR);
@@ -626,8 +634,6 @@ end;
 
 procedure Tic(Wnd: HWND; Msg: UINT; Id: UINT_PTR; Tiempo: DWORD);
 begin
-  if Tics = 0 then
-    Anotar('primer tic');
   try
     TicDentro;
   except
@@ -699,22 +705,30 @@ begin
     WizardForm.Close;
 end;
 
+{ el marco (su parte opaca) entra en la pantalla, sin la barra de tareas }
+function Entra: Boolean;
+begin
+  Result := (R(2120) <= KHGetSystemMetrics(0)) and (R(1425) <= KHGetSystemMetrics(1) - 50);
+end;
+
 procedure ArmarVentana;
 var
   SW, SH, Ancho, Alto: Integer;
 begin
   { la escala más grande que entra cómoda en la pantalla }
   SW := KHGetSystemMetrics(0); SH := KHGetSystemMetrics(1);
-  Esc := 45;
-  if (SW >= 1500) and (SH >= 1000) then Esc := 60;
-  if (SW >= 2300) and (SH >= 1380) then Esc := 80;
+  Esc := 85;
+  if not Entra then Esc := 70;
+  if not Entra then Esc := 60;
+  if not Entra then Esc := 50;
+  if not Entra then Esc := 45;
   Ancho := R(CX0 + CW0) - R(CX0);
   Alto := R(CY0 + CH0) - R(CY0);
   WizardForm.BorderStyle := bsNone;
   WizardForm.ClientWidth := Ancho;
   WizardForm.ClientHeight := Alto;
   WizardForm.Left := (SW - R(TW)) div 2 + R(CX0);
-  WizardForm.Top := (SH - R(TH)) div 2 + R(CY0) - R(20);
+  WizardForm.Top := (SH - 48 - R(TH)) div 2 + R(CY0);
 
   Base := TPanel.Create(WizardForm);
   Base.Parent := WizardForm;
@@ -724,9 +738,9 @@ begin
   Base.BringToFront;
 
   ImgCard := Imagen('card', 0, 0);
-  ImgPanel := Imagen('pa', TX(10), TY(556));
-  ImgFill1 := Imagen('fill', R(CX0 + 10 + 170) - R(CX0), R(CY0 + 556 + 52) - R(CY0));
-  ImgFill2 := Imagen('fill', R(CX0 + 10 + 170) - R(CX0), R(CY0 + 556 + 90) - R(CY0));
+  ImgPanel := Imagen('pa', TX(10), TY(504));
+  ImgFill1 := Imagen('fill', R(CX0 + 10 + 190) - R(CX0), R(CY0 + 504 + 66) - R(CY0));
+  ImgFill2 := Imagen('fill', R(CX0 + 10 + 190) - R(CX0), R(CY0 + 504 + 110) - R(CY0));
   ImgFill1.AutoSize := False; ImgFill2.AutoSize := False;
   ImgBoton := Imagen('bi', 0, 0);
   ImgBoton.Cursor := crHand;
@@ -736,13 +750,13 @@ begin
   ImgCerrar := Imagen('bclo', TX(CW0 - 50), TY(6));
   ImgCerrar.Cursor := crHand; ImgCerrar.OnClick := @TocarCerrar;
 
-  LEstado := Rotulo(26, 566, 470, 30, 19, $A4DDF4, True, taLeftJustify);
-  LDer := Rotulo(500, 568, 392, 28, 16, $E4C6D3, False, taRightJustify);
-  LDesc := Rotulo(694, 604, 200, 26, 15, $E4C6D3, False, taRightJustify);
-  LInst := Rotulo(694, 642, 200, 26, 15, $E4C6D3, False, taRightJustify);
-  LPie := Rotulo(26, 670, 866, 22, 13, $CBAEB9, False, taCenter);
-  LCarpeta := Rotulo(26, 596, 866, 26, 15, $CBAEB9, False, taCenter);
-  LCambiar := Rotulo(700, 642, 190, 26, 15, $A4DDF4, False, taRightJustify);
+  LEstado := Rotulo(26, 512, 440, 38, 29, $A4DDF4, True, taLeftJustify);
+  LDer := Rotulo(470, 516, 324, 32, 22, $E4C6D3, False, taRightJustify);
+  LDesc := Rotulo(542, 566, 252, 30, 22, $E4C6D3, False, taRightJustify);
+  LInst := Rotulo(542, 610, 252, 30, 22, $E4C6D3, False, taRightJustify);
+  LPie := Rotulo(26, 654, 768, 34, 20, $CBAEB9, False, taCenter);
+  LCarpeta := Rotulo(26, 556, 768, 32, 21, $CBAEB9, False, taCenter);
+  LCambiar := Rotulo(580, 624, 214, 32, 21, $A4DDF4, False, taRightJustify);
   LCambiar.Caption := 'Cambiar carpeta';
   LCambiar.Font.Style := [fsUnderline];
   LCambiar.Cursor := crHand;
@@ -752,7 +766,7 @@ begin
   VideoCaja.Parent := Base;
   VideoCaja.BevelOuter := bvNone;
   VideoCaja.Caption := '';
-  VideoCaja.SetBounds(TX(10), TY(46), TX(10 + 896) - TX(10), TY(46 + 504) - TY(46));
+  VideoCaja.SetBounds(TX(10), TY(46), TX(10 + 800) - TX(10), TY(46 + 450) - TY(46));
 
   DestinoApp := WizardDirValue;
   ZipArchivo := DestinoApp + '\descarga.zip';
@@ -780,12 +794,8 @@ begin
     Terminado := True;
   if Base <> nil then
     Base.BringToFront;
-  { la primera vez que la ventana aparece: el marco, el video y el reloj }
-  if (Marco = 0) and (Estado >= 0) then
+  if (Reloj = 0) and (Estado >= 0) then
   begin
-    PonerMarco;
-    if ExpandConstant('{param:SINVIDEO|0}') <> '1' then
-      PonerVideo;
     Reloj := KHSetTimer(0, 0, 16, CreateCallback(@Tic));
     Anotar('reloj ' + IntToStr(Reloj));
   end;

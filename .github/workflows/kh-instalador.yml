@@ -60,15 +60,10 @@ jobs:
           }
           (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
           Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt"
-          Start-Sleep 3;  Foto "a_inicio"
-          Start-Sleep 7;  Foto "b_descarga"; Ventanas "ventanas"
+          Start-Sleep 4;  Foto "a_inicio"; Ventanas "ventanas"
+          Start-Sleep 7;  Foto "b_descarga"
           Start-Sleep 9;  Foto "c_instala"
-          Start-Sleep 10; Foto "d_listo"
-          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep 2
-          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/SINVIDEO=1", "/ANOTAR=$PWD\fotos\anotar_sinvideo.txt"
-          Start-Sleep 10; Foto "e_sinvideo"; Ventanas "ventanas_sinvideo"
-          Start-Sleep 12; Foto "f_sinvideo"
+          Start-Sleep 12; Foto "d_listo"
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-Content fotos\*.txt
           if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }
