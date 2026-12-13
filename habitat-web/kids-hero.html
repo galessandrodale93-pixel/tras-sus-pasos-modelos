@@ -1336,7 +1336,8 @@ function abrir(v){
   h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':KH_WIN_PAUSA?'En la compu se juega en el navegador, sin instalar nada.':'En la compu se juega con el programa de Kids &amp; Hero para Windows: la versión con la calidad gráfica más alta.')+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
   if(!movil&&KH_WIN_PAUSA){
     h+=op('main',jug,PLAY,'Jugar ahora','En el navegador, sin instalar nada')
-     +'<p class="kp-note">El programa de Kids &amp; Hero para Windows, con la mejor calidad, llega muy pronto.</p>';
+     +'<p class="kp-note">El programa de Kids &amp; Hero para Windows, con la mejor calidad, llega muy pronto.</p>'
+     +'<p class="kp-note">¿Ya lo tenés instalado? <a href="/kids-hero-actualizar.html">Actualizalo acá</a>: se baja solo lo que cambió.</p>';
   } else if(!movil){
     if(mac){
       h+='<p class="kp-note">Por ahora el juego para la compu está disponible solo para <b>Windows</b>. La versión para Mac llega pronto; mientras tanto se puede jugar desde el celular o la tablet.</p>';
@@ -1344,6 +1345,7 @@ function abrir(v){
       h+=op('main',KH_UE,WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · '+KH_UE_GB+'la calidad gráfica más alta',' download data-dl')
         +'<p class="kp-note">'+(KH_ES_INST?'Abrí el instalador: baja el juego, lo instala y deja el acceso directo <b>Kids &amp; Hero</b> en el escritorio.':'Descomprimí el archivo y abrí <b>Kids &amp; Hero.exe</b>.')+' Es gratis y pesa bastante: conviene bajarlo con wifi.</p>'
         +'<p class="kp-note kp-best">✨ Acá está el juego en su máxima calidad gráfica: Galilea y Judea con luz, agua y vegetación reales.</p>'
+        +'<p class="kp-note">¿Ya lo tenés instalado? <a href="/kids-hero-actualizar.html">Actualizalo acá</a>: se baja solo lo que cambió.</p>'
         +'<p class="kp-note kp-guia-a"><a href="#" data-guia>¿Te aparece un aviso de seguridad al bajarlo? Mirá qué hacer</a></p>'
         +op('',jug,PLAY,'Jugar en el navegador','En la compu, sin instalar nada');
     } else {
