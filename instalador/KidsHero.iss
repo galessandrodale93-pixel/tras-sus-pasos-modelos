@@ -419,7 +419,7 @@ procedure EmpezarDescarga;
 begin
   Vista(1);
   LEstado.WordWrap := False;
-  LEstado.SetBounds(TX(26), TY(512), TX(336) - TX(26), TY(550) - TY(512));
+  LEstado.SetBounds(TX(26), TY(512), TX(396) - TX(26), TY(550) - TY(512));
   LEstado.Font.Height := -R(29);
   LEstado.Alignment := taLeftJustify;
   LEstado.Caption := 'Descargando el juego…';
@@ -755,8 +755,8 @@ begin
   ImgCerrar := Imagen('bclo', TX(CW0 - 50), TY(6));
   ImgCerrar.Cursor := crHand; ImgCerrar.OnClick := @TocarCerrar;
 
-  LEstado := Rotulo(26, 512, 310, 38, 29, $A4DDF4, True, taLeftJustify);
-  LDer := Rotulo(340, 516, 454, 32, 22, $E4C6D3, False, taRightJustify);
+  LEstado := Rotulo(26, 512, 370, 38, 29, $A4DDF4, True, taLeftJustify);
+  LDer := Rotulo(400, 516, 394, 32, 22, $E4C6D3, False, taRightJustify);
   LDesc := Rotulo(542, 566, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LInst := Rotulo(542, 610, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LPie := Rotulo(26, 654, 768, 34, 20, $CBAEB9, False, taCenter);
