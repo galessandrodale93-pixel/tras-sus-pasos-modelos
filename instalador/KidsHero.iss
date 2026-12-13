@@ -14,7 +14,7 @@ DefaultDirName={localappdata}\Programs\Kids and Hero
 DisableProgramGroupPage=yes
 DisableWelcomePage=yes
 DisableDirPage=yes
-DisableReadyPage=yes
+DisableReadyPage=no
 PrivilegesRequired=lowest
 OutputDir=salida
 OutputBaseFilename=Kids-and-Hero-Instalador
@@ -793,8 +793,10 @@ end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
-  { con la ventana nueva, «Siguiente» solo avanza cuando el juego ya está bajado e instalado }
-  Result := WizardSilent or Permitir or (CurPageID = wpFinished);
+  { con la ventana nueva, la instalación del final solo arranca cuando el juego ya está bajado y descomprimido.
+    (Al abrir, el instalador pasa solo las páginas que no se muestran: esas tienen que poder avanzar.) }
+  Result := WizardSilent or Permitir or (CurPageID <> wpReady);
+  Anotar('siguiente en ' + IntToStr(CurPageID));
 end;
 
 procedure MatarHijos;
