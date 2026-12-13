@@ -1,12 +1,13 @@
 // Kids & Hero · El juego de la compu (versión Unreal) conectado con la cuenta de Habitat.
 // El juego no ve la contraseña ni la sesión de Wix: abre habitat-cfm.org/compu.html#n=<número de un solo uso>,
 // la persona entra con su cuenta y toca «Conectar el juego»; el juego pregunta hasta que esté listo y recibe una llave
-// propia de esa compu. La llave se guarda acá solo como huella (SHA-256) y se puede desconectar.
+// propia de esa compu. La llave se guarda acá como huella (SHA-256) y se puede desconectar; solo durante los 5 minutos
+// siguientes a la entrega queda también junto al número, por si el juego tiene que volver a pedirla.
 // Colección KhCompu (solo administrador): «n-<huella del número>» mientras espera (10 minutos, un solo uso) y
 // «t-<huella de la llave>» por cada compu conectada.
 //
 // POST { k:'vincular', n }   (la página, con x-habitat-auth del socio)  → { ok, email }
-// GET  ?n=<número>            (el juego)                                 → { listo:false } o una sola vez { listo:true, llave, socio, email }
+// GET  ?n=<número>            (el juego)                                 → { listo:false } o { listo:true, llave, socio, email } (la misma, hasta 5 minutos)
 // POST { k:'quien' }          (el juego, con x-kh-compu: <llave>)        → { socio, email }
 // POST { k:'desconectar' }    (el juego, con x-kh-compu: <llave>)        → { ok }
 // POST { k:'crear', n, rama, apodo, edad, avatar } (la página, con x-habitat-auth, después de vincular) → { ok, perfil }
@@ -29,6 +30,7 @@ const ID = /^[a-zA-Z0-9-]{8,60}$/;
 const MAX_PERFILES = 12;
 const COL = "KhCompu";
 const VENCE = 10 * 60e3;
+const REPITE = 5 * 60e3;
 const N = /^[a-f0-9]{32}$/;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, x-habitat-auth, x-kh-compu" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } });
@@ -77,11 +79,18 @@ export const GET: APIRoute = async ({ url }) => {
     const id = "n-" + (await huella(n));
     const it = await uno(id);
     if (!it || !it.socio) return json({ listo: false });
-    await rem(COL, id);
-    if (Date.now() - Date.parse(String(it.alta)) > VENCE) return json({ listo: false, vencido: true });
+    const perfil = ID.test(String(it.perfil || "")) ? it.perfil : "";
+    // G203 (Gui: «la web dice listo pero el juego no entra»): si la respuesta al juego se perdía en el camino, el número
+    // ya estaba borrado y la conexión quedaba perdida. Ahora la misma llave se vuelve a entregar durante REPITE
+    if (it.llave && /^[a-f0-9]{64}$/.test(String(it.llave))) {
+      if (Date.now() - Date.parse(String(it.usado)) > REPITE) { await rem(COL, id); return json({ listo: false, vencido: true }); }
+      return json({ listo: true, llave: it.llave, socio: it.socio, email: it.title || "", perfil });
+    }
+    if (Date.now() - Date.parse(String(it.alta)) > VENCE) { await rem(COL, id); return json({ listo: false, vencido: true }); }
     const llave = azar(32);
     await save(COL, { _id: "t-" + (await huella(llave)), title: String(it.title || ""), socio: String(it.socio), email: String(it.title || ""), alta: new Date().toISOString(), ult: new Date().toISOString() } as any);
-    return json({ listo: true, llave, socio: it.socio, email: it.title || "", perfil: ID.test(String(it.perfil || "")) ? it.perfil : "" });
+    await save(COL, { _id: id, title: String(it.title || ""), socio: String(it.socio), alta: String(it.alta || ""), perfil: String(it.perfil || ""), llave, usado: new Date().toISOString() } as any);
+    return json({ listo: true, llave, socio: it.socio, email: it.title || "", perfil });
   } catch (e) {
     console.error("kh-compu", e);
     return json({ error: "servidor" }, 500);
@@ -125,7 +134,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!r.ok) { console.error("kh-compu crear", r.status, (await r.text()).slice(0, 300)); return json({ error: "crear", msg: "No pudimos crear el personaje. Probá de nuevo." }, 502); }
       const perfil = String((((await r.json()) as any).dataItem || {}).id || "");
       if (!ID.test(perfil)) return json({ error: "crear" }, 502);
-      const { _createdDate, _updatedDate, _owner, ...y } = it;
+      const { _createdDate, _updatedDate, _owner, ...y } = (await uno(nid)) || it; // releído: el juego pudo haber guardado la llave mientras tanto
       await save(COL, { ...y, perfil } as any);
       return json({ ok: true, perfil });
     }
