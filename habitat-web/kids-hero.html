@@ -960,6 +960,12 @@ body{margin:0;font-family:Nunito,system-ui,sans-serif;-webkit-font-smoothing:ant
 .hbx-ph{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:24px}
 .hbx-ph figure{margin:0;display:grid;gap:12px;justify-items:center}
 .hbx-ph img{width:100%;max-width:100%;aspect-ratio:420/780;object-fit:cover;object-position:top;border-radius:26px;border:7px solid #05060f;box-shadow:0 26px 60px rgba(0,0,0,.5)}
+.hbx-ph.ue img{aspect-ratio:16/10;object-position:center;border-radius:14px;border-width:4px}
+.kp-guia-a a{color:#FFD873;text-decoration:underline;text-underline-offset:3px}
+.kp-guia-a{margin:2px 0 12px!important}
+[data-ok]{justify-content:center}
+.kp-best{color:#FFD873!important;font-weight:700}
+.kp-guia li small{display:block;opacity:.8;margin-top:4px}
 .hbx-ph figcaption{font:700 13px/1.3 Nunito,sans-serif;color:rgba(232,236,255,.7);text-align:center}
 @media (max-width:820px){.hbx-ph{grid-template-columns:repeat(2,1fr);gap:14px}}
 .hbx-pdf{display:flex;gap:12px;align-items:center;margin:12px 0 4px;padding:13px 16px;border-radius:16px;background:rgba(255,210,94,.08);border:1px solid rgba(255,210,94,.28);color:#F3E6C4;text-decoration:none;transition:background .2s,transform .2s}.hbx-pdf:hover{background:rgba(255,210,94,.15);transform:translateY(-1px)}.hbx-pdf .pi{font-size:22px}.hbx-pdf b{display:block;font:800 14px/1.2 Nunito,sans-serif;color:#FFD25E}.hbx-pdf small{display:block;font:600 12px/1.35 Nunito,sans-serif;color:rgba(232,236,255,.7);margin-top:2px}
@@ -1129,20 +1135,20 @@ body{margin:0;font-family:Nunito,system-ui,sans-serif;-webkit-font-smoothing:ant
     <div class="hbx-split">
       <div class="hbx-col kids">
         <div class="hbx-tag">Kids · 6 a 11 años</div>
-        <div class="hbx-media"><img loading="lazy" src="/assets/kh/g-kids-v3.jpg" alt=""></div>
+        <div class="hbx-media"><img loading="lazy" src="/assets/kh/ue-kids-aldea.jpg" alt="Una aldea de Galilea en el juego"></div>
         <p>Un camino marcado y luminoso, historias narradas y juegos simples para los más chicos.</p>
-        <div class="hbx-ph">
-          <figure><img loading="lazy" src="/assets/kh/agua-v4.jpg" alt="Minijuego Caminar sobre el agua"><figcaption>Caminar sobre el agua</figcaption></figure>
-          <figure><img loading="lazy" src="/assets/kh/pan-v4.jpg" alt="Minijuego Partir el pan"><figcaption>Partir el pan</figcaption></figure>
+        <div class="hbx-ph ue">
+          <figure><img loading="lazy" src="/assets/kh/ue-puerta.jpg" alt="La puerta de una etapa"><figcaption>La puerta de cada etapa</figcaption></figure>
+          <figure><img loading="lazy" src="/assets/kh/ue-belen.jpg" alt="Belén"><figcaption>Belén y sus casas</figcaption></figure>
         </div>
       </div>
       <div class="hbx-col hero">
         <div class="hbx-tag">Hero · 12 a 18 años</div>
-        <div class="hbx-media"><img loading="lazy" src="/assets/kh/g-hero-v3.jpg" alt=""></div>
+        <div class="hbx-media"><img loading="lazy" src="/assets/kh/ue-hero-galilea.jpg" alt="El Mar de Galilea en el juego"></div>
         <p>Un mundo abierto para explorar: oficios, misiones, virtudes y salas para jugar con amigos.</p>
-        <div class="hbx-ph">
-          <figure><img loading="lazy" src="/assets/kh/quien-v3.jpg" alt="¿Quién soy?"><figcaption>¿Quién soy? · con amigos</figcaption></figure>
-          <figure><img loading="lazy" src="/assets/kh/cadena-v3.jpg" alt="Versículo en cadena"><figcaption>Versículo en cadena</figcaption></figure>
+        <div class="hbx-ph ue">
+          <figure><img loading="lazy" src="/assets/kh/ue-huerta.jpg" alt="Cultivos y oficios"><figcaption>Oficios y cultivos</figcaption></figure>
+          <figure><img loading="lazy" src="/assets/kh/ue-templo.jpg" alt="Jerusalén y el templo"><figcaption>Jerusalén y su templo</figcaption></figure>
         </div>
       </div>
     </div>
@@ -1313,9 +1319,20 @@ function op(cl,href,ic,b,s,extra){return (abierto&&href?'<a class="kp-op '+cl+'"
 function pasos(sis){return sis==='ios'
   ?'<ol class="kp-steps" data-s="ios"><li><span>Abrí el juego en <b>Safari</b> con «Jugar ahora».</span></li><li><span>Tocá el botón <b>Compartir</b> '+SHR+' (abajo en el iPhone, arriba en el iPad).</span></li><li><span>Bajá y elegí <b>«Agregar a inicio»</b>.</span></li><li><span>Tocá <b>«Agregar»</b>: el ícono de Kids &amp; Hero queda en tu pantalla, como una app.</span></li></ol>'
   :'<ol class="kp-steps" data-s="and"><li><span>Abrí el juego en <b>Chrome</b> con «Jugar ahora».</span></li><li><span>Tocá los <b>tres puntitos ⋮</b> arriba a la derecha.</span></li><li><span>Elegí <b>«Agregar a la pantalla principal»</b> (en algunos teléfonos dice <b>«Instalar app»</b>).</span></li><li><span>Confirmá con <b>«Agregar»</b> o <b>«Instalar»</b>: el ícono queda en tu pantalla, como una app.</span></li></ol>';}
+function guia(dl){
+  box.innerHTML='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">'+(dl?'Tu descarga empezó':'Si aparece un aviso al bajarlo')+'</h3>'
+   +'<p class="kp-sub">Kids &amp; Hero es un programa nuevo. Está firmado digitalmente y es seguro. Como todavía lo bajaron pocas personas, la compu te va a pedir que confirmes tres veces. Pasa al principio, y cuantas más personas lo descarguen, menos avisos aparecen.</p>'
+   +'<ol class="kp-steps kp-guia">'
+   +'<li><span><b>Chrome revisa el archivo.</b> Si se queda en «Comprobando…» o «Analizando», apretá <b>Ctrl + J</b> para abrir las descargas y elegí <b>«Conservar»</b> o <b>«Descargar archivo sospechoso»</b>.<small>Si sigue trabado, copiá esta página en Microsoft Edge y descargalo desde ahí.</small></span></li>'
+   +'<li><span><b>Windows protegió su PC.</b> Al abrir el instalador aparece una ventana azul. Tocá <b>«Más información»</b> y después <b>«Ejecutar de todas formas»</b>.</span></li>'
+   +'<li><span><b>El antivirus.</b> Si Norton, Avast u otro antivirus lo frena, elegí <b>«Permitir»</b> o <b>«Restaurar»</b>.</span></li>'
+   +'<li><span><b>¡Listo!</b> El instalador baja el juego, lo instala y deja <b>Kids &amp; Hero</b> en el escritorio. Conviene tener wifi: pesa bastante.</span></li>'
+   +'</ol><button class="kp-op main" type="button" data-ok><span><b>Entendido</b></span></button>';
+  box.querySelector('.kp-x').addEventListener('click',cerrar);box.querySelector('[data-ok]').addEventListener('click',cerrar);
+}
 function abrir(v){
   var nom=v==='kids'?'Kids':v==='ados'||v==='hero'?'Hero':'Kids &amp; Hero',jug='/jugar.html'+(v==='kids'?'?v=kids':v==='ados'||v==='hero'?'?v=hero':''),h;
-  h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':KH_WIN_PAUSA?'En la compu se juega en el navegador, sin instalar nada.':'En la compu se juega con el programa de Kids &amp; Hero para Windows.')+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
+  h='<button class="kp-x" type="button" aria-label="Cerrar">✕</button><h3 id="kpT">¿Cómo querés jugar '+nom+'?</h3><p class="kp-sub">'+(movil?'Desde el celular se juega en el navegador, con el teléfono acostado.':KH_WIN_PAUSA?'En la compu se juega en el navegador, sin instalar nada.':'En la compu se juega con el programa de Kids &amp; Hero para Windows: la versión con la calidad gráfica más alta.')+'</p>'+(abierto?'':'<p class="kp-lock">🔒 Se abre el sábado 12 de diciembre. Ya podés ir viendo cómo vas a jugar.</p>');
   if(!movil&&KH_WIN_PAUSA){
     h+=op('main',jug,PLAY,'Jugar ahora','En el navegador, sin instalar nada')
      +'<p class="kp-note">El programa de Kids &amp; Hero para Windows, con la mejor calidad, llega muy pronto.</p>';
@@ -1323,9 +1340,10 @@ function abrir(v){
     if(mac){
       h+='<p class="kp-note">Por ahora el juego para la compu está disponible solo para <b>Windows</b>. La versión para Mac llega pronto; mientras tanto se puede jugar desde el celular o la tablet.</p>';
     } else if(KH_UE_OK){
-      h+=op('main',KH_UE,WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · '+KH_UE_GB+'la mejor calidad',' download')
+      h+=op('main',KH_UE,WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · '+KH_UE_GB+'la calidad gráfica más alta',' download data-dl')
         +'<p class="kp-note">'+(KH_ES_INST?'Abrí el instalador: baja el juego, lo instala y deja el acceso directo <b>Kids &amp; Hero</b> en el escritorio.':'Descomprimí el archivo y abrí <b>Kids &amp; Hero.exe</b>.')+' Es gratis y pesa bastante: conviene bajarlo con wifi.</p>'
-        +'<p class="kp-note"><b>Qué pide:</b> Windows 10 u 11 de 64 bits, 50 GB libres en el disco y una placa de video dedicada. En compus con placa integrada el juego abre en calidad baja; ahí rinde más el navegador.</p>'
+        +'<p class="kp-note kp-best">✨ Acá está el juego en su máxima calidad gráfica: Galilea y Judea con luz, agua y vegetación reales.</p>'
+        +'<p class="kp-note kp-guia-a"><a href="#" data-guia>¿Te aparece un aviso de seguridad al bajarlo? Mirá qué hacer</a></p>'
         +op('',jug,PLAY,'Jugar en el navegador','En la compu, sin instalar nada');
     } else {
       h+=op('main','',WIN,'Descargar Kids &amp; Hero','Para Windows 10 y 11 · la descarga se está publicando, probá en un rato');
@@ -1340,6 +1358,8 @@ function abrir(v){
   box.innerHTML=h;var tabs=box.querySelectorAll('.kp-tabs button');function tab(s){tabs.forEach(function(b){b.setAttribute('aria-selected',b.dataset.s===s?'true':'false');});box.querySelectorAll('.kp-steps').forEach(function(o){o.hidden=o.dataset.s!==s;});}
   if(tabs.length){tabs.forEach(function(b){b.addEventListener('click',function(){tab(b.dataset.s);});});tab(ios?'ios':'and');}
   box.querySelector('.kp-x').addEventListener('click',cerrar);
+  var dlb=box.querySelector('[data-dl]');if(dlb)dlb.addEventListener('click',function(){setTimeout(function(){guia(true);},400);});
+  var gb=box.querySelector('[data-guia]');if(gb)gb.addEventListener('click',function(e){e.preventDefault();guia(false);});
   var pcb=box.querySelector('[data-pc]');if(pcb)pcb.addEventListener('click',function(){codigo(box.querySelector('.kp-pc'));});
   ult=document.activeElement;ov.hidden=false;requestAnimationFrame(function(){ov.classList.add('on');});box.querySelector('.kp-x').focus();
 }
