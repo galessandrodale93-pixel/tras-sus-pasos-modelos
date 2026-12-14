@@ -103,7 +103,7 @@
     $('#kpN').textContent = L.length + (L.length === 1 ? ' jugador' : ' jugadores');
     $('#kpOut').innerHTML = L.length ? '<div class="kp-l">' + L.slice(0, 300).map(function (j, i) {
       return '<article class="kp-it" data-u="' + esc(j.u) + '"><button class="kp-h" aria-expanded="false"><div><b>' + esc(j.nombre) + '<span class="kp-tag ' + (j.rama === 'hero' ? 'h">Hero' : 'k">Kids') + '</span>' + (j.mundo || j.sala ? '<span class="kp-tag">Multijugador</span>' : '') + (j.pase === 'activo' ? '<span class="kp-tag">Pase</span>' : '') + '</b><small>' + esc((j.etapa || j.etapaMax || 'Todavía en el camino') + (j.meta ? ' · ' + j.meta : '')) + '</small></div>' +
-        '<span>' + mins(j.minutos) + '<small>' + num(j.sesiones) + ' sesiones · ' + num(j.dias) + ' días</small></span>' +
+        '<span>' + mins(j.minutos) + '<small>' + num(j.sesiones) + (j.sesiones === 1 ? ' sesión · ' : ' sesiones · ') + num(j.dias) + (j.dias === 1 ? ' día' : ' días') + '</small></span>' +
         '<span>Nivel ' + num(j.nivel) + '<small>llegó a ' + esc(j.etapaMax || '—') + '</small></span>' +
         '<span class="kp-x">' + num(j.misiones.length) + ' misiones<small>' + num(j.juegos.reduce(function (a, x) { return a + x[1]; }, 0)) + ' minijuegos</small></span>' +
         '<span class="kp-x">' + esc(hace(j.ultima)) + '<small>' + esc(j.disp === 'pc' ? (j.modelo === 'PC' ? 'Compu (Windows)' : 'Compu') : 'Celular') + (j.fps ? ' · ' + j.fps + ' fps' : '') + '</small></span><i>›</i></button>' +
