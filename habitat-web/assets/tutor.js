@@ -138,9 +138,9 @@
     var mine = activos().filter(function (a) { return !par || a.tutores === par; });
     mine.forEach(function (a) {
       var s = estado(a), u = ultSeg(a);
-      if (s.lvl !== 'g' && (!u || u.fecha < lim)) { ya[a._id] = 1; out.push({ clave: 'contactar|' + a._id + '|' + qn, alumnoId: a._id, texto: 'Escribirle a ' + a.title + ' (' + s.why.map(function (w) { return w[1]; }).join(', ') + ')' }); }
+      if (s.lvl !== 'g' && (!u || u.fecha < lim)) { ya[a._id] = 1; out.push(conAlumno({ clave: 'contactar|' + a._id + '|' + qn, texto: 'Escribirle a ' + a.title + ' (' + s.why.map(function (w) { return w[1]; }).join(', ') + ')' }, a, s)); }
     });
-    mine.forEach(function (a) { var dr = (D.debiRech || {})[a._id]; if (dr && !ya[a._id]) out.push({ clave: 'debi|' + a._id + '|' + String(dr.fecha || CUR_M).slice(0, 7), alumnoId: a._id, texto: 'Avisarle a ' + a.title + ' que Debi rechazó su débito' }); });
+    mine.forEach(function (a) { var dr = (D.debiRech || {})[a._id]; if (dr && !ya[a._id]) out.push(conAlumno({ clave: 'debi|' + a._id + '|' + String(dr.fecha || CUR_M).slice(0, 7), texto: 'Avisarle a ' + a.title + ' que Debi rechazó su débito', motivo: 'Pagos' }, a, estado(a))); });
     if (ME.lista) {
       var lc = iso(lastClass()), pres = mine.filter(function (a) { return !async_(a); });
       var marc = D.asistencia.filter(function (x) { return x.fecha === lc && pres.some(function (a) { return a._id === x.alumnoId; }); }).length;
@@ -150,6 +150,13 @@
       .forEach(function (e) { var f = iso(evDate(e)); out.push({ clave: 'mesa|' + f, texto: 'Cargar el tiempo de mesa del ' + flarga(f) }); });
     if (ME.rol === 'director') (D.tally || []).forEach(function (p) { var id = String(p._id || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 80); if (id) out.push({ clave: 'tally|' + id, texto: 'Asignar el examen de Tally que llegó como «' + p.title + '»' }); });
     return out;
+  }
+  // datos para la tarjeta del asistente: nombre, motivos con su color, avatar y WhatsApp con el mensaje listo
+  function conAlumno(x, a, s) {
+    var w = s.why.map(function (z) { return z[1]; }).join(' ');
+    var k = x.motivo || (/Debe|pagar|Debi/.test(w) ? 'Pagos' : /Faltó/.test(w) ? 'Faltas' : /examen/i.test(w) ? 'Exámenes' : /grupo/.test(w) ? 'Grupo' : 'Acompañamiento');
+    x.alumnoId = a._id; x.nombre = a.title; x.lvl = s.lvl; x.why = s.why; x.av = av(a.title, s.lvl); x.wa = waLink(a, k); x.motivo = k;
+    return x;
   }
   function irAsistente(clave) {
     var p = String(clave || '').split('|');
@@ -672,6 +679,6 @@
     notis(); palabra();
     try { var tk = await token(); fetch('/api/rol', { headers: { 'x-habitat-auth': tk } }).then(function (r) { return r.json(); }).then(function (r) { if (r.voluntario) $('#toVol').hidden = false; }); } catch (e) {}
     var hh = location.hash.replace('#', ''); if (hh && $('#ttTabs [data-t="' + hh + '"]') && !$('#ttTabs [data-t="' + hh + '"]').hidden) tab(hh); else if (ORGM) tab('vol'); else renderHoy();
-    if (!ORGM) { window.HabitatTutor = { me: ME, token: token, pendientes: pendAsistente, ir: irAsistente }; document.dispatchEvent(new CustomEvent('habitat:tutor-listo')); }
+    if (!ORGM) { window.HabitatTutor = { me: ME, token: token, pendientes: pendAsistente, ir: irAsistente, recargar: reload, av: av }; document.dispatchEvent(new CustomEvent('habitat:tutor-listo')); }
   })();
 })();

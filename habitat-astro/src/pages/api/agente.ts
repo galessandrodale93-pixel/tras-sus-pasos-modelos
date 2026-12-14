@@ -120,30 +120,40 @@ const pub = (x: Item) => ({ clave: x.clave, clase: x.clase, texto: x.texto, esta
 const linea = (x: Item) => `- [${x.clave}] ${x.texto} · ${x.estado}` + (x.estado === "pendiente" ? ` · lo ve desde hace ${dias(x.visto)} días` : x.estado === "hecho" ? ` · lo hizo el ${ar(x.hechoEl)}${x.nota ? ` (nota: ${x.nota})` : ""}` : ` · se resolvió en el panel el ${ar(x.resueltoEl)}`);
 
 // Resumen para la dirección: quién abrió el asistente, qué vio y no hizo, qué hizo.
-async function resumenEquipo(soloTutor?: string) {
+type Fila = { nombre: string; pareja: string; abrio: boolean; ultima: string; diasAbiertos: number; pendientes: { texto: string; dias: number }[]; hechos: { texto: string; el: string; nota: string }[]; resueltos: number };
+async function datosEquipo(): Promise<Fila[]> {
   const tutores = await todos<Tutor>("TutTutores");
   const reg = await todos<Item | Visita>(COL);
-  const out: string[] = [];
-  for (const t of tutores) {
-    if (soloTutor && !nrm(t.title).includes(nrm(soloTutor)) && !nrm(t.pareja).includes(nrm(soloTutor))) continue;
+  return tutores.map((t) => {
     const v = reg.find((x) => x.tipo === "visita" && x.tutorId === t._id) as Visita | undefined;
-    const its = reg.filter((x) => x.tipo === "item" && x.tutorId === t._id) as Item[];
-    const pend = its.filter((x) => x.estado === "pendiente").sort((a, b) => (a.visto < b.visto ? -1 : 1));
-    const hechos = its.filter((x) => x.estado === "hecho" && dias(x.hechoEl) <= 14);
-    const res = its.filter((x) => x.estado === "resuelto" && dias(x.resueltoEl) <= 14);
-    const dd = String(v?.dias || "").split(",").filter((d) => d && dias(d + "T12:00:00Z") <= 14).length;
-    out.push(`## ${t.title || t.email}${t.pareja ? ` (${t.pareja})` : ""}`);
-    if (!v) { out.push("Todavía no abrió el asistente."); continue; }
-    out.push(`Última vez que abrió: ${ar(v.ultima)} · abrió ${dd} de los últimos 14 días.`);
-    out.push(`Pendientes que vio y siguen sin hacer: ${pend.length}` + (pend.length ? "" : " (nada)"));
-    out.push(...pend.slice(0, soloTutor ? 30 : 6).map(linea));
-    if (!soloTutor && pend.length > 6) out.push(`- y ${pend.length - 6} más`);
-    out.push(`Hechos en las últimas dos semanas (marcados por el tutor): ${hechos.length}`);
-    out.push(...hechos.slice(0, soloTutor ? 30 : 4).map(linea));
-    out.push(`Resueltos en el panel en las últimas dos semanas: ${res.length}`);
+    const its = reg.filter((x): x is Item => x.tipo === "item" && x.tutorId === t._id);
+    return {
+      nombre: t.title || t.email || "", pareja: t.pareja || "", abrio: !!v, ultima: v?.ultima || "",
+      diasAbiertos: String(v?.dias || "").split(",").filter((d) => d && dias(d + "T12:00:00Z") <= 14).length,
+      pendientes: its.filter((x) => x.estado === "pendiente").sort((a, b) => (a.visto < b.visto ? -1 : 1)).map((x) => ({ texto: x.texto, dias: dias(x.visto) })),
+      hechos: its.filter((x) => x.estado === "hecho" && dias(x.hechoEl) <= 14).sort((a, b) => (String(a.hechoEl) > String(b.hechoEl) ? -1 : 1)).map((x) => ({ texto: x.texto, el: x.hechoEl || "", nota: x.nota || "" })),
+      resueltos: its.filter((x) => x.estado === "resuelto" && dias(x.resueltoEl) <= 14).length,
+    };
+  });
+}
+async function resumenEquipo(soloTutor?: string) {
+  const out: string[] = [];
+  for (const f of await datosEquipo()) {
+    if (soloTutor && !nrm(f.nombre).includes(nrm(soloTutor)) && !nrm(f.pareja).includes(nrm(soloTutor))) continue;
+    const max = soloTutor ? 30 : 6;
+    out.push(`## ${f.nombre}${f.pareja ? ` (${f.pareja})` : ""}`);
+    if (!f.abrio) { out.push("Todavía no abrió el asistente."); continue; }
+    out.push(`Última vez que abrió: ${ar(f.ultima)} · abrió ${f.diasAbiertos} de los últimos 14 días.`);
+    out.push(`Pendientes que vio y siguen sin hacer: ${f.pendientes.length}` + (f.pendientes.length ? "" : " (nada)"));
+    out.push(...f.pendientes.slice(0, max).map((x) => `- ${x.texto} · lo ve desde hace ${x.dias} días`));
+    if (f.pendientes.length > max) out.push(`- y ${f.pendientes.length - max} más`);
+    out.push(`Hechos en las últimas dos semanas (marcados por el tutor): ${f.hechos.length}`);
+    out.push(...f.hechos.slice(0, soloTutor ? 30 : 4).map((x) => `- ${x.texto} · el ${ar(x.el)}${x.nota ? ` (nota: ${x.nota})` : ""}`));
+    out.push(`Resueltos en el panel en las últimas dos semanas: ${f.resueltos}`);
   }
   return out.join("\n") || "No encontré a ese tutor en el equipo.";
 }
+const equipoPub = (L: Fila[]) => L.map((f) => ({ ...f, hechos: f.hechos.map((h) => ({ texto: h.texto, el: h.el })) }));
 
 async function marcar(me: Tutor, input: Record<string, unknown>) {
   const c = s(input.clave, 120), nota = s(input.nota, 2000), respondio = input.respondio === true;
@@ -271,7 +281,8 @@ export const GET: APIRoute = async ({ request }) => {
   return json({ activo: !!(await clave()), director: me.rol === "director" });
 };
 
-// POST { inicio?, items?, mensajes } → { texto, items }
+// POST { inicio?, items?, mensajes } → { texto, items, equipo? }
+// POST { op: "marcar", clave, nota, respondio } · { op: "desmarcar", clave } · { op: "equipo" }
 export const POST: APIRoute = async ({ request }) => {
   const me = await who(request).catch(() => null);
   if (!me) return json({ error: "Tu cuenta no tiene acceso al panel de tutores." }, 403);
@@ -281,10 +292,25 @@ export const POST: APIRoute = async ({ request }) => {
   try { x = await request.json(); } catch { return json({ error: "Pedido inválido." }, 400); }
   const inicio = x.inicio === true;
   try {
+    // acciones directas desde las tarjetas (sin pasar por Claude)
+    if (x.op === "marcar") {
+      const msg = await marcar(me, { clave: x.clave, nota: x.nota, respondio: x.respondio });
+      const its = await misItems(me);
+      return json({ ok: /^(Listo|Ya estaba)/.test(msg), mensaje: msg, items: its.filter((i) => i.estado !== "resuelto").map(pub) });
+    }
+    if (x.op === "desmarcar") {
+      const msg = await desmarcar(me, { clave: x.clave });
+      const its = await misItems(me);
+      return json({ ok: /^Volvió/.test(msg), mensaje: msg, items: its.filter((i) => i.estado !== "resuelto").map(pub) });
+    }
+    if (x.op === "equipo") {
+      if (me.rol !== "director") return json({ error: "Solo para la dirección." }, 403);
+      return json({ equipo: equipoPub(await datosEquipo()) });
+    }
     if (inicio) await registrar(me, x.items);
     const r = await conversar(me, key, x.mensajes);
     const its = await misItems(me);
-    return json({ texto: r.texto, items: its.filter((i) => i.estado !== "resuelto").map(pub) });
+    return json({ texto: r.texto, items: its.filter((i) => i.estado !== "resuelto").map(pub), equipo: inicio && me.rol === "director" ? equipoPub(await datosEquipo()) : undefined });
   } catch (e) {
     const err = e as { status?: number; message?: string };
     console.error("agente", err.status, err.message);
