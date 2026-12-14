@@ -3,7 +3,7 @@
    WhatsApp con el mensaje listo, "¿Cómo te fue?" con opciones rápidas, y lo hecho queda en la ficha del alumno.
    También muestra las tareas anotadas de cualquier tipo (pagos, videos, organización…): cada tema le llega a quien lo lleva,
    la dirección las asigna y cada uno se anota las suyas.
-   La dirección además ve al equipo: quién lo vio y no lo hizo. Si el asistente no está activado, no aparece. */
+   La dirección además ve al equipo: quién lo vio y no lo hizo. Sin la clave de Claude, aparece igual con las tarjetas y las tareas, sin el chat. */
 (function () {
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -32,7 +32,7 @@
   function avatar(n, lvl) { return T.av ? T.av(n, lvl, 'sm') : '<span class="tt-av sm ' + (lvl || '') + '" aria-hidden="true">' + esc(iniciales(n)) + '</span>'; }
 
   var T = null, LOCAL = [], SRV = {}, EQ = null, MSG = [], abierto = false, ocupado = false, iniciado = false, vista = 'dia', esperaWA = '', director = false;
-  var TAR = [], PERS = [], TEMAS = [], ASIGNA = false;
+  var TAR = [], PERS = [], TEMAS = [], ASIGNA = false, CHAT = false;
   var CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* ---------- tareas anotadas ---------- */
@@ -146,7 +146,7 @@
           '<div id="asEq" hidden></div>' +
           '<div class="as-log" id="asLog" aria-live="polite"></div>' +
         '</div>' +
-        '<footer class="as-ft"><div class="as-sug" id="asSug"></div>' +
+        '<footer class="as-ft"' + (CHAT ? '' : ' hidden') + '><div class="as-sug" id="asSug"></div>' +
           '<form class="as-in" id="asF"><input id="asT" type="text" autocomplete="off" enterkeyhint="send" placeholder="Escribile al asistente…" aria-label="Mensaje para el asistente"><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill="currentColor"/></svg></button></form></footer>' +
       '</section>';
     document.body.appendChild(w);
@@ -326,9 +326,25 @@
     if (ocupado) return;
     MSG.push({ rol: 'yo', texto: t }); pedir(false);
   }
+  // sin chat: saludo armado acá y registro de lo que vio
+  function saludoLocal() {
+    var p = pendientes().length, t = tarPend(), venc = t.filter(function (x) { return x.vence && x.vence <= enDias(0); }).length, tot = p + t.length;
+    var h = new Date().getHours(), hola = (h < 13 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + ', ' + primer(T.me && T.me.title) + '.';
+    if (!tot) return hola + ' Hoy no tenés nada pendiente 🙌🏽';
+    return hola + ' Hoy tenés ' + (tot === 1 ? 'una cosa' : tot + ' cosas') + (p && t.length ? ': ' + p + ' del seguimiento y ' + t.length + (t.length === 1 ? ' tarea' : ' tareas') : '') + '.' +
+      (venc ? ' ' + (venc === 1 ? 'Una tarea vence hoy o ya se pasó.' : venc + ' tareas vencen hoy o ya se pasaron.') : '') + ' Tocá el círculo cuando termines cada una.';
+  }
+  async function inicioSinChat() {
+    $('#asSay').innerHTML = '<div class="as-sk"><i></i><i></i></div>';
+    try {
+      var r = await api({ op: 'inicio', items: LOCAL.map(function (x) { return { clave: x.clave, texto: x.texto, alumnoId: x.alumnoId }; }) });
+      tomar(r.items); if (r.tareas) TAR = r.tareas; if (r.equipo) EQ = r.equipo;
+    } catch (e) {}
+    decir(saludoLocal()); pintarDia(); if (vista === 'eq') pintarEq();
+  }
   function abrir() {
     abierto = true; $('#asBox').hidden = false; $('#asBg').hidden = false; $('#asFab').setAttribute('aria-expanded', 'true'); document.body.classList.add('as-on');
-    if (!iniciado) { iniciado = true; ls('habitat:asistente', HOYK); pedir(true); }
+    if (!iniciado) { iniciado = true; ls('habitat:asistente', HOYK); if (CHAT) pedir(true); else inicioSinChat(); }
     pintarDia(); sugerencias();
   }
   function cerrar() { abierto = false; $('#asBox').hidden = true; $('#asBg').hidden = true; $('#asFab').setAttribute('aria-expanded', 'false'); document.body.classList.remove('as-on'); }
@@ -337,7 +353,7 @@
     T = window.HabitatTutor; if (!T || $('#asFab')) return;
     var st = {}; try { st = await api(); } catch (e) { return; }
     if (!st.activo) return;
-    director = !!st.director; ASIGNA = !!st.asigna; TAR = st.tareas || []; PERS = st.personas || []; TEMAS = st.temas || [];
+    director = !!st.director; CHAT = !!st.chat; ASIGNA = !!st.asigna; TAR = st.tareas || []; PERS = st.personas || []; TEMAS = st.temas || [];
     LOCAL = T.pendientes();
     armar(); anillo();
     // se abre solo una vez por día, si hay algo pendiente

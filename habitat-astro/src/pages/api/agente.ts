@@ -3,7 +3,7 @@
 // Acá se guarda qué vio y cuándo (colección TutAgente), se marca lo que hizo y, para la dirección,
 // se arma el resumen de quién lo vio y no lo hizo.
 // La clave de Claude la carga la dirección en el gestor de claves de Wix (ANTHROPIC_API_KEY); nunca está en el código.
-// Sin clave, el asistente no aparece.
+// Sin clave, el asistente aparece igual con las tarjetas y las tareas; el chat se suma cuando está la clave.
 import type { APIRoute } from "astro";
 import Anthropic from "@anthropic-ai/sdk";
 import { auth } from "@wix/essentials";
@@ -447,11 +447,11 @@ export const OPTIONS: APIRoute = async () => new Response(null, { status: 204, h
 export const GET: APIRoute = async ({ request }) => {
   const me = await who(request).catch(() => null);
   if (!me) return json({ activo: false }, 403);
-  const activo = !!(await clave());
-  if (!activo) return json({ activo });
+  // las tarjetas y las tareas andan siempre; el chat con Claude se suma cuando está la clave
+  const chat = !!(await clave());
   const [tar, P] = await Promise.all([misTareas(me), personas()]);
   const nom = new Map(P.map((p) => [p.id, p.nombre]));
-  return json({ activo, director: me.rol === "director", asigna: asigna(me), personas: asigna(me) ? P : [], temas: TEMAS.map((t) => ({ id: "tema-" + t.id, nombre: t.nombre, mio: t.ids.includes(me._id), quien: t.ids.map((i) => nom.get(i) || i) })), tareas: tar.map(tareaPub) });
+  return json({ activo: true, chat, director: me.rol === "director", asigna: asigna(me), personas: asigna(me) ? P : [], temas: TEMAS.map((t) => ({ id: "tema-" + t.id, nombre: t.nombre, mio: t.ids.includes(me._id), quien: t.ids.map((i) => nom.get(i) || i) })), tareas: tar.map(tareaPub) });
 };
 
 // POST { inicio?, items?, mensajes } → { texto, items, equipo? }
@@ -460,8 +460,6 @@ export const GET: APIRoute = async ({ request }) => {
 export const POST: APIRoute = async ({ request }) => {
   const me = await who(request).catch(() => null);
   if (!me) return json({ error: "Tu cuenta no tiene acceso al panel de tutores." }, 403);
-  const key = await clave();
-  if (!key) return json({ error: "El asistente todavía no está activado." }, 503);
   let x: Record<string, unknown> = {};
   try { x = await request.json(); } catch { return json({ error: "Pedido inválido." }, 400); }
   const inicio = x.inicio === true;
@@ -490,6 +488,14 @@ export const POST: APIRoute = async ({ request }) => {
       if (me.rol !== "director") return json({ error: "Solo para la dirección." }, 403);
       return json({ equipo: equipoPub(await datosEquipo()) });
     }
+    // abrir sin chat: registra lo que vio y devuelve todo
+    if (x.op === "inicio") {
+      await registrar(me, x.items);
+      const its = await misItems(me);
+      return json({ items: its.filter((i) => i.estado !== "resuelto").map(pub), tareas: (await misTareas(me)).map(tareaPub), equipo: me.rol === "director" ? equipoPub(await datosEquipo()) : undefined });
+    }
+    const key = await clave();
+    if (!key) return json({ error: "El chat se activa cuando la dirección cargue la clave de Claude. Mientras tanto, usá las tarjetas." }, 503);
     if (inicio) await registrar(me, x.items);
     const r = await conversar(me, key, x.mensajes);
     const its = await misItems(me);
