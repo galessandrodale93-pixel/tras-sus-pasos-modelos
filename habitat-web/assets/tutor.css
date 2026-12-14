@@ -321,3 +321,41 @@ body.tutor{background:var(--paper)}
 .kh-ed form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kh-ed label{display:grid;gap:4px;font-size:.8rem;color:var(--muted)}
 .kh-ed label.w,.kh-ed .tt-tip,.kh-ed button{grid-column:1/-1}
 .kh-ed input,.kh-ed select,.kh-ed textarea{font:inherit;font-size:.9rem;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+
+/* Asistente (assets/agente.js) */
+.tt-ag-fab{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:80;display:inline-flex;align-items:center;gap:9px;font:600 .9rem/1 var(--sans);color:var(--cream);background:var(--ink);border:0;border-radius:999px;padding:14px 20px 14px 16px;box-shadow:0 10px 30px rgba(16,37,29,.28);cursor:pointer;transition:transform .25s var(--ease)}
+.tt-ag-fab:hover{transform:translateY(-2px)}
+.tt-ag-fab:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.tt-ag-fab i{position:absolute;top:-6px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:var(--gold-2);color:var(--ink);font:700 .74rem/22px var(--sans);font-style:normal;text-align:center;padding:0 6px}
+.tt-ag-ic{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--gold-2);color:var(--ink);font-size:.85rem}
+.tt-ag-on .tt-ag-fab{display:none}
+.tt-ag{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:85;width:min(400px,calc(100vw - 36px));height:min(620px,calc(100dvh - 110px));display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 60px rgba(16,37,29,.3);overflow:hidden;animation:ttAgIn .3s var(--ease)}
+@keyframes ttAgIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tt-ag header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--ink);color:var(--cream)}
+.tt-ag header div{flex:1;display:grid;gap:2px}
+.tt-ag header b{font:500 1.35rem/1 var(--serif)}
+.tt-ag header small{font:500 .78rem var(--sans);color:rgba(246,240,228,.7)}
+.tt-ag header .tt-x{position:static;background:rgba(246,240,228,.1);color:var(--cream);border:0;border-radius:50%;width:34px;height:34px;cursor:pointer;font-size:.95rem}
+.tt-ag-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.tt-ag-m{max-width:88%;padding:11px 14px;border-radius:16px;font-size:.94rem;line-height:1.45;display:grid;gap:8px}
+.tt-ag-m p{margin:0}
+.tt-ag-m ul{margin:0 0 0 18px;display:grid;gap:3px}
+.tt-ag-m.el{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.tt-ag-m.yo{align-self:flex-end;background:var(--ink);color:var(--cream);border-bottom-right-radius:6px}
+.tt-ag-tasks{display:grid;gap:8px;margin-top:2px}
+.tt-ag-t{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:8px;font-size:.88rem}
+.tt-ag-t div{display:flex;gap:6px;flex-wrap:wrap}
+.tt-ag-t .tt-btn{padding:8px 12px;font-size:.8rem;border-radius:10px}
+.tt-ag-ok{margin:0;font:600 .82rem var(--sans);color:var(--g)}
+.tt-ag-sug{display:flex;gap:6px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none}
+.tt-ag-sug button{flex:none;font:600 .8rem var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 12px;cursor:pointer}
+.tt-ag-in{display:flex;gap:8px;align-items:flex-end;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card)}
+.tt-ag-in textarea{flex:1;resize:none;font:500 .95rem/1.4 var(--sans);color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;max-height:120px}
+.tt-ag-in textarea:focus{outline:2px solid var(--gold);outline-offset:0}
+.tt-ag-in .tt-btn{padding:11px 14px;border-radius:12px}
+.tt-ag-dots{display:inline-flex;gap:4px;padding:4px 2px}
+.tt-ag-dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:ttAgDot 1s infinite}
+.tt-ag-dots i:nth-child(2){animation-delay:.15s}.tt-ag-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ttAgDot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (max-width:640px){.tt-ag{right:0;bottom:0;width:100vw;height:min(86dvh,680px);border-radius:22px 22px 0 0}.tt-ag-fab span:not(.tt-ag-ic){display:none}.tt-ag-fab{padding:14px}}
+@media (prefers-reduced-motion:reduce){.tt-ag{animation:none}.tt-ag-dots i{animation:none;opacity:.6}}

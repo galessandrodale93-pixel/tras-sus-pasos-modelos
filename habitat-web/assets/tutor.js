@@ -131,6 +131,33 @@
     bindQuincena($('#v-hoy'));
     renderTally();
   }
+  /* Asistente (assets/agente.js): la lista de pendientes de esta persona, con la misma lógica que la pestaña Hoy */
+  function pendAsistente() {
+    var out = [], par = ME.pareja && parejas().indexOf(ME.pareja) >= 0 ? ME.pareja : '', lim = iso(addD(TODAY, -14));
+    var qn = iso(TODAY).slice(0, 7) + '-' + (TODAY.getDate() <= 15 ? 1 : 2), ya = {};
+    var mine = activos().filter(function (a) { return !par || a.tutores === par; });
+    mine.forEach(function (a) {
+      var s = estado(a), u = ultSeg(a);
+      if (s.lvl !== 'g' && (!u || u.fecha < lim)) { ya[a._id] = 1; out.push({ clave: 'contactar|' + a._id + '|' + qn, alumnoId: a._id, texto: 'Escribirle a ' + a.title + ' (' + s.why.map(function (w) { return w[1]; }).join(', ') + ')' }); }
+    });
+    mine.forEach(function (a) { var dr = (D.debiRech || {})[a._id]; if (dr && !ya[a._id]) out.push({ clave: 'debi|' + a._id + '|' + String(dr.fecha || CUR_M).slice(0, 7), alumnoId: a._id, texto: 'Avisarle a ' + a.title + ' que Debi rechazó su débito' }); });
+    if (ME.lista) {
+      var lc = iso(lastClass()), pres = mine.filter(function (a) { return !async_(a); });
+      var marc = D.asistencia.filter(function (x) { return x.fecha === lc && pres.some(function (a) { return a._id === x.alumnoId; }); }).length;
+      if (pres.length && marc < pres.length) out.push({ clave: 'lista|' + lc, texto: 'Pasar lista de la clase del ' + flarga(lc) + (marc ? ' (faltan ' + (pres.length - marc) + ')' : '') });
+    }
+    (D.eventos || []).filter(function (e) { var f = iso(evDate(e)); return e.mesa && f <= iso(TODAY) && f >= iso(addD(TODAY, -10)) && !(D.mesa || []).some(function (m) { return m.fecha === f; }); })
+      .forEach(function (e) { var f = iso(evDate(e)); out.push({ clave: 'mesa|' + f, texto: 'Cargar el tiempo de mesa del ' + flarga(f) }); });
+    if (ME.rol === 'director') (D.tally || []).forEach(function (p) { var id = String(p._id || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 80); if (id) out.push({ clave: 'tally|' + id, texto: 'Asignar el examen de Tally que llegó como «' + p.title + '»' }); });
+    return out;
+  }
+  function irAsistente(clave) {
+    var p = String(clave || '').split('|');
+    if (p[0] === 'contactar' || p[0] === 'debi') { if (IX.alu[p[1]]) ficha(p[1]); }
+    else if (p[0] === 'tally') { tab('hoy'); setTimeout(function () { var b = $('#tallyBox'); if (b) b.scrollIntoView({ behavior: 'smooth' }); }, 60); }
+    else if (p[0] === 'lista') { tab('lista'); if (p[1] && $('#lDate')) { $('#lDate').value = p[1]; renderLista(); } }
+    else if (p[0] === 'mesa') tab('mesa');
+  }
   function pairPills(k) { return ['<button class="tt-pill' + (!F.par ? ' on' : '') + '" data-pp="">Todos</button>'].concat(parejas().map(function (p) { return '<button class="tt-pill' + (F.par === p ? ' on' : '') + '" data-pp="' + esc(p) + '">' + esc(p) + '</button>'; })).join(''); }
   function bindPairPills(scope, fn) { $$('#v-' + scope + ' [data-pp]').forEach(function (b) { b.onclick = function () { F.par = b.dataset.pp; fn(); }; }); }
 
@@ -645,5 +672,6 @@
     notis(); palabra();
     try { var tk = await token(); fetch('/api/rol', { headers: { 'x-habitat-auth': tk } }).then(function (r) { return r.json(); }).then(function (r) { if (r.voluntario) $('#toVol').hidden = false; }); } catch (e) {}
     var hh = location.hash.replace('#', ''); if (hh && $('#ttTabs [data-t="' + hh + '"]') && !$('#ttTabs [data-t="' + hh + '"]').hidden) tab(hh); else if (ORGM) tab('vol'); else renderHoy();
+    if (!ORGM) { window.HabitatTutor = { me: ME, token: token, pendientes: pendAsistente, ir: irAsistente }; document.dispatchEvent(new CustomEvent('habitat:tutor-listo')); }
   })();
 })();
