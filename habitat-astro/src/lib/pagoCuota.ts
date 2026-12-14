@@ -34,10 +34,12 @@ const lista = (meses: string | string[]) => (Array.isArray(meses) ? meses : Stri
 export const conRecargo = (L: string[], hoy = hoyAR()) => L.some((m) => m < hoy.slice(0, 7));
 export const totalDe = (a: AlumnoPago, meses: string | string[], hoy = hoyAR()) => { const L = lista(meses), r = conRecargo(L, hoy); return L.reduce((t, m) => t + montoDe(a) + (r && vencida(m, hoy) ? RECARGO : 0), 0); };
 // link para mails y WhatsApp: no hace falta entrar a la cuenta. Puede llevar varios meses («2026-09,2026-10»).
-export async function linkPago(a: AlumnoPago, meses: string | string[]) {
+// total: monto fijo (el que ya se le avisó al alumno); va dentro de la firma y /api/pagar lo cobra tal cual.
+export async function linkPago(a: AlumnoPago, meses: string | string[], total = 0) {
   if (!montoDe(a)) return "";
   const m = lista(meses).join(",");
-  return `${WEB}/api/pagar?a=${encodeURIComponent(a._id)}&m=${m}&s=${await firma(a._id, m)}`;
+  const t = total > 0 ? Math.round(total) : 0;
+  return `${WEB}/api/pagar?a=${encodeURIComponent(a._id)}&m=${m}${t ? "&t=" + t : ""}&s=${await firma(a._id, t ? m + "|" + t : m)}`;
 }
 export const refDe = (ref: unknown) => { const m = /^cuota\|([^|]+)\|(\d{4}-\d{2}(?:,\d{4}-\d{2})*)$/.exec(String(ref || "")); return m ? { alumnoId: m[1], mes: m[2] } : null; };
 

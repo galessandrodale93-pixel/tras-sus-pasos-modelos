@@ -3,7 +3,7 @@
 //  · día 1: ya se puede pagar · día 5: recordatorio · día 8: vence el 10 · día 10: hoy vence
 //  · cada mail trae el botón «Pagar con Mercado Pago» con el monto ya puesto (se registra solo)
 //  · día 15: falta el pago (con recargo) · día 22: último aviso
-//  · día 15: además, a cada tutor la lista de su grupo que todavía no pagó
+//  · día 15: además, a cada pareja de tutores los mensajes de WhatsApp para su grupo, con el link de cada alumno (cobranzaLinks)
 // Cada aviso sale una sola vez por alumno y mes (FinAvisos).
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
@@ -11,6 +11,7 @@ import { mandar, marco, p } from "./sem";
 import { esc } from "./vol";
 import { estadoMes, type Plan, type Cobro } from "./fin";
 import { linkPago, montoDe, totalDe, conRecargo, RECARGO } from "./pagoCuota";
+import { mailsTutores } from "./cobranzaLinks";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -72,30 +73,12 @@ async function enviar(paso: Paso, hoy: string, dry: boolean, remitente: string, 
   return { ok, sin, pendientes };
 }
 
-// a cada tutor, la lista de su grupo que todavía no pagó (para escribirles personalmente)
-async function avisarTutores(hoy: string, pend: { a: Alumno & { tutores?: string }; imp: string[] }[], dry: boolean, remitente: string) {
-  const tut = await todos<{ _id: string; title?: string; email?: string; rol?: string }>("TutTutores");
-  const nr = (t: unknown) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  let ok = 0;
-  for (const t of tut.filter((x) => x.email)) {
-    const pre = nr(t.title).split(" ")[0].slice(0, 4);
-    const mios = pend.filter((x) => nr(x.a.tutores).split(/\s+y\s+|,|\s+/).some((w) => w && w.slice(0, 4) === pre));
-    if (!mios.length) continue;
-    if (dry) { ok++; continue; }
-    const lista = `<ul style="font:15px/1.7 Arial;margin:0 0 12px">${mios.map((x) => `<li><b>${esc(x.a.title || "")}</b> · ${esc(x.imp.join(", "))}</li>`).join("")}</ul>`;
-    const html = marco("Habitat · Tutores", "Quiénes de tu grupo no pagaron todavía", `${p(`Hola ${esc(String(t.title || "").split(/\s+/)[0])}! La cuota venció el 10 y estos alumnos de tu grupo todavía no la tienen registrada. Un mensaje tuyo, cercano, suele ser lo que más ayuda 💛`)}${lista}${p("Ya les llegó el mail con el botón para pagar con Mercado Pago. Si alguno está pasando un momento difícil, avisale a la dirección y lo vemos.")}`, `<a href="https://www.habitat-cfm.org/tutor.html" style="color:#b8904f">habitat-cfm.org/tutor</a>`);
-    const r = await mandar(t.email as string, "Cuotas pendientes de tu grupo", html, remitente, "Habitat CFM");
-    if (r.ok) ok++;
-  }
-  return ok;
-}
-
 export async function cobranzaDiario(hoy: string, dry: boolean, remitente: string) {
   if (!(await activa())) return { cobranza: "inactiva" };
   const dia = +hoy.slice(8, 10), paso = PASO[dia];
   if (!paso) return { cobranza: "hoy no toca" };
   const r = await enviar(paso, hoy, dry, remitente);
-  const tutores = dia === 15 ? await avisarTutores(hoy, r.pendientes, dry, remitente) : undefined;
+  const tutores = dia === 15 ? await mailsTutores(hoy, dry, remitente) : undefined;
   return { cobranza: paso.tipo, enviados: r.ok, sinEmail: r.sin, tutores };
 }
 
