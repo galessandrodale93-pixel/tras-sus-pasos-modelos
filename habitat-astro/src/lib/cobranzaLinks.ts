@@ -119,7 +119,9 @@ function htmlAlumno(d: Deudor) {
   return marco("Habitat · Tu cuota", "Tu link de pago 🙌🏽", p(intro) + boton + resto, `<a href="https://www.habitat-cfm.org/campus.html" style="color:#b8904f">habitat-cfm.org/campus</a>`);
 }
 
-const marcar = (mes: string, tipo: string, alumnoId: string, fecha: string) => save("FinAvisos", { _id: mes + "|" + tipo + "|" + alumnoId, mes, tipo, alumnoId, fecha });
+// los _id de Wix no admiten espacios ni acentos («pareja:Gui y Agus» → «pareja-gui-y-agus»)
+const idOk = (t: string) => nr(t).replace(/[^a-z0-9|_-]+/g, "-");
+const marcar = (mes: string, tipo: string, alumnoId: string, fecha: string) => save("FinAvisos", { _id: mes + "|" + tipo + "|" + idOk(alumnoId), mes, tipo, alumnoId, fecha });
 
 // el mail a cada pareja de tutores (día 15, o a mano). solo: manda todo al remitente, sin marcar nada.
 export async function mailsTutores(hoy: string, dry: boolean, remitente: string, opts: { fijo?: boolean; solo?: string; ds?: Deudor[] } = {}) {
@@ -159,11 +161,11 @@ export async function cobranzaLinks(modo: string, hoy: string, remitente: string
     let n = 0;
     for (const pareja of [...new Set(ds.map((d) => d.pareja).filter(Boolean))]) {
       const to = tut.filter((t) => nr(t.pareja) === nr(pareja)).map((t) => t.email as string);
-      await save("TutConfig", { _id: "envio|tutores|" + pareja, title: "Mail armado (cobranza)", valor: JSON.stringify({ to, asunto: "Mensajes para tus alumnos con cuotas pendientes", html: htmlTutores(pareja, ds.filter((d) => d.pareja === pareja), hoy), marca: { mes, tipo: "tutores", ids: ["pareja:" + pareja] } }) });
+      await save("TutConfig", { _id: "envio|tutores|" + idOk(pareja), title: "Mail armado (cobranza)", valor: JSON.stringify({ to, asunto: "Mensajes para tus alumnos con cuotas pendientes", html: htmlTutores(pareja, ds.filter((d) => d.pareja === pareja), hoy), marca: { mes, tipo: "tutores", ids: ["pareja:" + pareja] } }) });
       n++;
     }
     for (const d of ds) {
-      await save("TutConfig", { _id: "envio|alumno|" + d.a._id, title: "Mail armado (cobranza)", valor: JSON.stringify({ to: d.emails, asunto: "Tu link para pagar la cuota de Habitat", html: htmlAlumno(d), marca: { mes, tipo: "links+vencido", ids: [d.a._id, d.socioId].filter(Boolean) } }) });
+      await save("TutConfig", { _id: "envio|alumno|" + idOk(d.a._id), title: "Mail armado (cobranza)", valor: JSON.stringify({ to: d.emails, asunto: "Tu link para pagar la cuota de Habitat", html: htmlAlumno(d), marca: { mes, tipo: "links+vencido", ids: [d.a._id, d.socioId].filter(Boolean) } }) });
       n++;
     }
     return { modo, deudores: ds.length, guardados: n };
