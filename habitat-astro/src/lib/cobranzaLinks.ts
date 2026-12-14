@@ -127,7 +127,7 @@ export async function mailsTutores(hoy: string, dry: boolean, remitente: string,
   const ds = opts.ds || (await deudores(hoy, !!opts.fijo));
   const tut = (await todos<Tutor>("TutTutores")).filter((t) => t.email && t.pareja);
   const hechos = new Set(((await q("FinAvisos").eq("mes", mes).eq("tipo", "tutores").limit(200).find()).items as unknown as { alumnoId: string }[]).map((x) => x.alumnoId));
-  const res: { pareja: string; alumnos: number; enviados: number; fallas: number; ya?: boolean }[] = [];
+  const res: { pareja: string; alumnos: number; enviados: number; fallas: number; ya?: boolean; error?: string }[] = [];
   for (const pareja of [...new Set(ds.map((d) => d.pareja).filter(Boolean))]) {
     const mios = ds.filter((d) => d.pareja === pareja);
     const destinos = tut.filter((t) => nr(t.pareja) === nr(pareja)).map((t) => t.email as string);
@@ -137,7 +137,7 @@ export async function mailsTutores(hoy: string, dry: boolean, remitente: string,
     const html = htmlTutores(pareja, mios, hoy);
     for (const to of opts.solo ? [opts.solo] : destinos) {
       const s = await mandar(to, (opts.solo ? "[Prueba para " + pareja + "] " : "") + "Mensajes para tus alumnos con cuotas pendientes", html, remitente, "Habitat CFM");
-      if (s.ok) r.enviados++; else r.fallas++;
+      if (s.ok) r.enviados++; else { r.fallas++; r.error = s.status + " " + s.resp.slice(0, 200); }
     }
     if (!opts.solo && r.enviados) await marcar(mes, "tutores", "pareja:" + pareja, hoy);
   }
@@ -154,7 +154,8 @@ export async function cobranzaLinks(modo: string, hoy: string, remitente: string
   if (modo === "prueba") {
     const tutores = await mailsTutores(hoy, false, remitente, { fijo: true, solo: remitente, ds });
     const ej = ds[0];
-    const alumno = ej ? (await mandar(remitente, "[Prueba de alumno] Tu link para pagar la cuota de Habitat", htmlAlumno(ej), remitente, "Habitat CFM")).ok : false;
+    const ra = ej ? await mandar(remitente, "[Prueba de alumno] Tu link para pagar la cuota de Habitat", htmlAlumno(ej), remitente, "Habitat CFM") : undefined;
+    const alumno = ra ? (ra.ok ? true : ra.status + " " + ra.resp.slice(0, 200)) : false;
     return { modo, deudores: ds.length, sinMail: ds.filter((d) => !d.emails.length).length, sinTutor: ds.filter((d) => !d.pareja).length, tutores, alumno };
   }
   const hechos = new Set(((await q("FinAvisos").eq("mes", mes).eq("tipo", "links").limit(1000).find()).items as unknown as { alumnoId: string }[]).map((x) => x.alumnoId));
