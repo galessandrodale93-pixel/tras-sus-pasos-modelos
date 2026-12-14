@@ -146,11 +146,28 @@ export async function mailsTutores(hoy: string, dry: boolean, remitente: string,
 
 // a mano: links a alumnos y mensajes a tutores (modo «prueba» o «enviar»), con el permiso del día en TutConfig
 export async function cobranzaLinks(modo: string, hoy: string, remitente: string) {
-  if (modo !== "prueba" && modo !== "enviar") return { error: "modo" };
+  if (modo !== "prueba" && modo !== "enviar" && modo !== "guardar") return { error: "modo" };
   const c = (await q("TutConfig").eq("_id", "cobranzaLinks").limit(1).find()).items[0] as { valor?: string } | undefined;
-  if (!c || c.valor !== modo + "-" + hoy) return { error: "Falta el permiso de hoy en TutConfig «cobranzaLinks»." };
+  const permiso = modo === "guardar" ? ["prueba-" + hoy, "guardar-" + hoy] : [modo + "-" + hoy];
+  if (!c || !permiso.includes(String(c.valor))) return { error: "Falta el permiso de hoy en TutConfig «cobranzaLinks»." };
   const mes = hoy.slice(0, 7);
   const ds = await deudores(hoy, true);
+  // guardar: si el cupo de mails de Wix se agotó, deja cada mail armado en TutConfig («envio|…», privado) para mandarlo por Gmail.
+  // No manda nada ni marca FinAvisos: eso se hace al mandarlos.
+  if (modo === "guardar") {
+    const tut = (await todos<Tutor>("TutTutores")).filter((t) => t.email && t.pareja);
+    let n = 0;
+    for (const pareja of [...new Set(ds.map((d) => d.pareja).filter(Boolean))]) {
+      const to = tut.filter((t) => nr(t.pareja) === nr(pareja)).map((t) => t.email as string);
+      await save("TutConfig", { _id: "envio|tutores|" + pareja, title: "Mail armado (cobranza)", valor: JSON.stringify({ to, asunto: "Mensajes para tus alumnos con cuotas pendientes", html: htmlTutores(pareja, ds.filter((d) => d.pareja === pareja), hoy), marca: { mes, tipo: "tutores", ids: ["pareja:" + pareja] } }) });
+      n++;
+    }
+    for (const d of ds) {
+      await save("TutConfig", { _id: "envio|alumno|" + d.a._id, title: "Mail armado (cobranza)", valor: JSON.stringify({ to: d.emails, asunto: "Tu link para pagar la cuota de Habitat", html: htmlAlumno(d), marca: { mes, tipo: "links+vencido", ids: [d.a._id, d.socioId].filter(Boolean) } }) });
+      n++;
+    }
+    return { modo, deudores: ds.length, guardados: n };
+  }
   if (modo === "prueba") {
     const tutores = await mailsTutores(hoy, false, remitente, { fijo: true, solo: remitente, ds });
     const ej = ds[0];
