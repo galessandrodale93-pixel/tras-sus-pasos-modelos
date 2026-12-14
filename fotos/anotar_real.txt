@@ -1,0 +1,16 @@
+estado 0
+pagina 1
+reloj 32737
+siguiente en 1
+pagina 10
+marco: ventana 196938, imagen -1123743597, capa puesta
+video: abrir 0, ubicar 0, reproducir 0
+ventana: visible 1, en 327,202 a 696,517; pantalla 1024x768; escala 45
+estado 1
+estado 2
+estado 3
+siguiente en 10
+pagina 11
+pagina 12
+pagina 14
+estado 4

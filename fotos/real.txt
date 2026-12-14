@@ -1,0 +1,5 @@
+juego instalado: True
+datos: 377847808
+zip borrado: True
+desinstalador: True
+acceso directo: True
