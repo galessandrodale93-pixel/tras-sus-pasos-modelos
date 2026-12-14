@@ -10426,7 +10426,7 @@ const OFI_MAX = 30, OFI_T = Array.from({ length: OFI_MAX }, (_, i) => i + 1 >= 3
 const ofiCum = n => 15 * n * (n + 1); /* experiencia total para llegar al nivel n+1 */
 function ofiP() { const p = G().P(); p.ofi = p.ofi || {}; for (const k in OFI) p.ofi[k] = p.ofi[k] || { xp: 0, l: [], e: 0 }; return p.ofi; }
 function ofiLv(k) { try { const x = ofiP()[k].xp; let n = 1; while (n < OFI_MAX && x >= ofiCum(n)) n++; return n; } catch (e) { return 1; } }
-function ofiXP(k, n) { if (!svOn() || !OFI[k] || n <= 0) return; const o = ofiP()[k], before = ofiLv(k); o.xp += n; const after = ofiLv(k); if (after > before) { const O = OFI[k], pk = O.perks.filter(([l]) => l > before && l <= after).map(x => x[1]);
+function ofiXP(k, n) { if (!svOn() || !OFI[k] || n <= 0) return; try { const ko = (window.KSOF = window.KSOF || {}); ko[k] = (ko[k] || 0) + 1; } catch (e) {} /* G212: el seguimiento de cada jugador (panel «Juego») */ const o = ofiP()[k], before = ofiLv(k); o.xp += n; const after = ofiLv(k); if (after > before) { const O = OFI[k], pk = O.perks.filter(([l]) => l > before && l <= after).map(x => x[1]);
     misPop(O.ic + ' ' + O.name + ' · nivel ' + after, OFI_T[after - 1] + (pk.length ? ' · ' + pk.join(' · ') : '')); try { tone3d(); } catch (e) {} glowAdd(after === OFI_MAX ? 10 : 3, 'oficio'); if (after === 10 || after === 20 || after === 30) setTimeout(() => svToast('👨‍🏫 ' + O.m.name + ' te espera: tiene algo nuevo para enseñarte.'), 2500); } }
 const ofiBand = lv => lv >= 30 ? 3 : lv >= 20 ? 2 : lv >= 10 ? 1 : 0;
 function ofiBuild(scene) { const kid = !svOn(); S.ofi = []; const yAt = (x, z) => { const t = Math.max(0, S.W ? S.W.hAt(x, z) : 0); try { return Math.max(t, groundAt(x, z, t + 1.5)); } catch (e) { return t; } };
