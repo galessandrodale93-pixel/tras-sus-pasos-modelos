@@ -33,6 +33,12 @@ export default {
       let obj = null;
       try { obj = req.method === 'HEAD' ? await env.B.head(key) : await env.B.get(key, rg ? { range: req.headers } : undefined); } catch (e) { obj = null; }
       if (!obj) return new Response('No encontrado', { status: 404, headers: CORS });
+      /* G211: cuenta las descargas que empiezan (sin datos de nadie): el instalador y el zip del juego, solo el pedido que arranca
+         desde el principio (sin Range o desde el byte 0); los pedidos por partes del actualizador y las reanudaciones no cuentan */
+      if (req.method === 'GET' && (key === 'descargas/Kids-and-Hero-Instalador.exe' || key === 'descargas/KidsHero_TrasSusPasos.zip') && (!rg || /^bytes=0-/.test(rg))) {
+        const ck = 'descargas/cuenta-' + (key.endsWith('.exe') ? 'kh-bajada-instalador' : 'kh-bajada-zip') + '.txt';
+        ctx.waitUntil((async () => { let n = 0; try { const o = await env.B.get(ck); if (o) n = parseInt(await o.text(), 10) || 0; } catch (e) {} await env.B.put(ck, String(n + 1), { httpMetadata: { contentType: 'text/plain; charset=utf-8' } }); })());
+      }
       const txt = key.endsWith('.txt');
       const hz = txt ? { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'no-cache, max-age=0' }
         : { ...CORS, 'Content-Type': key.endsWith('.exe') ? 'application/octet-stream' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + key.split('/').pop() + '"', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'public, max-age=300' };

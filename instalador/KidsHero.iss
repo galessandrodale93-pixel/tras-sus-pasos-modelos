@@ -7,7 +7,7 @@
 [Setup]
 AppId={{B6E3C0C2-5A0E-4B7B-9E55-2F7C4A1D9A11}
 AppName=Kids & Hero
-AppVersion=1.1
+AppVersion=1.2
 AppPublisher=Habitat CFM
 AppPublisherURL=https://www.habitat-cfm.org/kids-hero.html
 DefaultDirName={localappdata}\Programs\Kids and Hero
@@ -117,6 +117,22 @@ begin
     Result := T div 1048576;
 end;
 
+{ G211: avisa al servidor que terminó una instalación (solo se suma uno a la cuenta de esa versión; no manda datos de nadie).
+  La versión sale del version.txt que trae el juego. Corre escondido y no espera: si no hay internet, no pasa nada }
+procedure ContarInstalacion(const Destino: String);
+var
+  Datos: AnsiString;
+  V: String;
+  RC: Integer;
+begin
+  V := '0';
+  if LoadStringFromFile(Destino + '\KidsHero\version.txt', Datos) then
+    V := Trim(String(Datos));
+  if (V = '') or (StrToIntDef(V, -1) < 0) then
+    V := '0';
+  Exec(ExpandConstant('{sys}\curl.exe'), '-s -m 20 -o NUL "https://tsp-assets.galessandrodale-93.workers.dev/descargas/kh-instalado-' + V + '.txt"', '', SW_HIDE, ewNoWait, RC);
+end;
+
 { ---------------------------------------------------------------- v1 (en silencio) }
 
 { Corre un programa escondido y espera mostrando el avance; devuelve True si terminó con código 0 }
@@ -191,6 +207,7 @@ begin
     if not CorrerConAvance('"' + Tar + '" -xf "' + Zip + '" -C "' + Destino + '"', Zip, 0, '') then
       RaiseException('No se pudo instalar el juego (falta espacio en el disco o el archivo quedó incompleto).');
     DeleteFile(Zip);
+    ContarInstalacion(Destino);
   finally
     Pagina.Hide;
   end;
@@ -463,6 +480,7 @@ begin
     exit;
   end;
   DeleteFile(ZipArchivo);
+  ContarInstalacion(DestinoApp);
   { el instalador registra el juego, el desinstalador y los accesos directos (un segundo) }
   Permitir := True;
   Guarda := 0;
