@@ -431,8 +431,8 @@ function pintTick(dt) {
   if (want && !PINT.man) { PINT.man = { k: {} }; fetch(new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/franjas.json', import.meta.url).href).then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); return; }
   const z = S.av.position.z, dx = Math.sin(S.yaw + (S.camYaw || 0)), dz = Math.cos(S.yaw + (S.camYaw || 0));
   for (const e of PINT.L) { const d = Math.abs(e.zc - z), has = want && PINT.man.k && PINT.man.k[e.k] != null;
-    if (e.st === 2 && (!want || d > 330)) { e.m.material = e.orig; e.mat.userData.tex.dispose(); e.mat.dispose(); e.mat = null; e.st = 0; continue; }
-    if (has && e.st === 0 && d < 230 && !PINT.busy) { e.st = 1; PINT.busy = 1; const u = new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/' + PINT.man.k[e.k], import.meta.url).href;
+    if (e.st === 2 && (!want || d > 260)) { e.m.material = e.orig; e.mat.userData.tex.dispose(); e.mat.dispose(); e.mat = null; e.st = 0; continue; }
+    if (has && e.st === 0 && d < 175 && !PINT.busy) { e.st = 1; PINT.busy = 1; const u = new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/' + PINT.man.k[e.k], import.meta.url).href;
       new THREE.TextureLoader().load(u, t => { PINT.busy = 0; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, e.k); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy = 0; e.st = 3; }); } }
 }
 /* ---------- agua de verdad: Mar de Galilea y río Jordán (oleaje, reflejo según el ángulo, espuma en la orilla y corriente) ---------- */

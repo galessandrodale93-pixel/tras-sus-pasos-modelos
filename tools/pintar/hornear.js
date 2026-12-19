@@ -49,8 +49,8 @@ window.HORNO = { out: {}, log: [], err: [], px: 8.5 };
     } finally { [A, N, So, Sk, F].forEach(q => q.dispose()); R.toneMapping = sv.tm; R.shadowMap.enabled = sv.sh; R.shadowMap.type = sv.ty; R.shadowMap.autoUpdate = sv.au; R.autoClear = sv.ac; R.setRenderTarget(sv.rt); R.setClearColor(sv.cc, sv.ca); }
   };
   H.franja = async (k, q) => { const x0 = I.PINT.x0, x1 = I.PINT.x1, W = x1 - x0, n = Math.max(1, Math.round(W / 60)), w = W / n, out = document.createElement('canvas'); out.width = H.ancho || 2048; out.height = H.alto || 512; const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; const t0 = performance.now();
-    const st = I.SEAS.u.sTint.value.clone(), sd = I.SEAS.u.sDry.value;
-    for (let i = 0; i < n; i++) { W3.tp(x0 + (i + .5) * w, k * 64 + 32); await H.avanza(i ? 2.2 : 5); I.SEAS.u.sTint.value.setRGB ? I.SEAS.u.sTint.value.setRGB(.5, .5, .5) : I.SEAS.u.sTint.value.set(.5, .5, .5); I.SEAS.u.sDry.value = 0; let cv; try { cv = H.pieza(x0 + i * w, k * 64 - 2, w, 68); } finally { I.SEAS.u.sTint.value.copy(st); I.SEAS.u.sDry.value = sd; } c.drawImage(cv, Math.round(i * w / W * out.width), 0, Math.ceil(w / W * out.width) + 1, out.height); }
+    const sT = I.SEAS.u.sTint.value, st = { r: sT.r, g: sT.g, b: sT.b }, sd = I.SEAS.u.sDry.value;
+    for (let i = 0; i < n; i++) { W3.tp(x0 + (i + .5) * w, k * 64 + 32); await H.avanza(i ? 2.2 : 5); sT.r = sT.g = sT.b = .5; I.SEAS.u.sDry.value = 0; let cv; try { cv = H.pieza(x0 + i * w, k * 64 - 2, w, 68); } finally { Object.assign(sT, st); I.SEAS.u.sDry.value = sd; } c.drawImage(cv, Math.round(i * w / W * out.width), 0, Math.ceil(w / W * out.width) + 1, out.height); }
     H.out[k] = out.toDataURL('image/webp', q || .82); H.log.push(k + ': ' + Math.round(performance.now() - t0) + ' ms, ' + Math.round(H.out[k].length * .75 / 1024) + ' KB, ' + H.n.join('/')); return H.log[H.log.length - 1]; };
   H.todas = async L => { window.__fxKeep = 1; for (const k of L) { if (H.parar) break; try { await H.franja(k); } catch (e) { H.err.push(k + ' ' + (e.stack || e).slice(0, 300)); } } H.fin = 1; };
 })();
