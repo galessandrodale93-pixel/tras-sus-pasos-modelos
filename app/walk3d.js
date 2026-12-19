@@ -416,8 +416,8 @@ function groundMat(Q, kids) {
 const PINT = { hoja: { value: 0 }, L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
 function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; PINT.busy = 0; if (PINT.on && qEarly() <= 1) pintMan(); return strips; }
 function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
-function pintMat(tex, k) {
-  const U = pintU(), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = { value: new THREE.Vector4(PINT.x0, k * 64 - 2, PINT.x1 - PINT.x0, 68) };
+function pintMat(tex, x0, z0, w, h) {
+  const U = pintU(), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = { value: new THREE.Vector4(x0, z0, w, h) };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, { tP: { value: tex }, pBox: box });
     sh.vertexShader = 'uniform vec4 pBox;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;vPN=normal;vPU=vec2((vPW.x-pBox.x)/pBox.z,1.-(vPW.z-pBox.y)/pBox.w);');
     sh.fragmentShader = SEAS_GLSL + 'uniform sampler2D tP,tD,tR;uniform vec3 tnt,far0,farC,sunD;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=texture2D(tP,vPU).rgb;float pg=smoothstep(.0,.03,pc.g-pc.r*.92);pc=mix(pc,seasG(pc),pg*.8);vec2 pd=vPW.xz;float pr=dot(texture2D(tD,pd*.37).rgb,vec3(.333))*dot(texture2D(tD,pd.yx*1.13).rgb,vec3(.333));pc*=mix(1.,clamp(pr*PKD,.55,1.6),smoothstep(26.,4.,length(vPW-cameraPosition))*.75);vec3 pn=normalize(vPN);float ps=smoothstep(.8,.6,pn.y);if(ps>0.){vec3 pa=pow(abs(pn),vec3(4.));pa/=pa.x+pa.y+pa.z;vec3 rk=(texture2D(tR,vPW.xy*.12).rgb*pa.z+texture2D(tR,vPW.zy*.12+vec2(.31,.17)).rgb*pa.x+texture2D(tR,vPW.xz*.12).rgb*pa.y)*vec3(.95,.88,.76);float pw=dot(pn,sunD)*.5+.5;pc=mix(pc,rk*(.42+.75*pw*pw),ps);} float pl=length(vPW-far0);diffuseColor.rgb=pc*(tnt+farC*max(0.,1.-pl/7.)*max(0.,1.-pl/7.));').replace('void main() {', '#define PKD 9.\nvoid main() {'); };
@@ -453,8 +453,17 @@ function pintTick(dt) {
   for (const e of PINT.L) { const d = Math.abs(e.zc - z);
     if (e.st === 2 && (!want || d > R0 + 90)) { e.m.material = e.orig; e.mat.userData.tex.dispose(); e.mat.dispose(); e.mat = null; e.st = 0; continue; }
     if (want && e.st === 0 && d < R0 && PINT.man.k && PINT.man.k[e.k] != null) { const p = d + ((e.zc - z) * dz < -40 ? 60 : 0); if (p < bd) { bd = p; best = e; } } }
-  if (best && PINT.busy < 2) { const e = best; e.st = 1; PINT.busy++; PINT.t = .08;
-    new THREE.TextureLoader().load(pintDir() + PINT.man.k[e.k], t => { PINT.busy--; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, e.k); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy--; e.st = 3; setTimeout(() => { if (e.st === 3) e.st = 0; }, 20000); }); }
+  if (OL.on) pintOut(want);
+  if (best && PINT.busy < 2) { const e = best; e.st = 1; PINT.busy++; PINT.t = .08; /* franja más cercana */
+    new THREE.TextureLoader().load(pintDir() + PINT.man.k[e.k], t => { PINT.busy--; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, PINT.x0, e.k * 64 - 2, PINT.x1 - PINT.x0, 68); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy--; e.st = 3; setTimeout(() => { if (e.st === 3) e.st = 0; }, 20000); }); }
+}
+/* tierras de afuera: una imagen por parcela de 64 m (aldeas, talleres, rincones y el campo alrededor) */
+function pintOut(want) {
+  const F = PINT.man && PINT.man.f, a = S.av.position, R0 = LOWMEM() ? 130 : 190; let best = null, bd = 1e9;
+  for (const T of OL.tiles.values()) { const d = Math.hypot(T.cx - a.x, T.cz - a.z);
+    if (T.pm && (!want || d > R0 + 80)) { T.m.material = OL.mat; T.pm.userData.tex.dispose(); T.pm.dispose(); T.pm = null; T.ps = 0; }
+    if (want && F && !T.ps && d < R0 && d < bd && F[T.s + '_' + T.i + '_' + T.j]) { bd = d; best = T; } }
+  if (best && PINT.busy < 2) { const T = best; T.ps = 1; PINT.busy++; PINT.t = .08; new THREE.TextureLoader().load(pintDir() + 'f/' + T.s + '_' + T.i + '_' + T.j + '.webp', t => { PINT.busy--; if (!S || T.dead) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; T.pm = pintMat(t, T.B.x0 - 1, T.B.z0 - 1, T.B.x1 - T.B.x0 + 2, T.B.z1 - T.B.z0 + 2); T.m.material = T.pm; }, undefined, () => { PINT.busy--; }); }
 }
 const pintDir = () => new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/', import.meta.url).href;
 function pintMan() { PINT.man = { k: {} }; fetch(pintDir() + 'franjas.json').then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); }
@@ -812,7 +821,7 @@ function olBuildTile(s, i, j) {
   const B = olTileBox(s, i, j), k = olKey(s, i, j); if (B.z0 < OL.Z0 - OL.TZ || B.z1 > OL.Z1 + 1) return; const g = new THREE.Group(), m = new THREE.Mesh(olGeo(B), OL.mat); m.receiveShadow = true; m.userData.terrain = 1; g.add(m); S.scene.add(g);
   const T = { s, i, j, B, g, m, veg: [], imp: [], cols: [], colsOn: false, vegOk: false, cx: (B.x0 + B.x1) / 2, cz: (B.z0 + B.z1) / 2 }; OL.tiles.set(k, T); OL.made++; olVeg(T).catch(e => console.warn('ol veg', e));
 }
-function olDrop(T) { T.dead = true; if (T.colsOn) olCols(T, false); S.scene.remove(T.g); T.m.geometry.dispose(); T.veg.concat(T.imp).forEach(im => { try { im.dispose(); } catch (e) {} }); OL.tiles.delete(olKey(T.s, T.i, T.j)); }
+function olDrop(T) { T.dead = true; if (T.pm) { T.pm.userData.tex.dispose(); T.pm.dispose(); T.pm = null; } if (T.colsOn) olCols(T, false); S.scene.remove(T.g); T.m.geometry.dispose(); T.veg.concat(T.imp).forEach(im => { try { im.dispose(); } catch (e) {} }); OL.tiles.delete(olKey(T.s, T.i, T.j)); }
 function olCols(T, on) { if (on === T.colsOn) return; T.colsOn = on; if (on) T.cols.forEach(c => S.cols.push(c)); else { const st = new Set(T.cols); for (let k = S.cols.length - 1; k >= 0; k--) if (st.has(S.cols[k])) S.cols.splice(k, 1); } }
 function olTick(dt) {
   if (!OL.on || !S || !S.av || S.pocket) return; OL.acc -= dt; if (OL.acc > 0) return; OL.acc = .2; try { olDiscover(); } catch (e) {} const a = S.av.position, R = OL.R, want = [];
