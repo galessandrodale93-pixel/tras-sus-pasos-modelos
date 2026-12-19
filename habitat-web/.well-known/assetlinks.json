@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "org.habitatcfm.kidshero",
+    "sha256_cert_fingerprints": [
+      "10:1F:98:E8:08:2A:DA:78:6B:A9:5B:78:53:A1:58:BB:17:E2:C3:54:B4:5A:76:21:45:78:18:7B:EE:E8:8A:F9"
+    ]
+  }
+}]
