@@ -921,12 +921,12 @@ function trigoGeo(n, w, sd) {
 }
 /* follaje de vid: hojas sueltas de cinco puntas a lo largo del alambre, unas hacia arriba y otras colgando (antes eran bolas con caras) */
 function parraGeo(n, L, sd) {
-  const R = rng(sd || 9), pos = [], nor = [], col = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), PT = [[.34, -.42], [.52, .12], [0, .62], [-.52, .12], [-.34, -.42]];
+  const R = rng(sd || 9), pos = [], nor = [], col = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), PT = QUAL.lv >= 1 ? [[.1, -.3], [.4, -.46], [.36, -.1], [.62, .16], [.27, .2], [0, .68], [-.27, .2], [-.62, .16], [-.36, -.1], [-.4, -.46], [-.1, -.3]] : [[.34, -.42], [.52, .12], [0, .62], [-.52, .12], [-.34, -.42]], NP = PT.length; /* desde Medio, hoja de parra con sus cinco lóbulos */
   for (let i = 0; i < n; i++) { const x = -L + 2 * L * ((i + R()) / n), cae = R(), a = R() * 6.283, rr = .1 + R() * .2, y = 1.2 + Math.sin(a) * rr * .9 - cae * cae * .5, z = Math.cos(a) * rr * (1 + cae * .3), s = .13 + R() * .07;
     N.set((R() - .5) * .9, .35 + Math.sin(a) * .5 + R() * .3, Math.cos(a) * 1.1 + (R() - .5) * .5).normalize(); A.set(R() - .5, R() - .7, R() - .5).cross(N).normalize(); B.crossVectors(N, A); if (B.y > 0) B.negate(); A.crossVectors(B, N);
     C.setHSL(.215 + R() * .05, .42 + R() * .14, .15 + R() * .11 + (y > 1.25 ? .04 : 0)); const k0 = pos.length / 3; pos.push(x, y, z); nor.push(N.x, N.y, N.z); col.push(C.r * .8, C.g * .8, C.b * .8);
     for (const [u, v] of PT) { V.set(x, y, z).addScaledVector(A, u * s * 1.15).addScaledVector(B, v * s * 1.15).addScaledVector(N, -Math.abs(u) * s * .35); pos.push(V.x, V.y, V.z); nor.push(N.x, N.y, N.z); col.push(C.r, C.g, C.b); }
-    for (let k = 0; k < 5; k++) idx.push(k0, k0 + 1 + k, k0 + 1 + (k + 1) % 5); }
+    for (let k = 0; k < NP; k++) idx.push(k0, k0 + 1 + k, k0 + 1 + (k + 1) % NP); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
 /* un piso de la copa del cedro: penachos oscuros y cortos, abiertos hacia afuera (antes era un disco liso) */
