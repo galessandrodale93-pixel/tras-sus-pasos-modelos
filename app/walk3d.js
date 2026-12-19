@@ -414,7 +414,7 @@ function groundMat(Q, kids) {
    (tools/pintar/hornear.js) con el pasto, las sombras y la penumbra de casas, árboles y piedras. Encima va un grano fino para que de cerca
    no se vea borroso, y un tinte según la hora. Son 2 lecturas de textura por píxel en vez de 4 más ruido, luces y mezcla. */
 const PINT = { hoja: { value: 0 }, L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
-function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; return strips; }
+function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; PINT.busy = 0; if (PINT.on && qEarly() <= 1) pintMan(); return strips; }
 function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
 function pintMat(tex, k) {
   const U = pintU(), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = { value: new THREE.Vector4(PINT.x0, k * 64 - 2, PINT.x1 - PINT.x0, 68) };
@@ -448,13 +448,16 @@ function blobTick(dt) {
 }
 function pintTick(dt) {
   if (!PINT.L.length) return; const want = PINT.on && QUAL.lv <= 1; if (want) pintTint(); else PINT.hoja.value = 0; try { blobTick(dt); } catch (e) { if (!BLOB.er) { BLOB.er = 1; r2log('sombras redondas: ' + e.message); } } if ((PINT.t -= dt) > 0) return; PINT.t = .4;
-  if (want && !PINT.man) { PINT.man = { k: {} }; fetch(new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/franjas.json', import.meta.url).href).then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); return; }
-  const z = S.av.position.z, dx = Math.sin(S.yaw + (S.camYaw || 0)), dz = Math.cos(S.yaw + (S.camYaw || 0));
-  for (const e of PINT.L) { const d = Math.abs(e.zc - z), has = want && PINT.man.k && PINT.man.k[e.k] != null;
-    if (e.st === 2 && (!want || d > 260)) { e.m.material = e.orig; e.mat.userData.tex.dispose(); e.mat.dispose(); e.mat = null; e.st = 0; continue; }
-    if (has && e.st === 0 && d < 175 && !PINT.busy) { e.st = 1; PINT.busy = 1; const u = new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/' + PINT.man.k[e.k], import.meta.url).href;
-      new THREE.TextureLoader().load(u, t => { PINT.busy = 0; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, e.k); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy = 0; e.st = 3; }); } }
+  if (want && !PINT.man) pintMan();
+  const z = S.av.position.z, dz = Math.cos(S.yaw + (S.camYaw || 0)), R0 = LOWMEM() ? 125 : 175; let best = null, bd = 1e9; PINT.busy = PINT.busy || 0;
+  for (const e of PINT.L) { const d = Math.abs(e.zc - z);
+    if (e.st === 2 && (!want || d > R0 + 90)) { e.m.material = e.orig; e.mat.userData.tex.dispose(); e.mat.dispose(); e.mat = null; e.st = 0; continue; }
+    if (want && e.st === 0 && d < R0 && PINT.man.k && PINT.man.k[e.k] != null) { const p = d + ((e.zc - z) * dz < -40 ? 60 : 0); if (p < bd) { bd = p; best = e; } } }
+  if (best && PINT.busy < 2) { const e = best; e.st = 1; PINT.busy++; PINT.t = .08;
+    new THREE.TextureLoader().load(pintDir() + PINT.man.k[e.k], t => { PINT.busy--; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, e.k); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy--; e.st = 3; setTimeout(() => { if (e.st === 3) e.st = 0; }, 20000); }); }
 }
+const pintDir = () => new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/', import.meta.url).href;
+function pintMan() { PINT.man = { k: {} }; fetch(pintDir() + 'franjas.json').then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); }
 /* ---------- agua de verdad: Mar de Galilea y río Jordán (oleaje, reflejo según el ángulo, espuma en la orilla y corriente) ---------- */
 const MED = [[1046, -2160], [1040, -2290], [1046, -2420]], MED_R = 180; /* tres círculos grandes: la costa queda casi recta */
 const WATER = { basins: [], river: null, uT: { value: 0 }, WL: -.05, RL: -.12, nm: null, env: null, mats: [] };
