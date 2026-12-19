@@ -1316,7 +1316,7 @@ async function build() {
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = hx ? 1.0 : 1.05;
   S_poiPts = planPois(g).flatMap(q => q.flat).concat(planDoors(g).flatMap(q => q.flat));
-  const coarse = matchMedia('(pointer: coarse)').matches, QL = coarse ? { sh: 2048, grass: 30000, trees: 2900, tg: 2, ext: 22 } : { sh: 4096, grass: 62000, trees: 4300, tg: 1.6, ext: 26 };
+  const coarse = matchMedia('(pointer: coarse)').matches, QL = coarse || qEarly() <= 1 ? { sh: 2048, grass: 30000, trees: 2900, tg: 2, ext: 22 } : { sh: 4096, grass: 62000, trees: 4300, tg: 1.6, ext: 26 };
   // pasto y flores más densos en Alto/Ultra (se decide antes de armar el mundo)
   { const lv0 = qEarly(); QL.dens = [.75, 1, 1.35, 1.7][lv0]; QL.grass = Math.round(QL.grass * QL.dens); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setPixelRatio(Math.min(coarse ? 1.75 : 2, devicePixelRatio || 1));
