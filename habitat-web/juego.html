@@ -53,11 +53,12 @@
 .kg-leg span{display:flex;align-items:center;gap:6px}
 .kg-leg i{width:14px;height:3px;border-radius:2px;display:inline-block}
 .kg-tab{font-size:.8rem;color:var(--muted)}
-.kg-tab summary{cursor:pointer;width:max-content;list-style:none;padding:2px 0;font:500 .8rem var(--sans);color:var(--muted);display:block;border:0;background:none;margin:0}
-.kg-tab summary::after{content:none!important;display:none!important}
-.kg-tab summary::-webkit-details-marker{display:none}
-.kg-tab summary::before{content:'▸ ';}
-.kg-tab[open] summary::before{content:'▾ ';}
+.kj-card details.kg-tab > summary{cursor:pointer;width:max-content;list-style:none;padding:2px 0;font:500 .8rem var(--sans);color:var(--muted);display:block;margin:0}
+.kj-card details.kg-tab > summary::-webkit-details-marker{display:none}
+.kj-card details.kg-tab > summary::after{content:none;display:none}
+.kj-card details.kg-tab > summary::before{content:'▸ '}
+.kj-card details.kg-tab[open] > summary::before{content:'▾ '}
+.kj-card details.kg-tab[open] > summary{margin-bottom:0}
 .kg-tab table{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
 .kg-tab th,.kg-tab td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);font-weight:500;color:var(--text)}
 .kg-tab td{text-align:right}
