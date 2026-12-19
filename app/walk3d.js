@@ -1292,7 +1292,7 @@ function heroFlora(scene, W, allPts, zMax, R, Q) {
   const gm = new THREE.MeshLambertMaterial({ map: texL('grasscard.png', 4), alphaTest: .42 }), uT = { value: 0 };
   gm.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nmvPosition=instanceMatrix*mvPosition;\n#endif\nfloat k=position.y*position.y;mvPosition.x+=sin(uT*1.8+mvPosition.x*.35+mvPosition.z*.28)*.12*k;mvPosition.z+=cos(uT*1.3+mvPosition.x*.22)*.06*k;\nmvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;'); };
   seasonMat(gm);
-  const gl = []; for (let i = 0; i < Q.grass / 3.6 * KZ; i++) { const p = allPts[Math.floor(R() * allPts.length)], a = R() * 6.28, wide = R() < .45, r = 1.2 + Math.pow(R(), 1.5) * 15, x = wide ? (R() - .5) * XB * 2.2 : p[0] + Math.cos(a) * r, z = wide ? p[1] + (R() - .5) * 10 : p[1] + Math.sin(a) * r; if (W.dAt(x, z) < 1.3 || W.hAt(x, z) > 7) continue; gl.push({ x, z, h: .32 + R() * .5, w: .6 + R() * .7, rot: R() * 6.28, c: R() }); }
+  const gl = []; { const R = rng(70707); for (let i = 0; i < Q.grass / 3.6 * KZ; i++) { const p = allPts[Math.floor(R() * allPts.length)], a = R() * 6.28, wide = R() < .45, r = 1.2 + Math.pow(R(), 1.5) * 15, x = wide ? (R() - .5) * XB * 2.2 : p[0] + Math.cos(a) * r, z = wide ? p[1] + (R() - .5) * 10 : p[1] + Math.sin(a) * r; if (W.dAt(x, z) < 1.3 || W.hAt(x, z) > 7) continue; gl.push({ x, z, h: .32 + R() * .5, w: .6 + R() * .7, rot: R() * 6.28, c: R() }); } }
   if (!FLORA.paidG) try { flowerField(scene, W, allPts, R, put, M4, CL, Q); } catch (e) { console.warn('flores', e); }
   if (!FLORA.paidG) chunkInst(scene, cg, gm, gl, (o, i, im) => { put(o.x, W.hAt(o.x, o.z) - .03, o.z, 0, o.rot, 0, o.w, o.h, o.w); im.setMatrixAt(i, M4); im.setColorAt(i, FLORA.kids ? CL.setRGB(1.15 + o.c * .25, 1.35 + o.c * .2, .8 + o.c * .15) : CL.setRGB(1.05 + o.c * .3, 1.1 + o.c * .25, .85 + o.c * .2)); }, { recv: true });
   return uT;
@@ -1316,7 +1316,7 @@ async function build() {
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = hx ? 1.0 : 1.05;
   S_poiPts = planPois(g).flatMap(q => q.flat).concat(planDoors(g).flatMap(q => q.flat));
-  const coarse = matchMedia('(pointer: coarse)').matches, QL = coarse || qEarly() <= 1 ? { sh: 2048, grass: 30000, trees: 2900, tg: 2, ext: 22 } : { sh: 4096, grass: 62000, trees: 4300, tg: 1.6, ext: 26 };
+  const coarse = matchMedia('(pointer: coarse)').matches, QL = mundoLiv() ? { sh: 2048, grass: 30000, trees: 2900, tg: 2, ext: 22 } : { sh: 4096, grass: 62000, trees: 4300, tg: 1.6, ext: 26 };
   // pasto y flores más densos en Alto/Ultra (se decide antes de armar el mundo)
   { const lv0 = qEarly(); QL.dens = [.75, 1, 1.35, 1.7][lv0]; QL.grass = Math.round(QL.grass * QL.dens); }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setPixelRatio(Math.min(coarse ? 1.75 : 2, devicePixelRatio || 1));
@@ -1526,6 +1526,9 @@ function qDetectGL() { try { const c = document.createElement('canvas'), gl = c.
 // nivel de arranque: el más alto que el aparato aguanta; después Auto baja si los cuadros tardan (y sube hasta QUAL.max)
 // nivel antes de tener el renderer (para densidad del pasto y avatares en alta)
 let _qE = null;
+/* ¿se arma el mundo «liviano»? Celulares y también compus en Bajo o Medio: el suelo pintado tiene las sombras de ESE mundo, así que todos
+   los que lo usan (y el fotógrafo, ?pintar=1) tienen que plantar exactamente las mismas cosas en los mismos lugares */
+const mundoLiv = () => matchMedia('(pointer: coarse)').matches || qEarly() <= 1 || /[?&]pintar=1/.test(location.search);
 function qEarly() { if (_qE != null) return _qE; let m = 'auto'; try { m = QOLD[localStorage.getItem('tsp:q')] || localStorage.getItem('tsp:q') || 'auto'; } catch (e) {} return (_qE = QN[m] && m !== 'auto' ? { ultra: 3, alto: 2, medio: 1, bajo: 0 }[m] : qLevelFor(qDetectGL()).lv); }
 function qLevelFor(g) {
   const coarse = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 4, good = /RTX|RX ?[67]\d{3}|Radeon Pro|Apple M\d|GTX|Radeon|Iris Xe|Arc|Adreno \(TM\) 7[3-9]\d|Mali-G7[1-9]|Immortalis|Xclipse|Apple GPU/i.test(g), discrete = /RTX|GTX|RX ?[67]\d{3}|Radeon Pro/i.test(g);
@@ -9794,7 +9797,7 @@ function phTick(dt) {
 }
 function phWorld(scene, W, allPts, zMax, hx, R0) { try { if (grpBase()) setTimeout(() => { anBuild().catch(e => console.warn('animales', e)); }, 4000); } catch (e) {}
   SEAS.base = null; SEAS.rain = null; SEAS.olB = null; SEAS.acc = 9;
-  const R = rng(9091), coarse = matchMedia('(pointer: coarse)').matches, k = (hx ? 1 : .8) * (coarse ? .7 : 1) * KZ; /* el mundo es más largo: más árboles para la misma densidad */ PH.kids = !hx; PH.bands = []; FLORA.trp = 0; FLORA.trpP = 0;
+  const R = rng(9091), coarse = mundoLiv(), k = (hx ? 1 : .8) * (coarse ? .7 : 1) * KZ; /* el mundo es más largo: más árboles para la misma densidad */ PH.kids = !hx; PH.bands = []; FLORA.trp = 0; FLORA.trpP = 0;
   (FLORA.poiProps || []).forEach(([id, list, o]) => { try { phPlace(id, list, Object.assign({ force: 1 }, o || {})); } catch (e) {} /* para la cámara: árboles de los escenarios (olivos de Getsemaní, etc.) */ try { if (o && o.wind && !o.nocol && (o.far || /tree|olive|palm/i.test(id))) list.forEach(it => { const r = (o.col ?? .3) * (it.s || 1); (S.camTrees = S.camTrees || []).push({ cx: it.x, cz: it.z, r }); }); } catch (e) {} });
   try { grpInit(); if (grpBase() && FLORA.olive && FLORA.olive.length) phPlace('trp_olive', FLORA.olive.map((o, i) => ({ x: o.x, y: o.y - .05, z: o.z, ry: o.rot, s: o.s, oi: i, v: i })), { shadow: true, wind: 3, far: 1, olive: 1, imp: 1 }); } catch (e) {}
   const yAt = (x, z) => W.hAt(x, z), Z0 = zMax + 30, Z1 = 25;
@@ -9893,7 +9896,7 @@ function phWorld(scene, W, allPts, zMax, hx, R0) { try { if (grpBase()) setTimeo
   ['crystalline_iceplant', 'cheiridopsis_succulent', 'didelta_spinosa', 'othonna_cerarioides', 'dry_quiver_leaf'].forEach(id => phPlace(id, nearPath(70 * k, 2.2, 14, .9, 1.4), { wind: 1, near: 1 }));
   (S.pois || []).filter(p => p.k === 'river').forEach(p => { const PW = p.wet || p.pts; ['fern_02', 'moss_01', 'shrub_sorrel_01'].forEach(id => { const L = []; for (let i = 0; i < 34; i++) { const q = PW[Math.floor(R() * PW.length)], sd = R() < .5 ? -1 : 1, x = q[0] + sd * (4.4 + R() * 3), z = q[1] + (R() - .5) * 2; L.push({ x, z, y: yAt(x, z) - .03, ry: R() * 6.28, s: .8 + R() * .5 }); } phPlace(id, L, { wind: 1, near: 1 }); }); });
   { const L = (DPALM.spots || []).slice(); DPALM.spots = [];
-    const RP = rng(5151), nP = matchMedia('(pointer: coarse)').matches ? 9 : 18; (S.pois || []).filter(p => p.k === 'lake').forEach(p => { let tries = 0; for (let n = 0; n < nP && tries < 400; tries++) { const a = RP() * 6.283; let r = 20; while (r < 300 && W.hAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r) < -.01) r += .5; r += 2.5 + RP() * 14; const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    const RP = rng(5151), nP = mundoLiv() ? 9 : 18; (S.pois || []).filter(p => p.k === 'lake').forEach(p => { let tries = 0; for (let n = 0; n < nP && tries < 400; tries++) { const a = RP() * 6.283; let r = 20; while (r < 300 && W.hAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r) < -.01) r += .5; r += 2.5 + RP() * 14; const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (W.dAt(x, z) < 3.2 || blockedAt(x, z) || Math.abs(W.hAt(x - 1, z) - W.hAt(x + 1, z)) > .8 || L.some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < 16)) continue; L.push({ x, y: W.hAt(x, z) - .05, z, ry: RP() * 6.28, s: .85 + RP() * .35 }); n++; } });
     try { regionStone(scene); } catch (e) { console.warn('piedra', e); } try { dpalmPlace(scene, L); } catch (e) { console.warn('palmeras', e); } try { if (!FLORA.paidG) oleanders(scene, W, rng(5252)); } catch (e) { console.warn('adelfas', e); } }
   (FLORA.olive || []).forEach((o, i) => phCyl(o.x, o.z, .3 * o.s, i, 1)); if (!FLORA.paidT) (FLORA.bush || []).forEach(o => phCyl(o.x, o.z, .55 * o.s)); // con los árboles del pack los arbustos viejos no se dibujan: sin esto quedaban como paredes invisibles
