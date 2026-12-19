@@ -415,17 +415,17 @@ function groundMat(Q, kids) {
    no se vea borroso, y un tinte según la hora. Son 2 lecturas de textura por píxel en vez de 4 más ruido, luces y mezcla. */
 const PINT = { L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
 function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; return strips; }
-function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
+function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
 function pintMat(tex, k) {
   const U = pintU(), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = { value: new THREE.Vector4(PINT.x0, k * 64 - 2, PINT.x1 - PINT.x0, 68) };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, { tP: { value: tex }, pBox: box });
-    sh.vertexShader = 'uniform vec4 pBox;varying vec2 vPU;varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;vPU=vec2((vPW.x-pBox.x)/pBox.z,1.-(vPW.z-pBox.y)/pBox.w);');
-    sh.fragmentShader = SEAS_GLSL + 'uniform sampler2D tP,tD;uniform vec3 tnt,far0,farC;varying vec2 vPU;varying vec3 vPW;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=texture2D(tP,vPU).rgb;float pg=smoothstep(.0,.03,pc.g-pc.r*.92);pc=mix(pc,seasG(pc),pg*.8);vec2 pd=vPW.xz;float pr=dot(texture2D(tD,pd*.37).rgb,vec3(.333))*dot(texture2D(tD,pd.yx*1.13).rgb,vec3(.333));pc*=mix(1.,clamp(pr*PKD,.55,1.6),smoothstep(26.,4.,length(vPW-cameraPosition))*.75);float pl=length(vPW-far0);diffuseColor.rgb=pc*(tnt+farC*max(0.,1.-pl/7.)*max(0.,1.-pl/7.));').replace('void main() {', '#define PKD 9.\nvoid main() {'); };
-  m.customProgramCacheKey = () => 'pint1'; m.userData.tex = tex; return m;
+    sh.vertexShader = 'uniform vec4 pBox;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;vPN=normal;vPU=vec2((vPW.x-pBox.x)/pBox.z,1.-(vPW.z-pBox.y)/pBox.w);');
+    sh.fragmentShader = SEAS_GLSL + 'uniform sampler2D tP,tD,tR;uniform vec3 tnt,far0,farC,sunD;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=texture2D(tP,vPU).rgb;float pg=smoothstep(.0,.03,pc.g-pc.r*.92);pc=mix(pc,seasG(pc),pg*.8);vec2 pd=vPW.xz;float pr=dot(texture2D(tD,pd*.37).rgb,vec3(.333))*dot(texture2D(tD,pd.yx*1.13).rgb,vec3(.333));pc*=mix(1.,clamp(pr*PKD,.55,1.6),smoothstep(26.,4.,length(vPW-cameraPosition))*.75);vec3 pn=normalize(vPN);float ps=smoothstep(.8,.6,pn.y);if(ps>0.){vec3 pa=pow(abs(pn),vec3(4.));pa/=pa.x+pa.y+pa.z;vec3 rk=(texture2D(tR,vPW.xy*.12).rgb*pa.z+texture2D(tR,vPW.zy*.12+vec2(.31,.17)).rgb*pa.x+texture2D(tR,vPW.xz*.12).rgb*pa.y)*vec3(.95,.88,.76);float pw=dot(pn,sunD)*.5+.5;pc=mix(pc,rk*(.42+.75*pw*pw),ps);} float pl=length(vPW-far0);diffuseColor.rgb=pc*(tnt+farC*max(0.,1.-pl/7.)*max(0.,1.-pl/7.));').replace('void main() {', '#define PKD 9.\nvoid main() {'); };
+  m.customProgramCacheKey = () => 'pint2'; m.userData.tex = tex; return m;
 }
 /* el tinte: cuánta luz cae sobre el suelo ahora (sol + cielo). Al amanecer el sol rasante dejaba el piso casi negro: se le da un mínimo */
 function pintTint() { const U = pintU(), W = S.W; if (!W) return; const nd = Math.max(.34, W.sunDir.y), a = W.sunL.intensity * nd / 3.1416, b = W.hemi.intensity / 3.1416, s = W.sunL.color, h = W.hemi.color, k = PINT.kids ? 1.12 : 1.04;
-  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); U.far0.value.copy(S.av.position).y += 1.2; const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48); }
+  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); U.sunD.value.copy(W.sunDir); U.far0.value.copy(S.av.position).y += 1.2; /* en lo empinado la foto de arriba se estiraría: ahí el sombreador pone roca */ const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48); }
 /* casas, muros y cosas fijas: la penumbra del pie se pinta una sola vez en los vértices, al armar el mundo (más oscuro contra el suelo,
    más claro arriba, y las caras de abajo en sombra). Dibujarla después no cuesta nada */
 function pintAO(P, N, C) {
@@ -1754,7 +1754,7 @@ function podaRender(dt) {
 const QUAL = { mode: 'auto', lv: 2, max: 3, dpr: 1, cap: 1.5, ema: 16, slow: 0, fast: 0, cool: 0, fr: 0, ft: new Float32Array(300), fi: 0, el: null, acc: 0, gpu: '' };
 const QN = { auto: 'Auto', ultra: 'Ultra', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' }, QL = ['Bajo', 'Medio', 'Alto', 'Ultra'], QOLD = { alta: 'alto', media: 'medio', baja: 'bajo' };
 const QT = { dpr: [.75, 1, 1.25, 1.5], sh: [1024, 1024, 2048, 2048], shEvery: [4, 3, 2, 1], far: [36, 75, 130, 170], dens: [.12, .6, 1, 1], see: [.42, .62, 1, 1.25], near: [0, .5, 1, 1] };
-function livSet() { QT.dpr[0] = .6; QT.far[0] = 28; QT.dens[0] = .05; QT.see[0] = .32; QT.sh[0] = 512; }
+function livSet() { QT.dpr[0] = .7; QT.far[0] = 28; QT.dens[0] = .05; QT.see[0] = .32; QT.sh[0] = 512; }
 if (LIVIANO) livSet();
 /* pasar a liviano en pleno juego (la placa no da) y recordarlo para la próxima vez */
 function livOn(why) { if (LIVIANO) return; LIVIANO = true; livSet(); try { localStorage.setItem('tsp:liv', '1'); } catch (e) {} if (S) { S.lowm = true; document.body.classList.add('lowmem'); } if (QUAL.lv === 0) { QUAL.dpr = 0; qApply(); try { resize(); } catch (e) {} } r2log('modo liviano: ' + why); }
