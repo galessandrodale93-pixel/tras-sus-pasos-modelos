@@ -1650,7 +1650,7 @@ const PODA = { c: new WeakMap(), L: [], t: 0, n: 0, on: !/[?&]poda=0/.test(locat
 function podaMed(o) {
   const P = o.position, v = PODA.v || (PODA.v = new THREE.Vector3()), B = PODA.b || (PODA.b = new THREE.Sphere()), U = new THREE.Sphere(); U.makeEmpty(); let keep = false, n = 0;
   o.updateMatrixWorld(true);
-  let luz = false; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) {} if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
+  let luz = false; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) { m.userData.decNo = 1; if (!DEC.log) { DEC.log = 1; r2log('simplificar: ' + x.message); } } if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
     if (m.isSprite) { m.getWorldScale(v); B.center.setFromMatrixPosition(m.matrixWorld); B.radius = Math.max(v.x, v.y) * .6; U.isEmpty() ? U.copy(B) : U.union(B); n++; return; }
     if (!m.geometry) return; if (m.frustumCulled === false && !m.isSkinnedMesh) { keep = true; return; }
     if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); B.copy(m.boundingSphere); } else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); B.copy(m.geometry.boundingSphere); }
@@ -1660,7 +1660,7 @@ function podaMed(o) {
 }
 /* en Bajo, las piedras y los animales escaneados (hasta 9.000 triángulos cada uno) se simplifican: se juntan los vértices que caen en la
    misma celda de una grilla. La forma y la textura quedan; el original se guarda y vuelve si se sube la calidad */
-const DEC = new WeakMap(); let decBud = 0;
+const DEC = new WeakMap(), GXYZ = ['getX', 'getY', 'getZ', 'getW']; let decBud = 0;
 function decGeo(g, div) {
   const P = g.attributes.position, I = g.index, N = P.count, T = (I ? I.count : N); if (g.morphAttributes && Object.keys(g.morphAttributes).length) return g;
   if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z, c = Math.max(sx, sy, sz) / div; if (!(c > 0)) return g;
@@ -1668,7 +1668,7 @@ function decGeo(g, div) {
   for (let i = 0; i < N; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round((x - b.min.x) / c) + nx * (Math.round((y - b.min.y) / c) + ny * Math.round((z - b.min.z) / c)); let j = map.get(k); if (j === undefined) { j = keep.length; map.set(k, j); keep.push(i); acc.push(0, 0, 0, 0); } rem[i] = j; const q = j * 4; acc[q] += x; acc[q + 1] += y; acc[q + 2] += z; acc[q + 3]++; }
   const idx = [], vis = new Set(), M = keep.length; for (let i = 0; i < T; i += 3) { const a = rem[I ? I.getX(i) : i], e = rem[I ? I.getX(i + 1) : i + 1], d = rem[I ? I.getX(i + 2) : i + 2]; if (a === e || e === d || a === d) continue; const s = [a, e, d].sort((x, y) => x - y), h = (s[0] * M + s[1]) * M + s[2]; if (vis.has(h)) continue; vis.add(h); idx.push(a, e, d); }
   if (idx.length < 24 || idx.length > T * .75) return g; const o = new THREE.BufferGeometry(); o.name = g.name;
-  for (const nm in g.attributes) { const A = g.attributes[nm]; if (A.isInstancedBufferAttribute) return g; const n = A.itemSize, F = new Float32Array(M * n); for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) F[j * n + k] = nm === 'position' ? acc[j * 4 + k] / acc[j * 4 + 3] : A.getComponent(keep[j], k); o.setAttribute(nm, new THREE.BufferAttribute(F, n)); }
+  for (const nm in g.attributes) { const A = g.attributes[nm]; if (A.isInstancedBufferAttribute || A.itemSize > 4) return g; const n = A.itemSize, F = new Float32Array(M * n); for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) F[j * n + k] = nm === 'position' ? acc[j * 4 + k] / acc[j * 4 + 3] : A[GXYZ[k]](keep[j]); o.setAttribute(nm, new THREE.BufferAttribute(F, n)); }
   o.setIndex(idx); o.computeVertexNormals(); o.computeBoundingSphere(); o.computeBoundingBox(); return o;
 }
 function decMesh(m) {
@@ -1684,13 +1684,16 @@ function podaLista(dt) {
     let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
     if (d > 4 && (e.r < d * thr || (e.r < 22 && d > far))) continue; L.push(o); }
+  /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
+  PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
 }
 function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled) { const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
     for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
-  sc.children = V; try { S.renderer.render(sc, S.camera); } finally { sc.children = all; }
+  sc.children = V; const W = PODA.W || []; for (const w of W) { w[2] = w[0].children; w[0].children = w[1]; }
+  try { S.renderer.render(sc, S.camera); } finally { sc.children = all; for (const w of W) w[0].children = w[2]; }
 }
 const QUAL = { mode: 'auto', lv: 2, max: 3, dpr: 1, cap: 1.5, ema: 16, slow: 0, fast: 0, cool: 0, fr: 0, ft: new Float32Array(300), fi: 0, el: null, acc: 0, gpu: '' };
 const QN = { auto: 'Auto', ultra: 'Ultra', alto: 'Alto', medio: 'Medio', bajo: 'Bajo' }, QL = ['Bajo', 'Medio', 'Alto', 'Ultra'], QOLD = { alta: 'alto', media: 'medio', baja: 'bajo' };
@@ -2098,7 +2101,7 @@ function topStack() {
   run(BAN_TOP, true); run(BAN_BOT, false);
 }
 function compassTick(dt) {
-  HUDL.t = (HUDL.t || 0) - dt; if (HUDL.t <= 0) { HUDL.t = .1; try { hudLay(); micPlace(); } catch (e) {} }
+  HUDL.t = (HUDL.t || 0) - dt; if (HUDL.t <= 0) { HUDL.t = QUAL.lv ? .1 : .4; try { hudLay(); micPlace(); } catch (e) {} }
   try { guiaTick(dt); } catch (e) { console.warn('guia', e); }
   if (!S || !S.hx) return; COMP.t -= dt; if (COMP.t > 0) return; COMP.t = .2;
   if (!COMP.el) { COMP.el = document.createElement('div'); COMP.el.className = 'v3comp'; COMP.el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; COMP.el.onclick = () => openMap(); document.body.appendChild(COMP.el); }
