@@ -1686,6 +1686,10 @@ function podaLista(dt) {
     if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || d > far * Math.max(1, e.r / 18))) continue; L.push(o); }
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
+  /* escenarios armados con muchas piezas sueltas (vasijas, tablas, ganchos): adentro se sacan las que a esa distancia no se distinguen */
+  if (!lv) for (const o of L) { if (o === S.av || o.children.length < 10 || (o.userData && (o.userData.wm || o.userData.h3))) continue; const K = []; for (const m of o.children) { if (!m.visible) continue; if (m.isLight || m.isBone) { K.push(m); continue; }
+    let e = PODA.c.get(m); if (!e || PODA.n - e.at > 90) { if (bud <= -60) { if (!e) K.push(m); else if (!e.vacio) K.push(m); continue; } bud--; try { e = podaMed(m); if (!e.keep && !e.vacio) { const q = m.position; e = { wx: e.x + q.x, wy: e.y + q.y, wz: e.z + q.z, r: e.r, at: e.at, luz: e.luz }; } } catch (x) { e = { keep: true, at: PODA.n }; } PODA.c.set(m, e); }
+    if (e.vacio) continue; if (e.keep || e.luz || e.r === undefined) { K.push(m); continue; } const d = Math.hypot(e.wx - c.x, e.wy - c.y, e.wz - c.z) - e.r; if (d > 5 && e.r < d * thr * (k ? 1.7 : 1.1)) continue; K.push(m); } if (K.length < o.children.length) PODA.W.push([o, K, null]); }
 }
 function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
@@ -3207,7 +3211,7 @@ function crowdLiveTick(dt) {
     const q = c.nb.o ? c.nb.o.position : c.nb.p, dp = (o.position.x - a.x) ** 2 + (o.position.z - a.z) ** 2;
     u.talkTo = dp < 9 ? null : new THREE.Vector3(q.x, (q.y || 0) + (c.nb.seat ? .85 : 1.5), q.z); u.talkT = 2.5 + Math.random() * 3.5; u.talkAge = 0; u.talkPh = u.talkPh ?? Math.random() * 6.28; u.gestT = .6 + Math.random() * 1.5; u.gest = null; u.nodT = .8 + Math.random() * 2; c.chatT = u.talkT + 2 + Math.random() * 5; }
 }
-function crowdTick() { if (!S || !S.crowdIms) return; const nw = performance.now(); if (nw - (crowdTick.t || 0) < 250) return; crowdTick.t = nw; const a = S.av.position, R0 = CROWD_R[QUAL.lv]; for (const im of S.crowdIms) { if (!im.parent) continue; if (!im.boundingSphere) im.computeBoundingSphere(); const bs = im.boundingSphere; if (!bs) continue; const vis = Math.hypot(bs.center.x - a.x, bs.center.z - a.z) - bs.radius < R0; if (im.visible !== vis) im.visible = vis; } }
+function crowdTick() { if (!S || !S.crowdIms) return; const nw = performance.now(); if (nw - (crowdTick.t || 0) < 250) return; crowdTick.t = nw; const a = S.av.position, R0 = QUAL.lv ? CROWD_R[QUAL.lv] : [70, 46, 34, 24][ahK()]; for (const im of S.crowdIms) { if (!im.parent) continue; if (!im.boundingSphere) im.computeBoundingSphere(); const bs = im.boundingSphere; if (!bs) continue; const vis = Math.hypot(bs.center.x - a.x, bs.center.z - a.z) - bs.radius < R0; if (im.visible !== vis) im.visible = vis; } }
 const CROWD_LOOKS = [
   { g: 'chico', age: 30, skin: '#C99A72', hair: '#2A1B14', outfit: '#8E2E22' }, { g: 'chica', age: 28, skin: '#D6A57C', hair: '#3A2412', outfit: '#7E5A6A' },
   { g: 'chico', age: 60, skin: '#B98A62', hair: '#9A9A9A', outfit: '#3E5A8A' }, { g: 'chica', age: 45, skin: '#C08A66', hair: '#2A1B14', outfit: '#8E7A4A' },
