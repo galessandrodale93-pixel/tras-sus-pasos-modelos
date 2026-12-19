@@ -33,12 +33,12 @@ function stonePath(pts, w, stone, y) {
     if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); pos.push(pts[i][0] + nx, y, pts[i][1] + nz, pts[i][0] - nx, y, pts[i][1] - nz); uv.push(0, s, 1, s); if (i) { const o = (i - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
   if (!KPATH.u) { KPATH.u = { tS: { value: null }, sOn: { value: 0 } }; new THREE.TextureLoader().load(TEXB + 'kpath_stone.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; KPATH.u.tS.value = t; KPATH.u.sOn.value = 1; }); }
-  const m = new THREE.MeshStandardMaterial({ color: stone ? '#FFFFFF' : '#D9BE90', roughness: .9, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: stone ? -2 : -1 }), U = KPATH.u, wM = w;
+  const m = new THREE.MeshStandardMaterial({ color: stone ? '#FFFFFF' : '#D9BE90', roughness: .9, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: stone ? -3 : -2, polygonOffsetUnits: stone ? -8 : -4 }), U = KPATH.u, wM = w;
   m.onBeforeCompile = sh => { sh.uniforms.tS = U.tS; sh.uniforms.sOn = U.sOn; sh.vertexShader = 'varying vec2 vPU;varying vec2 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPU=uv;vPW=(modelMatrix*vec4(position,1.)).xz;');
     sh.fragmentShader = 'uniform sampler2D tS;uniform float sOn;varying vec2 vPU;varying vec2 vPW;\nfloat ph(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y);}\n' +
-      sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat e=abs(vPU.x-.5)*2.,n=pn(vPW*' + (stone ? '1.7' : '.9') + ')*.6+pn(vPW*5.3)*.4;if(e>1.-n*' + (stone ? '.42' : '.55') + ')discard;' +
+      sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat e=abs(vPU.x-.5)*2.,n=pn(vPW*' + (stone ? '1.7' : '.9') + ')*.6+pn(vPW*5.3)*.4;float bo=1.-n*' + (stone ? '.42' : '.55') + ';if(e>bo)discard;diffuseColor.a*=1.-smoothstep(bo-' + (stone ? '.14' : '.34') + ',bo,e);' + /* el borde se funde con la tierra (antes era un corte seco y se veía dentado en el celular) */
         (stone ? 'if(sOn>.5){vec3 c=texture2D(tS,vec2(vPU.x*' + (wM / 2.2).toFixed(2) + ',vPU.y/2.2)).rgb;float L=dot(c,vec3(.333));diffuseColor.rgb=c*vec3(.98,.96,.92);}' : 'diffuseColor.rgb*=.92+pn(vPW*2.3)*.16;')); };
-  m.customProgramCacheKey = () => 'kpath' + stone;
+  m.customProgramCacheKey = () => 'kpath2' + stone;
   const me = new THREE.Mesh(geo, m); me.receiveShadow = true; me.renderOrder = stone ? 1 : 0; return me;
 }
 /* ---------- piedra por región: Cafarnaúm y la orilla del lago en basalto negro; Jerusalén en caliza clara con el campo de Judea más seco ---------- */
