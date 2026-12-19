@@ -413,7 +413,7 @@ function groundMat(Q, kids) {
    En Bajo el suelo no se calcula: es una imagen ya hecha de cada franja de 64 m, «fotografiada» desde arriba con la placa grande
    (tools/pintar/hornear.js) con el pasto, las sombras y la penumbra de casas, árboles y piedras. Encima va un grano fino para que de cerca
    no se vea borroso, y un tinte según la hora. Son 2 lecturas de textura por píxel en vez de 4 más ruido, luces y mezcla. */
-const PINT = { L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
+const PINT = { hoja: { value: 0 }, L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
 function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; return strips; }
 function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
 function pintMat(tex, k) {
@@ -425,7 +425,7 @@ function pintMat(tex, k) {
 }
 /* el tinte: cuánta luz cae sobre el suelo ahora (sol + cielo). Al amanecer el sol rasante dejaba el piso casi negro: se le da un mínimo */
 function pintTint() { const U = pintU(), W = S.W; if (!W) return; const nd = Math.max(.34, W.sunDir.y), a = W.sunL.intensity * nd / 3.1416, b = W.hemi.intensity / 3.1416, s = W.sunL.color, h = W.hemi.color, k = PINT.kids ? 1.12 : 1.04;
-  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); U.sunD.value.copy(W.sunDir); U.far0.value.copy(S.av.position).y += 1.2; /* en lo empinado la foto de arriba se estiraría: ahí el sombreador pone roca */ const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48); }
+  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); PINT.hoja.value = (a + b) * .42; U.sunD.value.copy(W.sunDir); U.far0.value.copy(S.av.position).y += 1.2; /* en lo empinado la foto de arriba se estiraría: ahí el sombreador pone roca */ const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48); }
 /* casas, muros y cosas fijas: la penumbra del pie se pinta una sola vez en los vértices, al armar el mundo (más oscuro contra el suelo,
    más claro arriba, y las caras de abajo en sombra). Dibujarla después no cuesta nada */
 function pintAO(P, N, C) {
@@ -447,7 +447,7 @@ function blobTick(dt) {
   BLOB.im.count = n; BLOB.im.instanceMatrix.needsUpdate = true;
 }
 function pintTick(dt) {
-  if (!PINT.L.length) return; const want = PINT.on && QUAL.lv <= 1; if (want) pintTint(); try { blobTick(dt); } catch (e) { if (!BLOB.er) { BLOB.er = 1; r2log('sombras redondas: ' + e.message); } } if ((PINT.t -= dt) > 0) return; PINT.t = .4;
+  if (!PINT.L.length) return; const want = PINT.on && QUAL.lv <= 1; if (want) pintTint(); else PINT.hoja.value = 0; try { blobTick(dt); } catch (e) { if (!BLOB.er) { BLOB.er = 1; r2log('sombras redondas: ' + e.message); } } if ((PINT.t -= dt) > 0) return; PINT.t = .4;
   if (want && !PINT.man) { PINT.man = { k: {} }; fetch(new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/franjas.json', import.meta.url).href).then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); return; }
   const z = S.av.position.z, dx = Math.sin(S.yaw + (S.camYaw || 0)), dz = Math.cos(S.yaw + (S.camYaw || 0));
   for (const e of PINT.L) { const d = Math.abs(e.zc - z), has = want && PINT.man.k && PINT.man.k[e.k] != null;
@@ -9405,8 +9405,8 @@ function phGet(id) {
 function phMat(m, o) {
   const k = '_ph' + (o.wind ? 'w' + o.wind : '') + (o.grass ? 'g' : '') + (PH.kids ? 'k' : '') + (o.tint ? 't' + o.tint : ''); if (m[k]) return m[k];
   const c = m.clone(); if (PH.kids && c.color) c.color.multiplyScalar(1.12); if (o.tint && c.color) { const tc = new THREE.Color(o.tint); c.color.multiply(tc).multiplyScalar(1.15 / Math.max(tc.r, tc.g, tc.b, .2)); if (tc.r + tc.g + tc.b > 2.2) c.color.multiplyScalar(1.5); } /* rocas de cobre verdosas, sal blanca */
-  if (o.wind) { if (o.wind < 3) { c.side = THREE.DoubleSide; c.shadowSide = THREE.FrontSide; } c.onBeforeCompile = sh => { sh.uniforms.uT = PH.uT; const W = o.wind > 3 ? ['0.', '1.1', '.16', '1.5'] : o.wind > 2 ? ['1.5', '7.', '.022', '.6'] : o.wind > 1 ? ['0.', '.8', '.06', '1.4'] : ['0.', '1.3', '.04', '1.2'];
-    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 wp=vec4(transformed,1.);vec3 bp=vec3(0.);\n#ifdef USE_INSTANCING\nwp=instanceMatrix*wp;bp=instanceMatrix[3].xyz;\n#endif\nwp=modelMatrix*wp;bp=(modelMatrix*vec4(bp,1.)).xyz;\nfloat hh=wp.y-bp.y,k=clamp((hh-' + W[0] + ')/' + W[1] + ',0.,1.);k*=k;float ph=uT*' + W[3] + '+bp.x*.37+bp.z*.29;\nwp.x+=(sin(ph)*.7+sin(ph*2.3+1.)*.3)*' + W[2] + '*k*max(hh,1.)+sin(uT*3.1+wp.x*2.3+wp.z*1.9)*.012*k;wp.z+=cos(ph*.8+.6)*' + W[2] + '*.5*k*max(hh,1.);\nvec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;'); }; c.customProgramCacheKey = () => 'phw2' + o.wind; }
+  if (o.wind) { if (o.wind < 3) { c.side = THREE.DoubleSide; c.shadowSide = THREE.FrontSide; } c.onBeforeCompile = sh => { sh.uniforms.uT = PH.uT; sh.uniforms.uHoja = PINT.hoja; sh.fragmentShader = 'uniform float uHoja;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uHoja;'); /* en Bajo y Medio las hojas dejan pasar luz: si no, quedan casi negras al lado del suelo pintado */ const W = o.wind > 3 ? ['0.', '1.1', '.16', '1.5'] : o.wind > 2 ? ['1.5', '7.', '.022', '.6'] : o.wind > 1 ? ['0.', '.8', '.06', '1.4'] : ['0.', '1.3', '.04', '1.2'];
+    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec4 wp=vec4(transformed,1.);vec3 bp=vec3(0.);\n#ifdef USE_INSTANCING\nwp=instanceMatrix*wp;bp=instanceMatrix[3].xyz;\n#endif\nwp=modelMatrix*wp;bp=(modelMatrix*vec4(bp,1.)).xyz;\nfloat hh=wp.y-bp.y,k=clamp((hh-' + W[0] + ')/' + W[1] + ',0.,1.);k*=k;float ph=uT*' + W[3] + '+bp.x*.37+bp.z*.29;\nwp.x+=(sin(ph)*.7+sin(ph*2.3+1.)*.3)*' + W[2] + '*k*max(hh,1.)+sin(uT*3.1+wp.x*2.3+wp.z*1.9)*.012*k;wp.z+=cos(ph*.8+.6)*' + W[2] + '*.5*k*max(hh,1.);\nvec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;'); }; c.customProgramCacheKey = () => 'phw3' + o.wind; }
   if (o.grass) seasonMat(c);
   m[k] = c; return c;
 }
