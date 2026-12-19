@@ -1848,14 +1848,14 @@ function qApply() {
   try { texTier(lv); } catch (e) {} if (TEXK.tdet) TEXK.tdet.value = lv >= 2 ? 1 : 0;
   FLORA.acc = 0; PH.near = 0; S.rsz = null; resize();
 }
-function qSet(mode) { _qE = null; QUAL.mode = mode; try { localStorage.setItem('tsp:q', mode); } catch (e) {} QUAL.dpr = 0; qInit(); }
+function qSet(mode) { _qE = null; QUAL.mode = mode; try { localStorage.setItem('tsp:q', mode); localStorage.removeItem('tsp:qcr'); } catch (e) {} QUAL.dpr = 0; qInit(); }
 function qCycle() { const k = Object.keys(QN), m = k[(k.indexOf(QUAL.mode) + 1) % k.length]; qSet(m); return 'Calidad gráfica: ' + QN[m] + (m === 'auto' ? ' (' + QL[QUAL.lv] + ')' : ''); }
 /* selector de calidad: se ven todas las opciones, se aplican al tocarlas y la ventana queda abierta para ir probando (con los cuadros por segundo en vivo) */
 const QD = { auto: 'El juego elige según tu aparato y se ajusta solo mientras jugás', ultra: 'Todo el detalle: reflejos, resplandor y paisaje lejano', alto: 'Sombras suaves, pasto denso y buen alcance de vista', medio: 'Equilibrio entre detalle y fluidez', bajo: 'Sin sombras y menos plantas: lo más liviano' };
 /* aviso: el juego bajó la calidad al mínimo por el aparato (pedido de Gui). Sale una vez por día, o en el momento si baja mientras se juega */
 const QAV = { t: 0, hecho: false, ult: -1 };
 function qAviso(dt) {
-  if (QAV.hecho || !S || QUAL.mode !== 'auto') return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
+  if (QAV.hecho || !S || CRASH) return; let solo = QUAL.mode === 'auto'; try { solo = solo || (QUAL.mode === 'bajo' && localStorage.getItem('tsp:qcr') === '1'); } catch (e) {} if (!solo) return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
   if (sheetUp() || CINE.on || !document.body.classList.contains('v3on') || (GUIA && GUIA.cur) || document.querySelector('.khp')) return; if ((QAV.t += dt) < (QAV.ult === 1 ? 2 : 9)) return;
   const dia = new Date().toDateString(); try { if (QAV.ult !== 1 && localStorage.getItem('tsp:avcal') === dia) { QAV.hecho = true; return; } localStorage.setItem('tsp:avcal', dia); } catch (e) {} QAV.hecho = true;
   const ap = matchMedia('(pointer: coarse)').matches ? 'este celular' : 'esta computadora', d = document.createElement('div'); d.className = 'v3cal' + (S.hx ? '' : ' kid'); d.setAttribute('role', 'status');
@@ -8982,10 +8982,18 @@ function h3dress(o, av, c) {
   if (!c.npc && !D.shirt) o.traverse(m => { if (m.isSkinnedMesh && (H3_PART.body.test(m.name) || H3_PART.arms.test(m.name))) { m.material = m.material.clone(); if (/Regular|Superhero/i.test(m.material.name || '')) { m.material.color.copy(c.skinC); return; } m.material.color.set(tun.c); try { h3cloth(m.material, false, h3skinTex(c.skinC, tun.c)); } catch (e) {} } });
   const made = []; try { made.push(h3tunic(body, B, tun)); } catch (e) { console.warn('túnica', e); }
   o.traverse(m => { if (m.isSkinnedMesh && H3_PART.body.test(m.name)) try { h3clipBelow(m, B.P.pelvis.y + B.H * .15); } catch (e) { console.warn('faldón', e); } });
+  if (made.length) o.traverse(m => { if (m.isSkinnedMesh && m.skeleton === body.skeleton && /Superhero|Regular/i.test((m.material && m.material.name) || '') && !H3_PART.arms.test(m.name)) try { h3tapa(m, B, B.fy + B.H * (tun.len + .1), B.P.pelvis.y + B.H * .3); } catch (e) { console.warn('tapa', e); } });
   let sandOk = false; try { made.push(h3sandals(body, B, san, c.skinC)); sandOk = true; } catch (e) { console.warn('sandalias', e); }
   /* las piernas, descalzas bajo la túnica: el pantalón del modelo pasa a color piel; las botas se sacan si hay sandalias */
   const rm = []; o.traverse(m => { if (!m.isSkinnedMesh) return; if (H3_PART.legs.test(m.name)) { rm.push(m); return; } if (0) { m.material = m.material.clone(); m.material.map = null; m.material.normalMap = null; m.material.color.set(tun.c).multiplyScalar(.82); m.material.roughness = .9; } /* del color de la túnica: si el muslo asoma al caminar, no se ve una mancha */ if (sandOk && H3_PART.feet.test(m.name)) rm.push(m); }); rm.forEach(m => m.parent.remove(m));
   return made.length > 0;
+}
+/* el cuerpo del modelo no se dibuja debajo de la túnica (cadera, muslos y rodillas): así la pierna nunca asoma a través de la tela al caminar o agacharse */
+function h3tapa(m, B, y0, y1) {
+  const inv = m.bindMatrixInverse, old = m.material, prev = old.onBeforeCompile, pk = old.customProgramCacheKey, mt = old.clone(), f = v => v.toFixed(5), p0 = B.P.pelvis.clone().setY(y0).applyMatrix4(inv), n = new THREE.Vector3(0, 1, 0).transformDirection(inv), l = B.lat.clone().transformDirection(inv), e = new THREE.Vector3(0, y1, 0).applyMatrix4(inv).sub(new THREE.Vector3(0, y0, 0).applyMatrix4(inv)).length(), w = e / (y1 - y0) * B.H * .3;
+  mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(old, sh, r); sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vTap;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 dTap = position - vec3( ${f(p0.x)}, ${f(p0.y)}, ${f(p0.z)} ); vTap = vec2( dot( dTap, vec3( ${f(n.x)}, ${f(n.y)}, ${f(n.z)} ) ), dot( dTap, vec3( ${f(l.x)}, ${f(l.y)}, ${f(l.z)} ) ) ); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec2 vTap;\nvoid main() {\nif ( vTap.x > 0. && vTap.x < ${f(e)} && abs( vTap.y ) < ${f(w)} ) discard;`); };
+  mt.customProgramCacheKey = () => (pk ? pk.call(old) : '') + 'tapa' + f(p0.y) + f(e) + f(w); m.material = mt;
 }
 /* corta una prenda del modelo por debajo de una altura (la camisa original tenía un faldón que asomaba por la túnica) */
 function h3clipBelow(m, yBind) {
@@ -11462,7 +11470,10 @@ function z7Node(scene, x, z, y, g, t, ty, cost) {
   if (g === 'barro') { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, 6.283, 0, 1.2), z7Mat('zb' + t, c)); m.scale.set(1.3, .28, 1.1); gr.add(m);
     const w = new THREE.Mesh(new THREE.CircleGeometry(.5, 14), z7Mat('zbw', '#5E5A48')); w.rotation.x = -Math.PI / 2; w.position.set(.2, .29, .1); gr.add(w);
     put('planter_pot_clay', [at(1.6, .4, .9)]); put('antique_ceramic_vase_01', [at(-1.5, .8, 1.1), at(-1.2, -1.1, .9, 1)]); put('wooden_bucket_02', [at(1.2, -1.2, .9)]); }
-  else if (g === 'trigo' || g === 'lino') { const n = 70, st = new THREE.ConeGeometry(.03, 1, 4); st.translate(0, .5, 0); const hdG = g === 'trigo' ? new THREE.CapsuleGeometry(.035, .16, 2, 5) : new THREE.SphereGeometry(.05, 6, 4);
+  else if (g === 'trigo') { const n = 13, im = new THREE.InstancedMesh(Z7M._trg || (Z7M._trg = trigoGeo(7, .24, 41)), Z7M['zt' + t] || (Z7M['zt' + t] = new THREE.MeshStandardMaterial({ color: c, roughness: .85, side: THREE.DoubleSide })), n), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+    for (let k = 0; k < n; k++) { const a = k * 2.4 + R() * .5, r = Math.sqrt((k + .5) / n) * 1.05, s = .95 + R() * .25; m4.makeRotationY(R() * 6.28).scale(v.set(s, .9 + R() * .35, s)).setPosition(Math.cos(a) * r, 0, Math.sin(a) * r); im.setMatrixAt(k, m4); }
+    gr.add(im); }
+  else if (g === 'lino') { const n = 70, st = new THREE.ConeGeometry(.03, 1, 4); st.translate(0, .5, 0); const hdG = g === 'trigo' ? new THREE.CapsuleGeometry(.035, .16, 2, 5) : new THREE.SphereGeometry(.05, 6, 4);
     const sm = new THREE.InstancedMesh(st, z7Mat('zs' + g + t, g === 'lino' ? '#6E8A48' : c), n), hm = new THREE.InstancedMesh(hdG, z7Mat('zh' + g + t, g === 'lino' ? ['#7A9AD8', '#8AA8E0', '#C8C0A0', '#9A88C0', '#3A3A30', '#9A8A50', '#B0A070'][t - 1] : c), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     for (let k = 0; k < n; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 1.1, px = Math.cos(a) * r, pz = Math.sin(a) * r, h = .8 + R() * .4; e.set((R() - .5) * .25, 0, (R() - .5) * .25); q.setFromEuler(e); m4.compose(v.set(px, 0, pz), q, sc.set(1, h, 1)); sm.setMatrixAt(k, m4); const tip = new THREE.Vector3(0, h, 0).applyQuaternion(q); m4.compose(v.set(px + tip.x, tip.y + .06, pz + tip.z), q, sc.set(1, 1, 1)); hm.setMatrixAt(k, m4); }
     gr.add(sm, hm); }
@@ -11606,7 +11617,7 @@ const Z7_POI = [
 function z7Central(scene, W) {
   if (!S.hx) { z7Flush(); return; } const yAt = (x, z) => W.hAt(x, z), dry = (x, z) => { try { return waterWet(x, z, null) < .03; } catch (e) { return true; } };
   Z7_POI.forEach(sp => { const p = (S.pois || []).find(q => q.k === sp.poi && (!sp.name || q.name === sp.name)); if (!p) return; let k = 0;
-    sp.L.forEach(([g, t, ty, n, cost]) => { for (let j = 0; j < n; j++) { const cam = g === 'trigo' || g === 'lino'; for (let tr = 0; tr < (cam ? 240 : 24); tr++) { const a = (k * 2.39 + tr * (cam ? 1.9 : .7)), r = cam ? 16 + tr * .22 : (sp.poi === 'lake' ? 42 : 13) + (tr % 5) * 2.5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (cam && !pastoEn(x, z)) continue; if (blockedAt(x, z) || !dry(x, z) || Z7.nodes.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; z7Node(scene, x, z, yAt(x, z), g, t, ty, cost); break; } k++; } });
+    sp.L.forEach(([g, t, ty, n, cost]) => { for (let j = 0; j < n; j++) { const cam = g === 'trigo' || g === 'lino'; for (let tr = 0; tr < (cam ? 240 : 24); tr++) { const a = (k * 2.39 + tr * (cam ? 1.9 : .7)), r = cam ? 24 + tr * .2 : (sp.poi === 'lake' ? 42 : 13) + (tr % 5) * 2.5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (cam && !pastoEn(x, z)) continue; if (blockedAt(x, z) || !dry(x, z) || Z7.nodes.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; z7Node(scene, x, z, yAt(x, z), g, t, ty, cost); break; } k++; } });
   });
   z7Flush();
 }
