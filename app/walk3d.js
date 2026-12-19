@@ -1727,6 +1727,7 @@ function podaMed(o) {
 }
 /* en Bajo, las piedras y los animales escaneados (hasta 9.000 triángulos cada uno) se simplifican: se juntan los vértices que caen en la
    misma celda de una grilla. La forma y la textura quedan; el original se guarda y vuelve si se sube la calidad */
+const DEC_ON = /[?&]dec=1/.test(location.search); /* apagada: rompía las plantas de hoja fina */
 const DEC = new WeakMap(), GXYZ = ['getX', 'getY', 'getZ', 'getW']; let decBud = 0;
 function decGeo(g, div) {
   const P = g.attributes.position, I = g.index, N = P.count, T = (I ? I.count : N); if (g.morphAttributes && Object.keys(g.morphAttributes).length) return g;
@@ -1739,6 +1740,7 @@ function decGeo(g, div) {
   o.setIndex(idx); o.computeVertexNormals(); o.computeBoundingSphere(); o.computeBoundingBox(); return o;
 }
 function decMesh(m) {
+  if (!DEC_ON) return;
   const u = m.userData, g = m.geometry; if (!g || m.isSkinnedMesh || u.terrain || u.merged || u.m || Array.isArray(m.material) || (g.groups && g.groups.length > 1)) return;
   if (QUAL.lv > 1) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
   const n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3, inst = m.isInstancedMesh; if (n < (inst ? 500 : 1500) || n > 60000) { return; }
@@ -1770,7 +1772,7 @@ function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
   for (let i = 0; i < V.length; i++) { const o = V[i]; let va = true; if (!(o === S.av || o.isLight || o.isCamera || PREC.ok.get(o) === o.children.length)) { const u = o.userData || {};
-      if (u.terrain || u.wm) PREC.ok.set(o, o.children.length); else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
+      if (u.terrain || u.wm || u.h3 || u.hero || u.crowd) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
         else if (precListo(o)) PREC.ok.set(o, o.children.length); else { va = false; if (pid < 2) { pid++; const q = { t: now, fin: 0 }; PREC.pe.set(o, q); (PREC.L = PREC.L || []).push([o, q]); } } } }
     if (!va && !sal) sal = V.slice(0, i); else if (va && sal) sal.push(o); }
   return sal || V;
