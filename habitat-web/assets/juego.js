@@ -17,7 +17,7 @@
   var ETAPA_ORDEN = ['Nacimiento', 'Infancia', 'Bautismo', 'Galilea', 'Milagros', 'Parábolas', 'Jerusalén', 'La cruz', 'Resurrección'];
   var NIVEL_ORDEN = ['1', '2', '3', '4', '5-9', '10-19', '20+'];
   function dispNom(k) { return k === 'pc' ? 'Computadora' : k === 'celular' ? 'Celular o tablet' : k; }
-  function fpsEstado(v) { return v < 20 ? 'lento' : 'bien'; }
+  function fpsEstado(v) { return v < 20 ? 'lento' : v < 30 ? 'justo' : 'bien'; }
 
   function render(D) {
     var R = D.resumen, P = D.pase;
@@ -46,13 +46,13 @@
     var nv = {}; (D.niveles || []).forEach(function (x) { nv[x[0]] = x[1]; });
     var nivK = NIVEL_ORDEN.filter(function (k, i) { return nv[k] || i < 4; });
     out += '<div class="kj-grid">' +
-      card('Hasta dónde llegan', 'Jugadores que llegaron a cada etapa. Al lado, qué parte de los que arrancaron llegó.',
-        G.barras({ filas: emb.map(function (x) { return [x[0], x[1], ini ? Math.round(x[1] / ini * 100) + '% de los que arrancaron' : '']; }), max: ini || 1 })) +
+      card('Hasta dónde llegan', 'Jugadores que llegaron a cada etapa. Al lado del nombre, qué parte del total llegó.',
+        G.barras({ filas: emb.map(function (x) { return [x[0], x[1], ini ? Math.round(x[1] / ini * 100) + '%' : '']; }), max: ini || 1 })) +
       card('Niveles', 'Cuántos jugadores llegaron a cada nivel (el más alto de cada uno).',
         G.cols({ titulo: 'Jugadores por nivel', values: nivK.map(function (k) { return nv[k] || 0; }), names: nivK.map(function (k) { return 'Nivel ' + k; }), ticks: nivK, fmt: function (v) { return num(v) + (v === 1 ? ' jugador' : ' jugadores'); }, corto: num, todas: true, unidad: 'Jugadores', tick: num })) +
       card('El cierre del pase', 'Quienes llegaron a las 6 horas gratis o terminaron la etapa 6, y qué hicieron después.',
-        (P.llegaron ? '' : '<p class="kj-none">Todavía nadie llegó al cierre del pase en este período.</p>') +
-        '<div class="kj-big"><div><b>' + num(P.llegaron) + '</b><span>llegaron al cierre</span></div><div><b>' + num(P.pagaron) + '</b><span>pagaron (' + pct(P.pagaron, P.llegaron) + ')</span></div><div><b>' + (P.pagaron ? hs(P.horasHastaPagarMed) : '–') + '</b><span>tardan en pagar (mediana)</span></div><div><b>' + num(P.pagaronEn24h) + '</b><span>pagaron el mismo día</span></div><div><b>' + num(P.dejaron) + '</b><span>no volvieron en 7 días</span></div><div><b>' + num(P.esperando) + '</b><span>volvieron hace poco, sin pagar</span></div><div><b>' + String(P.vistasProm).replace('.', ',') + '</b><span>veces que ven el cartel</span></div></div>') +
+        (!P.llegaron ? '<p class="kj-none">Todavía nadie llegó al cierre del pase en este período.</p>' :
+        '<div class="kj-big"><div><b>' + num(P.llegaron) + '</b><span>llegaron al cierre</span></div><div><b>' + num(P.pagaron) + '</b><span>pagaron (' + pct(P.pagaron, P.llegaron) + ')</span></div><div><b>' + (P.pagaron ? hs(P.horasHastaPagarMed) : '–') + '</b><span>tardan en pagar (mediana)</span></div><div><b>' + num(P.pagaronEn24h) + '</b><span>pagaron el mismo día</span></div><div><b>' + num(P.dejaron) + '</b><span>no volvieron en 7 días</span></div><div><b>' + num(P.esperando) + '</b><span>volvieron hace poco, sin pagar</span></div><div><b>' + String(P.vistasProm).replace('.', ',') + '</b><span>veces que ven el cartel</span></div></div>')) +
       '</div>';
 
     out += '<div class="kj-grid">' +
@@ -74,8 +74,8 @@
         G.donut({ titulo: 'Sesiones por sistema', partes: A.so || [], unidad: 'sesiones', pie: disp.map(function (x) { return num(x[1]) + ' desde ' + (x[0] === 'pc' ? 'la compu' : x[0] === 'celular' ? 'el celular o la tablet' : x[0]); }).join(' · ') })) +
       card('Hero y Kids', 'Sesiones de cada rama.',
         G.donut({ titulo: 'Sesiones de Hero y de Kids', partes: [['Hero', R.hero], ['Kids', R.kids]], unidad: 'sesiones' })) +
-      card('Cómo les anda', 'Cuadros por segundo (la mitad de las sesiones anda por debajo de este número). Por debajo de 20 se siente lento.',
-        G.barras({ filas: fps, fmt: function (v) { return v + ' fps'; }, ref: { v: 20, t: '20 fps' }, estado: fpsEstado }) +
+      card('Cómo les anda', 'Cuadros por segundo de cada tipo de aparato (la mitad de las sesiones anda por debajo de este número).',
+        G.barras({ filas: fps, fmt: function (v) { return v + ' fps'; }, ref: { v: 20, t: 'Línea: 20 fps. Por debajo se siente lento; desde 30 anda bien.' }, estado: fpsEstado }) +
         ((A.calidad || []).length ? '<p class="kg-pie">Calidad gráfica que elige el juego: ' + esc(A.calidad.map(function (x) { return x[0] + ' ' + pct(x[1], R.sesiones); }).join(' · ')) + '</p>' : '')) +
       '</div>';
 
@@ -88,8 +88,8 @@
         return '<div class="kj-ap-r"><span>' + esc(a.modelo) + '<small>' + esc([a.placa, a.mem ? a.mem + ' GB' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="kj-x">' + esc(a.so || '–') + '<small>' + esc(a.nav || '') + '</small></span><b>' + (a.fps ? a.fps + ' fps' : '–') + '</b><b>' + num(a.ses) + '</b>' + st + '</div>';
       }).join('') + '</div>';
     var Z = D.zonas || [];
-    out += card('Dónde se pone lento', 'Cuadros por segundo en cada lugar del mapa, sumando todas las sesiones (primero los más lentos). Debajo de cada lugar, qué parte del tiempo anduvo por debajo de 20.', !Z.length ? '<p class="kj-none">Todavía no hay datos por lugar (se juntan solos desde esta versión del juego).</p>' :
-      G.barras({ filas: Z.map(function (z) { return [z.z, z.fps, z.lento + '% del tiempo lento · ' + num(z.ses) + (z.ses === 1 ? ' sesión' : ' sesiones') + (z.cel ? ', ' + num(z.cel) + ' en celular' : '')]; }), fmt: function (v) { return v + ' fps'; }, ref: { v: 20, t: '20 fps' }, estado: fpsEstado }));
+    out += card('Dónde se pone lento', 'Cuadros por segundo en cada lugar del mapa, sumando todas las sesiones (primero los más lentos). Al lado de cada lugar, qué parte del tiempo anduvo por debajo de 20.', !Z.length ? '<p class="kj-none">Todavía no hay datos por lugar (se juntan solos desde esta versión del juego).</p>' :
+      G.barras({ filas: Z.map(function (z) { return [z.z, z.fps, z.lento + '% lento · ' + num(z.ses) + (z.ses === 1 ? ' sesión' : ' sesiones') + (z.cel ? ', ' + num(z.cel) + ' en celular' : '')]; }), fmt: function (v) { return v + ' fps'; }, ref: { v: 20, t: 'Línea: 20 fps. Por debajo se siente lento; desde 30 anda bien.' }, estado: fpsEstado }));
     out += card('Cada aparato', 'Lo manda el juego solo, sin preguntar nada: modelo, sistema, placa de video y cuadros por segundo. «Se cortó» cuenta las veces que la pantalla del juego se reinició.', ap);
     $('#kOut').innerHTML = out;
     $('#kUpd').textContent = 'Actualizado ' + new Date(D.actualizado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });

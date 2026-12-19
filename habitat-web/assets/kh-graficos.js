@@ -154,18 +154,20 @@
     }).join('') + '</ul></div>' + (o.pie ? '<p class="kg-pie">' + esc(o.pie) + '</p>' : '');
   }
 
-  /* BARRAS ACOSTADAS: listas ordenadas. o = { filas: [[nombre, valor, detalle?]], fmt, max, ref: {v, t}, estado: fn(valor) → 'lento'|'bien'|'', orden: 'dado' } */
+  /* BARRAS ACOSTADAS: listas ordenadas, con el nombre entero arriba de cada barra.
+     o = { filas: [[nombre, valor, detalle?]], fmt, max, ref: {v, t}, estado: fn(valor) → 'lento'|'justo'|'bien'|'' } */
+  var EST = { lento: 'Lento', justo: 'Justo', bien: 'Bien' };
   function barras(o) {
     var F = (o.filas || []).slice();
     if (!F.length) return '<p class="kj-none">Todavía no hay datos.</p>';
     var mx = o.max || Math.max.apply(null, F.map(function (x) { return x[1]; }).concat(o.ref ? [o.ref.v * 1.25] : [])) || 1;
     var fmt = o.fmt || num;
-    var ref = o.ref ? '<div class="kg-r kg-rh"><span></span><span class="kg-t"><em>' + esc(o.ref.t) + '</em></span><b></b></div>' : '';
-    return '<div class="kg-bars' + (o.ref ? ' con-ref" style="--x:' + (o.ref.v / mx * 100) + '%' : '') + '">' + ref + F.map(function (x, i) {
-      var st = o.estado ? o.estado(x[1]) : '', p = x[1] > 0 ? Math.max(1.5, x[1] / mx * 100) : 0;
+    var ref = o.ref ? '<p class="kg-refl"><i></i>' + esc(o.ref.t) + '</p>' : '';
+    return ref + '<div class="kg-bars' + (o.ref ? ' con-ref" style="--x:' + (o.ref.v / mx * 100) + '%' : '') + '">' + F.map(function (x) {
+      var st = o.estado ? o.estado(x[1]) : '', p = x[1] > 0 ? Math.max(1.5, Math.min(100, x[1] / mx * 100)) : 0;
       var tt = esc(x[0]) + ': ' + esc(fmt(x[1])) + (x[2] ? ' · ' + esc(x[2]) : '');
-      return '<div class="kg-r" title="' + tt + '"><span class="kg-n">' + (st === 'lento' ? '<em class="kg-st l">Lento</em>' : st === 'bien' ? '<em class="kg-st b">Bien</em>' : '') + esc(x[0]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</span>' +
-        '<span class="kg-t">' + (p ? '<i class="' + st + '" style="width:' + p + '%"></i>' : '') + '</span><b>' + esc(fmt(x[1])) + '</b></div>';
+      return '<div class="kg-r" title="' + tt + '"><span class="kg-n">' + (st ? '<em class="kg-st ' + st + '">' + EST[st] + '</em>' : '') + esc(x[0]) + (x[2] ? ' <small>' + esc(x[2]) + '</small>' : '') + '</span>' +
+        '<b>' + esc(fmt(x[1])) + '</b><span class="kg-t">' + (p ? '<i class="' + st + '" style="width:' + p + '%"></i>' : '') + '</span></div>';
     }).join('') + '</div>';
   }
 
