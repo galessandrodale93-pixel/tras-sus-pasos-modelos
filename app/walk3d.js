@@ -1621,7 +1621,7 @@ function vivoStart() { if (vivoStart.on) return; vivoStart.on = 1;
    Medido el 19/12/2026 simulando un Samsung A06: en «Bajo» se dibujaban 1,75 millones de triángulos por cuadro (1 millón de pasto),
    ~590 pedidos de dibujo y 7 luces puntuales (algunas a más de 300 m). Acá está lo que lo alivia:
    AH = ahorro dentro de Bajo: 0 normal, 1 liviano, 2 muy liviano, 3 mínimo. Sube solo si el juego no llega a 30 cuadros y queda recordado. */
-const AH = { k: 0, t: 0, ok: 0, top: 3, grass: [2.6e5, 1.1e5, 5.5e4, 0], R: [17, 13, 10, 8], thr: [.011, .015, .022, .034], far: [230, 160, 115, 85], dpr: [.6, .5, .45, .4], cap: [1, .8, .7, .6] };
+const AH = { k: 0, t: 0, ok: 0, top: 3, grass: [2.4e5, 8e4, 4.5e4, 0], R: [17, 13, 10, 8], thr: [.011, .015, .022, .034], far: [230, 160, 115, 85], dpr: [.6, .5, .45, .4], cap: [1, .8, .7, .6] };
 try { AH.k = Math.max(0, Math.min(3, +(localStorage.getItem('tsp:ah') || 0) || 0)); } catch (e) {}
 const ahK = () => Math.max(AH.k, LIVIANO ? 1 : 0);
 function ahSet(k, why) { k = Math.max(0, Math.min(3, k)); if (k === AH.k) return; AH.k = k; AH.t = 0; AH.ok = 0; try { localStorage.setItem('tsp:ah', String(k)); } catch (e) {} r2log('ahorro ' + k + ': ' + why); if (k && !LIVIANO) { livOn(why); } else { QUAL.dpr = Math.min(QUAL.dpr || 1, AH.cap[ahK()]); qApply(); } PG.lv = -1; PODA.t = 0; }
@@ -1650,13 +1650,13 @@ const PODA = { c: new WeakMap(), L: [], t: 0, n: 0, on: !/[?&]poda=0/.test(locat
 function podaMed(o) {
   const P = o.position, v = PODA.v || (PODA.v = new THREE.Vector3()), B = PODA.b || (PODA.b = new THREE.Sphere()), U = new THREE.Sphere(); U.makeEmpty(); let keep = false, n = 0;
   o.updateMatrixWorld(true);
-  let luz = false; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) { m.userData.decNo = 1; if (!DEC.log) { DEC.log = 1; r2log('simplificar: ' + x.message); } } if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
+  let luz = false; PODA.pen = 0; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) { m.userData.decNo = 1; if (!DEC.log) { DEC.log = 1; r2log('simplificar: ' + x.message); } } if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
     if (m.isSprite) { m.getWorldScale(v); B.center.setFromMatrixPosition(m.matrixWorld); B.radius = Math.max(v.x, v.y) * .6; U.isEmpty() ? U.copy(B) : U.union(B); n++; return; }
     if (!m.geometry) return; if (m.frustumCulled === false && !m.isSkinnedMesh) { keep = true; return; }
     if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); B.copy(m.boundingSphere); } else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); B.copy(m.geometry.boundingSphere); }
     if (!(B.radius >= 0) || !isFinite(B.radius)) return; B.applyMatrix4(m.matrixWorld); if (m.isSkinnedMesh) { B.center.setFromMatrixPosition(m.matrixWorld); B.radius = 2.2; } U.isEmpty() ? U.copy(B) : U.union(B); n++; });
   if (!n && !keep) return { vacio: !luz, luz, at: PODA.n, n: o.children.length };
-  return { keep, luz, r: U.radius, x: U.center.x - P.x, y: U.center.y - P.y, z: U.center.z - P.z, n: o.children.length, at: PODA.n };
+  return { keep, luz, r: U.radius, x: U.center.x - P.x, y: U.center.y - P.y, z: U.center.z - P.z, n: o.children.length, at: PODA.pen ? PODA.n - 200 : PODA.n, sp: o.isSprite || (o.children.length === 1 && o.children[0].isSprite) };
 }
 /* en Bajo, las piedras y los animales escaneados (hasta 9.000 triángulos cada uno) se simplifican: se juntan los vértices que caen en la
    misma celda de una grilla. La forma y la textura quedan; el original se guarda y vuelve si se sube la calidad */
@@ -1676,14 +1676,14 @@ function decMesh(m) {
   if (QUAL.lv) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
   const n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3, inst = m.isInstancedMesh; if (n < (inst ? 500 : 1500) || n > 60000) { return; }
   if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 12) { u.decNo = 1; return; }
-  let d = DEC.get(g); if (!d) { if (decBud <= 0) return; decBud -= n; d = decGeo(g, n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
+  let d = DEC.get(g); if (!d) { if (decBud <= 0) { PODA.pen = 1; return; } decBud -= n; d = decGeo(g, n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
 }
 function podaLista(dt) {
   if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .006, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 330, 600, 1e9][lv] : AH.far[k]; let bud = 40;
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
     let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
-    if (d > 4 && (e.r < d * thr || (e.r < 22 && d > far))) continue; L.push(o); }
+    if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || (e.r < 22 && d > far))) continue; L.push(o); }
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
 }
