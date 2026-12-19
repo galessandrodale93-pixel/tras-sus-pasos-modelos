@@ -746,7 +746,7 @@ function olH(h1, x, z) {
   return h;
 }
 function olInit(HW, Q, hx) {
-  OL.X1 = HW.X1; OL.kk = hx ? 1 : .5; OL.Z1 = HW.Z1; OL.Z0 = HW.Z0; OL.dz = HW.dz; OL.TZ = 32 * HW.dz; OL.mat = HW.terrain.material; OL.seg = Q.tg > 1.8 ? 22 : 28; OL.on = true; OL.tiles.clear(); OL.hx = hx; OL.R = hx ? 300 : 230;
+  OL.X1 = HW.X1; OL.kk = hx ? 1 : .5; OL.Z1 = HW.Z1; OL.Z0 = HW.Z0; OL.dz = HW.dz; OL.TZ = 32 * HW.dz; OL.mat = HW.terrain.material; OL.seg = Q.tg > 1.8 ? 22 : 28; OL.on = true; OL.tiles.clear(); OL.mt = null; OL.hx = hx; OL.R = hx ? 300 : 230;
   const h1 = HW.hAt; HW.hAt0 = h1; HW.hAt = (x, z) => olH(h1, x, z); HW.mtnH = null;
   OL.sg.clear(); OL.sites = []; const PL = OL.plan || []; PL.forEach(p => { p.y = HW.hAt(p.x, p.z); }); PL.forEach(p => olSiteAdd({ x: p.x, z: p.z, r: p.r, y: p.y, dirt: p.dirt, id: p.id }));
   OL.far = null; setTimeout(() => { try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }, 4000);
@@ -795,7 +795,7 @@ function olVegList(B, s, i, j) {
   const ok = (x, z) => !olSiteAt(x, z) && spDist(x, z) > 1.8 && waterWet(x, z, null) < .02 && !(WATER.canyon && desertK(x, z) > .3) && Math.abs(x) < XW + 30;
   const grove = (x, z) => vnoise(x * .011 + 3, z * .011 - 7);
   // olivares: hileras cada 7 m donde el campo es de cultivo
-  const sp = 7, ox = ((s * 13 + j * 3) % 7), oz = ((i * 5) % 7); for (let x = B.x0 + ox; x < B.x1; x += sp) for (let z = B.z0 + oz; z < B.z1; z += sp) { if (grove(x, z) < .57 || mt(x) > .3) continue; const xx = x + (R() - .5) * 1.4, zz = z + (R() - .5) * 1.4; if (!ok(xx, zz) || R() < .12) continue; const h = W.hAt(xx, zz); out.tree.push({ x: xx, y: h - .05, z: zz, ry: R() * 6.28, s: .85 + R() * .35, v: Math.floor(R() * 9) }); }
+  const sp = 7, ox = ((s * 13 + j * 3) % 7), oz = ((i * 5) % 7); for (let x = B.x0 + ox; x < B.x1; x += sp) for (let z = B.z0 + oz; z < B.z1; z += sp) { if (grove(x, z) < .57 || mt(x) > .3) continue; const xx = x + (R() - .5) * 1.4, zz = z + (R() - .5) * 1.4; if (!ok(xx, zz) || R() < .12) continue; const h = W.hAt(xx, zz), it = { x: xx, y: h - .05, z: zz, ry: R() * 6.28, s: .85 + R() * .35, v: Math.floor(R() * 9) }; /* en la ladera empinada de un monte no hay olivar: de lejos parecían bichos volando */ if (Math.hypot(W.hAt(xx + 2, zz) - W.hAt(xx - 2, zz), W.hAt(xx, zz + 2) - W.hAt(xx, zz - 2)) / 4 > .42) continue; out.tree.push(it); }
   const n = 10 + Math.floor(R() * 8); for (let k = 0; k < n; k++) { const x = B.x0 + R() * OL.T, z = B.z0 + R() * OL.TZ; if (!ok(x, z)) continue; const h = W.hAt(x, z), r = R(), sl = Math.abs(W.hAt(x + 1.5, z) - W.hAt(x - 1.5, z)) / 3, m = mt(x);
     if (m > .6) { if (r < .5) out.rock.push({ x, y: h - .4, z, ry: R() * 6.28, s: 1 + R() * 1.4, v: Math.floor(R() * 9) }); continue; }
     if (sl > .45 || r < .2) out.rock.push({ x, y: h - .25, z, ry: R() * 6.28, s: .6 + R() * .9, v: Math.floor(R() * 9) });
@@ -827,8 +827,11 @@ function olTick(dt) {
   if (!OL.on || !S || !S.av || S.pocket) return; OL.acc -= dt; if (OL.acc > 0) return; OL.acc = .2; try { olDiscover(); } catch (e) {} const a = S.av.position, R = OL.R, want = [];
   for (const s of [-1, 1]) { const ax0 = OL.X1, nI = Math.ceil((XW + 170 - OL.X1) / OL.T); for (let i = 0; i < nI; i++) { const xc = s * (ax0 + (i + .5) * OL.T); if (Math.abs(xc - a.x) > R + OL.T) continue;
       const j0 = Math.max(0, Math.floor((OL.Z1 - (a.z + R)) / OL.TZ)), j1 = Math.floor((OL.Z1 - (a.z - R)) / OL.TZ); for (let j = j0; j <= j1; j++) { const zc = OL.Z1 - (j + .5) * OL.TZ, d = Math.hypot(xc - a.x, zc - a.z); if (d < R) want.push([d, s, i, j]); } } }
+  /* el monte se arma entero aunque esté lejos: si faltaban parcelas se veía un pedazo flotando en el cielo */
+  const TB = TRL.bb; if (TB && TRL.defs && Math.hypot(Math.max(TB.x0 - a.x, 0, a.x - TB.x1), Math.max(TB.z0 - a.z, 0, a.z - TB.z1)) < 560) { if (!OL.mt) { OL.mt = []; for (const s of [-1, 1]) for (let i = 0; i < Math.ceil((XW + 170 - OL.X1) / OL.T); i++) { const j0 = Math.max(0, Math.floor((OL.Z1 - TB.z1 - 90) / OL.TZ)), j1 = Math.floor((OL.Z1 - TB.z0 + 90) / OL.TZ); for (let j = j0; j <= j1; j++) { const B = olTileBox(s, i, j); if (B.x1 < TB.x0 - 90 || B.x0 > TB.x1 + 90) continue; let h = 0; for (let u = 0; u <= 4; u++) for (let v = 0; v <= 4; v++) h = Math.max(h, S.W.hAt(B.x0 + (B.x1 - B.x0) * u / 4, B.z0 + (B.z1 - B.z0) * v / 4)); if (h > 9) OL.mt.push([s, i, j, olKey(s, i, j)]); } } OL.mk = new Set(OL.mt.map(q => q[3])); }
+    for (const [s, i, j, k] of OL.mt) if (!OL.tiles.has(k)) want.push([R + 1, s, i, j]); OL.mon = true; } else OL.mon = false;
   want.sort((p, q) => p[0] - q[0]); let built = 0; for (const [d, s, i, j] of want) { if (OL.tiles.has(olKey(s, i, j))) continue; if (built >= (QUAL.ema && QUAL.ema > 30 ? 1 : 2)) break; olBuildTile(s, i, j); built++; }
-  for (const T of [...OL.tiles.values()]) { const d = Math.hypot(T.cx - a.x, T.cz - a.z); if (d > R + 110) { olDrop(T); continue; }
+  for (const T of [...OL.tiles.values()]) { const d = Math.hypot(T.cx - a.x, T.cz - a.z); if (OL.mon && OL.mk.has(olKey(T.s, T.i, T.j))) T.g.userData.monte = 1; else { T.g.userData.monte = 0; if (d > R + 110) { olDrop(T); continue; } }
     if (T.vegOk) { const lod = d < OL.RV ? 0 : d < R ? 1 : 2; if (lod !== T.lod) { T.lod = lod; T.veg.forEach(im => { im.visible = lod === 0; }); T.imp.forEach(im => { im.visible = lod === 1; }); olCols(T, d < 70); } else olCols(T, d < 70); } }
 }
 
@@ -918,12 +921,20 @@ function trigoGeo(n, w, sd) {
 }
 /* follaje de vid: hojas sueltas de cinco puntas a lo largo del alambre, unas hacia arriba y otras colgando (antes eran bolas con caras) */
 function parraGeo(n, L, sd) {
-  const R = rng(sd || 9), pos = [], nor = [], col = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), PT = [[0, -.42], [.5, -.2], [.42, .22], [0, .62], [-.42, .22], [-.5, -.2]];
-  for (let i = 0; i < n; i++) { const x = -L + 2 * L * ((i + R()) / n), cae = R(), a = R() * 6.283, rr = .1 + R() * .2, y = 1.2 + Math.sin(a) * rr * .9 - cae * cae * .5, z = Math.cos(a) * rr * (1 + cae * .3), s = .17 + R() * .1;
+  const R = rng(sd || 9), pos = [], nor = [], col = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), PT = [[.34, -.42], [.52, .12], [0, .62], [-.52, .12], [-.34, -.42]];
+  for (let i = 0; i < n; i++) { const x = -L + 2 * L * ((i + R()) / n), cae = R(), a = R() * 6.283, rr = .1 + R() * .2, y = 1.2 + Math.sin(a) * rr * .9 - cae * cae * .5, z = Math.cos(a) * rr * (1 + cae * .3), s = .13 + R() * .07;
     N.set((R() - .5) * .9, .35 + Math.sin(a) * .5 + R() * .3, Math.cos(a) * 1.1 + (R() - .5) * .5).normalize(); A.set(R() - .5, R() - .7, R() - .5).cross(N).normalize(); B.crossVectors(N, A); if (B.y > 0) B.negate(); A.crossVectors(B, N);
-    C.setHSL(.215 + R() * .05, .42 + R() * .14, .2 + R() * .13 + (y > 1.25 ? .05 : 0)); const k0 = pos.length / 3; pos.push(x, y, z); nor.push(N.x, N.y, N.z); col.push(C.r * .8, C.g * .8, C.b * .8);
+    C.setHSL(.215 + R() * .05, .42 + R() * .14, .15 + R() * .11 + (y > 1.25 ? .04 : 0)); const k0 = pos.length / 3; pos.push(x, y, z); nor.push(N.x, N.y, N.z); col.push(C.r * .8, C.g * .8, C.b * .8);
     for (const [u, v] of PT) { V.set(x, y, z).addScaledVector(A, u * s * 1.15).addScaledVector(B, v * s * 1.15).addScaledVector(N, -Math.abs(u) * s * .35); pos.push(V.x, V.y, V.z); nor.push(N.x, N.y, N.z); col.push(C.r, C.g, C.b); }
-    for (let k = 0; k < 6; k++) idx.push(k0, k0 + 1 + k, k0 + 1 + (k + 1) % 6); }
+    for (let k = 0; k < 5; k++) idx.push(k0, k0 + 1 + k, k0 + 1 + (k + 1) % 5); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+}
+/* un piso de la copa del cedro: penachos oscuros y cortos, abiertos hacia afuera (antes era un disco liso) */
+function cedroGeo(n) {
+  const R = rng(77), pos = [], nor = [], col = [], idx = [], C = new THREE.Color();
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + R() * .4, q = Math.sqrt((i + .6) / n), x = Math.cos(a) * q, z = Math.sin(a) * q, y = (1 - q * q) * .16 + (R() - .5) * .12 - q * q * .05, s = .15 + R() * .09, k0 = pos.length / 3, ty = (R() - .35) * .5;
+    C.setHSL(.34 + R() * .05, .26 + R() * .12, .11 + R() * .09); pos.push(x, y + .03, z); nor.push(0, 1, 0); col.push(C.r * .7, C.g * .7, C.b * .7);
+    for (let k = 0; k < 7; k++) { const b = a - 2.1 + k * .7, l = s * (k % 2 ? .62 : 1.2); pos.push(x + Math.cos(b) * l, y + ty * l + (k % 2 ? .02 : -.04), z + Math.sin(b) * l); const nx = Math.cos(b) * .5, nz = Math.sin(b) * .5, nl = Math.hypot(nx, 1, nz); nor.push(nx / nl, 1 / nl, nz / nl); col.push(C.r, C.g, C.b); if (k) idx.push(k0, k0 + 1 + k, k0 + k); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
 /* racimo: granos en capas que se afinan hacia abajo (antes era un cono) */
@@ -958,7 +969,7 @@ function olOficio(scene, p, yAt, M, R, props, hx) {
     const L = []; for (let i = -10; i <= 10; i++) for (let j = -7; j <= 7; j++) { if (Math.hypot(i * 2.2, j * 2.6) < 8) continue; L.push([i * 2.2, j * 2.6]); }
     /* cada vid: tronco torcido y una mata de hojas que se estira a lo largo del alambre de la hilera (antes una bola sobre un palo) */
     const post = new THREE.CylinderGeometry(.05, .08, 1.15, 6); post.translate(0, .57, 0); post.rotateZ(.08);
-    const leaf = parraGeo(78, 1.15, 17);
+    const leaf = parraGeo(104, 1.15, 17);
     const im1 = new THREE.InstancedMesh(post, M('vp', '#5A3E26'), L.length), im2 = new THREE.InstancedMesh(leaf, M('vlh', '#FFFFFF', { vertexColors: true, side: THREE.DoubleSide }), L.length), M4 = new THREE.Matrix4(), VC = new THREE.Color(); L.forEach(([x, z], k) => { M4.makeRotationY((R() - .5) * .25).setPosition(x, yAt(p.x + x, p.z + z) - y0, z); im1.setMatrixAt(k, M4); im2.setMatrixAt(k, M4); im2.setColorAt(k, VC.set(['#FFFFFF', '#E6F0D0', '#F4E8C8', '#DDE8D8'][k % 4])); if (k % 11 === 3) S.vinV.push({ x: p.x + x, z: p.z + z, y: yAt(p.x + x, p.z + z), k: S.vinV.length }); }); im2.castShadow = true; g.add(im1, im2); { /* el alambre de cada hilera, de vid en vid */ const wm = M('vw', '#6A5A44'), rows = {}; L.forEach(([x, z]) => (rows[z] = rows[z] || []).push(x)); Object.entries(rows).forEach(([z, xs]) => { xs.sort((a, b) => a - b); let s0 = xs[0]; for (let i = 1; i <= xs.length; i++) if (i === xs.length || xs[i] - xs[i - 1] > 2.3) { const e = xs[i - 1], len = e - s0 + 1.6, cx2 = (s0 + e) / 2, zz = +z, wy = yAt(p.x + cx2, p.z + zz) - y0; const w = new THREE.Mesh(new THREE.BoxGeometry(len, .025, .025), wm); w.position.set(cx2, wy + 1.12, zz); g.add(w); if (i < xs.length) s0 = xs[i]; } }); } S.vinSite = { x: p.x, z: p.z, lx: p.x + 3.5, lz: p.z + 2 };
     const tw = new THREE.Group(); cy(1.6, 1.9, 4.6, M('twr', '#B8AA8C'), 0, 2.3, 0, tw, 10); cy(1.9, 1.9, .3, M('twt', '#A2967A'), 0, 4.75, 0, tw, 10); tw.position.set(-3, 0, -3); g.add(tw); cols(-3, -3, 1.9);
     const lg = new THREE.Group(); bx(3, .5, 3, M('lag', '#A89C84'), 0, .25, 0, lg); bx(2.6, .52, 2.6, M('lagi', '#5E2A3A'), 0, .26, 0, lg); lg.position.set(3.5, 0, 2); g.add(lg); cols(3.5, 2, 1.5);
@@ -988,12 +999,12 @@ function olRincon(scene, p, yAt, M, R, props, hx) {
 /* zonas de recursos de nivel alto en las tierras de afuera (encinas, cedros, sal, cobre) y mercaderes puntuales */
 /* el cedro del Líbano: tronco grueso y la copa en pisos chatos y anchos, uno sobre otro, que se achican hacia arriba */
 function z7Cedro(scene, x, y, z, R, s) {
-  const g = new THREE.Group(), bark = z7Mat('zcb', '#4E3A2A'), C = ['#2F4A34', '#365538', '#2A4430'];
+  const g = new THREE.Group(), bark = z7Mat('zcb', '#4E3A2A'), C = ['#FFFFFF', '#E4F0E0', '#EDE8CC'];
   const tr = new THREE.Mesh(new THREE.CylinderGeometry(.28, .55, 9, 9), bark); tr.position.y = 4.5; g.add(tr);
-  const T = Z7M._ct || (Z7M._ct = (() => { const q = new THREE.IcosahedronGeometry(1, 2); const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const yy = P.getY(i); P.setY(i, yy > 0 ? yy * .35 : yy * .18); } q.computeVertexNormals(); return q; })());
+  const T = Z7M._ct || (Z7M._ct = cedroGeo(64)), TM = Z7M._cm || (Z7M._cm = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: .9, vertexColors: true, side: THREE.DoubleSide }));
   const L = []; [[2.6, 4.2, 3.4], [4.1, 3.6, 3], [5.5, 3, 2.6], [6.8, 2.3, 2.2], [8, 1.6, 1.8], [9.1, 1, 1.4]].forEach(([h, r, n], k) => { for (let j = 0; j < n; j++) { const a = j / n * 6.28 + R() * .8 + k, d = r * (.35 + R() * .3); L.push([Math.cos(a) * d, h + (R() - .5) * .3, Math.sin(a) * d, r * (.7 + R() * .25), .9 + R() * .4, r * (.6 + R() * .25)]); }
     if (k < 4) { const br = new THREE.Mesh(new THREE.CylinderGeometry(.06, .12, r * 1.1, 5), bark); br.rotation.z = Math.PI / 2 - .15; br.rotation.y = R() * 6.28; br.position.y = h - .2; g.add(br); } });
-  g.add(z7Inst(T, z7Mat('zcf', '#FFFFFF'), L, C)); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = R() * 6.28; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g); return g;
+  g.add(z7Inst(T, TM, L, C)); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = R() * 6.28; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g); return g;
 }
 function olZona(scene, p, yAt, M, R, props, hx) {
   const g = new THREE.Group(), y0 = yAt(p.x, p.z) - .05;
@@ -1791,7 +1802,7 @@ function podaLista(dt) {
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
     let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; if (!(bud & 7) && performance.now() - tB > 4) bud = 0; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
-    if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || d > far * Math.max(1, e.r / 18))) continue; L.push(o); }
+    if (!(o.userData && o.userData.monte) && d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || d > far * Math.max(1, e.r / 18))) continue; L.push(o); }
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
   /* escenarios armados con muchas piezas sueltas (vasijas, tablas, ganchos): adentro se sacan las que a esa distancia no se distinguen */
@@ -3849,7 +3860,7 @@ function judeaTick(dt, t) {
   if (J.sheep) J.sheep.gl.material.opacity = on('oveja') ? .9 : .35 + Math.sin(t * 2.2) * .15;
   descTick();
   if (J.eagle) { const E = J.eagle, U = E.g.userData, k2 = on('aguila') ? 1.7 : 1, an = t * .26 * k2, r = 15 - (k2 - 1) * 6, dip = Math.sin(t * .45) * 2.2; E.g.position.set(E.cx + Math.cos(an) * r, E.y + dip - (k2 - 1) * 4, E.cz + Math.sin(an) * r); E.g.rotation.set(Math.cos(t * .45) * .12, -an, .42 + Math.sin(t * .3) * .08); /* planea con las alas abiertas y cada tanto aletea fuerte */ const flap = (t % 7) < 1.6 || k2 > 1, w = flap ? Math.sin(t * 9) : 0, f = flap ? .55 : .06 + Math.sin(t * 1.3) * .03; U.wings.forEach(([sh, el], s2) => { const sg = s2 ? -1 : 1; sh.rotation.z = sg * (w * f + .04); el.rotation.z = sg * (w * f * .7 - .05); }); U.tail.rotation.x = -.08 + Math.sin(t * 1.1) * .05; }
-  if (J.cima) { const a = S.av.position, d = Math.hypot(a.x - J.cima.x, a.z - J.cima.z), k = 1 - sstep(10, 45, d); S.fogMul = 1 - k * .93; if (S.scene.fog && S.scene.fog.isFogExp2) { if (k < .01 || J.fd0 == null) J.fd0 = S.scene.fog.density; else S.scene.fog.density = J.fd0 * S.fogMul; } if (S.scene.fog && S.scene.fog.isFog) { if (J.far0 == null) J.far0 = S.scene.fog.far; S.scene.fog.far = J.far0 + k * 450; } { const cf = 420 + k * 1400; if (S.camera && Math.abs(S.camera.far - cf) > 5) { S.camera.far = cf; S.camera.updateProjectionMatrix(); } } /* desde la cima se ven los reinos: la cámara llega mucho más lejos */ if (J.cityGlow) J.cityGlow.material.opacity = .08 + k * (on('ciudad') ? .4 : .2); }
+  if (J.cima) { const a = S.av.position, d = Math.hypot(a.x - J.cima.x, a.z - J.cima.z), k = 1 - sstep(10, 45, d); S.fogMul = 1 - k * .93; if (S.scene.fog && S.scene.fog.isFogExp2) { if (k < .01 || J.fd0 == null) J.fd0 = S.scene.fog.density; else S.scene.fog.density = J.fd0 * S.fogMul; } if (S.scene.fog && S.scene.fog.isFog) { if (J.far0 == null) J.far0 = S.scene.fog.far; S.scene.fog.far = J.far0 + k * 450; } { const cf = Math.max(OL.mon ? 700 : 420, 420 + k * 1400); /* con el monte cerca la cámara lo abarca entero: antes cortaba la parte de atrás y quedaba una figura flotando */ if (S.camera && Math.abs(S.camera.far - cf) > 5) { S.camera.far = cf; S.camera.updateProjectionMatrix(); } } /* desde la cima se ven los reinos: la cámara llega mucho más lejos */ if (J.cityGlow) J.cityGlow.material.opacity = .08 + k * (on('ciudad') ? .4 : .2); }
   J.lamps.forEach((l, i) => { l.material.opacity = .6 + Math.sin(t * 9 + i) * .1 + Math.sin(t * 23 + i * 2) * .05; });
   if (J.vision) { const k = on('reinos') ? 1 : 0; J.vision.big.material.opacity += ((k ? .55 : .2 + Math.sin(t * .5) * .05) - J.vision.big.material.opacity) * Math.min(1, dt * 2); J.vision.g.children.forEach((c, i) => { if (c !== J.vision.big) c.material.opacity = (k ? .7 : .3) + Math.sin(t * 1.3 + i) * .1; }); }
 }
@@ -11503,7 +11514,7 @@ function z7Node(scene, x, z, y, g, t, ty, cost) {
     { const L = []; for (let i = 0; i < 10; i++) L.push([1.3 + (R() - .5) * .3, .32, .6 + (R() - .5) * .3, 1, 1, 1]); gr.add(z7Inst(new THREE.SphereGeometry(.05, 6, 4), z7Mat('zfa' + t, t >= 4 ? '#2A2A22' : '#6A7A3A'), L)); } }
   else if (g === 'uvas') { /* una vid en su espaldera: tronco torcido, dos postes con alambre, el follaje estirado a lo largo del alambre y racimos colgando */
     const wd = z7Mat('ztr', '#5A4632'), tr = new THREE.Mesh(new THREE.CylinderGeometry(.06, .11, 1.25, 6), wd); tr.position.y = .62; tr.rotation.z = .12; gr.add(tr); [-1.2, 1.2].forEach(dx => { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 1.6, 6), wd); p2.position.set(dx, .8, 0); gr.add(p2); }); const wi = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 2.4, 4), z7Mat('zwi', '#6A5A44')); wi.rotation.z = Math.PI / 2; wi.position.y = 1.4; gr.add(wi);
-    const L2 = []; { const hj = new THREE.Mesh(Z7M._vp || (Z7M._vp = parraGeo(90, 1.25, 23)), Z7M._vm || (Z7M._vm = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: .85, vertexColors: true, side: THREE.DoubleSide }))); hj.position.y = .18; gr.add(hj); }
+    const L2 = []; { const hj = new THREE.Mesh(Z7M._vp || (Z7M._vp = parraGeo(130, 1.25, 23)), Z7M._vm || (Z7M._vm = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: .85, vertexColors: true, side: THREE.DoubleSide }))); hj.position.y = .18; gr.add(hj); }
     for (let b = 0; b < 6; b++) { const bxx = -.95 + b * .38 + (R() - .5) * .08, bz = (b % 2 ? .24 : -.24) + (R() - .5) * .06; for (let lv = 0; lv < 5; lv++) { const nn = 5 - lv, rr = .028 * nn; for (let q = 0; q < nn; q++) { const a = q / nn * 6.28 + lv; L2.push([bxx + Math.cos(a) * rr, 1.3 - lv * .065, bz + Math.sin(a) * rr, 1, 1, 1]); } } }
     gr.add(z7Inst(Z7M._vg || (Z7M._vg = new THREE.SphereGeometry(.045, 6, 4)), z7Mat('zfu' + t, c), L2)); }
   else if (g === 'lana') { if (cost) { put('wooden_bucket_02', [at(0, 0, 2.6)]); const liq = new THREE.Mesh(new THREE.CircleGeometry(.5, 16), z7Mat('zliq', '#8A1530')); liq.rotation.x = -Math.PI / 2; liq.position.y = .72; gr.add(liq); put('wicker_basket_01', [at(1.2, .4, 1)]); }
