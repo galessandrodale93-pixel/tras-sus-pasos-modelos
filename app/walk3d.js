@@ -6104,8 +6104,19 @@ function talkPeer(peer) {
   peer.on('call', c => { if (!MP.players[c.peer]) { c.close(); return; } c.answer(); c.on('stream', st => { let a = TALK.aus[c.peer]; if (!a) { a = TALK.aus[c.peer] = new Audio(); a.autoplay = true; } a.srcObject = st; a.play().catch(() => {}); }); });
 }
 function talkCallAll() { if (!TALK.stream || !MP.peer) return; for (const id in MP.players) if (!TALK.calls[id]) { try { const c = MP.peer.call(id, TALK.stream); if (!c) continue; TALK.calls[id] = c; c.on('close', () => { delete TALK.calls[id]; }); c.on('error', () => { delete TALK.calls[id]; }); } catch (e) {} } }
+/* app de Google Play (política de Familias): antes de usar la voz por primera vez, aviso de seguridad y permiso de una persona grande.
+   Se pregunta una vez por aparato. En la web sigue como siempre. */
+function talkPermiso() {
+  try { if (sessionStorage.getItem('kh-play') !== '1' || localStorage.getItem('tsp:vozok') === '1') return true; } catch (e) { return true; }
+  if (document.querySelector('.khp')) return false;
+  const a = 3 + Math.floor(Math.random() * 7), b = 4 + Math.floor(Math.random() * 6), d = document.createElement('div'); d.className = 'khp' + (S && S.hx ? ' hx' : ' kid');
+  d.innerHTML = `<div class="kh-in"><button class="kh-x" aria-label="Cerrar">✕</button><small>Hablar con la sala</small><h3>Permiso de una persona grande</h3><p>Hablá solo con amigos que conocés. Guardá para vos tu nombre completo, tu dirección, tu escuela y tus claves. Si alguien te incomoda, salí de la sala y contale a un adulto.</p><div class="kh-gate"><p>Para activar el micrófono, un adulto responde: ¿cuánto es <b>${a} × ${b}</b>?</p><input type="number" inputmode="numeric" class="kh-ans" aria-label="Respuesta"><button class="kh-ok">Activar la voz</button><p class="kh-err" hidden>Esa respuesta está mal. Pedile ayuda a una persona grande.</p></div><button class="kh-later">Seguir sin voz</button></div>`;
+  document.body.appendChild(d); const fin = () => d.remove(); d.querySelector('.kh-x').onclick = fin; d.querySelector('.kh-later').onclick = fin;
+  d.querySelector('.kh-ok').onclick = () => { if (+d.querySelector('.kh-ans').value === a * b) { try { localStorage.setItem('tsp:vozok', '1'); } catch (e) {} fin(); G().toast('Voz activada. Ya podés hablar con la sala.'); } else d.querySelector('.kh-err').hidden = false; };
+  return false;
+}
 async function talkStart() {
-  if (!MP.code || TALK.on) return; TALK.want = true;
+  if (!MP.code || TALK.on) return; if (!talkPermiso()) { TALK.want = false; TALK.open = false; talkUI(); return; } TALK.want = true;
   if (!TALK.stream) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { G().toast('Este aparato no permite usar el micrófono acá.'); return; }
     try { TALK.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { G().toast('Para hablar con la sala hace falta permitir el micrófono.'); TALK.want = false; return; }
