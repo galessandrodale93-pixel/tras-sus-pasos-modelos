@@ -1527,8 +1527,8 @@ function qDetectGL() { try { const c = document.createElement('canvas'), gl = c.
 // nivel antes de tener el renderer (para densidad del pasto y avatares en alta)
 let _qE = null;
 /* ¿se arma el mundo «liviano»? Celulares y también compus en Bajo o Medio: el suelo pintado tiene las sombras de ESE mundo, así que todos
-   los que lo usan (y el fotógrafo, ?pintar=1) tienen que plantar exactamente las mismas cosas en los mismos lugares */
-const mundoLiv = () => matchMedia('(pointer: coarse)').matches || qEarly() <= 1 || /[?&]pintar=1/.test(location.search);
+   los que lo usan (y el fotógrafo, window.__pintar) tienen que plantar exactamente las mismas cosas en los mismos lugares */
+const mundoLiv = () => matchMedia('(pointer: coarse)').matches || qEarly() <= 1 || !!window.__pintar;
 function qEarly() { if (_qE != null) return _qE; let m = 'auto'; try { m = QOLD[localStorage.getItem('tsp:q')] || localStorage.getItem('tsp:q') || 'auto'; } catch (e) {} return (_qE = QN[m] && m !== 'auto' ? { ultra: 3, alto: 2, medio: 1, bajo: 0 }[m] : qLevelFor(qDetectGL()).lv); }
 function qLevelFor(g) {
   const coarse = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 4, good = /RTX|RX ?[67]\d{3}|Radeon Pro|Apple M\d|GTX|Radeon|Iris Xe|Arc|Adreno \(TM\) 7[3-9]\d|Mali-G7[1-9]|Immortalis|Xclipse|Apple GPU/i.test(g), discrete = /RTX|GTX|RX ?[67]\d{3}|Radeon Pro/i.test(g);
