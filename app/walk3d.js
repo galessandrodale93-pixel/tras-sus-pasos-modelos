@@ -1767,18 +1767,19 @@ function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
   for (let i = 0; i < V.length; i++) { const o = V[i]; let va = true; if (!(o === S.av || o.isLight || o.isCamera || PREC.ok.get(o) === o.children.length)) { const u = o.userData || {};
-      if (u.terrain || u.wm) PREC.ok.set(o, o.children.length); else { const pe = PREC.pe.get(o); if (pe) { if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
+      if (u.terrain || u.wm) PREC.ok.set(o, o.children.length); else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
         else if (precListo(o)) PREC.ok.set(o, o.children.length); else { va = false; if (pid < 2) { pid++; const q = { t: now, fin: 0 }; PREC.pe.set(o, q); (PREC.L = PREC.L || []).push([o, q]); } } } }
     if (!va && !sal) sal = V.slice(0, i); else if (va && sal) sal.push(o); }
   return sal || V;
 }
-function precPide() { const L = PREC.L; if (!L || !L.length) return; PREC.L = []; for (const [o, q] of L) { PREC.n++; try { S.renderer.compileAsync(o, S.camera, S.scene).then(() => { q.fin = 1; }, () => { q.fin = 1; }); } catch (e) { q.fin = 1; } } }
+function precPide() { const L = PREC.L; if (!L || !L.length) return; PREC.L = []; for (const [o, q] of L) { PREC.n++; try { q.m = S.renderer.compile(o, S.camera, S.scene); if (!q.m || !q.m.size) q.fin = 1; } catch (e) { q.fin = 1; } } }
+function precFin(q) { const P = S.renderer.properties; for (const m of q.m) { const g = P.get(m).currentProgram; if (!g || g.isReady()) q.m.delete(m); } return !q.m.size; }
 function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled || !S.renderer.shadowMap.needsUpdate) { /* en los cuadros que rehacen sombras hace falta también lo de atrás */ const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
     for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
-  if (PREC.on && S.renderer.compileAsync) try { V = precFiltra(V); } catch (e) { PREC.on = false; r2log('preparar dibujos: ' + e.message); }
+  if (PREC.on) try { V = precFiltra(V); } catch (e) { PREC.on = false; r2log('preparar dibujos: ' + e.message); }
   sc.children = V; const W = PODA.W || []; for (const w of W) { w[2] = w[0].children; w[0].children = w[1]; }
   try { S.renderer.render(sc, S.camera); precPide(); } finally { sc.children = all; for (const w of W) w[0].children = w[2]; }
 }
