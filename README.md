@@ -18,6 +18,9 @@ Desde noviembre de 2026 la lógica del juego vive acá y el sitio de Wix solo la
 Para publicar una versión nueva: subir los cambios a `main`, copiar el hash del commit y reemplazarlo en esa línea del `index.html` del sitio.
 La música de fondo está en la rama `musica` y se importó al Media Manager de Wix.
 
+## Suelo pintado (G291)
+En Bajo y Medio el suelo es una imagen (`app/pintado/{hero,kids}`) sacada una vez con una placa buena, con pasto, sol y sombras. Si se mueven casas, árboles o piedras hay que volver a sacar esas partes con `tools/pintar/hornear.js` (juego en Ultra y `window.__pintar = 1` antes de entrar). Apagar para probar: `?pint=0`.
+
 ## Publicar la web de Habitat
 
 **Siempre con el workflow «Publicar web Habitat» de GitHub Actions desde `main`** (`gh workflow run habitat-publicar.yml --ref main`): arma la web completa (habitat-web, módulos js/wix y variables de Wix). Un build armado a mano desde una copia local vieja borra lo que otras sesiones publicaron.
