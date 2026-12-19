@@ -2075,3 +2075,5 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 .cal-b{display:flex;gap:8px;margin-top:6px}
 .cal-b button{border:0;border-radius:99px;padding:8px 14px;font:800 13px "Nunito",sans-serif;cursor:pointer;background:rgba(233,195,122,.22);color:inherit}
 .cal-b .cal-ok{background:linear-gradient(180deg,#FFE2A0,#E9B65A);color:#2A1A08}
+/* celular acostado: la ayuda de controles entra entre el joystick y los botones */
+@media (orientation:landscape) and (max-height:520px){.v3hint{left:calc(50% - 65px);max-width:min(420px,calc(100vw - 440px));border-radius:16px}}
