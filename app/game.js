@@ -3157,6 +3157,9 @@ tspTitle();
    En Hero el botón Pagar va directo; en Kids queda detrás de una pregunta para grandes. El pase es de la cuenta (toda la familia). ===== */
 /* para probar: ?khprueba=1 en el link de tester hace que el límite sea de 1 minuto en esa sesión */
 const KH_TEST=(()=>{try{const q=new URLSearchParams(location.search).get('khprueba');if(q==='1')sessionStorage.setItem('khprueba','1');if(q==='0')sessionStorage.removeItem('khprueba');return sessionStorage.getItem('khprueba')==='1';}catch(e){return false;}})();
+/* app de Google Play: sus reglas no dejan cobrar lo digital por afuera ni mostrar dónde se paga. Adentro de la app no hay precio ni botón de
+   Pagar: quien ya tiene el pase entra con su cuenta y juega todo. En la web sigue todo igual. */
+const KH_PLAY=(()=>{try{const a=new URLSearchParams(location.search).get('app');if(a==='android'||/^android-app:\/\/org\.habitatcfm/.test(document.referrer))sessionStorage.setItem('kh-play','1');return sessionStorage.getItem('kh-play')==='1';}catch(e){return false;}})();
 const KH_API='https://www.habitat-cfm.org/api/kh-pase',KH_FREE=KH_TEST?6e4:6*36e5,KH_STAGE='parabolas',KH_PRICE='$12.000';
 /* el equipo de prueba juega sin límites (con ?khprueba=1 se vuelve a probar el cierre) */
 const KH_TESTER=(()=>{try{return !KH_TEST&&localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}})();
@@ -3183,7 +3186,7 @@ function khEval(){const p=current;if(!p||KH.activo===true)return;const ex=p.exam
 function khBlocks(n){const p=current;return !!(n&&n.r!=null&&khLocked(p)&&n.r>p.kh.maxR);}
 function khPill(){let el=document.getElementById('khPill');const on=!!current&&khLocked()&&!onLanding()&&!document.querySelector('.v3lobby');if(!on){if(el)el.remove();return;}
   if(!el){el=document.createElement('button');el.id='khPill';el.className='kh-pill';el.onclick=()=>khShow('pill');document.body.appendChild(el);}
-  const w=khWaiting();el.innerHTML=`<b>Modo recorrido</b><span>${w>0?fmt(w)+' puntos esperando':'Activá el pase para seguir creciendo'}</span>`;}
+  const w=khWaiting();el.innerHTML=`<b>Modo recorrido</b><span>${w>0?fmt(w)+' puntos esperando':(KH_PLAY?'Tu avance queda guardado':'Activá el pase para seguir creciendo')}</span>`;}
 /* ir a la portada para ingresar con la cuenta (desde el pase o desde «Cambiar de jugador» jugando de invitado) */
 function khLoginGo(msg){const b=branch;try{history.replaceState(null,'',location.pathname+location.search+'#'+(HASH[b]||'hero'));}catch(e){}/* se va directo a la portada (el cambio de # solo no alcanza: si la rama es la misma, el juego no navega) */try{sessionStorage.setItem('kh-login','1');}catch(e){}try{const v=document.getElementById('view3d');if(v){v.hidden=true;document.body.classList.remove('v3on','v3boot');}}catch(e){}landing(b);khPill();if(getMemberState().loggedIn)setTimeout(()=>toast(msg),400);}
 /* jugando de invitado no hay otros personajes: se explica y se ofrece ingresar, sin sacar al jugador del mundo */
@@ -3197,13 +3200,13 @@ function khShow(kind){if(document.querySelector('.khp'))return;const p=current;i
   const head=kind==='etapa'&&!hard?(kid?`¡${esc(nx?nx.name:'La próxima etapa')} te espera!`:`${esc(nx?nx.name:'La próxima etapa')} está cerrada`):(kid?`¡Qué lindo camino hiciste, ${esc(p.name)}!`:`Llegaste hasta ${esc(R?R.name:'acá')}`);
   const body=kid?`Llegaste al nivel ${lv}. Con el Pase Kids & Hero seguís la aventura: todas las etapas, nuevos niveles y los próximos cursos.`:`Nivel ${lv}${hTxt}. Con el Pase Kids & Hero seguís: todas las etapas, subir de nivel, tus atributos y los próximos cursos.`;
   const wait=w>0?`<p class="kh-wait">⭐ Tenés <b>${w}</b> puntos esperando. Se acreditan enteros al activar el pase.</p>`:'';
-  const pay=`<div class="kh-price"><b>${KH_PRICE}</b><span>por mes · toda la familia</span></div><button class="kh-go">Pagar</button>`;
-  const login=!khUid()||p.demo?`<p class="kh-note">Para activar el pase hace falta entrar con una cuenta.</p><button class="kh-go kh-login">Ingresar</button>`:'';
-  d.innerHTML=`<div class="kh-in">${hard?'':'<button class="kh-x" aria-label="Cerrar">✕</button>'}<small>Pase Kids &amp; Hero</small><h3>${head}</h3><p>${body}</p>${wait}<div class="kh-act">${login||(kid?`<button class="kh-go kh-adult">🔒 Para grandes</button>`:pay)}</div>${hard?`<button class="kh-later kh-home">Volver al inicio</button><p class="kh-note">${kid?'Tu camino y tus puntos quedan guardados. Cuando activen el pase, seguís justo donde quedaste.':'Tu avance, tu nivel y tus puntos quedan guardados. Cuando actives el pase, seguís justo donde quedaste.'}</p>`:'<button class="kh-later">Seguir</button>'}</div>`;
+  const pay=KH_PLAY?`<p class="kh-note">Esta cuenta no tiene el pase activo. Si tu familia ya lo tiene, entrá con esa cuenta.</p><button class="kh-go kh-login">Cambiar de cuenta</button>`:`<div class="kh-price"><b>${KH_PRICE}</b><span>por mes · toda la familia</span></div><button class="kh-go">Pagar</button>`;
+  const login=!khUid()||p.demo?`<p class="kh-note">${KH_PLAY?'Si tu familia tiene el pase, entrá con esa cuenta.':'Para activar el pase hace falta entrar con una cuenta.'}</p><button class="kh-go kh-login">Ingresar</button>`:'';
+  d.innerHTML=`<div class="kh-in">${hard?'':'<button class="kh-x" aria-label="Cerrar">✕</button>'}<small>Pase Kids &amp; Hero</small><h3>${head}</h3><p>${body}</p>${wait}<div class="kh-act">${login||(kid&&!KH_PLAY?`<button class="kh-go kh-adult">🔒 Para grandes</button>`:pay)}</div>${hard?`<button class="kh-later kh-home">Volver al inicio</button><p class="kh-note">${kid?'Tu camino y tus puntos quedan guardados. Cuando activen el pase, seguís justo donde quedaste.':'Tu avance, tu nivel y tus puntos quedan guardados. Cuando actives el pase, seguís justo donde quedaste.'}</p>`:'<button class="kh-later">Seguir</button>'}</div>`;
   document.body.appendChild(d);const close=()=>{d.remove();khPill();};
   const xb=d.querySelector('.kh-x');if(xb)xb.onclick=close;d.querySelector('.kh-later').onclick=hard?()=>khHome(d):close;
   const wire=()=>{const b=d.querySelector('.kh-go:not(.kh-adult):not(.kh-login)');if(b)b.onclick=()=>khPay(b);};wire();
-  const lg=d.querySelector('.kh-login');if(lg)lg.onclick=()=>{close();khLoginGo('Elegí tu perfil o creá uno nuevo para activar el pase.');};
+  const lg=d.querySelector('.kh-login');if(lg)lg.onclick=()=>{close();khLoginGo(KH_PLAY?'Entrá con la cuenta de tu familia.':'Elegí tu perfil o creá uno nuevo para activar el pase.');};
   const ad=d.querySelector('.kh-adult');if(ad)ad.onclick=()=>{const a=3+Math.floor(Math.random()*7),b=4+Math.floor(Math.random()*6),box=d.querySelector('.kh-act');
     box.innerHTML=`<div class="kh-gate"><p>Pregunta para grandes: ¿cuánto es <b>${a} × ${b}</b>?</p><input type="number" inputmode="numeric" class="kh-ans" aria-label="Respuesta"><button class="kh-ok">Continuar</button><p class="kh-err" hidden>Esa no es. Pedile a una persona grande que te ayude.</p></div>`;
     const ok=()=>{if(+box.querySelector('.kh-ans').value===a*b){box.innerHTML=pay;wire();}else box.querySelector('.kh-err').hidden=false;};box.querySelector('.kh-ok').onclick=ok;box.querySelector('.kh-ans').onkeydown=e=>{if(e.key==='Enter')ok();};box.querySelector('.kh-ans').focus();};}
@@ -3211,7 +3214,7 @@ function khShow(kind){if(document.querySelector('.khp'))return;const p=current;i
 function khHome(d){try{KS.cierre=true;ksSend(true);}catch(e){}try{d.remove();}catch(e){}const b=branch;try{history.replaceState(null,'',location.pathname+location.search+'#'+(HASH[b]||'hero'));}catch(e){}try{const v=document.getElementById('view3d');if(v){v.hidden=true;document.body.classList.remove('v3on','v3boot');}}catch(e){}landing(b);khPill();}
 setInterval(()=>{try{if(current&&khLocked()&&!document.querySelector('.khp')&&!onLanding()&&!khBusy())khShow('lock');}catch(e){}},2000);
 addEventListener('keydown',e=>{const k=document.querySelector('.khp.hard');if(k&&!k.contains(e.target))e.stopImmediatePropagation();},true);
-async function khPay(btn){if(KH.busy)return;KH.busy=true;btn.disabled=true;btn.textContent='Abriendo Mercado Pago…';
+async function khPay(btn){if(KH.busy||KH_PLAY)return;KH.busy=true;btn.disabled=true;btn.textContent='Abriendo Mercado Pago…';
   try{const r=await fetch(KH_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion:'iniciar',u:khUid(),prueba:!!KH_TEST})});const j=await r.json();if(!j.url)throw new Error(j.error||'sin url');
     try{localStorage.setItem('kh-volver',HASH[branch]||'hero');}catch(e){}try{localStorage.setItem('kh-pago:'+khUid(),String(Date.now()));localStorage.removeItem('kh-act:'+khUid());}catch(e){}try{sessionStorage.setItem('kh-pend',JSON.stringify({u:khUid(),e:khMail(),rama:branch,t:Date.now()}));}catch(e){}location.href=j.url;}
   catch(e){console.warn(e);btn.disabled=false;btn.textContent='Pagar';toast('No pudimos abrir Mercado Pago. Probá de nuevo en un rato.');}finally{KH.busy=false;}}
