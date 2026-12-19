@@ -1762,7 +1762,7 @@ function podaLista(dt) {
    un celular). Acá eso se pide en segundo plano y el objeto se muestra apenas está listo, normalmente unas décimas después. Si tarda más de 1,5 s se
    dibuja igual. El jugador, el suelo, las luces y las casas unidas nunca se esconden. ?prec=0 lo apaga. */
 const PREC = { on: !/[?&]prec=0/.test(location.search), ok: new WeakMap(), pe: new WeakMap(), t0: 0, n: 0 };
-function precListo(o) { const P = S.renderer.properties; let si = true; o.traverseVisible(m => { const mt = m.material; if (!si || !mt) return; for (const x of Array.isArray(mt) ? mt : [mt]) if (x && !P.get(x).currentProgram) si = false; }); return si; }
+function precListo(o) { const P = S.renderer.properties; let si = true; o.traverse(m => { const mt = m.material; if (!si || !mt) return; for (const x of Array.isArray(mt) ? mt : [mt]) if (x) { const g = P.get(x).currentProgram; if (!g || !g.isReady()) si = false; } }); return si; }
 function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
