@@ -1673,13 +1673,13 @@ function decGeo(g, div) {
 }
 function decMesh(m) {
   const u = m.userData, g = m.geometry; if (!g || m.isSkinnedMesh || u.terrain || u.merged || u.m || Array.isArray(m.material) || (g.groups && g.groups.length > 1)) return;
-  if (QUAL.lv) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
+  if (QUAL.lv > 1) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
   const n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3, inst = m.isInstancedMesh; if (n < (inst ? 500 : 1500) || n > 60000) { return; }
   if (!g.boundingSphere) g.computeBoundingSphere(); { const e = m.matrixWorld.elements; let s = Math.hypot(e[0], e[1], e[2]); if (inst) { const q = m.instanceMatrix.array; s *= Math.hypot(q[0], q[1], q[2]); } /* los escaneos vienen comprimidos (miles de unidades): vale el tamaño ya en el mundo */ if (g.boundingSphere.radius * s > 14) { u.decNo = 1; return; } }
-  let d = DEC.get(g); if (!d) { if (decBud <= 0) { PODA.pen = 1; return; } decBud -= n; d = decGeo(g, n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
+  let d = DEC.get(g); if (!d) { if (decBud <= 0) { PODA.pen = 1; return; } decBud -= n; d = decGeo(g, QUAL.lv ? 20 : n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
 }
 function podaLista(dt) {
-  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .006, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 330, 600, 1e9][lv] : AH.far[k]; let bud = 40;
+  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .01, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 240, 600, 1e9][lv] : AH.far[k]; let bud = 40;
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
     let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
@@ -1687,14 +1687,14 @@ function podaLista(dt) {
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
   /* escenarios armados con muchas piezas sueltas (vasijas, tablas, ganchos): adentro se sacan las que a esa distancia no se distinguen */
-  if (!lv) for (const o of L) { if (o === S.av || o.children.length < 10 || (o.userData && (o.userData.wm || o.userData.h3))) continue; const K = []; for (const m of o.children) { if (!m.visible) continue; if (m.isLight || m.isBone) { K.push(m); continue; }
+  if (lv < 2) for (const o of L) { if (o === S.av || o.children.length < 10 || (o.userData && (o.userData.wm || o.userData.h3))) continue; const K = []; for (const m of o.children) { if (!m.visible) continue; if (m.isLight || m.isBone) { K.push(m); continue; }
     let e = PODA.c.get(m); if (!e || PODA.n - e.at > 90) { if (bud <= -60) { if (!e) K.push(m); else if (!e.vacio) K.push(m); continue; } bud--; try { e = podaMed(m); if (!e.keep && !e.vacio) { const q = m.position; e = { wx: e.x + q.x, wy: e.y + q.y, wz: e.z + q.z, r: e.r, at: e.at, luz: e.luz }; } } catch (x) { e = { keep: true, at: PODA.n }; } PODA.c.set(m, e); }
     if (e.vacio) continue; if (e.keep || e.luz || e.r === undefined) { K.push(m); continue; } const d = Math.hypot(e.wx - c.x, e.wy - c.y, e.wz - c.z) - e.r; if (d > 5 && e.r < d * thr * (k ? 1.7 : 1.1)) continue; K.push(m); } if (K.length < o.children.length) PODA.W.push([o, K, null]); }
 }
 function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
-  if (!S.renderer.shadowMap.enabled) { const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
+  if (!S.renderer.shadowMap.enabled || !S.renderer.shadowMap.needsUpdate) { /* en los cuadros que rehacen sombras hace falta también lo de atrás */ const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
     for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
   sc.children = V; const W = PODA.W || []; for (const w of W) { w[2] = w[0].children; w[0].children = w[1]; }
   try { S.renderer.render(sc, S.camera); } finally { sc.children = all; for (const w of W) w[0].children = w[2]; }
@@ -9565,7 +9565,7 @@ const DRY_BASE = SEASON === 'seco' ? .62 : 0; // cuánto dorado hay de base, ade
 const PG_H = .8; // altura del pasto respecto del original (1 = como viene)
 const BARE = true; // etapa de prueba: campo sin árboles, solo la cobertura del suelo
 const PG_ONLY = /^(knotweed_0[23]|ezepnik_02)$/i; // las 3 plantas elegidas por Gui para cubrir todo el piso
-const PG_CELL = 16, PG_R = [19, 30, 38, 50], PG_TRI = [2.6e5, 8e5, 2.4e6, 5.7e6]; /* Baja queda igual; en Media, Alta y Ultra el pasto llega más lejos con la misma densidad, para que no se vea el piso */ // radio más grande en Bajo y Medio con la misma densidad: al correr se ve el pasto de adelante
+const PG_CELL = 16, PG_R = [19, 30, 38, 50], PG_TRI = [2.6e5, 5e5, 2.4e6, 5.7e6]; /* Baja queda igual; en Media, Alta y Ultra el pasto llega más lejos con la misma densidad, para que no se vea el piso */ // radio más grande en Bajo y Medio con la misma densidad: al correr se ve el pasto de adelante
 const PG_S = { grass_bermuda_01: [4, 5.4], grass_medium_01: [2.8, 3.9], grass_medium_02: [3, 4.1], dandelion_01: [2.2, 3.1], celandine_01: [2.4, 3.2], flower_heliophila: [1.3, 1.9] };
 const PG_W = { grass_bermuda_01: .44, grass_medium_01: .24, grass_medium_02: .18, dandelion_01: .05, celandine_01: .05, flower_heliophila: .04 };
 const pgH = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
