@@ -1718,6 +1718,9 @@ function luzSimple() {
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = dot( geometryNormal, directLight.direction ) * 0.5 + 0.5; dotNL *= dotNL;') /* la luz envuelve: las paredes a contraluz quedan en sombra de color, no negras */.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', '')
     .replace(/vec3 singleScattering = vec3\( 0\.0 \);[\s\S]*?reflectedLight\.indirectDiffuse \+= diffuse \* cosineWeightedIrradiance;/, 'reflectedLight.indirectDiffuse += material.diffuseColor * irradiance * RECIPROCAL_PI;');
   C.lights_physical_fragment = C.lights_physical_fragment.replace('( 1.0 - metalnessFactor )', '( 1.0 - 0.45 * metalnessFactor )');
+  /* los montes altos no se borran del todo en la niebla: antes quedaba una silueta lisa contra el cielo, como una figura recortada */
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;'); C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvFogH = dot( viewMatrix[ 1 ].xyz, mvPosition.xyz ) + cameraPosition.y;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;'); C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix(', 'fogFactor *= 1.0 - 0.36 * smoothstep( 9.0, 34.0, vFogH );\n\tgl_FragColor.rgb = mix(');
 }
 /* poda: antes de dibujar se arma la lista de lo que de verdad se va a ver. La escena tiene ~15.000 objetos sueltos; three.js recorría todos
    los visibles, les rehacía las matrices y dibujaba hasta los de un píxel. No toca «visible» (lo usan otros sistemas): solo cambia la lista
