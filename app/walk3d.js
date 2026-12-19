@@ -1761,6 +1761,9 @@ function podaLista(dt) {
 /* Lo nuevo no frena el juego: la primera vez que se dibuja un material, la placa tiene que armar su programa y todo espera (250 ms en una compu, más en
    un celular). Acá eso se pide en segundo plano y el objeto se muestra apenas está listo, normalmente unas décimas después. Si tarda más de 1,5 s se
    dibuja igual. El jugador, el suelo, las luces y las casas unidas nunca se esconden. ?prec=0 lo apaga. */
+/* En Bajo y Medio los dibujos se agrupan por programa de la placa: cambia menos veces de uno a otro */
+const ordPg = m => { if (m.__pg) return m.__pg; const g = S.renderer.properties.get(m).currentProgram; return g ? (m.__pg = g.id + 1) : 0; };
+const ordDib = (a, b) => { if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder; if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder; if (S && QUAL.lv < 2) { const p = ordPg(a.material), q = ordPg(b.material); if (p !== q) return p - q; } if (a.material.id !== b.material.id) return a.material.id - b.material.id; return a.z !== b.z ? a.z - b.z : a.id - b.id; };
 const PREC = { on: !/[?&]prec=0/.test(location.search), ok: new WeakMap(), pe: new WeakMap(), t0: 0, n: 0 };
 function precListo(o) { const P = S.renderer.properties; let si = true; o.traverse(m => { const mt = m.material; if (!si || !mt) return; for (const x of Array.isArray(mt) ? mt : [mt]) if (x) { const g = P.get(x).currentProgram; if (!g || !g.isReady()) si = false; } }); return si; }
 function precFiltra(V) {
@@ -1779,6 +1782,7 @@ function podaRender(dt) {
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled || !S.renderer.shadowMap.needsUpdate) { /* en los cuadros que rehacen sombras hace falta también lo de atrás */ const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
     for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
+  if (!S.ordOk) { S.ordOk = 1; S.renderer.setOpaqueSort(ordDib); }
   if (PREC.on) try { V = precFiltra(V); } catch (e) { PREC.on = false; r2log('preparar dibujos: ' + e.message); }
   sc.children = V; const W = PODA.W || []; for (const w of W) { w[2] = w[0].children; w[0].children = w[1]; }
   try { S.renderer.render(sc, S.camera); precPide(); } finally { sc.children = all; for (const w of W) w[0].children = w[2]; }
@@ -8785,6 +8789,20 @@ async function heroLoad1(ultimo) {
     H3.ok = true; try { danceBuild(); } catch (e) { console.warn('bailes', e); }
   } catch (e) { console.warn('hero3d', e); H3.fail = true; if (!ultimo) H3.fail = false; }
 }
+/* Todas las piezas de una persona (cuerpo, brazos, pelo, ojos) usan los mismos huesos, pero cada una venía guardada en su propia escala y por eso cada persona
+   mandaba a la placa cinco o seis esqueletos por cuadro. Acá las piezas se pasan a la escala de la camisa, una sola vez al cargar: queda un esqueleto por
+   persona y se ve exactamente igual. Si a alguna pieza no le da la cuenta, queda como estaba. */
+function h3Une(sk) {
+  const ref = sk.find(m => /Peasant_Body/i.test(m.name)); if (!ref) return; const A = ref.skeleton.boneInverses, bA = ref.skeleton.bones, M = new THREE.Matrix4(), V = new THREE.Vector3(), N3 = new THREE.Matrix3(), co = ['getX', 'getY', 'getZ', 'getW']; H3.unidas = 0;
+  for (const m of sk) { if (m === ref || m.skeleton.bones.length !== bA.length || !m.skeleton.bones.every((b, i) => b === bA[i]) || !m.bindMatrix.equals(ref.bindMatrix)) continue;
+    const g = m.geometry, sw = g.attributes.skinWeight, si = g.attributes.skinIndex, B = m.skeleton.boneInverses, us = new Map(); if (!sw || !si || g.morphAttributes && g.morphAttributes.position) continue;
+    for (let i = 0; i < sw.count; i++) for (const c of co) { const w = sw[c](i); if (w > .001) { const b = si[c](i); us.set(b, (us.get(b) || 0) + w); } }
+    let b0 = -1, mx = 0; us.forEach((w, b) => { if (w > mx) { mx = w; b0 = b; } }); if (b0 < 0) continue; const T = A[b0].clone().invert().multiply(B[b0]); let ok = true;
+    us.forEach((w, b) => { if (!ok) return; M.multiplyMatrices(A[b], T); for (let j = 0; j < 16; j++) if (Math.abs(M.elements[j] - B[b].elements[j]) > .0015) { ok = false; return; } }); if (!ok) continue;
+    const G2 = g.clone(), P = g.attributes.position, Nm = g.attributes.normal, p2 = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(T); p2[i * 3] = V.x; p2[i * 3 + 1] = V.y; p2[i * 3 + 2] = V.z; } G2.setAttribute('position', new THREE.BufferAttribute(p2, 3));
+    if (Nm) { N3.getNormalMatrix(T); const n2 = new Float32Array(Nm.count * 3); for (let i = 0; i < Nm.count; i++) { V.fromBufferAttribute(Nm, i).applyMatrix3(N3).normalize(); n2[i * 3] = V.x; n2[i * 3 + 1] = V.y; n2[i * 3 + 2] = V.z; } G2.setAttribute('normal', new THREE.BufferAttribute(n2, 3)); }
+    G2.boundingSphere = null; G2.boundingBox = null; m.geometry = G2; m.bind(new THREE.Skeleton(bA, A), m.bindMatrix); H3.unidas++; }
+}
 // junta todas las piezas (cabeza, ropa, pelo) sobre un solo esqueleto
 function h3Template(scene) {
   scene.updateMatrixWorld(true); const sk = []; scene.traverse(o => { if (o.isSkinnedMesh) sk.push(o); });
@@ -8794,6 +8812,7 @@ function h3Template(scene) {
   const bn = b => bones[b.name] || bones[b.name.replace(/_\d+$/, '')];
   sk.forEach(m => { if (m === head || m.skeleton.bones.every(bn)) return; console.warn('hero3d huesos', m.name); });
   sk.forEach(m => { const bs = m.skeleton.bones.map(bn); m.bind(new THREE.Skeleton(bs, m.skeleton.boneInverses), m.bindMatrix); m.frustumCulled = false; T.attach(m); });
+  if (mundoLiv() && !/[?&]une=0/.test(location.search)) try { h3Une(sk); } catch (e) { console.warn('un esqueleto', e); }
   T.updateMatrixWorld(true); const hb = bones.Head, hp = new THREE.Vector3(); hb.getWorldPosition(hp);
   const want = new THREE.Matrix4().makeTranslation(hp.x, hp.y + .1, hp.z + .015), hatM = hb.matrixWorld.clone().invert().multiply(want);
   return { T, hatM };
