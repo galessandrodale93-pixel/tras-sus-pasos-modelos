@@ -1632,7 +1632,7 @@ const pgR = () => QUAL.lv ? PG_R[QUAL.lv] : AH.R[ahK()], pgTri = lv => lv ? PG_T
 const PLS = { L: [], t: 0 };
 function PLuz(...a) { const l = new THREE.PointLight(...a); l.layers.mask = 0; PLS.L.push(l); return l; }
 function luzTick(dt) {
-  if ((PLS.t -= dt) > 0) return; PLS.t = .3; const N = QUAL.lv ? [0, 2, 3, 5][QUAL.lv] : S.pocket ? 2 : ahK() ? 0 : 1, a = S.av.position, c = [], v = PLS.v || (PLS.v = new THREE.Vector3());
+  if ((PLS.t -= dt) > 0) return; PLS.t = .3; const N = QUAL.lv ? [0, 2, 3, 5][QUAL.lv] : S.pocket ? 2 : ahK() > 2 ? 0 : 1, /* en Bajo queda el farol del personaje: sin él la noche es negra */ a = S.av.position, c = [], v = PLS.v || (PLS.v = new THREE.Vector3());
   for (const l of PLS.L) { let o = l, on = l.visible; while (o.parent) { o = o.parent; if (!o.visible) on = false; } if (o !== S.scene) { l.layers.mask = o.isScene ? 1 : 0; continue; } if (!on || !N) { l.layers.mask = 0; continue; } l.getWorldPosition(v); const d = v.distanceTo(a); c.push([(l.intensity > 0 && d < (l.distance || 30) + 25 ? 0 : 1e5) + d, l]); }
   c.sort((x, y) => x[0] - y[0]); c.forEach((e, i) => { e[1].layers.mask = i < N ? 1 : 0; });
 }
@@ -1675,7 +1675,7 @@ function decMesh(m) {
   const u = m.userData, g = m.geometry; if (!g || m.isSkinnedMesh || u.terrain || u.merged || u.m || Array.isArray(m.material) || (g.groups && g.groups.length > 1)) return;
   if (QUAL.lv) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
   const n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3, inst = m.isInstancedMesh; if (n < (inst ? 500 : 1500) || n > 60000) { return; }
-  if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 12) { u.decNo = 1; return; }
+  if (!g.boundingSphere) g.computeBoundingSphere(); { const e = m.matrixWorld.elements; let s = Math.hypot(e[0], e[1], e[2]); if (inst) { const q = m.instanceMatrix.array; s *= Math.hypot(q[0], q[1], q[2]); } /* los escaneos vienen comprimidos (miles de unidades): vale el tamaño ya en el mundo */ if (g.boundingSphere.radius * s > 14) { u.decNo = 1; return; } }
   let d = DEC.get(g); if (!d) { if (decBud <= 0) { PODA.pen = 1; return; } decBud -= n; d = decGeo(g, n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
 }
 function podaLista(dt) {
@@ -1683,7 +1683,7 @@ function podaLista(dt) {
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
     let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
-    if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || (e.r < 22 && d > far))) continue; L.push(o); }
+    if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || d > far * Math.max(1, e.r / 18))) continue; L.push(o); }
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
 }
@@ -3189,7 +3189,7 @@ function crowdReg(im) { im.userData.crowd = 1; if (S) (S.crowdIms || (S.crowdIms
 const CROWD_LIVE = [8, 14, 22, 30], CROWD_LR = 24, CROWD_IDLES = ['M_Standing_Idle', 'M_Idle', 'M_Looking', 'M_Looking_Around', 'M_Thinking', 'Idle_Loop'];
 function crowdHide(c, on) { const M = new THREE.Matrix4(); for (const im of c.ims) { if (on) { if (!c.m) c.m = []; const m = new THREE.Matrix4(); im.getMatrixAt(c.i, m); c.m.push(m); im.setMatrixAt(c.i, M.makeScale(0, 0, 0)); } else if (c.m) { im.setMatrixAt(c.i, c.m[c.ims.indexOf(im)]); } im.instanceMatrix.needsUpdate = true; } if (!on) c.m = null; }
 function crowdLiveTick(dt) {
-  if (!S || !H3.ok || !CROWD.ppl.length || CINE.on) return; if ((CROWD.t -= dt) > 0) return; CROWD.t = .4; const a = S.av.position, N = CROWD_LIVE[QUAL.lv] || 10, R2 = CROWD_LR * CROWD_LR;
+  if (!S || !H3.ok || !CROWD.ppl.length || CINE.on) return; if ((CROWD.t -= dt) > 0) return; CROWD.t = .4; const a = S.av.position, N = QUAL.lv ? CROWD_LIVE[QUAL.lv] || 10 : [8, 5, 3, 0][ahK()], R2 = CROWD_LR * CROWD_LR;
   const near = []; for (const c of CROWD.ppl) { if (!c.ims[0] || !c.ims[0].parent || !c.ims[0].visible) continue; const d = (c.p.x - a.x) ** 2 + (c.p.z - a.z) ** 2; c.d = d; if (d < R2) near.push(c); }
   near.sort((x, y) => x.d - y.d); const want = new Set(near.slice(0, N));
   // soltar los que ya no corresponden (lejos o desplazados por otros más cerca)
@@ -9159,7 +9159,8 @@ function h3npcTick(dt) {
   if (!S || !H3.npcs.length) return; const a = S.av.position;
   for (const o of H3.npcs) { if (!o.parent) continue; const u = o.userData.h3;
     if (u.backT > 0 && (u.backT -= dt) <= 0) { const a = u.act[u.idleK], b = u.act[u.cur]; a.reset(); a.setLoop(THREE.LoopRepeat); a.play(); if (b && b !== a) a.crossFadeFrom(b, .4, false); u.cur = u.idleK; }
-    const e = o.matrixWorld.elements, d = (e[12] - a.x) ** 2 + (e[14] - a.z) ** 2, vis = d < [1600, 2500, 4900, 8100][QUAL.lv]; if (o.visible !== vis) o.visible = vis; if (d < 1600 && vis) { u.mixer.update(dt); if (u.headS && u.bones.Head) u.bones.Head.scale.setScalar(u.headS); if (u.baseQ) for (const [b, q, ps] of u.baseQ) { b.quaternion.copy(q); if (ps) b.position.copy(ps); } if (u.talkT > -.4 && u.talkAge != null) { const V = h3vec(); S.av.getWorldPosition(V.b); V.b.y += 1.5 * S.av.scale.y; talkLayer(o, u, dt, CINE.on && S.camera ? S.camera.position : (u.talkTo || V.b)); if (u.talkT <= -.4) { u.talkAge = null; u.talkTo = null; } } } }
+    const e = o.matrixWorld.elements, d = (e[12] - a.x) ** 2 + (e[14] - a.z) ** 2, vis = d < [1600, 2500, 4900, 8100][QUAL.lv]; if (o.visible !== vis) o.visible = vis; if (vis) { const cer = QUAL.lv > 1 || d < (QUAL.lv ? 200 : 40); if (u.cer !== cer) { u.cer = cer; if (!u.det) { u.det = []; o.traverse(m => { if (m.isMesh && m.visible && /eye|brow|lash|teeth/i.test(m.name + ' ' + (m.parent ? m.parent.name : ''))) u.det.push(m); }); } for (const m of u.det) m.visible = cer; } } /* ojos y cejas solo de cerca */
+    if (d < 1600 && vis) { if (!QUAL.lv && d > 80 && !(u.talkT > 0)) { u.sk = (u.sk || 0) + 1; u.skT = (u.skT || 0) + dt; if (u.sk % 3) continue; u.mixer.update(u.skT); u.skT = 0; } else u.mixer.update(dt); if (u.headS && u.bones.Head) u.bones.Head.scale.setScalar(u.headS); if (u.baseQ) for (const [b, q, ps] of u.baseQ) { b.quaternion.copy(q); if (ps) b.position.copy(ps); } if (u.talkT > -.4 && u.talkAge != null) { const V = h3vec(); S.av.getWorldPosition(V.b); V.b.y += 1.5 * S.av.scale.y; talkLayer(o, u, dt, CINE.on && S.camera ? S.camera.position : (u.talkTo || V.b)); if (u.talkT <= -.4) { u.talkAge = null; u.talkTo = null; } } } }
 }
 
 /* ---------- Poly Haven (CC0): árboles, rocas, plantas y objetos reales escaneados ----------
