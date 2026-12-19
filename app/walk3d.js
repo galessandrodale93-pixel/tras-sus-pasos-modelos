@@ -1300,7 +1300,7 @@ function buildFail(U, e) {
 async function build() {
   H3.npcs = []; CROWD.ppl = []; CROWD.live = []; await heroLoad(); buildStep('terreno y casas');
   const g = G(), hx = g.branch === 'ados', root = document.getElementById('view3d'), _c = root.classList.toggle('hx', hx), cv = document.getElementById('c3d');
-  if (qEarly() === 0 && (LIVIANO || gpuTier(qDetectGL()) === 'debil')) luzSimple(); const renderer = _r0 = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  if (qEarly() <= 1 && PINT.on || qEarly() === 0 && (LIVIANO || gpuTier(qDetectGL()) === 'debil')) luzSimple(); const renderer = _r0 = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = hx ? 1.0 : 1.05;
   S_poiPts = planPois(g).flatMap(q => q.flat).concat(planDoors(g).flatMap(q => q.flat));
@@ -1690,7 +1690,7 @@ function luzTick(dt) {
 /* sombreado simple para placas débiles: sin el brillo especular (lo más caro por píxel); los metales conservan parte de su color */
 function luzSimple() {
   const C = THREE.ShaderChunk; if (!C || C._simple) return; C._simple = 1;
-  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', '')
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = dot( geometryNormal, directLight.direction ) * 0.5 + 0.5; dotNL *= dotNL;') /* la luz envuelve: las paredes a contraluz quedan en sombra de color, no negras */.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', '')
     .replace(/vec3 singleScattering = vec3\( 0\.0 \);[\s\S]*?reflectedLight\.indirectDiffuse \+= diffuse \* cosineWeightedIrradiance;/, 'reflectedLight.indirectDiffuse += material.diffuseColor * irradiance * RECIPROCAL_PI;');
   C.lights_physical_fragment = C.lights_physical_fragment.replace('( 1.0 - metalnessFactor )', '( 1.0 - 0.45 * metalnessFactor )');
 }
@@ -1699,6 +1699,7 @@ function luzSimple() {
    durante el dibujo */
 const PODA = { c: new WeakMap(), L: [], t: 0, n: 0, on: !/[?&]poda=0/.test(location.search) };
 function podaMed(o) {
+  if (o.userData && o.userData.h3 && o !== S.av) return { r: 1.7, x: 0, y: 1, z: 0, n: o.children.length, at: PODA.n + 1e6 }; /* personas: caja fija (los esqueletos no se recortan solos y se dibujaba también la gente de atrás) */
   const P = o.position, v = PODA.v || (PODA.v = new THREE.Vector3()), B = PODA.b || (PODA.b = new THREE.Sphere()), U = new THREE.Sphere(); U.makeEmpty(); let keep = false, n = 0;
   o.updateMatrixWorld(true);
   let luz = false; PODA.pen = 0; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) { m.userData.decNo = 1; if (!DEC.log) { DEC.log = 1; r2log('simplificar: ' + x.message); } } if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
@@ -1730,9 +1731,9 @@ function decMesh(m) {
   let d = DEC.get(g); if (!d) { if (decBud <= 0) { PODA.pen = 1; return; } decBud -= n; d = decGeo(g, QUAL.lv ? 20 : n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
 }
 function podaLista(dt) {
-  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .01, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 240, 600, 1e9][lv] : AH.far[k]; let bud = 40;
+  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .01, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 240, 600, 1e9][lv] : AH.far[k]; let bud = 400; const tB = performance.now();
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
-    let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
+    let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; if (!(bud & 7) && performance.now() - tB > 4) bud = 0; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
     if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
     if (d > 4 && (e.r < d * (e.sp && !lv ? thr * 2.2 : thr) || d > far * Math.max(1, e.r / 18))) continue; L.push(o); }
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
