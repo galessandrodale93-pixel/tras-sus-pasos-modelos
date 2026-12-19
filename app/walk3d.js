@@ -2141,8 +2141,20 @@ const BAN_OBS = ['#v3crest', '.v3mic:not([hidden])', '.hud', '.v3surv', '.v3mapb
 const BAN_LEFT = new Set(['v3mis']);
 function topVis(e) { if (!e || e.hidden) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return false; return +cs.opacity > .04 || e.classList.contains('on') || e.classList.contains('show'); }
 function banReset(e) { if (e.dataset.tsY == null) return; ['top', 'bottom', 'left', 'max-width'].forEach(k => e.style.removeProperty(k)); delete e.dataset.tsY; }
+/* Acomodar los carteles obliga al navegador a recalcular la pantalla muchas veces seguidas (20 a 70 ms en una compu, mucho más en un celular) y antes
+   se hacía entero varias veces por segundo aunque nada hubiera cambiado: era un tirón constante. Ahora primero se mira, en una sola lectura, qué
+   carteles y controles hay y dónde están los controles; solo si algo cambió se acomoda todo. */
+const TOPS = { sig: '', obs: BAN_OBS.join(','), ban: BAN_TOP.concat(BAN_BOT).join(',') };
+function topSig() {
+  let s = innerWidth + 'x' + innerHeight;
+  for (const o of document.querySelectorAll(TOPS.obs)) { const q = o.getBoundingClientRect(); if (!q.width || !q.height) continue; s += '|' + Math.round(q.left / 3) + ',' + Math.round(q.top / 3) + ',' + Math.round(q.width / 3) + ',' + Math.round(q.height / 3); }
+  for (const e of document.querySelectorAll(TOPS.ban)) { if (e.hidden) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue; s += '#' + String(e.className).slice(0, 24) + (+cs.opacity > .04 ? 1 : 0) + ':' + Math.round(e.textContent.length / 4) + ':' + (e.dataset.tsY == null ? 'n' : 's') + e.offsetHeight; }
+  return s;
+}
 function topStack() {
-  if (!document.body.classList.contains('v3on')) return;
+  if (!document.body.classList.contains('v3on')) return; const sg = topSig(); if (sg === TOPS.sig) return; topStack2(); TOPS.sig = topSig();
+}
+function topStack2() {
   let sp = document.getElementById('v3sat'); if (!sp) { sp = document.createElement('div'); sp.id = 'v3sat'; sp.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'; document.body.appendChild(sp); }
   const sT = sp.offsetHeight || 0, sB = parseFloat(getComputedStyle(sp).paddingBottom) || 0, W = innerWidth, H = innerHeight, G6 = 6, obs = [];
   document.querySelectorAll(BAN_OBS.join(',')).forEach(o => { const cs = getComputedStyle(o); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) return; const q = o.getBoundingClientRect(); if (q.width && q.height && q.bottom > 0 && q.top < H) obs.push({ l: q.left, r: q.right, t: q.top, b: q.bottom }); });
@@ -2172,7 +2184,7 @@ function topStack() {
   run(BAN_TOP, true); run(BAN_BOT, false);
 }
 function compassTick(dt) {
-  HUDL.t = (HUDL.t || 0) - dt; if (HUDL.t <= 0) { HUDL.t = QUAL.lv ? .1 : .4; try { hudLay(); micPlace(); } catch (e) {} }
+  HUDL.t = (HUDL.t || 0) - dt; if (HUDL.t <= 0) { HUDL.t = QUAL.lv ? .2 : .4; try { hudLay(); micPlace(); } catch (e) {} }
   try { guiaTick(dt); } catch (e) { console.warn('guia', e); }
   if (!S || !S.hx) return; COMP.t -= dt; if (COMP.t > 0) return; COMP.t = .2;
   if (!COMP.el) { COMP.el = document.createElement('div'); COMP.el.className = 'v3comp'; COMP.el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; COMP.el.onclick = () => openMap(); document.body.appendChild(COMP.el); }
