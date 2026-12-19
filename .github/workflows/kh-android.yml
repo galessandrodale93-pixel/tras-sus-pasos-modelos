@@ -25,13 +25,13 @@ jobs:
         env: { KH_CODE: "${{ github.run_number }}" }
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
-          gradle --no-daemon bundleRelease assembleRelease > /tmp/armado.txt 2>&1 || { tail -60 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+          gradle --no-daemon bundleRelease assembleDebug > /tmp/armado.txt 2>&1 || { tail -60 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
       - name: Guardar en android-salida
         run: |
           mkdir -p /tmp/s && cd /tmp/s && git init -q && git checkout -q -b android-salida
           tail -80 /tmp/armado.txt > armado.txt
           cp "$GITHUB_WORKSPACE"/android/app/build/outputs/bundle/release/*.aab kids-y-hero-sin-firma.aab || true
-          cp "$GITHUB_WORKSPACE"/android/app/build/outputs/apk/release/*.apk kids-y-hero-sin-firma.apk || true
+          cp "$GITHUB_WORKSPACE"/android/app/build/outputs/apk/debug/*.apk kids-y-hero-prueba.apk || true
           echo "${{ github.run_number }}" > version.txt
           git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "App de Android armada (${GITHUB_SHA::7})"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" android-salida
