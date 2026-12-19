@@ -908,11 +908,21 @@ function olSitesBuild(scene, HW, hx) {
   // carteles al comienzo de cada sendero, junto al camino
   (OL.trails || []).forEach(t => { const p = t.p, x = t.x0 + Math.sign(p.x - t.x0) * 1.2, MK = Object.values((S && S.markers) || {}), z = t.z0 + ([2.2, 10, -7, 16, -13].find(dz => !MK.some(m => Math.hypot(m.position.x - x, m.position.z - (t.z0 + dz)) < 11)) ?? 2.2) /* que el cartel no se pise con el nombre de una parada */, s = new THREE.Group(), post = cy(.05, .06, 1.9, M('sgp', '#6A4A2C'), 0, .95, 0, s, 6); const ar = bx(1.3, .32, .06, M('sga', '#9A6A3E'), Math.sign(p.x - t.x0) * .5, 1.65, 0, s); const lb = poiLb(textSprite((p.x > t.x0 ? '' : '← ') + p.name + (p.x > t.x0 ? ' →' : ''), hx)); lb.position.y = 2.35; lb.scale.multiplyScalar(.85); s.add(lb); s.position.set(x, yAt(x, z), z); scene.add(s); });
 }
+/* mata de trigo: tallos finos y abiertos con su espiga arriba (antes eran conos amarillos) */
+function trigoGeo(n, w, sd) {
+  const R = rng(sd || 5), pos = [], idx = [], q = new THREE.Vector3(), tri = (a, b, c) => { const k = pos.length / 3; pos.push(...a, ...b, ...c); idx.push(k, k + 1, k + 2); };
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(), r = w * Math.sqrt(R()), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .78 + R() * .3, lx = x + Math.cos(a) * (.05 + R() * .16), lz = z + Math.sin(a) * (.05 + R() * .16), s = .011;
+    for (let k = 0; k < 3; k++) { const b = k / 3 * 6.283, c = (k + 1) / 3 * 6.283, P = (cx, y, cz, t, m) => [cx + Math.cos(t) * m, y, cz + Math.sin(t) * m]; tri(P(x, 0, z, b, s), P(lx, h, lz, b, s * .7), P(x, 0, z, c, s)); tri(P(x, 0, z, c, s), P(lx, h, lz, b, s * .7), P(lx, h, lz, c, s * .7)); }
+    const ex = lx + (lx - x) * .22, ez = lz + (lz - z) * .22; for (let k = 0; k < 4; k++) { const b = k / 4 * 6.283, c = (k + 1) / 4 * 6.283, mx = (lx + ex) / 2, mz = (lz + ez) / 2, m = .03, A = [mx + Math.cos(b) * m, h + .07, mz + Math.sin(b) * m], B = [mx + Math.cos(c) * m, h + .07, mz + Math.sin(c) * m]; tri([lx, h - .02, lz], A, B); tri(A, [ex, h + .2, ez], B); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* ¿acá hay pasto? (no es camino, plaza, patio, agua ni desierto): ahí sí crecen las espigas y el lino */
+function pastoEn(x, z, m) { const W = S && S.W; if (!W) return true; m = m || 1.4; for (const [u, v] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const a = x + u, b = z + v; if ((W.dNz ? W.dNz(a, b) : W.dAt(a, b)) < 5.2 || (W.roadAt && W.roadAt(a, b) < 3.4) || spDist(a, b) < 2 || desertK(a, b) > .15 || waterWet(a, b, null) > .02 || blockedAt(a, b) || floorH(a, b) > -1) return false; } return !(S.floors || []).some(f => x > f.x0 - 3 && x < f.x1 + 3 && z > f.z0 - 3 && z < f.z1 + 3); }
 function olOficio(scene, p, yAt, M, R, props, hx) {
   const g = new THREE.Group(), y0 = yAt(p.x, p.z) - .02, cols = (x, z, r) => S.cols.push({ x0: p.x + x - r, x1: p.x + x + r, z0: p.z + z - r, z1: p.z + z + r, cx: p.x + x, cz: p.z + z, r });
   if (p.of === 'trigo') { // trigal en hileras y una era redonda para trillar
-    const sp = new THREE.ConeGeometry(.16, 1.1, 5); sp.translate(0, .55, 0); const L = []; for (let i = -12; i <= 12; i++) for (let j = -9; j <= 9; j++) { if (Math.hypot(i * 1.1, j * 1.3) < 9) continue; if (R() < .1) continue; L.push([i * 1.1 + (R() - .5) * .3, j * 1.3 + (R() - .5) * .3]); }
-    const im = new THREE.InstancedMesh(sp, M('wheat', '#D9B45A'), L.length), M4 = new THREE.Matrix4(); L.forEach(([x, z], k) => { M4.makeScale(1, .8 + R() * .5, 1).setPosition(x, yAt(p.x + x, p.z + z) - y0, z); im.setMatrixAt(k, M4); }); im.receiveShadow = true; g.add(im);
+    const sp = trigoGeo(7, .3, 11), L = []; for (let i = -12; i <= 12; i++) for (let j = -9; j <= 9; j++) { if (Math.hypot(i * 1.1, j * 1.3) < 9) continue; if (R() < .1) continue; L.push([i * 1.1 + (R() - .5) * .3, j * 1.3 + (R() - .5) * .3]); }
+    const im = new THREE.InstancedMesh(sp, M('wheatd', '#D9B45A', { side: THREE.DoubleSide }), L.length), M4 = new THREE.Matrix4(); L.forEach(([x, z], k) => { const a = R() * 6.28, s = .95 + R() * .3; M4.makeRotationY(a).scale(new THREE.Vector3(s, .9 + R() * .35, s)).setPosition(x, yAt(p.x + x, p.z + z) - y0, z); im.setMatrixAt(k, M4); }); im.receiveShadow = true; g.add(im);
     const era = cy(6.5, 6.6, .12, M('era', '#C8B48E'), 0, .06, 0, g, 40); era.receiveShadow = true; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; const sh = cy(.35, .5, 1.1, M('shf', '#C9A24C'), Math.cos(a) * 4.2, .55, Math.sin(a) * 4.2, g, 7); sh.rotation.z = (R() - .5) * .3; }
     props('wicker_basket_01', [{ x: p.x + 2, y: y0, z: p.z + 1, ry: .3, s: 1.3 }], { nocol: 1 }); props('wooden_bucket_02', [{ x: p.x - 2.4, y: y0, z: p.z - 1.2, ry: 0, s: 1 }], { nocol: 1 });
     lore(p, 0, 0, 'Mirar la era'); }
@@ -1735,16 +1745,18 @@ const DEC = new WeakMap(), GXYZ = ['getX', 'getY', 'getZ', 'getW']; let decBud =
 function decGeo(g, div) {
   const P = g.attributes.position, I = g.index, N = P.count, T = (I ? I.count : N); if (g.morphAttributes && Object.keys(g.morphAttributes).length) return g;
   if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z, c = Math.max(sx, sy, sz) / div; if (!(c > 0)) return g;
-  const nx = Math.ceil(sx / c) + 1, ny = Math.ceil(sy / c) + 1, map = new Map(), rem = new Uint32Array(N), keep = [], acc = [];
-  for (let i = 0; i < N; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round((x - b.min.x) / c) + nx * (Math.round((y - b.min.y) / c) + ny * Math.round((z - b.min.z) / c)); let j = map.get(k); if (j === undefined) { j = keep.length; map.set(k, j); keep.push(i); acc.push(0, 0, 0, 0); } rem[i] = j; const q = j * 4; acc[q] += x; acc[q + 1] += y; acc[q + 2] += z; acc[q + 3]++; }
-  const idx = [], vis = new Set(), M = keep.length; for (let i = 0; i < T; i += 3) { const a = rem[I ? I.getX(i) : i], e = rem[I ? I.getX(i + 1) : i + 1], d = rem[I ? I.getX(i + 2) : i + 2]; if (a === e || e === d || a === d) continue; const s = [a, e, d].sort((x, y) => x - y), h = (s[0] * M + s[1]) * M + s[2]; if (vis.has(h)) continue; vis.add(h); idx.push(a, e, d); }
+  /* los puntos se juntan por lugar, pero cada uno conserva su parte de la textura: si se mezclan zonas distintas de la textura, la piel del animal sale manchada */
+  const nx = Math.ceil(sx / c) + 1, ny = Math.ceil(sy / c) + 1, map = new Map(), cel = new Map(), rem = new Uint32Array(N), keep = [], lug = [], cen = [], acc = [], UV = g.attributes.uv; let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; if (UV) for (let i = 0; i < N; i++) { const a = UV.getX(i), e = UV.getY(i); if (a < u0) u0 = a; if (a > u1) u1 = a; if (e < v0) v0 = e; if (e > v1) v1 = e; } const us = 14 / (u1 - u0 || 1), vs = 14 / (v1 - v0 || 1);
+  for (let i = 0; i < N; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round((x - b.min.x) / c) + nx * (Math.round((y - b.min.y) / c) + ny * Math.round((z - b.min.z) / c)); let q = cel.get(k); if (q === undefined) { q = cen.length; cen.push(0); cel.set(k, q); acc.push(0, 0, 0, 0); } const w = q * 4; acc[w] += x; acc[w + 1] += y; acc[w + 2] += z; acc[w + 3]++;
+    const k2 = UV ? q * 256 + Math.min(15, Math.floor((UV.getX(i) - u0) * us)) * 16 + Math.min(15, Math.floor((UV.getY(i) - v0) * vs)) : q; let h = map.get(k2); if (h === undefined) { h = keep.length; map.set(k2, h); keep.push(i); lug.push(q); } rem[i] = h; }
+  const idx = [], vis = new Set(), M = keep.length; for (let i = 0; i < T; i += 3) { const a = rem[I ? I.getX(i) : i], e = rem[I ? I.getX(i + 1) : i + 1], d = rem[I ? I.getX(i + 2) : i + 2]; if (lug[a] === lug[e] || lug[e] === lug[d] || lug[a] === lug[d]) continue; const s = [a, e, d].sort((x, y) => x - y), h = (s[0] * M + s[1]) * M + s[2]; if (vis.has(h)) continue; vis.add(h); idx.push(a, e, d); }
   if (idx.length < 240 || idx.length > T * .75) return g;
   { /* control de forma: la superficie tiene que quedar parecida a la original; si se pierde o se arruga, va el modelo entero */
     const ar = (n3, v) => { let s = 0; for (let i = 0; i < n3; i += 3) { const A = v(i), B = v(i + 1), C = v(i + 2), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2]; s += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx); } return s; };
-    const a0 = ar(T, i => { const k = I ? I.getX(i) : i; return [P.getX(k), P.getY(k), P.getZ(k)]; }), a1 = ar(idx.length, i => { const q = idx[i] * 4, c4 = acc[q + 3]; return [acc[q] / c4, acc[q + 1] / c4, acc[q + 2] / c4]; }); if (!(a1 > a0 * .72 && a1 < a0 * 1.15)) return g; }
+    const a0 = ar(T, i => { const k = I ? I.getX(i) : i; return [P.getX(k), P.getY(k), P.getZ(k)]; }), a1 = ar(idx.length, i => { const q = lug[idx[i]] * 4, c4 = acc[q + 3]; return [acc[q] / c4, acc[q + 1] / c4, acc[q + 2] / c4]; }); if (!(a1 > a0 * .72 && a1 < a0 * 1.15)) return g; }
   const o = new THREE.BufferGeometry(); o.name = g.name;
-  for (const nm in g.attributes) { const A = g.attributes[nm]; if (A.isInstancedBufferAttribute || A.itemSize > 4) return g; const n = A.itemSize, F = new Float32Array(M * n); for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) F[j * n + k] = nm === 'position' ? acc[j * 4 + k] / acc[j * 4 + 3] : A[GXYZ[k]](keep[j]); o.setAttribute(nm, new THREE.BufferAttribute(F, n)); }
-  o.setIndex(idx); o.computeVertexNormals(); o.computeBoundingSphere(); o.computeBoundingBox(); return o;
+  for (const nm in g.attributes) { const A = g.attributes[nm]; if (A.isInstancedBufferAttribute || A.itemSize > 4) return g; const n = A.itemSize, F = new Float32Array(M * n); for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) F[j * n + k] = nm === 'position' ? acc[lug[j] * 4 + k] / acc[lug[j] * 4 + 3] : A[GXYZ[k]](keep[j]); o.setAttribute(nm, new THREE.BufferAttribute(F, n)); }
+  o.setIndex(idx); o.computeVertexNormals(); { /* normales parejas aunque el punto esté repetido por la textura */ const nn = o.attributes.normal, s = new Float32Array(cen.length * 3); for (let j = 0; j < M; j++) { const q = lug[j] * 3; s[q] += nn.getX(j); s[q + 1] += nn.getY(j); s[q + 2] += nn.getZ(j); } for (let j = 0; j < M; j++) { const q = lug[j] * 3, l = Math.hypot(s[q], s[q + 1], s[q + 2]) || 1; nn.setXYZ(j, s[q] / l, s[q + 1] / l, s[q + 2] / l); } } o.computeBoundingSphere(); o.computeBoundingBox(); return o;
 }
 function decMesh(m) {
   if (!DEC_ON) return;
@@ -1840,6 +1852,16 @@ function qSet(mode) { _qE = null; QUAL.mode = mode; try { localStorage.setItem('
 function qCycle() { const k = Object.keys(QN), m = k[(k.indexOf(QUAL.mode) + 1) % k.length]; qSet(m); return 'Calidad gráfica: ' + QN[m] + (m === 'auto' ? ' (' + QL[QUAL.lv] + ')' : ''); }
 /* selector de calidad: se ven todas las opciones, se aplican al tocarlas y la ventana queda abierta para ir probando (con los cuadros por segundo en vivo) */
 const QD = { auto: 'El juego elige según tu aparato y se ajusta solo mientras jugás', ultra: 'Todo el detalle: reflejos, resplandor y paisaje lejano', alto: 'Sombras suaves, pasto denso y buen alcance de vista', medio: 'Equilibrio entre detalle y fluidez', bajo: 'Sin sombras y menos plantas: lo más liviano' };
+/* aviso: el juego bajó la calidad al mínimo por el aparato (pedido de Gui). Sale una vez por día, o en el momento si baja mientras se juega */
+const QAV = { t: 0, hecho: false, ult: -1 };
+function qAviso(dt) {
+  if (QAV.hecho || !S || QUAL.mode !== 'auto') return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
+  if (sheetUp() || CINE.on || !document.body.classList.contains('v3on') || (GUIA && GUIA.cur) || document.querySelector('.khp')) return; if ((QAV.t += dt) < (QAV.ult === 1 ? 2 : 9)) return;
+  const dia = new Date().toDateString(); try { if (QAV.ult !== 1 && localStorage.getItem('tsp:avcal') === dia) { QAV.hecho = true; return; } localStorage.setItem('tsp:avcal', dia); } catch (e) {} QAV.hecho = true;
+  const ap = matchMedia('(pointer: coarse)').matches ? 'este celular' : 'esta computadora', d = document.createElement('div'); d.className = 'v3cal' + (S.hx ? '' : ' kid'); d.setAttribute('role', 'status');
+  d.innerHTML = `<i>⚙️</i><span><b>Bajamos la calidad gráfica al mínimo</b><small>Es para que el juego ande fluido en ${ap}. En una compu o un celular más potente se ve con todo el detalle.</small><span class="cal-b"><button type="button" class="cal-ok">Entendido</button><button type="button" class="cal-q">Ver calidad</button></span></span>`;
+  document.body.appendChild(d); const fin = () => { d.classList.remove('on'); setTimeout(() => d.remove(), 400); }; requestAnimationFrame(() => d.classList.add('on')); d.querySelector('.cal-ok').onclick = fin; d.querySelector('.cal-q').onclick = () => { fin(); qPick(); }; setTimeout(fin, 16000);
+}
 function qPick() {
   let el = document.getElementById('v3qual'); if (!el) { el = document.createElement('div'); el.id = 'v3qual'; el.className = 'v3more v3qual'; document.body.appendChild(el); el.onclick = e => { if (e.target === el) qPickClose(); }; }
   const draw = () => {
@@ -2167,7 +2189,7 @@ function hudLay() {
    y los de abajo (lugar, frase, ayuda) de abajo hacia arriba. Si un cartel chocaría con el panel del jugador, la cámara, el joystick
    o los botones de la derecha, se angosta para entrar en el hueco del medio; si igual no entra, baja (o sube) hasta quedar libre. */
 const BAN_TOP = ['.v3comp', '#v3obj', '#v3timer', '.v3topics', '.v3mis', '.v3seas', '#v3vil', '.v3bagt', '.v3pop', '#toast'];
-const BAN_BOT = ['.v3pista', '.v3place', '.v3say', '.v3hint'];
+const BAN_BOT = ['.v3cal', '.v3pista', '.v3place', '.v3say', '.v3hint'];
 const BAN_OBS = ['#v3crest', '.v3mic:not([hidden])', '.hud', '.v3surv', '.v3mapbtn', '.v3baghud', '.v3mmbox', '.v3cam', '.v3joy', '#v3joy', '.v3fan .fan-tg', '.v3fan.open .fan-items button', '#v3acts > button', '.v3surv .sv-do', '#khPill', '#v3go', '.v3go', '#v3go button', '#v3go .v3k', '.v3act', '#wixheadless-banner-container'];
 const BAN_LEFT = new Set(['v3mis']);
 function topVis(e) { if (!e || e.hidden) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return false; return +cs.opacity > .04 || e.classList.contains('on') || e.classList.contains('show'); }
@@ -2216,6 +2238,7 @@ function topStack2() {
 }
 function compassTick(dt) {
   HUDL.t = (HUDL.t || 0) - dt; if (HUDL.t <= 0) { HUDL.t = QUAL.lv ? .2 : .4; try { hudLay(); micPlace(); } catch (e) {} }
+  try { qAviso(dt); } catch (e) {}
   try { guiaTick(dt); } catch (e) { console.warn('guia', e); }
   if (!S || !S.hx) return; COMP.t -= dt; if (COMP.t > 0) return; COMP.t = .2;
   if (!COMP.el) { COMP.el = document.createElement('div'); COMP.el.className = 'v3comp'; COMP.el.innerHTML = '<i><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l6 15-6-3.5L6 18Z" fill="currentColor"/></svg></i><span></span>'; COMP.el.onclick = () => openMap(); document.body.appendChild(COMP.el); }
@@ -9032,7 +9055,7 @@ function buildHero3(av) {
       keep = isBeard ? (sx === 'm' && (npc ? gray : (av.beard === '1' && !kid))) : (n.startsWith(def) && !hood && !(hatProc && hatProc.t !== 'straw'));
     }
     if (!keep) { drop.push(m); return; }
-    if (/Regular|Superhero/i.test(mn)) { recolor(m, /Female/i.test(mn) ? skinF : skinC); if (mundoLiv()) { const k = m.material.color; k.setRGB(k.r * .9, k.g * 1.16, k.b * 1.28); } /* con la luz simple la textura de piel salía colorada */ } /* la textura de piel de mujer ya viene rojiza: se le baja el tono para que no se vea colorada */
+    if (/Regular|Superhero/i.test(mn)) recolor(m, /Female/i.test(mn) ? skinF : skinC); /* la textura de piel de mujer ya viene rojiza: se le baja el tono para que no se vea colorada */
     else if (/Hair/i.test(mn)) recolor(m, hairC);
     else if (part === 'arms' && tint.body) recolor(m, tint.body, Object.assign({ cloth: 1 }, hx(D.shirt)));
     else if (part && tint[part]) recolor(m, tint[part], Object.assign({ cloth: 1 }, hx({ body: D.shirt, legs: D.pants, feet: D.boots, bracer: D.gloves, hood: D.hat }[part])));
@@ -9042,6 +9065,7 @@ function buildHero3(av) {
   drop.forEach(m => m.parent.remove(m));
   /* ropa de la época para todos (avatar y gente): túnica con cinto, manto y sandalias; las piernas quedan descalzas bajo la túnica */
   try { h3dress(o, av, { npc, sx, kid, D, tint, skinC }); } catch (e) { console.warn('ropa de época', e); }
+  if (mundoLiv()) { const hC = skinC.getHex(), hF = skinF.getHex(), vis = new Set(); o.traverse(m => { const k = m.isMesh && m.material && m.material.color; if (!k || vis.has(m.material)) return; vis.add(m.material); const h = k.getHex(); if (h === hC) k.setRGB(k.r * .84, k.g * 1.34, k.b * 1.62); else if (h === hF) k.setRGB(k.r * .95, k.g * 1.08, k.b * 1.12); }); } /* con la luz simple la piel salía colorada */
   let bones = {}; o.traverse(b => { if (b.isBone) bones[b.name] = b; });
   if (kid && !npc) kidBody(bones, sx);
   if (hatProc) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(tpl.hatM); bones.Head.add(g); const k = new THREE.Group(); k.scale.setScalar(.95); g.add(k);
@@ -10853,12 +10877,12 @@ function farmGrowT() { const l = ofiLv('agr'); return FARM.T * (l >= 8 ? .75 : 1
 function farmStage(i) { const f = farmP()[i]; if (!f || !f.t) return -1; return Math.min(1, (Date.now() - f.t) / farmGrowT()); }
 function farmBuild(scene, W) {
   FARM.plots = []; FARM.esp = []; if (FARM.g && FARM.g.parent) FARM.g.parent.remove(FARM.g); FARM.g = null; if (FARM.espIm && FARM.espIm.parent) FARM.espIm.parent.remove(FARM.espIm); FARM.espIm = null;
-  const st = (S.olSites || []).find(o => o.id === 'booz'); FARM.site = st; if (!st) return; const g = new THREE.Group(), soil = tm('farmsoil', '#5E4029'), rid = tm('farmrid', '#4A3020'), sp = new THREE.ConeGeometry(.09, 1, 5); sp.translate(0, .5, 0); const M4 = new THREE.Matrix4();
+  const st = (S.olSites || []).find(o => o.id === 'booz'); FARM.site = st; if (!st) return; const g = new THREE.Group(), soil = tm('farmsoil', '#5E4029'), rid = tm('farmrid', '#4A3020'), sp = trigoGeo(6, .16, 31), M4 = new THREE.Matrix4();
   [-9, -3, 3, 9].forEach(dx => [-17, 17].forEach(dz => { const x = st.x + dx, z = st.z + dz, y = W.hAt(x, z); const s1 = new THREE.Mesh(new THREE.BoxGeometry(4.4, .14, 3), soil); s1.position.set(x, y + .02, z); s1.receiveShadow = true; g.add(s1); for (let r = 0; r < 4; r++) { const rr = new THREE.Mesh(new THREE.BoxGeometry(4.2, .1, .16), rid); rr.position.set(x, y + .12, z - 1.05 + r * .7); g.add(rr); }
-    const mat = new THREE.MeshStandardMaterial({ color: '#6FA040', roughness: .85 }), im = new THREE.InstancedMesh(sp, mat, 24); let k = 0; for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) { M4.makeTranslation(x - 1.8 + a * .72 + (b % 2) * .2, y + .12, z - 1.05 + b * .7); im.setMatrixAt(k++, M4); } im.userData.base = []; for (let j = 0; j < 24; j++) { const m = new THREE.Matrix4(); im.getMatrixAt(j, m); im.userData.base.push(m); } im.count = 0; im.castShadow = !!S.hx; g.add(im);
+    const mat = new THREE.MeshStandardMaterial({ color: '#6FA040', roughness: .85, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(sp, mat, 24); let k = 0; for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) { M4.makeTranslation(x - 1.8 + a * .72 + (b % 2) * .2, y + .12, z - 1.05 + b * .7); im.setMatrixAt(k++, M4); } im.userData.base = []; for (let j = 0; j < 24; j++) { const m = new THREE.Matrix4(); im.getMatrixAt(j, m); im.userData.base.push(m); } im.count = 0; im.castShadow = !!S.hx; g.add(im);
     FARM.plots.push({ x, z, y, im, mat, st: -2 }); PG_HOLE.push({ x: x - 1.2, z, r: 2 }, { x: x + 1.2, z, r: 2 }); }));
   g.userData.keep = 1; scene.add(g); FARM.g = g;
-  const R = rng(4343), sh = new THREE.ConeGeometry(.28, .9, 6); sh.translate(0, .45, 0); const ims = new THREE.InstancedMesh(sh, tm('espiga', '#D8B050'), 10), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
+  const R = rng(4343), sh = trigoGeo(16, .2, 23), ims = new THREE.InstancedMesh(sh, tm('espigad', '#D8B050', { side: THREE.DoubleSide }), 10), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
   for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + .2, x = st.x + Math.cos(a) * 14.5, z = st.z + Math.sin(a) * 12.8, y = W.hAt(x, z); FARM.esp.push({ x, z, y, t: 0 }); q.setFromEuler(e.set((R() - .5) * .5, R() * 6, (R() - .5) * .5)); ims.setMatrixAt(i, M4.compose(v.set(x, y - .05, z), q, sc)); }
   ims.userData.keep = 1; scene.add(ims); FARM.espIm = ims; FARM.dirty = 1;
 }
@@ -11380,7 +11404,7 @@ function kUI() {
 function kidsMisBuild(scene, W) {
   if (svOn()) return; const yAt = (x, z) => W.hAt(x, z);
   /* campos de trigo de Kids: cebada cerca de Nazaret y Belén, trigo en Belén y Capernaúm, una espiga dorada en el campo grande */
-  S.kgr = []; try { [['taller', 1, 2], ['pastores', 1, 2], ['pastores', 2, 2], ['roofhouse', 2, 2], ['field', 3, 1]].forEach(([pk, t, n], q) => { const p = (S.pois || []).find(x => x.k === pk); if (!p) return; for (let j = 0; j < n; j++) for (let tr = 0; tr < 24; tr++) { const a = q * 1.7 + j * 2.4 + tr * .7, r = 28 + (tr % 5) * 3, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; /* los campos van afuera del pueblo, nunca sobre la plaza ni pegados a las casas */ if ([[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([u, v]) => blockedAt(x + u, z + v)) || (S.floors || []).some(f => x > f.x0 - 4 && x < f.x1 + 4 && z > f.z0 - 4 && z < f.z1 + 4) || (S.W && S.W.dAt && S.W.dAt(x, z) < 3) || waterWet(x, z, null) > .02 || S.kgr.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; const before = Z7.nodes.length; z7Node(scene, x, z, yAt(x, z), 'trigo', t, 'hoz'); const o = Z7.nodes.splice(before, 1)[0]; if (o) S.kgr.push(o); break; } }); } catch (e) { console.warn('campos kids', e); }
+  S.kgr = []; try { [['taller', 1, 2], ['pastores', 1, 2], ['pastores', 2, 2], ['roofhouse', 2, 2], ['field', 3, 1]].forEach(([pk, t, n], q) => { const p = (S.pois || []).find(x => x.k === pk); if (!p) return; for (let j = 0; j < n; j++) for (let tr = 0; tr < 200; tr++) { const a = q * 1.7 + j * 2.4 + tr * .7, r = 28 + (tr % 5) * 3 + Math.floor(tr / 24) * 3, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (!pastoEn(x, z)) continue; /* los campos van afuera del pueblo, nunca sobre la plaza ni pegados a las casas */ if ([[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([u, v]) => blockedAt(x + u, z + v)) || (S.floors || []).some(f => x > f.x0 - 4 && x < f.x1 + 4 && z > f.z0 - 4 && z < f.z1 + 4) || (S.W && S.W.dAt && S.W.dAt(x, z) < 3) || waterWet(x, z, null) > .02 || S.kgr.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; const before = Z7.nodes.length; z7Node(scene, x, z, yAt(x, z), 'trigo', t, 'hoz'); const o = Z7.nodes.splice(before, 1)[0]; if (o) S.kgr.push(o); break; } }); } catch (e) { console.warn('campos kids', e); }
   Object.entries(KMIS).forEach(([id, M]) => { try {
     let x, z; if (M.poi) { const p = (S.pois || []).find(q => q.k === M.poi); if (!p) return; const C = [[-p.side * 34, 6], [-p.side * 36, -6], [-p.side * 10, 6], [-p.side * 12, -8]]; const c = C.find(([ox, oz]) => !blockedAt(p.x + ox, p.z + oz) && !(M.poi === 'lake' ? false : waterWet(p.x + ox, p.z + oz, null) > .02)) || C[0]; x = p.x + c[0]; z = p.z + c[1]; if (M.poi !== 'lake') { x = p.x + C[2][0]; z = p.z + C[2][1]; } }
     else { const p = (OL.plan || []).find(q => q.id === M.ol); if (!p) return; x = p.x - Math.sign(p.x) * (p.r + 3); z = p.z - 4; }
@@ -11582,7 +11606,7 @@ const Z7_POI = [
 function z7Central(scene, W) {
   if (!S.hx) { z7Flush(); return; } const yAt = (x, z) => W.hAt(x, z), dry = (x, z) => { try { return waterWet(x, z, null) < .03; } catch (e) { return true; } };
   Z7_POI.forEach(sp => { const p = (S.pois || []).find(q => q.k === sp.poi && (!sp.name || q.name === sp.name)); if (!p) return; let k = 0;
-    sp.L.forEach(([g, t, ty, n, cost]) => { for (let j = 0; j < n; j++) { for (let tr = 0; tr < 24; tr++) { const a = (k * 2.39 + tr * .7), r = (sp.poi === 'lake' ? 42 : 13) + (tr % 5) * 2.5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (blockedAt(x, z) || !dry(x, z) || Z7.nodes.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; z7Node(scene, x, z, yAt(x, z), g, t, ty, cost); break; } k++; } });
+    sp.L.forEach(([g, t, ty, n, cost]) => { for (let j = 0; j < n; j++) { const cam = g === 'trigo' || g === 'lino'; for (let tr = 0; tr < (cam ? 240 : 24); tr++) { const a = (k * 2.39 + tr * (cam ? 1.9 : .7)), r = cam ? 16 + tr * .22 : (sp.poi === 'lake' ? 42 : 13) + (tr % 5) * 2.5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (cam && !pastoEn(x, z)) continue; if (blockedAt(x, z) || !dry(x, z) || Z7.nodes.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue; z7Node(scene, x, z, yAt(x, z), g, t, ty, cost); break; } k++; } });
   });
   z7Flush();
 }
