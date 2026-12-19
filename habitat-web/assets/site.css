@@ -157,7 +157,7 @@ p{margin:0}
 
 /* kids & hero teaser */
 .kht{position:relative;border-radius:28px;overflow:hidden;color:#fff;isolation:isolate;min-height:460px;display:grid;align-items:end}
-.kht>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.kht>img,.kht>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .kht::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(15,20,40,.85),rgba(15,20,40,.35) 60%,transparent)}
 .kht .in{padding:clamp(28px,5vw,60px);display:grid;gap:18px;max-width:560px}
 .kht h2{color:#fff}

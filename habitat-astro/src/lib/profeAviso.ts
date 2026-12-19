@@ -3,6 +3,7 @@ import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { esClase, esDe, masDias, q, todos, type Clase, type Profe } from "./profe";
 import { esc, horario } from "./vol";
+import { enviarTransmision } from "./correo";
 
 const save = auth.elevate(items.save);
 const fetchAuth = auth.elevate(httpClient.fetchWithAuth);
@@ -45,7 +46,7 @@ export async function avisarProfes(hoy: string, dry: boolean, remitente: string)
       },
       idempotencyKey: crypto.randomUUID(),
     };
-    const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await enviarTransmision(body);
     if (r.ok) await save("ProfAvisos", { _id: key, title: String(p.title || ""), fecha: objetivo });
     out.push({ profe: p.title, status: r.status });
   }

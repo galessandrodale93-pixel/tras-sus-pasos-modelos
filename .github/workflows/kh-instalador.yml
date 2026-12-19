@@ -1,0 +1,105 @@
+name: Kids & Hero - instalador de Windows (juego Unreal)
+# Arma el instalador chico (Inno Setup) que baja el juego desde R2, lo instala y deja el acceso directo.
+# Queda como archivo de la corrida; la firma se hace después en la PC de Habitat, antes de publicarlo.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["instalador/**", ".github/workflows/kh-instalador.yml"]
+permissions:
+  contents: write
+jobs:
+  armar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            instalador
+      - name: Arte del instalador (PNG a BMP)
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python instalador\armar_ui.py
+      - name: Compilar con Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "instalador\KidsHero.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Probar la ventana (modo de prueba, sin bajar nada) y sacar fotos
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force fotos | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Foto($n) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\fotos\$n.png"); $g.Dispose(); $bmp.Dispose()
+          }
+          Add-Type @"
+          using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+          public class KHW { public delegate bool E(IntPtr h, IntPtr l);
+          [DllImport("user32.dll")] public static extern bool EnumWindows(E e, IntPtr l);
+          [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+          [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+          [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+          [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+          public struct RECT { public int L, T, R, B; }
+          public static List<string> All() { var o = new List<string>(); EnumWindows((h, l) => { var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200); uint pid; GetWindowThreadProcessId(h, out pid); RECT r; GetWindowRect(h, out r); o.Add(pid + " | visible " + IsWindowVisible(h) + " | " + c + " | " + t + " | " + r.L + "," + r.T + "," + r.R + "," + r.B); return true; }, IntPtr.Zero); return o; } }
+          "@
+          function Ventanas($n) {
+            $ids = (Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" }).Id
+            Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | ForEach-Object { "$($_.Id) $($_.ProcessName) responde=$($_.Responding) ventana=$($_.MainWindowHandle)" } | Out-File -Append "fotos\$n.txt"
+            [KHW]::All() | Where-Object { $l = $_; ($ids | Where-Object { $l.StartsWith("$_ |") }) } | Out-File -Append "fotos\$n.txt"
+          }
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1
+          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/PRUEBA=1", "/ANOTAR=$PWD\fotos\anotar.txt"
+          Start-Sleep 4;  Foto "a_inicio"; Ventanas "ventanas"
+          Start-Sleep 7;  Foto "b_descarga"
+          Start-Sleep 9;  Foto "c_instala"
+          Start-Sleep 12; Foto "d_instala2"
+          Start-Sleep 10; Foto "e_listo"
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          # el camino completo con un juego de mentira (chico), servido desde esta misma máquina
+          New-Item -ItemType Directory -Force zp\KidsHero, srv | Out-Null
+          Copy-Item "$env:WINDIR\System32\notepad.exe" "zp\KidsHero\Kids & Hero.exe"
+          $r = New-Object byte[] (120MB); (New-Object Random).NextBytes($r)
+          1..3 | ForEach-Object { [IO.File]::WriteAllBytes("$PWD\zp\KidsHero\datos$_.bin", $r) }
+          tar -a -cf srv\KidsHero_TrasSusPasos.zip -C zp KidsHero
+          Start-Process python -ArgumentList "-m", "http.server", "8123", "--directory", "srv" -WindowStyle Hidden
+          Start-Sleep 2
+          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/AUTO=1", "/URL=http://127.0.0.1:8123/KidsHero_TrasSusPasos.zip", "/ANOTAR=$PWD\fotos\anotar_real.txt"
+          Start-Sleep 8;  Foto "f_real_8s"
+          Start-Sleep 6;  Foto "g_real_14s"
+          Start-Sleep 12; Foto "h_real_26s"; Ventanas "ventanas_real"
+          $app = "$env:LOCALAPPDATA\Programs\Kids and Hero"
+          "juego instalado: " + (Test-Path "$app\KidsHero\Kids & Hero.exe") | Out-File -Append fotos\real.txt
+          "datos: " + ((Get-ChildItem "$app\KidsHero" -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) | Out-File -Append fotos\real.txt
+          "zip borrado: " + (-not (Test-Path "$app\descarga.zip")) | Out-File -Append fotos\real.txt
+          "desinstalador: " + (Test-Path "$app\unins000.exe") | Out-File -Append fotos\real.txt
+          "acceso directo: " + (Test-Path "$env:USERPROFILE\Desktop\Kids & Hero.lnk") | Out-File -Append fotos\real.txt
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-Content fotos\*.txt
+          if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }
+          Get-ChildItem fotos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kids-and-hero-instalador
+          path: instalador/salida/Kids-and-Hero-Instalador.exe
+          retention-days: 30
+      - name: Dejar el instalador en la rama instalador-salida
+        shell: bash
+        run: |
+          mkdir fuera && cp instalador/salida/Kids-and-Hero-Instalador.exe fuera/
+          if [ -d fotos ]; then cp -r fotos fuera/fotos; fi
+          cd fuera && git init -q && git checkout -q -b instalador-salida
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Instalador armado (${GITHUB_SHA::7})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" instalador-salida

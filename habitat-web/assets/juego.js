@@ -88,8 +88,68 @@
     ME = j.me; render(j); return j;
   }
 
-  $$('#kDias button').forEach(function (b) { b.onclick = function () { $$('#kDias button').forEach(function (x) { x.classList.toggle('on', x === b); }); F.dias = +b.dataset.d; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); }; });
-  $('#kTester').onchange = function () { F.tester = this.checked; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); };
+  $$('#kDias button').forEach(function (b) { b.onclick = function () { $$('#kDias button').forEach(function (x) { x.classList.toggle('on', x === b); }); F.dias = +b.dataset.d; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); }; });
+  $('#kTester').onchange = function () { F.tester = this.checked; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); };
+
+  /* G212: cada jugador (seguimiento para análisis): qué hizo, sesión por sesión */
+  var JUG = [], JF = '', JQ = '';
+  var OFN = { pes: 'Pescador', car: 'Carpintero', can: 'Cantero', agr: 'Agricultor', pan: 'Panadero', oli: 'Olivicultor', vin: 'Viñador', tej: 'Tejedor', carp: 'Carpas', alf: 'Alfarero' };
+  function ofn(k) { return OFN[k] || k; }
+  function hace(t) { var d = Date.now() - Date.parse(t); if (!(d >= 0)) return ''; var m = Math.round(d / 6e4); if (m < 60) return 'hace ' + m + ' min'; var h = Math.round(m / 60); if (h < 48) return 'hace ' + h + ' h'; return 'hace ' + Math.round(h / 24) + ' días'; }
+  function lista(L, n) { L = L || []; if (!L.length) return '<span class="kj-none">—</span>'; return esc(L.slice(0, n || 12).join(' · ')) + (L.length > (n || 12) ? ' <small>y ' + (L.length - (n || 12)) + ' más</small>' : ''); }
+  function pares(L, f) { L = L || []; if (!L.length) return '<span class="kj-none">—</span>'; return L.map(function (x) { return esc(f ? f(x[0]) : x[0]) + ' <b>' + num(x[1]) + '</b>'; }).join(' · '); }
+  function renderJug() {
+    var L = JUG.filter(function (j) { return (!JF || (JF === 'cuenta' ? j.cuenta : JF === 'mundo' ? (j.mundo || j.sala) : j.rama === JF)) && (!JQ || j.nombre.toLowerCase().indexOf(JQ) >= 0); });
+    $('#kpN').textContent = L.length + (L.length === 1 ? ' jugador' : ' jugadores');
+    $('#kpOut').innerHTML = L.length ? '<div class="kp-l">' + L.slice(0, 300).map(function (j, i) {
+      return '<article class="kp-it" data-u="' + esc(j.u) + '"><button class="kp-h" aria-expanded="false"><div><b>' + esc(j.nombre) + '<span class="kp-tag ' + (j.rama === 'hero' ? 'h">Hero' : 'k">Kids') + '</span>' + (j.mundo || j.sala ? '<span class="kp-tag">Multijugador</span>' : '') + (j.pase === 'activo' ? '<span class="kp-tag">Pase</span>' : '') + '</b><small>' + esc((j.etapa || j.etapaMax || 'Todavía en el camino') + (j.meta ? ' · ' + j.meta : '')) + '</small></div>' +
+        '<span>' + mins(j.minutos) + '<small>' + num(j.sesiones) + (j.sesiones === 1 ? ' sesión · ' : ' sesiones · ') + num(j.dias) + (j.dias === 1 ? ' día' : ' días') + '</small></span>' +
+        '<span>Nivel ' + num(j.nivel) + '<small>llegó a ' + esc(j.etapaMax || '—') + '</small></span>' +
+        '<span class="kp-x">' + num(j.misiones.length) + ' misiones<small>' + num(j.juegos.reduce(function (a, x) { return a + x[1]; }, 0)) + ' minijuegos</small></span>' +
+        '<span class="kp-x">' + esc(hace(j.ultima)) + '<small>' + esc(j.disp === 'pc' ? (j.modelo === 'PC' ? 'Compu (Windows)' : 'Compu') : 'Celular') + (j.fps ? ' · ' + j.fps + ' fps' : '') + '</small></span><i>›</i></button>' +
+        '<div class="kp-d"><div class="kp-g">' +
+        '<div><h4>Recorrido</h4>Empezó ' + esc(fdate(j.primera)) + '<br>Última vez ' + esc(fdate(j.ultima)) + '<br>Juego acumulado: ' + hs(j.horas) + (j.edad ? '<br>Edad: ' + num(j.edad) : '') + '</div>' +
+        '<div><h4>Misiones (' + j.misiones.length + ')</h4>' + lista(j.misiones) + '</div>' +
+        '<div><h4>Minijuegos</h4>' + pares(j.juegos) + '</div>' +
+        '<div><h4>Desafíos aprobados</h4>' + lista(j.examenes) + '</div>' +
+        '<div><h4>Oficios</h4>' + pares(j.oficios, ofn) + '</div>' +
+        '<div><h4>Lugares que recorrió (' + j.lugares.length + ')</h4>' + lista(j.lugares, 10) + '</div>' +
+        '<div><h4>Con otros</h4>' + (j.mundo ? 'Entró al multijugador' : 'No entró al multijugador') + '<br>' + (j.sala ? 'Jugó en una sala con amigos' + (j.amigos ? ' (hasta ' + j.amigos + ')' : '') : 'Sin salas con amigos') + '</div>' +
+        '<div><h4>Pase</h4>' + (j.pase === 'activo' ? 'Activo' : j.pase === 'cerrado' ? 'Llegó al cierre y no pagó' : 'Juego libre') + (j.pago ? '<br>Pagó' : '') + (j.cortes ? '<br><span class="kj-lento">' + j.cortes + ' cortes del juego</span>' : '') + '</div>' +
+        '</div><div class="kp-s"><p class="tt-empty">Cargando sus sesiones…</p></div></div></article>';
+    }).join('') + '</div>' : '<p class="tt-empty">Nadie jugó en este período' + (JQ || JF ? ' con ese filtro' : '') + '.</p>';
+    $$('#kpOut .kp-h').forEach(function (b) { b.onclick = function () { var it = b.parentNode, on = !it.classList.contains('on'); it.classList.toggle('on', on); b.setAttribute('aria-expanded', on); if (on && !it.dataset.ok) loadSes(it); }; });
+  }
+  async function loadSes(it) {
+    var box = it.querySelector('.kp-s');
+    try {
+      var r = await fetch('/api/kh-stats?dias=' + F.dias + (F.tester ? '&tester=1' : '') + '&jugador=' + encodeURIComponent(it.dataset.u), { headers: { 'x-habitat-auth': await token() } });
+      var j = await r.json(); if (!r.ok) throw new Error(j.error || 'No se pudo cargar.');
+      it.dataset.ok = '1';
+      box.innerHTML = '<h4 style="margin:4px 0 0;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Sesión por sesión</h4>' + (j.sesiones || []).map(function (s) {
+        var hizo = [];
+        if (s.misiones.length) hizo.push('Misiones: ' + s.misiones.join(', '));
+        var jj = Object.keys(s.juegos || {}); if (jj.length) hizo.push('Minijuegos: ' + jj.join(', '));
+        if (s.examenes.length) hizo.push('Aprobó el Desafío de ' + s.examenes.join(', '));
+        var oo = Object.keys(s.oficios || {}); if (oo.length) hizo.push('Oficios: ' + oo.map(function (k) { return ofn(k) + ' ×' + s.oficios[k]; }).join(', '));
+        if (s.nivelFin > s.nivelIni) hizo.push('Subió del nivel ' + s.nivelIni + ' al ' + s.nivelFin);
+        if (s.mundo) hizo.push('Entró al multijugador'); if (s.sala) hizo.push('Jugó con amigos');
+        if (s.cierre) hizo.push('Vio el cierre del pase');
+        return '<article><b>' + esc(fdate(s.inicio)) + ' · ' + mins(s.minutos) + '</b><span>' + esc((s.etapaIni && s.etapaIni !== s.etapa ? s.etapaIni + ' → ' : '') + (s.etapa || '')) + (s.lugares.length ? ' · pasó por ' + esc(s.lugares.slice(0, 6).join(', ')) : '') + '</span>' +
+          (hizo.length ? '<span>' + esc(hizo.join(' · ')) + '</span>' : '<span>Recorrió sin terminar misiones ni minijuegos.</span>') + (s.meta ? '<span>La guía le marcaba: ' + esc(s.meta) + '</span>' : '') + (s.corte ? '<span class="kj-lento">El juego se cortó</span>' : '') + '</article>';
+      }).join('');
+    } catch (e) { box.innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }
+  }
+  async function loadJug() {
+    $('#kpOut').innerHTML = '<p class="tt-empty">Cargando…</p>';
+    try {
+      var r = await fetch('/api/kh-stats?vista=jugadores&dias=' + F.dias + (F.tester ? '&tester=1' : ''), { headers: { 'x-habitat-auth': await token() } });
+      var j = await r.json(); if (!r.ok) throw new Error(j.error || 'No se pudo cargar.');
+      JUG = j.jugadores || []; renderJug();
+    } catch (e) { $('#kpOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }
+  }
+  $$('#kpF button').forEach(function (b) { b.onclick = function () { $$('#kpF button').forEach(function (x) { x.classList.toggle('on', x === b); }); JF = b.dataset.f; renderJug(); }; });
+  $('#kpQ').oninput = function () { JQ = this.value.trim().toLowerCase(); renderJug(); };
 
 
   /* reportes de los testers (página reportar.html) */
@@ -146,7 +206,7 @@
   }
   (async function init() {
     if (!A.loggedIn()) { try { sessionStorage.setItem('habitat:ret', '/juego.html'); } catch (e) {} location.replace('/ingresar.html'); return; }
-    try { await load(); loadRep(); loadMod(); if (location.hash === '#reportes') setTimeout(function () { $('#reportes').scrollIntoView({ behavior: 'smooth' }); }, 300); }
+    try { await load(); loadJug(); loadRep(); loadMod(); if (location.hash === '#reportes') setTimeout(function () { $('#reportes').scrollIntoView({ behavior: 'smooth' }); }, 300); }
     catch (e) { $('#ttHola').textContent = e.status === 403 ? 'Este panel es de la dirección' : 'No se pudo cargar el panel'; $('#ttWho').textContent = e.status === 403 ? 'Las estadísticas del juego las ven los directores de Habitat.' : 'Revisá tu conexión y recargá la página.'; $('.tt-main').innerHTML = ''; return; }
     var h = new Date().getHours();
     $('#ttHola').textContent = (h < 12 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + ', ' + String((ME && ME.title) || '').split(' ')[0];

@@ -17,6 +17,40 @@ export default {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Método no permitido', { status: 405, headers: CORS });
     const url = new URL(req.url), key = decodeURIComponent(url.pathname.slice(1));
     if (key === '' || key === 'salud') return new Response('ok', { headers: CORS });
+    /* G207: el actualizador avisa cada actualización terminada (y el instalador cada instalación): se cuenta acá, sin datos de nadie.
+       La cuenta queda en descargas/cuenta-<nombre>.txt */
+    const cm = /^descargas\/(kh-(actualizado|instalado)-\d+)\.txt$/.exec(key);
+    if (cm && req.method === 'GET') {
+      const ck = 'descargas/cuenta-' + cm[1] + '.txt';
+      let n = 0; try { const o = await env.B.get(ck); if (o) n = parseInt(await o.text(), 10) || 0; } catch (e) {}
+      ctx.waitUntil(env.B.put(ck, String(n + 1), { httpMetadata: { contentType: 'text/plain; charset=utf-8' } }));
+      return new Response('ok', { headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    /* El juego para la compu (Windows): descarga pública desde descargas/, por partes (Range) para poder retomarla.
+       G207: también los .txt de la actualización (kh-ultima.txt, kh-manifiesto.txt), sin caché */
+    if (/^descargas\/[\w\-.]+\.(zip|exe|txt)$/.test(key)) {
+      const rg = req.headers.get('Range');
+      let obj = null;
+      try { obj = req.method === 'HEAD' ? await env.B.head(key) : await env.B.get(key, rg ? { range: req.headers } : undefined); } catch (e) { obj = null; }
+      if (!obj) return new Response('No encontrado', { status: 404, headers: CORS });
+      /* G211: cuenta las descargas que empiezan (sin datos de nadie): el instalador y el zip del juego, solo el pedido que arranca
+         desde el principio (sin Range o desde el byte 0); los pedidos por partes del actualizador y las reanudaciones no cuentan */
+      if (req.method === 'GET' && (key === 'descargas/Kids-and-Hero-Instalador.exe' || key === 'descargas/KidsHero_TrasSusPasos.zip') && (!rg || /^bytes=0-/.test(rg))) {
+        const ck = 'descargas/cuenta-' + (key.endsWith('.exe') ? 'kh-bajada-instalador' : 'kh-bajada-zip') + '.txt';
+        ctx.waitUntil((async () => { let n = 0; try { const o = await env.B.get(ck); if (o) n = parseInt(await o.text(), 10) || 0; } catch (e) {} await env.B.put(ck, String(n + 1), { httpMetadata: { contentType: 'text/plain; charset=utf-8' } }); })());
+      }
+      const txt = key.endsWith('.txt');
+      const hz = txt ? { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'no-cache, max-age=0' }
+        : { ...CORS, 'Content-Type': key.endsWith('.exe') ? 'application/octet-stream' : 'application/zip', 'Content-Disposition': 'attachment; filename="' + key.split('/').pop() + '"', 'Accept-Ranges': 'bytes', 'ETag': obj.httpEtag, 'Cache-Control': 'public, max-age=300' };
+      if (req.method === 'HEAD') { hz['Content-Length'] = String(obj.size); return new Response(null, { headers: hz }); }
+      if (rg && obj.range && obj.range.length !== undefined && obj.range.length < obj.size) {
+        const o = obj.range.offset || 0, l = obj.range.length;
+        hz['Content-Range'] = 'bytes ' + o + '-' + (o + l - 1) + '/' + obj.size; hz['Content-Length'] = String(l);
+        return new Response(obj.body, { status: 206, headers: hz });
+      }
+      hz['Content-Length'] = String(obj.size);
+      return new Response(obj.body, { headers: hz });
+    }
     if (!deAca(req)) return new Response('No autorizado', { status: 403, headers: CORS });
     const ext = key.split('.').pop().toLowerCase(), ct = CT[ext];
     const solo = R2_SOLO.test(key);

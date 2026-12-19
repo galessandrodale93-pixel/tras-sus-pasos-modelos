@@ -9,7 +9,7 @@ export const PROGRAMAS = ["Adoración", "Liderazgo", "Maranata"];
 export const ESTADOS = ["Para entregar", "En edición", "Editada", "Subida"];
 export const FUENTES = ["Compu de Habitat", "Celular de Gui (audio en la compu)"];
 export const PLAZO = 7;
-export type EdVideo = { _id: string; title?: string; programa?: string; fecha: string; estado: string; entregado?: string; limite?: string; fuente?: string; url?: string; subido?: string; atraso?: string; nota?: string };
+export type EdVideo = { _id: string; title?: string; programa?: string; fecha: string; estado: string; entregado?: string; limite?: string; fuente?: string; url?: string; subido?: string; atraso?: string; nota?: string; auto?: string; autoToken?: string; autoInforme?: string };
 const DIA = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const WEB = "https://www.habitat-cfm.org";
 
@@ -32,7 +32,7 @@ export function plan(L: EdVideo[], ritmoFijo?: number) {
   return { pendientes: pend.length, atrasados: pend.filter((v) => v.fecha < DIA(hoy, -PLAZO)).length, nuevasSemana, ritmo, fechaEstimada: extra > 0 ? DIA(hoy, semanas * 7) : "", semanas };
 }
 
-async function editores() {
+export async function editores() {
   const cfg = (await q("TutConfig").eq("_id", "editores").limit(1).find()).items[0] as { valor?: string } | undefined;
   const ids = String((cfg && cfg.valor) || "").split(/[,\s]+/).filter(Boolean);
   const T = await todos<{ _id: string; title?: string; email?: string; rol?: string }>("TutTutores");

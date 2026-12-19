@@ -38,13 +38,16 @@ export const POST: APIRoute = async ({ request }) => {
     lore: n(x.lore, 999), sellos: n(x.sellos, 999), sala: x.sala === true, amigos: n(x.amigos, 50), nivelIni: n(x.nivelIni, 200), nivelFin: n(x.nivelFin, 200), horas: n(x.horas, 5000),
     pase: ["activo", "cerrado", "libre"].includes(String(x.pase)) ? String(x.pase) : "libre", cierre: x.cierre === true, cierreAt: ISO(x.cierreAt), pagoAt: ISO(x.pagoAt), cierreVeces: n(x.cierreVeces, 9999),
     nuevo: x.nuevo === true, tester: x.tester === true,
+    /* G212: los oficios que trabajó (veces) y si estuvo en el multijugador abierto */
+    oficios: JSON.stringify((() => { const o: Record<string, number> = {}; if (x.oficios && typeof x.oficios === "object") Object.entries(x.oficios as Record<string, unknown>).slice(0, 20).forEach(([k, v]) => { const kk = s(k, 30); if (kk) o[kk] = n(v, 99999); }); return o; })()),
+    mundo: x.mundo === true,
     zonas: JSON.stringify((Array.isArray(x.zonas) ? x.zonas : []).slice(0, 12).map((o: any) => ({ z: s(o && o.z, 60), fps: n(o && o.fps, 240), n: n(o && o.n, 99999), lento: n(o && o.lento, 100) })).filter((o) => o.z && o.n)),
   };
   try { await guardar(COL, it); return json({ ok: true }, 200, true); }
   catch (e) { console.error("kh-stats guardar", e); return json({ error: "guardar" }, 500, true); }
 };
 
-type Fila = { zonas?: string; _id: string; title?: string; cuenta?: boolean; perfil?: string; rama?: string; inicio?: string; fin?: string; fecha?: string; hora?: number; dia?: number; minutos?: number; disp?: string; so?: string; calidad?: string; fps?: number; modelo?: string; soVer?: string; nav?: string; placa?: string; mem?: number; nucleos?: number; pantalla?: string; cortes?: number; corteAntes?: boolean; etapaIni?: string; lugarIni?: string; etapa?: string; etapaMax?: string; lugares?: string; misiones?: string; examenes?: string; juegos?: string; lore?: number; sellos?: number; sala?: boolean; amigos?: number; nivelIni?: number; nivelFin?: number; horas?: number; pase?: string; cierre?: boolean; cierreAt?: string; pagoAt?: string; cierreVeces?: number; nuevo?: boolean; tester?: boolean };
+type Fila = { oficios?: string; mundo?: boolean; meta?: string; primer?: string; zonas?: string; _id: string; title?: string; cuenta?: boolean; perfil?: string; rama?: string; inicio?: string; fin?: string; fecha?: string; hora?: number; dia?: number; minutos?: number; disp?: string; so?: string; calidad?: string; fps?: number; modelo?: string; soVer?: string; nav?: string; placa?: string; mem?: number; nucleos?: number; pantalla?: string; cortes?: number; corteAntes?: boolean; etapaIni?: string; lugarIni?: string; etapa?: string; etapaMax?: string; lugares?: string; misiones?: string; examenes?: string; juegos?: string; lore?: number; sellos?: number; sala?: boolean; amigos?: number; nivelIni?: number; nivelFin?: number; horas?: number; pase?: string; cierre?: boolean; cierreAt?: string; pagoAt?: string; cierreVeces?: number; nuevo?: boolean; tester?: boolean };
 
 async function acceso(request: Request) {
   const token = request.headers.get("x-habitat-auth");
@@ -120,6 +123,46 @@ function calcular(F: Fila[]) {
   };
 }
 
+/* G212 (Gui: «saber qué hace cada jugador que entró al juego»): el seguimiento de cada uno, para análisis. El nombre es el apodo del
+   personaje cuando tiene cuenta vinculada (KhJugadores); si no, «Invitado» con el final de su id. Solo lo ve la dirección. */
+const corto = (u: string) => u.replace(/[^a-z0-9]/gi, "").slice(-4).toUpperCase();
+const sumar = (L: Fila[], k: "juegos" | "oficios") => { const m: Record<string, number> = {}; L.forEach((f) => Object.entries(J<Record<string, number>>(f[k], {})).forEach(([a, v]) => inc(m, a, v || 1))); return top(m, 20); };
+const unicos = (L: Fila[], k: "misiones" | "lugares" | "examenes") => { const m: Record<string, number> = {}; L.forEach((f) => J<string[]>(f[k], []).forEach((x) => inc(m, x))); return top(m, 60).map((x) => x[0]); };
+async function nombres() {
+  const N: Record<string, { title?: string; edad?: number }> = {};
+  try { (await todos<{ _id: string; title?: string; edad?: number }>("KhJugadores")).forEach((j) => { N[j._id] = { title: j.title, edad: j.edad }; }); } catch (e) { console.error("kh-stats nombres", e); }
+  return N;
+}
+function jugadores(F: Fila[], N: Record<string, { title?: string; edad?: number }>) {
+  const G: Record<string, Fila[]> = {};
+  F.filter((f) => (f.minutos || 0) >= .3).forEach((f) => (G[f.title || "?"] = G[f.title || "?"] || []).push(f));
+  const etapaN = (e?: string) => Math.max(0, ETAPAS.indexOf(e || ""));
+  return Object.entries(G).map(([u, L]) => {
+    L.sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
+    const ult = L[L.length - 1], perf = [...L].reverse().map((f) => f.perfil).find((p) => p && N[p]) || "";
+    const nom = perf && N[perf] && N[perf].title ? String(N[perf].title) : (L.some((f) => f.cuenta) ? "Con cuenta" : "Invitado") + " · " + corto(u);
+    const fps = L.map((f) => f.fps || 0).filter(Boolean);
+    return {
+      u, nombre: nom, edad: perf && N[perf] ? N[perf].edad || 0 : 0, cuenta: L.some((f) => f.cuenta), rama: ult.rama || "", tester: L.some((f) => f.tester),
+      primera: L[0].inicio || "", ultima: ult.fin || "", sesiones: L.length, minutos: r1(L.reduce((a, f) => a + (f.minutos || 0), 0)), dias: new Set(L.map((f) => f.fecha)).size,
+      etapaMax: ETAPAS[Math.max(...L.map((f) => etapaN(f.etapaMax)))], etapa: ult.etapa || "", meta: ult.meta || "", primer: ult.primer || "",
+      nivel: Math.max(...L.map((f) => f.nivelFin || 1)), horas: Math.max(...L.map((f) => f.horas || 0)),
+      misiones: unicos(L, "misiones"), lugares: unicos(L, "lugares"), examenes: unicos(L, "examenes"), juegos: sumar(L, "juegos"), oficios: sumar(L, "oficios"),
+      mundo: L.some((f) => f.mundo), sala: L.some((f) => f.sala), amigos: Math.max(...L.map((f) => f.amigos || 0)),
+      pase: ult.pase || "libre", pago: L.some((f) => f.pagoAt), cierre: L.some((f) => f.cierreAt),
+      disp: ult.disp || "", modelo: ult.modelo || "", fps: Math.round(med(fps)), cortes: L.reduce((a, f) => a + (f.cortes || 0) + (f.corteAntes ? 1 : 0), 0),
+    };
+  }).sort((a, b) => String(b.ultima).localeCompare(String(a.ultima)));
+}
+function sesiones(L: Fila[]) {
+  return L.sort((a, b) => String(b.inicio).localeCompare(String(a.inicio))).slice(0, 200).map((f) => ({
+    inicio: f.inicio, fin: f.fin, minutos: f.minutos || 0, rama: f.rama, etapaIni: f.etapaIni, etapa: f.etapa, lugarIni: f.lugarIni, lugares: J<string[]>(f.lugares, []),
+    misiones: J<string[]>(f.misiones, []), examenes: J<string[]>(f.examenes, []), juegos: J<Record<string, number>>(f.juegos, {}), oficios: J<Record<string, number>>(f.oficios, {}),
+    mundo: !!f.mundo, sala: !!f.sala, amigos: f.amigos || 0, nivelIni: f.nivelIni || 0, nivelFin: f.nivelFin || 0, meta: f.meta || "", pase: f.pase || "", cierre: !!f.cierre,
+    disp: f.disp || "", modelo: f.modelo || "", fps: f.fps || 0, corte: !!f.corteAntes || (f.cortes || 0) > 0,
+  }));
+}
+
 export const GET: APIRoute = async ({ request, url }) => {
   try {
     const me = await acceso(request);
@@ -127,6 +170,9 @@ export const GET: APIRoute = async ({ request, url }) => {
     const dias = Math.max(0, Math.min(3650, Number(url.searchParams.get("dias") || 30) || 0)), conTester = url.searchParams.get("tester") === "1";
     const desde = dias ? new Date(Date.now() - 3 * 3600e3 - dias * 864e5).toISOString().slice(0, 10) : "";
     const F = (await todos<Fila>(COL)).filter((f) => (conTester || !f.tester) && (!desde || String(f.fecha || "") >= desde));
+    const uno = s(url.searchParams.get("jugador"), 60);
+    if (uno) return json({ jugador: uno, sesiones: sesiones(F.filter((f) => f.title === uno && (f.minutos || 0) >= .3)) });
+    if (url.searchParams.get("vista") === "jugadores") return json({ periodo: dias, conTester, actualizado: new Date().toISOString(), jugadores: jugadores(F, await nombres()) });
     return json({ me: { title: me.title }, periodo: dias, conTester, actualizado: new Date().toISOString(), ...calcular(F) });
   } catch (e) {
     console.error("kh-stats GET", e);

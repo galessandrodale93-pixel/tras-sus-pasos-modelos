@@ -55,6 +55,32 @@
 .kj-ap-r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kj-ap-r small{display:block;color:var(--muted);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kj-ap-r b{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.kp{margin:26px 0 10px;display:grid;gap:12px}
+.kp .kr-hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.kp .kr-hd h2{margin:0;font-family:var(--serif);font-weight:500}
+.kp-n{font-size:.85rem;color:var(--muted)}
+.kp-q{margin-left:auto;font:inherit;font-size:.9rem;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);min-width:200px}
+.kp-l{display:grid;gap:8px}
+.kp-it{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.kp-h{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr)) 1.4em;gap:10px;align-items:center;padding:12px 16px;cursor:pointer;border:0;background:none;width:100%;text-align:left;font:inherit;color:inherit}
+.kp-h:hover{background:var(--soft)}
+.kp-h b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp-h small{display:block;color:var(--muted);font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp-h span{font-size:.86rem;font-variant-numeric:tabular-nums}
+.kp-h i{font-style:normal;color:var(--muted);transition:transform .2s}
+.kp-it.on .kp-h i{transform:rotate(90deg)}
+.kp-tag{display:inline-block;font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--muted);margin-left:6px;vertical-align:1px}
+.kp-tag.h{background:#efe3c8;color:#7a5a1e}.kp-tag.k{background:#e4ecf7;color:#2f4f7a}
+.kp-d{display:none;padding:4px 16px 16px;gap:12px}
+.kp-it.on .kp-d{display:grid}
+.kp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.kp-g > div{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.85rem;display:grid;gap:4px;align-content:start}
+.kp-g h4{margin:0;font-size:.78rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.kp-s{display:grid;gap:6px}
+.kp-s article{border-left:3px solid var(--line);padding:4px 0 4px 12px;font-size:.84rem;display:grid;gap:2px}
+.kp-s article b{font-weight:600}
+.kp-s article span{color:var(--muted)}
+@media (max-width:700px){.kp-h{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 1.4em}.kp-h .kp-x{display:none}.kp-q{margin-left:0;width:100%}}
 .kj-ok{color:#2f6b4f}.kj-lento{color:#a8641a}.kj-mal{color:#b3392f;font-weight:600}
 @media (max-width:640px){.kj-ap-r{grid-template-columns:minmax(0,1.4fr) 3.6em minmax(0,1fr)}.kj-ap-r .kj-x{display:none}}
 .kr{margin-bottom:26px}
@@ -118,7 +144,10 @@
     <span class="kj-upd" id="kUpd"></span>
   </div>
   <div id="kOut"><p class="tt-empty">Cargando…</p></div>
-  <p class="tt-tip">Cada sesión de juego se anota sola (sin nombres ni mails) y se actualiza cada minuto y medio. Una sesión es cada vez que alguien entra al juego y camina; los jugadores se cuentan por cuenta o, si no tienen, por aparato.</p>
+  <section class="kp" id="jugadores"><div class="kr-hd"><h2>Cada jugador</h2><span class="kp-n" id="kpN"></span><input class="kp-q" id="kpQ" type="search" placeholder="Buscar por nombre" aria-label="Buscar jugador"></div>
+    <div class="kj-seg kp-f" id="kpF" role="group" aria-label="Filtro"><button data-f="" class="on">Todos</button><button data-f="hero">Hero</button><button data-f="kids">Kids</button><button data-f="cuenta">Con cuenta</button><button data-f="mundo">Multijugador</button></div>
+    <div id="kpOut"><p class="tt-empty">Cargando…</p></div></section>
+  <p class="tt-tip">Cada sesión de juego se anota sola (sin nombres ni mails) y se actualiza cada minuto y medio. Una sesión es cada vez que alguien entra al juego y camina; los jugadores se cuentan por cuenta o, si no tienen, por aparato. En «Cada jugador» figura el apodo del personaje cuando tiene la cuenta vinculada (si no, «Invitado»); no se guarda lo que hablan ni dónde están.</p>
 </div></div>
 <div class="tt-toast" id="ttToast" role="status" aria-live="polite"></div>
 </main>
@@ -136,6 +165,6 @@
 <script src="/assets/auth.js"></script>
 <script src="/assets/aliento.js"></script>
 <script src="/assets/panel-ui.js"></script>
-<script src="/assets/juego.js?v=2"></script>
+<script src="/assets/juego.js?v=3"></script>
 </body>
 </html>

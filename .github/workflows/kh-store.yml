@@ -4,7 +4,7 @@ name: Kids & Hero para la Microsoft Store (kh-store)
 # como variables del repo (Settings → Secrets and variables → Actions → Variables):
 #   STORE_IDENTITY_NAME (Package/Identity/Name), STORE_PUBLISHER (Package/Identity/Publisher, empieza con CN=)
 #   y STORE_PUBLISHER_NAME (Package/Properties/PublisherDisplayName).
-# Sin esas variables arma un paquete de prueba, que sirve para revisar que todo compile pero la Store no lo acepta.
+# Sin esas variables usa la identidad que ya está en desktop/package.json (build.appx), que es la de Kids & Hero en Partner Center.
 on:
   workflow_dispatch:
 permissions:
@@ -42,7 +42,7 @@ jobs:
             [ -n "$ID_PUBNAME" ] && ARGS+=("-c.appx.publisherDisplayName=$ID_PUBNAME")
             echo "Paquete con la identidad de Partner Center: $ID_NAME"
           else
-            echo "::warning::Faltan las variables STORE_IDENTITY_NAME y STORE_PUBLISHER: es un paquete de prueba, la Store no lo va a aceptar."
+            echo "Paquete con la identidad de Partner Center cargada en desktop/package.json (build.appx): $(node -p "require('./package.json').build.appx.identityName")"
           fi
           # el manifiesto de la Store no admite "&" en el nombre del archivo del programa: en el paquete se llama
           # «Kids and Hero.exe» (el nombre que ve la gente sigue siendo «Kids & Hero»)

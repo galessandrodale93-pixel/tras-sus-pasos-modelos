@@ -21,7 +21,7 @@ export const PISTAS: { fecha: string; asunto: string; titulo: string; texto: str
 const marco = (k: string, t: string, c: string) => marco0(k, t, c, `<a href="${WEB}/equipo-fin.html" style="color:#b8904f">habitat-cfm.org/equipo-fin</a>`);
 export const mandar = (to: string, asunto: string, html: string, remitente: string) => mandar0(to, asunto, html, remitente, "Habitat CFM · Equipo");
 
-export type Ficha = { _id: string; title?: string; email?: string; origen?: string; clave?: string; va?: string; para?: string; carta?: string; cartaFecha?: string; votos?: string; invitado?: string; pistas?: string; activo?: string };
+export type Ficha = { _id: string; title?: string; email?: string; origen?: string; clave?: string; va?: string; para?: string; carta?: string; cartaFecha?: string; cartaMandada?: string; votos?: string; invitado?: string; pistas?: string; activo?: string };
 export type Ev = { _id: string; tipo?: string; fecha: string; title?: string; hora?: string; lugar?: string; nota?: string; sorteo?: string };
 
 const nrm = (t: unknown) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -88,6 +88,13 @@ export const mailPista = (f: Ficha, e: Ev, pi: (typeof PISTAS)[number]) => marco
   btn(linkDe(f), "Ver la dirección"),
 ].join(""));
 
+// después del encuentro, cada carta del amigo invisible le llega por mail a quien la recibe (sin decir quién la escribió)
+export const mailCarta = (para: Ficha, texto: string) => marco("Habitat · Amigo invisible", "Tu carta del amigo invisible 💌", [
+  p(`Hola ${nom(para)}! Te dejamos acá la carta que te escribió tu amigo invisible para el encuentro de fin de año, para que la tengas siempre.`),
+  `<div style="background:#fff;border:1px solid #e5d6b8;border-radius:14px;padding:20px 22px;margin:16px 0;font:17px/1.7 Georgia,serif;color:#10251d">${esc(texto).replace(/\n/g, "<br>")}<p style="margin:16px 0 0;font-style:italic;color:#7e5f2b">— Tu amigo invisible 💛</p></div>`,
+  p("Gracias por este año. El equipo de Habitat"),
+].join(""));
+
 // diario (desde /api/avisos): manda la pista del día a todo el equipo, una sola vez por persona
 export async function equipoDiario(hoy: string, dry: boolean, remitente: string) {
   const pi = PISTAS.find((x) => x.fecha === hoy);
@@ -101,7 +108,13 @@ export async function equipoDiario(hoy: string, dry: boolean, remitente: string)
     if (ya.includes(hoy)) continue;
     if (dry) { ok++; continue; }
     const r = await mandar(f.email as string, pi.asunto, mailPista(f, e, pi), remitente);
-    if (r.ok) { ok++; await save(COL, { ...limpio(f as unknown as Record<string, unknown>), pistas: [...ya.filter(Boolean), hoy].join(",") }); }
+    if (r.ok) {
+      ok++;
+      // releer la ficha justo antes de guardar: si la persona guardó su carta o sus votos mientras salían los mails, no se pisa
+      const fresca = ((await q(COL).eq("_id", f._id).limit(1).find()).items[0] as Ficha | undefined) || f;
+      const ya2 = String(fresca.pistas || "").split(",").filter(Boolean);
+      await save(COL, { ...limpio(fresca as unknown as Record<string, unknown>), pistas: [...ya2.filter((x) => x !== hoy), hoy].join(",") });
+    }
   }
   return { pista: pi.titulo, enviados: ok };
 }

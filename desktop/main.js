@@ -100,6 +100,12 @@ function actualizarPrograma() {
   });
 }
 
+/* versión de la Microsoft Store: en los juegos la Store no permite cobrar con otro sistema, así que desde el programa
+   no se abre Mercado Pago (el pase se activa desde la web) */
+const TIENDA = !!process.windowsStore;
+const pagoFuera = url => TIENDA && /^https?:\/\/([^/]*\.)?(mercadopago|mercadolibre)\.[a-z.]+(\/|$)/i.test(url || '');
+ipcMain.on('kh-tienda', e => { e.returnValue = TIENDA; });
+
 function entrar() {
   if (enJuego || !lan) return; enJuego = true; prog({ fase: 'entrando' });
   const st = leerEstado(), wa = screen.getPrimaryDisplay().workAreaSize;
@@ -117,10 +123,11 @@ function entrar() {
   win.on('closed', () => { win = null; });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (pagoFuera(url)) return { action: 'deny' };
     if (adentro(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#ffffff', width: 520, height: 720, parent: win } };
     shell.openExternal(url); return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => { if (!adentro(url)) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on('will-navigate', (e, url) => { if (pagoFuera(url)) { e.preventDefault(); return; } if (!adentro(url)) { e.preventDefault(); shell.openExternal(url); } });
 
   /* sin conexión: volvemos al lanzador, que muestra el aviso con «Reintentar» */
   win.webContents.on('did-fail-load', (e, code, desc, url, main) => { if (main && code !== -3 && /^https:/.test(url)) volver(); });

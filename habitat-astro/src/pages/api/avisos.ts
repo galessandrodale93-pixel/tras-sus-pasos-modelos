@@ -17,8 +17,10 @@ import { oracionAviso } from "../../lib/oracion";
 import { zarzaDiario } from "../../lib/zarza";
 import { especialesSemana, materialDiario } from "../../lib/material";
 import { cobranzaDiario, cobranzaReabre } from "../../lib/cobranza";
+import { cobranzaLinks } from "../../lib/cobranzaLinks";
 import { equipoDiario } from "../../lib/equipoFin";
 import { cumpleDiario } from "../../lib/cumple";
+import { enviarTransmision } from "../../lib/correo";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -84,7 +86,7 @@ async function semanal(lun: string, dry: boolean, remitente: string) {
       },
       idempotencyKey: crypto.randomUUID(),
     };
-    const r = await fetchAuth("https://www.wixapis.com/email-transmissions/v1/email-transmissions/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await enviarTransmision(body);
     const t = await r.text();
     if (r.ok) for (const y of ts) await save("VolTurnos", { _id: y._id, fecha: y.fecha, tarea: y.tarea, voluntarioId: y.voluntarioId, nota: y.nota || "", avisado: marca });
     out.push({ vid, status: r.status, resp: r.ok ? "ok" : t.slice(0, 300) });
@@ -123,6 +125,9 @@ export const GET: APIRoute = async ({ url }) => {
       if (!C.cronKey || url.searchParams.get("k") !== C.cronKey) return json({ error: "no" }, 401);
       return json({ ok: true, hoy, ...(await cobranzaReabre(hoy, url.searchParams.get("reabre") || "", dry, remitente)) });
     }
+    // links de pago personales a alumnos y mensajes a tutores (lo pide la dirección): ?links=prueba|enviar
+    // solo con TutConfig «cobranzaLinks» = «<modo>-<hoy>»; la respuesta trae solo cantidades
+    if (url.searchParams.has("links")) return json({ ok: true, hoy, ...(await cobranzaLinks(String(url.searchParams.get("links")), new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), remitente)) });
     if (url.searchParams.get("semana") === "1") {
       // el resumen semanal sale el domingo (hora de Argentina) y cubre del lunes siguiente al domingo
       if (new Date(hoy + "T12:00:00Z").getUTCDay() !== 0) return json({ ok: true, hoy, semana: "solo los domingos", enviados: [] });
