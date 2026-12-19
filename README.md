@@ -40,3 +40,10 @@ Una amistad nace solo en una sala, cuando los dos aceptan. Entre amigos: un rega
 con frases de una lista fija (sin texto libre). Equipos de hasta 5 amigos con un desafío por semana (cambia los lunes, el mismo para todos);
 cuenta desde 2 integrantes y cada uno suma como mucho el doble de su parte. Premio semanal, extra si todos aportaron, y a las 4 semanas el
 Turbante de los compañeros de camino. Igual en Kids y en Hero. Prueba: `python3 tools/e2e/prueba.py amigos amigoskids`.
+
+## Aparatos modestos (G290, 19/12/2026)
+
+En `app/walk3d.js`, junto a `QUAL`: `AH` (ahorro 0 a 3 dentro de Bajo; sube solo si no llega a 30 cuadros y se recuerda en `tsp:ah`), `PODA` (arma la lista
+de lo que se ve antes de dibujar, sin tocar `visible`), `PLuz`/`luzTick` (solo las luces puntuales cercanas y siempre la misma cantidad: usar `new PLuz(...)`
+en lugar de `new THREE.PointLight(...)`), `decMesh` (simplifica piedras y animales escaneados en Bajo y Medio) y `luzSimple` (sombreado barato en placas débiles).
+Para medir: `W3.ah()`, `W3.ahSet(0..3)`, `W3.poda(false)`, `W3.prof(true)` y `W3.qProf()`. Con `?poda=0` se apaga la poda.
