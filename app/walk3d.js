@@ -7440,7 +7440,7 @@ const DOOR_LINK = '';
 /* ---------- celulares con poca memoria: texturas a 512 ----------
    Cada textura de 1024 ocupa 5,6 MB en la placa de video; a 512 ocupa 1,4 MB. En los aparatos con poca memoria se achican
    todas las texturas grandes (personajes, objetos, carteles) apenas aparecen en la escena y se libera la versión grande. */
-const TXS = { done: new WeakSet(), t: 0, n: 0 };
+const TXS = { done: new WeakSet(), t: 0, n: 0, esp: new WeakMap(), mv: new WeakMap(), q: [], pila: [] };
 function txShrink(force) {
   if (!S || !S.scene || !(S.lowm || force)) return; const MAX = 512;
   const fix = tx => { if (!tx || !tx.isTexture || TXS.done.has(tx)) return; TXS.done.add(tx); if (tx.isCompressedTexture || tx.isDataTexture || tx.isRenderTargetTexture || tx.isVideoTexture || tx.isCubeTexture) return;
@@ -7448,7 +7448,14 @@ function txShrink(force) {
     const k = MAX / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); } catch (e) { return; }
     if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) tx.flipY = false; /* WebGL no da vuelta los ImageBitmap: el lienzo nuevo tiene que quedar igual */
     tx.dispose(); tx.image = c; tx.needsUpdate = true; TXS.n++; if (im.close && typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) { /* puede estar compartida: no se cierra */ } };
-  S.scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return; for (const m of ms) { for (const k in m) { const v = m[k]; if (v && v.isTexture) fix(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) fix(v); } } });
+  /* Antes se recorría el mundo entero de una vez cada 3 segundos (60 ms en una compu, un cuarto de segundo en un celular: se sentía como un tirón).
+     Ahora se avanza un pedacito por cuadro: 1 ms para buscar y una sola textura achicada por vez. Cada material se mira una vez y solo se vuelve a mirar si cambió. */
+  const mira = m => { const v0 = TXS.mv.get(m); if (v0 === m.version) return; TXS.mv.set(m, m.version); for (const k in m) { const v = m[k]; if (v && v.isTexture && !TXS.done.has(v)) TXS.q.push(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture && !TXS.done.has(v)) TXS.q.push(v); } };
+  const ver = o => { const mt = o.material; if (mt) { if (Array.isArray(mt)) mt.forEach(mira); else mira(mt); } };
+  if (force) { S.scene.traverse(ver); while (TXS.q.length) fix(TXS.q.shift()); return; }
+  for (let g = 0; g < 40 && TXS.q.length; g++) { const tx = TXS.q.shift(), im = tx.image; if (!im || !(im.width > 0)) { const v = (TXS.esp.get(tx) || 0) + 1; TXS.esp.set(tx, v); if (v < 3000) TXS.q.push(tx); break; } /* todavía no terminó de bajar: al final de la fila */ const n0 = TXS.n; fix(tx); if (TXS.n !== n0) return; }
+  if (TXS.pila.length || TXS.t <= 0) { if (!TXS.pila.length) { TXS.t = 3; for (const o of S.scene.children) TXS.pila.push(o); } const q0 = performance.now(); let c = 0;
+    while (TXS.pila.length) { const o = TXS.pila.pop(); ver(o); const h = o.children; for (let k = 0; k < h.length; k++) TXS.pila.push(h[k]); if (!(++c & 31) && performance.now() - q0 > 1) break; } }
 }
 
 /* ---------- guía en el momento: nadie se pierde, aunque haya salteado la explicación ----------
@@ -7540,7 +7547,7 @@ function guiaRing() {
   const q = e.getBoundingClientRect(); r.hidden = false; r.style.left = (q.left - 6) + 'px'; r.style.top = (q.top - 6) + 'px'; r.style.width = (q.width + 12) + 'px'; r.style.height = (q.height + 12) + 'px';
 }
 function guiaTick(dt) {
-  if (!S || !S.av) return; if (S.lowm == null) { S.lowm = LOWMEM(); document.body.classList.toggle('lowmem', S.lowm); } TXS.t -= dt; if (TXS.t <= 0) { TXS.t = 3; try { txShrink(); } catch (e) {} } const ok = guiaReady(), chip = guiaChip(); chip.hidden = !ok;
+  if (!S || !S.av) return; if (S.lowm == null) { S.lowm = LOWMEM(); document.body.classList.toggle('lowmem', S.lowm); } TXS.t -= dt; if (S.lowm) try { txShrink(); } catch (e) {} const ok = guiaReady(), chip = guiaChip(); chip.hidden = !ok;
   if (!ok) { if (GUIA.cur) { GUIA.el.classList.remove('on'); GUIA.ring.hidden = true; GUIA.until += dt * 1000; } return; }
   if (GUIA.cur) { GUIA.el.classList.add('on'); guiaRing(); if (performance.now() > GUIA.until) guiaHide(); }
   GUIA.gT -= dt; if (GUIA.gT <= 0) { GUIA.gT = 1; GUIA.goals = guiaGoals(); const top = GUIA.goals[0], bt = chip.querySelector('b'); if (top && bt.textContent !== top.t) bt.textContent = top.t; }
