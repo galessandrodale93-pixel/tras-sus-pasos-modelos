@@ -1650,25 +1650,46 @@ const PODA = { c: new WeakMap(), L: [], t: 0, n: 0, on: !/[?&]poda=0/.test(locat
 function podaMed(o) {
   const P = o.position, v = PODA.v || (PODA.v = new THREE.Vector3()), B = PODA.b || (PODA.b = new THREE.Sphere()), U = new THREE.Sphere(); U.makeEmpty(); let keep = false, n = 0;
   o.updateMatrixWorld(true);
-  o.traverse(m => { if (keep) return; if (m.isLight && !m.isPointLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
+  let luz = false; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) {} if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
     if (m.isSprite) { m.getWorldScale(v); B.center.setFromMatrixPosition(m.matrixWorld); B.radius = Math.max(v.x, v.y) * .6; U.isEmpty() ? U.copy(B) : U.union(B); n++; return; }
     if (!m.geometry) return; if (m.frustumCulled === false && !m.isSkinnedMesh) { keep = true; return; }
     if (m.isInstancedMesh) { if (!m.boundingSphere) m.computeBoundingSphere(); B.copy(m.boundingSphere); } else { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); B.copy(m.geometry.boundingSphere); }
     if (!(B.radius >= 0) || !isFinite(B.radius)) return; B.applyMatrix4(m.matrixWorld); if (m.isSkinnedMesh) { B.center.setFromMatrixPosition(m.matrixWorld); B.radius = 2.2; } U.isEmpty() ? U.copy(B) : U.union(B); n++; });
-  return { keep: keep || !n, r: U.radius, x: U.center.x - P.x, y: U.center.y - P.y, z: U.center.z - P.z, n: o.children.length, at: PODA.n };
+  if (!n && !keep) return { vacio: !luz, luz, at: PODA.n, n: o.children.length };
+  return { keep, luz, r: U.radius, x: U.center.x - P.x, y: U.center.y - P.y, z: U.center.z - P.z, n: o.children.length, at: PODA.n };
+}
+/* en Bajo, las piedras y los animales escaneados (hasta 9.000 triángulos cada uno) se simplifican: se juntan los vértices que caen en la
+   misma celda de una grilla. La forma y la textura quedan; el original se guarda y vuelve si se sube la calidad */
+const DEC = new WeakMap(); let decBud = 0;
+function decGeo(g, div) {
+  const P = g.attributes.position, I = g.index, N = P.count, T = (I ? I.count : N); if (g.morphAttributes && Object.keys(g.morphAttributes).length) return g;
+  if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z, c = Math.max(sx, sy, sz) / div; if (!(c > 0)) return g;
+  const nx = Math.ceil(sx / c) + 1, ny = Math.ceil(sy / c) + 1, map = new Map(), rem = new Uint32Array(N), keep = [], acc = [];
+  for (let i = 0; i < N; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round((x - b.min.x) / c) + nx * (Math.round((y - b.min.y) / c) + ny * Math.round((z - b.min.z) / c)); let j = map.get(k); if (j === undefined) { j = keep.length; map.set(k, j); keep.push(i); acc.push(0, 0, 0, 0); } rem[i] = j; const q = j * 4; acc[q] += x; acc[q + 1] += y; acc[q + 2] += z; acc[q + 3]++; }
+  const idx = [], vis = new Set(), M = keep.length; for (let i = 0; i < T; i += 3) { const a = rem[I ? I.getX(i) : i], e = rem[I ? I.getX(i + 1) : i + 1], d = rem[I ? I.getX(i + 2) : i + 2]; if (a === e || e === d || a === d) continue; const s = [a, e, d].sort((x, y) => x - y), h = (s[0] * M + s[1]) * M + s[2]; if (vis.has(h)) continue; vis.add(h); idx.push(a, e, d); }
+  if (idx.length < 24 || idx.length > T * .75) return g; const o = new THREE.BufferGeometry(); o.name = g.name;
+  for (const nm in g.attributes) { const A = g.attributes[nm]; if (A.isInstancedBufferAttribute) return g; const n = A.itemSize, F = new Float32Array(M * n); for (let j = 0; j < M; j++) for (let k = 0; k < n; k++) F[j * n + k] = nm === 'position' ? acc[j * 4 + k] / acc[j * 4 + 3] : A.getComponent(keep[j], k); o.setAttribute(nm, new THREE.BufferAttribute(F, n)); }
+  o.setIndex(idx); o.computeVertexNormals(); o.computeBoundingSphere(); o.computeBoundingBox(); return o;
+}
+function decMesh(m) {
+  const u = m.userData, g = m.geometry; if (!g || m.isSkinnedMesh || u.terrain || u.merged || u.m || Array.isArray(m.material) || (g.groups && g.groups.length > 1)) return;
+  if (QUAL.lv) { if (u.g0) { m.geometry = u.g0; u.g0 = null; } return; } if (u.g0 || u.decNo) return;
+  const n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3, inst = m.isInstancedMesh; if (n < (inst ? 500 : 1500) || n > 60000) { return; }
+  if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 12) { u.decNo = 1; return; }
+  let d = DEC.get(g); if (!d) { if (decBud <= 0) return; decBud -= n; d = decGeo(g, n > 4000 ? 13 : 11); DEC.set(g, d); } if (d === g) { u.decNo = 1; return; } u.g0 = g; m.geometry = d;
 }
 function podaLista(dt) {
-  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .006, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 330, 600, 1e9][lv] : AH.far[k]; let bud = 40;
+  if ((PODA.t -= dt) > 0) return; PODA.t = .15; PODA.n++; decBud = 9000; const all = S.scene.children, L = PODA.L; L.length = 0; const c = S.camera.position, lv = QUAL.lv, k = ahK(), thr = lv ? [0, .006, .003, .0015][lv] : AH.thr[k], far = lv ? [0, 330, 600, 1e9][lv] : AH.far[k]; let bud = 40;
   for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o.visible) continue; if (o === S.av || o.isLight || o.isCamera) { L.push(o); continue; }
-    let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > 60 + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
-    if (!e || e.keep) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
+    let e = PODA.c.get(o); if ((!e || e.n !== o.children.length || PODA.n - e.at > (e.vacio ? 14 : 60) + i % 40) && bud > 0) { bud--; try { e = podaMed(o); } catch (x) { e = { keep: true, at: PODA.n, n: o.children.length }; } PODA.c.set(o, e); }
+    if (e && e.vacio) continue; if (!e || e.keep || (e.luz && e.r === undefined)) { L.push(o); continue; } const p = o.position, dx = p.x + e.x - c.x, dy = p.y + e.y - c.y, dz = p.z + e.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r;
     if (d > 4 && (e.r < d * thr || (e.r < 22 && d > far))) continue; L.push(o); }
 }
 function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled) { const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
-    for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
+    for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
   sc.children = V; try { S.renderer.render(sc, S.camera); } finally { sc.children = all; }
 }
 const QUAL = { mode: 'auto', lv: 2, max: 3, dpr: 1, cap: 1.5, ema: 16, slow: 0, fast: 0, cool: 0, fr: 0, ft: new Float32Array(300), fi: 0, el: null, acc: 0, gpu: '' };
@@ -1736,7 +1757,7 @@ function qFrame(raw) {
   if (!window.__fxKeep) { QUAL.cool -= raw; const lo = QUAL.lv === 0, auto = QUAL.mode === 'auto', dMin = lo ? AH.dpr[ahK()] : .75;
     const setD = v => { QUAL.dpr = v; S.renderer.setPixelRatio(v); resize(); };
     /* menos de 30 cuadros: baja la calidad, también si la eligió el jugador (la elección manda mientras el aparato la aguante) */
-    if (QUAL.fr > 90 && QUAL.ema > 34.5) { QUAL.vslow = (QUAL.vslow || 0) + raw; if (QUAL.vslow > (auto ? 2500 : 4000) && QUAL.cool < 9000) { QUAL.vslow = 0; QUAL.slow = 0; QUAL.up = 0; QUAL.cool = 12000;
+    if (QUAL.fr > 90 && QUAL.ema > 34.5 && document.hasFocus()) { QUAL.vslow = (QUAL.vslow || 0) + raw; if (QUAL.vslow > (auto ? 2500 : 4000) && QUAL.cool < 9000) { QUAL.vslow = 0; QUAL.slow = 0; QUAL.up = 0; QUAL.cool = 12000;
       if (!lo) { QUAL.lv--; QUAL.dpr = 0; qApply(); return; } if (ahK() < 3) { ahSet(ahK() + 1, 'lento en Bajo (' + QUAL.ema.toFixed(0) + ' ms)'); return; } if (QUAL.dpr > dMin + .01) setD(dMin); } } else QUAL.vslow = Math.max(0, (QUAL.vslow || 0) - raw);
     /* en Bajo se apunta a 30 parejos; en los demás, a 45 o más */
     if (QUAL.ema > (lo ? 30 : 23)) { QUAL.slow += raw; QUAL.fast = 0; } else if (QUAL.ema < 18.5) { QUAL.fast += raw; QUAL.slow = 0; } else { QUAL.slow = 0; QUAL.fast = 0; }
@@ -9663,7 +9684,7 @@ async function galRocks() {
 const GTB = { list: [], acc: 0, FAR: [190, 250, 340, 440] };
 function gtBands(list, BZ) { const m = new Map(); list.forEach(o => { const k = Math.floor(o.z / (BZ || 96)); if (!m.has(k)) m.set(k, []); m.get(k).push(o); }); return [...m.entries()].map(([k, L]) => ({ cz: (k + .5) * (BZ || 96), L })); }
 function gtbAdd(im, cz, ex) { GTB.list.push({ im, cz, ex: ex || 0 }); }
-function gtbTick(dt) { if (!S || !S.camera) return; GTB.acc -= dt; if (GTB.acc > 0) return; GTB.acc = .35; GTB.list = GTB.list.filter(b => b.im.parent); const cz = S.camera.position.z, far = GTB.FAR[QUAL.lv] || 250; for (const b of GTB.list) b.im.visible = Math.abs(b.cz - cz) < far + 48 + b.ex; /* animales sueltos: solo los cercanos */ const a = S.av.position, ra = (90 + 40 * QUAL.lv) ** 2, ch = S.scene.children; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (c.userData.want === undefined || typeof c.userData.want !== 'string') continue; const near = (c.position.x - a.x) ** 2 + (c.position.z - a.z) ** 2 < ra; if (!near && c.visible) { c.visible = false; c.userData._dc = 1; } else if (near && c.userData._dc) { c.visible = true; c.userData._dc = 0; } } }
+function gtbTick(dt) { if (!S || !S.camera) return; GTB.acc -= dt; if (GTB.acc > 0) return; GTB.acc = .35; GTB.list = GTB.list.filter(b => b.im.parent); const cz = S.camera.position.z, far = QUAL.lv ? GTB.FAR[QUAL.lv] || 250 : Math.min(GTB.FAR[0], AH.far[ahK()] + 20); for (const b of GTB.list) b.im.visible = Math.abs(b.cz - cz) < far + 48 + b.ex; /* animales sueltos: solo los cercanos */ const a = S.av.position, ra = (90 + 40 * QUAL.lv) ** 2, ch = S.scene.children; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (c.userData.want === undefined || typeof c.userData.want !== 'string') continue; const near = (c.position.x - a.x) ** 2 + (c.position.z - a.z) ** 2 < ra; if (!near && c.visible) { c.visible = false; c.userData._dc = 1; } else if (near && c.userData._dc) { c.visible = true; c.userData._dc = 0; } } }
 const GT = { done: 0, ims: [], pdone: 0, rdone: 0 }, GP_W = { palm_6: .5, palm_1: .125, palm_2: .125, palm_3: .125, palm_4: .125 };
 async function galPalms() {
   if (!S || GT.pdone || !FLORA.palmSpots || !FLORA.palmSpots.length) return; const pm = GRP.man['palms/']; if (!pm) return; GT.pdone = 1;
