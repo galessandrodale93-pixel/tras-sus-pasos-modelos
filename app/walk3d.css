@@ -2065,11 +2065,11 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 @media (prefers-reduced-motion:reduce){.lb2 .lb-modo button,.lb2 .lb-modo button.on{animation:none;transition:none}}
 
 /* aviso de calidad gráfica */
-.v3cal{position:fixed;z-index:23;left:50%;transform:translate(-50%,10px);bottom:calc(96px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-start;gap:10px;width:max-content;max-width:min(430px,calc(100vw - 24px));padding:11px 13px;border-radius:16px;background:rgba(22,17,11,.94);color:#F6EEDD;border:1px solid rgba(233,195,122,.6);box-shadow:0 14px 34px rgba(0,0,0,.42);font-family:"Nunito",sans-serif;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.v3cal{position:fixed;z-index:23;left:50%;transform:translate(-50%,10px);top:64px;display:flex;align-items:flex-start;gap:10px;width:max-content;max-width:min(430px,calc(100vw - 24px));padding:11px 13px;border-radius:16px;background:rgba(22,17,11,.94);color:#F6EEDD;border:1px solid rgba(233,195,122,.6);box-shadow:0 14px 34px rgba(0,0,0,.42);font-family:"Nunito",sans-serif;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .v3cal.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .v3cal.kid{background:#FFF8EC;color:#22327E}
 .v3cal>i{font-style:normal;font-size:20px;line-height:1}
-.v3cal>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.v3cal>span{max-width:360px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .v3cal b{font:800 15px/1.2 "Nunito",sans-serif}
 .v3cal small{font-size:13px;line-height:1.35;opacity:.9}
 .cal-b{display:flex;gap:8px;margin-top:6px}
