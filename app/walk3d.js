@@ -429,12 +429,25 @@ function pintTint() { const U = pintU(), W = S.W; if (!W) return; const nd = Mat
 /* casas, muros y cosas fijas: la penumbra del pie se pinta una sola vez en los vértices, al armar el mundo (más oscuro contra el suelo,
    más claro arriba, y las caras de abajo en sombra). Dibujarla después no cuesta nada */
 function pintAO(P, N, C) {
-  if (!PINT.on || qEarly() > 0 || !S.W) return; const H = PINT.hc || (PINT.hc = new Map()); if (H.size > 60000) H.clear();
+  if (!PINT.on || qEarly() > 1 || !S.W) return; const H = PINT.hc || (PINT.hc = new Map()); if (H.size > 60000) H.clear();
   for (let i = 0; i < P.length; i += 3) { const x = P[i], z = P[i + 2], q = Math.round(x * 2) * 100003 + Math.round(z * 2); let h = H.get(q); if (h === undefined) H.set(q, h = S.W.hAt(x, z)); const y = P[i + 1] - h, ny = N[i + 1]; if (y > 6 || y < -1.5) continue;
     const s = Math.max(0, Math.min(1, (y + .1) / 2.2)), w = ny > .6 ? .88 + .12 * s : ny < -.4 ? .55 : .58 + .42 * s * (2 - s); C[i] *= w * (1 + (1 - w) * .12); C[i + 1] *= w; C[i + 2] *= w * (1 - (1 - w) * .1); }
 }
+/* sombra redonda bajo cada persona y animal (sin mapa de sombras): todas en un solo dibujo */
+const BLOB = { t: 0 };
+function blobTick(dt) {
+  const on = !S.renderer.shadowMap.enabled; if (!BLOB.im || BLOB.sc !== S.scene) { if (!on) return; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(.45, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const ge = new THREE.PlaneGeometry(1, 1); ge.rotateX(-Math.PI / 2); BLOB.im = new THREE.InstancedMesh(ge, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 64); BLOB.im.frustumCulled = false; BLOB.im.renderOrder = 2; BLOB.im.userData.dyn = 1; BLOB.sc = S.scene; BLOB.m = new THREE.Matrix4(); BLOB.q = new THREE.Quaternion(); BLOB.v = new THREE.Vector3(); BLOB.s = new THREE.Vector3(); BLOB.e = new THREE.Euler(); S.scene.add(BLOB.im); }
+  BLOB.im.visible = on; if (!on) return; let n = 0; const a = S.av.position, put = (x, z, y, r) => { if (n >= 64) return; const e = .35, h = S.W.hAt, sx = h(x + e, z) - h(x - e, z), sz = h(x, z + e) - h(x, z - e); BLOB.q.setFromEuler(BLOB.e.set(Math.atan2(sz, 2 * e), 0, -Math.atan2(sx, 2 * e))); BLOB.im.setMatrixAt(n++, BLOB.m.compose(BLOB.v.set(x, y, z), BLOB.q, BLOB.s.set(r, 1, r))); };
+  if (!S.swim) put(a.x, a.z, (S.gy == null ? a.y : S.gy) + .035, 1.25 * (1 - Math.min(.6, (S.jy || 0) * .3)));
+  if ((BLOB.t -= dt) <= 0) { BLOB.t = .3; const L = BLOB.L = []; const R2 = 34 * 34; for (const o of H3.npcs) { if (!o.parent || !o.visible || o === S.av) continue; const e = o.matrixWorld.elements, d = (e[12] - a.x) ** 2 + (e[14] - a.z) ** 2; if (d < R2 && d > .01) L.push([d, o, 1.1]); }
+    for (const c of CROWD.ppl) { if (c.o || !c.ims[0] || !c.ims[0].visible) continue; const d = (c.p.x - a.x) ** 2 + (c.p.z - a.z) ** 2; if (d < R2) L.push([d, c.p, c.seat ? 1.4 : 1.1]); }
+    for (const G of AN.list) for (const it of G.items) { const d = (it.x - a.x) ** 2 + (it.z - a.z) ** 2; if (d < R2 && it.y != null) L.push([d, it, 1.3]); } L.sort((p, q) => p[0] - q[0]); if (L.length > 60) L.length = 60; }
+  for (const [, o, r] of BLOB.L || []) { if (o.isObject3D) { const e = o.matrixWorld.elements; if (o.visible) put(e[12], e[14], e[13] + .035, r); } else put(o.x, o.z, (o.y || 0) + .035, r); }
+  BLOB.im.count = n; BLOB.im.instanceMatrix.needsUpdate = true;
+}
 function pintTick(dt) {
-  if (!PINT.L.length) return; const want = PINT.on && QUAL.lv === 0; if (want) pintTint(); if ((PINT.t -= dt) > 0) return; PINT.t = .4;
+  if (!PINT.L.length) return; const want = PINT.on && QUAL.lv <= 1; if (want) pintTint(); try { blobTick(dt); } catch (e) { if (!BLOB.er) { BLOB.er = 1; r2log('sombras redondas: ' + e.message); } } if ((PINT.t -= dt) > 0) return; PINT.t = .4;
   if (want && !PINT.man) { PINT.man = { k: {} }; fetch(new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/franjas.json', import.meta.url).href).then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); return; }
   const z = S.av.position.z, dx = Math.sin(S.yaw + (S.camYaw || 0)), dz = Math.cos(S.yaw + (S.camYaw || 0));
   for (const e of PINT.L) { const d = Math.abs(e.zc - z), has = want && PINT.man.k && PINT.man.k[e.k] != null;
@@ -1769,7 +1782,7 @@ function qApply() {
     if (S.W.sky && skyRes() !== SKY.res) skyLoad(S.W.sky, !S.hx); }
   r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
   // Bajo: sin sombras (en el celular es lo que más cuesta); al cambiar, los materiales se recompilan una vez
-  { const want = lv > 0; if (r.shadowMap.enabled !== want) { r.shadowMap.enabled = want; S.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); } }
+  { const want = lv > (PINT.on ? 1 : 0); /* en Medio las sombras ya vienen pintadas en el suelo */ if (r.shadowMap.enabled !== want) { r.shadowMap.enabled = want; S.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); } }
   if (TEXK.tlo) TEXK.tlo.value = lv === 0 ? 1 : 0; WATER.mats.forEach(m => { m.clearcoat = lv ? 1 : 0; m.envMap = lv ? m.userData.env || m.envMap : null; m.needsUpdate = true; });
   if (S.fxC) S.fx = lv >= 3 && !fxBad() ? S.fxC : null;
   if (lv < 2) S.scene.environment = null; else skyEnv();
