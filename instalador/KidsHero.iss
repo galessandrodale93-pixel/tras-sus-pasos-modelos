@@ -884,7 +884,7 @@ begin
       else if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1768, 286, 1834, 346) then
         TocarCerrar(nil)
       else if Nuestro and (P.X > WR.Left - R(CX0) + R(60)) and (P.X < WR.Left - R(CX0) + R(TW - 50)) and (P.Y > WR.Top - R(CY0) + R(60)) and (P.Y < WR.Top - R(CY0) + R(TH - 50))
-        and not EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 705, 1005, 1535, 1226) then
+        and not EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 705, 1012, 1535, 1226) then
       begin
         Arrastrando := True;
         ArrX := P.X - WR.Left; ArrY := P.Y - WR.Top;
