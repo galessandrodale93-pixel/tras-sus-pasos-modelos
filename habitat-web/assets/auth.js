@@ -3,6 +3,7 @@
   var CLIENT = '5aef9a95-3bae-4199-b47d-0ef2db70dc76';
   var API = 'https://www.wixapis.com';
   var GOOGLE = '0e6a50f5-b523-4e29-990d-f37fa2ffdd69';
+  var FACEBOOK = '3ecad13f-52c3-483d-911f-31dbcf2a6d23';
   var K = 'habitat:tok', KM = 'habitat:mtok', KP = 'habitat:pkce';
   var CB = location.origin + '/ingresar.html';
 
@@ -58,6 +59,7 @@
       return r.state;
     },
     loginGoogle() { return redirect({ idp: GOOGLE }); },
+    loginFacebook() { return redirect({ idp: FACEBOOK }); },
     async recover(email) {
       await post('/_api/iam/recovery/v1/send-email', { email: email, redirect: { url: CB, clientId: CLIENT } }, await visitor());
     },

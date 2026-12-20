@@ -57,6 +57,7 @@
 <script src="/assets/auth.js"></script>
 <script>
 (function(){
+try{if(sessionStorage.getItem('kh:compuCon')){document.title='Ingresar a Kids & Hero';}}catch(e){}
 var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false;
 function msg(t,ok){m.textContent=t||'';m.className='lg-msg'+(ok?' ok':'');}
 function busy(b,t){go.disabled=b;go.textContent=b?'Entrando…':(t||'Entrar al Campus');}

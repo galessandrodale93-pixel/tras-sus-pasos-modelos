@@ -8,6 +8,12 @@
 //
 // POST { k:'vincular', n }   (la página, con x-habitat-auth del socio)  → { ok, email }
 // GET  ?n=<número>            (el juego)                                 → { listo:false } o { listo:true, llave, socio, email } (la misma, hasta 5 minutos)
+// GET  ?que=ingreso          (el juego)  → { google:true, facebook } según lo que esté activado en el panel de Wix
+// POST { k:'entrar', email, clave }  (el juego: ingresar con mail y contraseña sin salir del programa)
+//      → { listo:true, llave, socio, email } o { error, msg }. La contraseña va directo a Wix por una conexión cifrada:
+//      acá no se guarda ni se anota. Con 8 intentos fallidos en 15 minutos para el mismo mail, hay que esperar.
+// POST { k:'registrar', email, clave }  (crear la cuenta desde el juego)  → lo mismo que «entrar»
+// POST { k:'recuperar', email }           (olvidé la contraseña)            → { ok:true, msg }: Wix manda el mail con el enlace
 // POST { k:'quien' }          (el juego, con x-kh-compu: <llave>)        → { socio, email }
 // POST { k:'desconectar' }    (el juego, con x-kh-compu: <llave>)        → { ok }
 // POST { k:'crear', n, rama, apodo, edad, avatar } (la página, con x-habitat-auth, después de vincular) → { ok, perfil }
@@ -63,16 +69,88 @@ async function parchar(id: string, socio: string, campos: Record<string, unknown
 
 async function socioWix(request: Request) {
   const token = request.headers.get("x-habitat-auth");
-  if (!token) return null;
+  return token ? socioDe(token) : null;
+}
+async function socioDe(token: string) {
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
   const m = ((await mr.json()).member || {}) as Record<string, any>;
   return m.id ? { id: String(m.id), email: String(m.loginEmail || "").toLowerCase() } : null;
 }
 
+const CLIENTE = "5aef9a95-3bae-4199-b47d-0ef2db70dc76"; // el cliente público de la web (assets/auth.js)
+const VUELTA = "https://www.habitat-cfm.org/ingresar.html";
+const FALLOS = 8;
+const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function wixPost(url: string, body: unknown, tk?: string) {
+  const r = await fetch("https://www.wixapis.com" + url, { method: "POST", headers: { "Content-Type": "application/json", ...(tk ? { authorization: tk } : {}) }, body: JSON.stringify(body) });
+  const t = await r.text();
+  let j: Record<string, any> = {};
+  try { j = t ? JSON.parse(t) : {}; } catch { /* respuesta sin JSON */ }
+  return { ok: r.ok, status: r.status, j };
+}
+
+/** Comprueba mail y contraseña con Wix (los mismos pasos que la página Ingresar) y devuelve el socio */
+async function entrarConClave(email: string, clave: string, nueva = false): Promise<{ id: string; email: string } | { error: string; msg: string; fallo?: boolean }> {
+  const v = (await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "anonymous" })).j.access_token as string;
+  if (!v) return { error: "servidor", msg: "No pudimos entrar. Probá de nuevo en un ratito." };
+  const l = await wixPost("/_api/iam/authentication/v2/" + (nueva ? "register" : "login"), { loginId: { email }, password: clave }, v);
+  if (!l.ok && nueva) {
+    const t = JSON.stringify(l.j);
+    return /exist|already|-19995/i.test(t) || l.status === 409 ? { error: "ya", msg: "Ese mail ya tiene cuenta. Tocá «Ya tengo cuenta» y entrá.", fallo: true } : /password/i.test(t) ? { error: "clave", msg: "Esa contraseña no se puede usar. Probá con otra más larga." } : { error: "servidor", msg: "No pudimos crear la cuenta. Probá de nuevo en un ratito." };
+  }
+  if (!l.ok) {
+    if (l.status === 429 || l.status >= 500) return { error: "servidor", msg: "No pudimos entrar. Probá de nuevo en un ratito." };
+    return { error: "clave", msg: "El mail o la contraseña no coinciden.", fallo: true };
+  }
+  if (l.j.state === "REQUIRE_OWNER_APPROVAL") return { error: "espera", msg: "Tu cuenta está esperando la aprobación de Habitat." };
+  if (l.j.state === "REQUIRE_EMAIL_VERIFICATION") return { error: "verificar", msg: "Ese mail ya está en Habitat. Tocá «Olvidé la contraseña» y te mandamos un enlace para crearla." };
+  if (l.j.state !== "SUCCESS" || !l.j.sessionToken) return { error: "clave", msg: "No pudimos entrar con esos datos." };
+  const ver = b64u(crypto.getRandomValues(new Uint8Array(48))), st = azar(16);
+  const reto = b64u(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver))));
+  const s = await wixPost("/_api/redirects-api/v1/redirect-session", { auth: { authRequest: { redirectUri: VUELTA, clientId: CLIENTE, codeChallenge: reto, codeChallengeMethod: "S256", responseMode: "query", responseType: "code", scope: "offline_access", state: st, sessionToken: l.j.sessionToken } } }, v);
+  let u = String((s.j.redirectSession || {}).fullUrl || ""), codigo = "";
+  for (let i = 0; i < 5 && u; i++) {
+    const p = new URL(u);
+    if (p.origin + p.pathname === VUELTA) { if (p.searchParams.get("state") === st) codigo = p.searchParams.get("code") || ""; break; }
+    const r = await fetch(u, { redirect: "manual" });
+    const a = r.headers.get("location");
+    u = a ? new URL(a, u).toString() : "";
+  }
+  if (codigo) {
+    const t = await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "authorization_code", code: codigo, codeVerifier: ver, redirectUri: VUELTA });
+    if (t.j.access_token) {
+      const yo = await socioDe(String(t.j.access_token));
+      if (yo) return yo;
+    }
+  }
+  console.error("kh-compu entrar: sin socio", s.status, codigo ? "con codigo" : "sin codigo");
+  return { error: "servidor", msg: "Tu contraseña está bien, pero no pudimos conectar el juego. Probá con «Continuar con Google» o en un ratito." };
+}
+
+const FACEBOOK = "3ecad13f-52c3-483d-911f-31dbcf2a6d23";
+let fb = { si: false, hasta: 0 };
+/** ¿Está activado Facebook en el panel de Wix? Se prueba el primer paso del ingreso: si lleva a facebook.com, sí */
+async function hayFacebook() {
+  if (Date.now() < fb.hasta) return fb.si;
+  let si = false;
+  const v = (await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "anonymous" })).j.access_token as string;
+  const s = await wixPost("/_api/redirects-api/v1/redirect-session", { auth: { authRequest: { redirectUri: VUELTA, clientId: CLIENTE, codeChallenge: b64u(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(azar(24))))), codeChallengeMethod: "S256", responseMode: "query", responseType: "code", scope: "offline_access", state: azar(8), idp: FACEBOOK } } }, v);
+  let u = String((s.j.redirectSession || {}).fullUrl || "");
+  for (let i = 0; i < 4 && u; i++) {
+    const a = (await fetch(u, { redirect: "manual" })).headers.get("location");
+    u = a ? new URL(a, u).toString() : "";
+    if (u && /(^|\.)facebook\.com$/.test(new URL(u).hostname)) { si = true; break; }
+    if (u.startsWith(VUELTA)) break;
+  }
+  fb = { si, hasta: Date.now() + 10 * 60e3 };
+  return si;
+}
+
 export const OPTIONS: APIRoute = async () => new Response(null, { status: 204, headers: CORS });
 
 export const GET: APIRoute = async ({ url }) => {
+  if (url.searchParams.get("que") === "ingreso") return json({ google: true, facebook: await hayFacebook().catch(() => false) });
   const n = String(url.searchParams.get("n") || "");
   if (!N.test(n)) return json({ error: "numero" }, 400);
   try {
@@ -109,6 +187,35 @@ export const POST: APIRoute = async ({ request }) => {
       if (!yo) return json({ error: "cuenta", msg: "Tu sesión venció. Volvé a entrar con tu cuenta." }, 401);
       await save(COL, { _id: "n-" + (await huella(n)), title: yo.email, socio: yo.id, alta: new Date().toISOString() } as any);
       return json({ ok: true, email: yo.email });
+    }
+    if (k === "recuperar") {
+      const email = txt(x.email, 120).trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "datos", msg: "Escribí tu mail arriba y volvé a tocar." }, 400);
+      const rid = "r-" + (await huella(email)), ya = await uno(rid);
+      if (!ya || Date.now() - Date.parse(String(ya.alta)) > 60e3) {
+        await save(COL, { _id: rid, title: "recuperar", alta: new Date().toISOString() } as any);
+        const v = (await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "anonymous" })).j.access_token as string;
+        await wixPost("/_api/iam/recovery/v1/send-email", { email, redirect: { url: VUELTA, clientId: CLIENTE } }, v);
+      }
+      // la misma respuesta haya o no una cuenta con ese mail
+      return json({ ok: true, msg: "Si ese mail tiene cuenta, ya te mandamos un enlace para crear la contraseña. Mirá también en spam." });
+    }
+    if (k === "entrar" || k === "registrar") {
+      const email = txt(x.email, 120).trim().toLowerCase(), clave = String(x.clave || "");
+      if (!/^\S+@\S+\.\S+$/.test(email) || !clave || clave.length > 200) return json({ error: "datos", msg: "Escribí tu mail y tu contraseña." }, 400);
+      if (k === "registrar" && clave.length < 6) return json({ error: "clave", msg: "Usá una contraseña de 6 letras o números, o más." }, 400);
+      const fid = "f-" + (await huella(email)), f = await uno(fid);
+      const vale = f && Date.now() - Date.parse(String(f.alta)) < 15 * 60e3 ? Number(f.fallos) || 0 : 0;
+      if (vale >= FALLOS) return json({ error: "muchos", msg: "Muchos intentos seguidos. Esperá 15 minutos o entrá con Google." }, 429);
+      const yo = await entrarConClave(email, clave, k === "registrar");
+      if ("error" in yo) {
+        if (yo.fallo) await save(COL, { _id: fid, title: "intentos", fallos: vale + 1, alta: vale ? String(f!.alta) : new Date().toISOString() } as any);
+        return json({ error: yo.error, msg: yo.msg }, yo.fallo ? 401 : 400);
+      }
+      if (f) await rem(COL, fid).catch(() => {});
+      const llave = azar(32), hoy = new Date().toISOString();
+      await save(COL, { _id: "t-" + (await huella(llave)), title: yo.email, socio: yo.id, email: yo.email, alta: hoy, ult: hoy } as any);
+      return json({ listo: true, llave, socio: yo.id, email: yo.email });
     }
     if (k === "crear") {
       const n = String(x.n || "");
