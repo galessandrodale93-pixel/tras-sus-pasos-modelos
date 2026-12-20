@@ -32,7 +32,7 @@
 /* inicio rápido */
 .ab-r{position:absolute;left:0;right:0;bottom:calc(100% + 38px);background:#fbf8f2;color:#10251d;border-radius:26px;padding:18px 16px 16px;box-shadow:0 26px 70px rgba(8,20,16,.45);transform-origin:50% 112%;animation:ab-r .32s cubic-bezier(.3,1.25,.4,1)}
 .ab-r p{margin:0 0 14px;text-align:center;font:500 1.5rem/1.1 "Cormorant Garamond",Georgia,serif}
-.ab-r div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ab-r div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .ab-r button{display:grid;justify-items:center;gap:7px;min-height:78px;align-content:center;border:1px solid rgba(16,37,29,.12);border-radius:18px;background:#fff;color:#10251d;font:600 12.5px/1.15 "Raleway",sans-serif;cursor:pointer}
 .ab-r button i{font-style:normal;font-size:22px;line-height:1}
 .ab-r button:active{background:#f6f0e4}
@@ -47,3 +47,5 @@
 .cu.ok::before{content:"✓ ";color:#1c7a72;font-weight:600}
 .cu.sin{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:center}
 .cu.sin a{font-weight:600;color:#1c7a72;text-decoration:underline;text-underline-offset:4px;padding:8px 0}
+
+.ab-r div{max-height:44svh;overflow:auto}.ab-r button{overflow-wrap:anywhere;padding:8px 4px}

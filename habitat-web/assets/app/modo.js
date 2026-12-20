@@ -47,13 +47,13 @@
     var y0 = window.scrollY; window.addEventListener('scroll', function () { var y = Math.max(0, window.scrollY), fin = y + innerHeight > document.documentElement.scrollHeight - 80; if (Math.abs(y - y0) < 10) return; n.classList.toggle('chica', y > y0 && y > 120 && !fin); y0 = y; }, { passive: true });
     // mantener apretada la llama: empezar un tiempo desde cualquier página
     var largo = false, tm = null, px = 0, py = 0;
-    var A = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer', '📖']];
+    var A = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer', '📖'], ['escribir', 'Escribir', '✍️']];
     function cerrar() { var r = n.querySelector('.ab-r'), f = document.querySelector('.ab-v'); if (r) r.remove(); if (f) f.remove(); document.removeEventListener('keydown', esc); }
     function esc(e) { if (e.key === 'Escape') { cerrar(); co.focus(); } }
     function rapido() {
       if (n.querySelector('.ab-r')) return; if (ls('habitat:corre', null)) { location.href = '/intimidad.html#tiempo'; return; }
       vibra(18); n.classList.remove('chica'); var f = document.createElement('div'); f.className = 'ab-v'; f.onclick = cerrar; document.body.appendChild(f);
-      var r = document.createElement('div'); r.className = 'ab-r'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Empezar un tiempo con Dios'); r.innerHTML = '<p>¿Qué hacemos con Él?</p><div>' + A.map(function (a) { return '<button type="button" data-a="' + a[0] + '"><i aria-hidden="true">' + a[2] + '</i>' + a[1] + '</button>'; }).join('') + '</div>'; n.appendChild(r);
+      var r = document.createElement('div'); r.className = 'ab-r'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Empezar un tiempo con Dios'); r.innerHTML = '<p>¿Qué hacemos con Él?</p><div>' + A.concat(ls('habitat:propias', []).filter(function (x) { return !x.b; }).map(function (x) { return [x.id, String(x.n).replace(/[&<>"]/g, ''), '✨']; })).map(function (a) { return '<button type="button" data-a="' + a[0] + '"><i aria-hidden="true">' + a[2] + '</i>' + a[1] + '</button>'; }).join('') + '</div>'; n.appendChild(r);
       r.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var u = ls('habitat:ultimo', { c: 'solo' }), x = { a: b.dataset.a, c: u.c || 'solo' }; try { localStorage.setItem('habitat:ultimo', JSON.stringify(x)); localStorage.setItem('habitat:corre', JSON.stringify({ a: x.a, c: x.c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (er) {} vibra(12); if (act === 'orar') { location.hash = '#tiempo'; location.reload(); } else location.href = '/intimidad.html#tiempo'; };
       document.addEventListener('keydown', esc);
     }

@@ -5,8 +5,8 @@
 (function () {
   var A = window.HabitatAuth; if (!A) return;
   var COL = 'AppIntimidad', KS = 'habitat:sinc', KC = 'habitat:corre';
-  var KT = 'habitat:tiempos', KB = 'habitat:subrayados', KO = 'habitat:pororar', AJ = { meta: 'habitat:meta', ultimo: 'habitat:ultimo', lugar: 'habitat:lugar' };
-  var CLAVES = [KT, KB, KO, AJ.meta, AJ.ultimo, AJ.lugar];
+  var KT = 'habitat:tiempos', KB = 'habitat:subrayados', KO = 'habitat:pororar', KX = 'habitat:propias', AJ = { meta: 'habitat:meta', ultimo: 'habitat:ultimo', lugar: 'habitat:lugar' };
+  var CLAVES = [KT, KB, KO, KX, AJ.meta, AJ.ultimo, AJ.lugar];
   var raw = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var get = function (k, d) { try { var v = JSON.parse(raw(k)); return v == null ? d : v; } catch (e) { return d; } };
   var set = function (k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); };
@@ -20,14 +20,15 @@
     get(KT, []).forEach(function (x) { var m = /^t(\d{13})/.exec(x.id); pon('tiempos-' + new Date(m ? +m[1] : x.i).getUTCFullYear(), x.id, sinId(x)); });
     var S = get(KB, {}); Object.keys(S).forEach(function (k) { pon('subrayados-' + Math.floor((parseInt(k, 10) - 1) / 11), k, S[k]); });
     get(KO, []).forEach(function (x) { pon('pororar', x.id, sinId(x)); });
+    get(KX, []).forEach(function (x) { pon('propias', x.id, sinId(x)); });
     Object.keys(AJ).forEach(function (k) { var v = get(AJ[k], null); if (v != null) pon('ajustes', k, v); });
     return C;
   }
   function volcar(C) {
-    var T = [], S = {}, O = [];
-    Object.keys(C).forEach(function (c) { var t = c.split('-')[0]; Object.keys(C[c]).forEach(function (id) { var v = C[c][id]; if (t === 'tiempos') T.push(Object.assign({ id: id }, v)); else if (t === 'subrayados') S[id] = v; else if (t === 'pororar') O.push(Object.assign({ id: id }, v)); else if (AJ[id]) set(AJ[id], v); }); });
+    var T = [], S = {}, O = [], X = [];
+    Object.keys(C).forEach(function (c) { var t = c.split('-')[0]; Object.keys(C[c]).forEach(function (id) { var v = C[c][id]; if (t === 'tiempos') T.push(Object.assign({ id: id }, v)); else if (t === 'subrayados') S[id] = v; else if (t === 'pororar') O.push(Object.assign({ id: id }, v)); else if (t === 'propias') X.push(Object.assign({ id: id }, v)); else if (AJ[id]) set(AJ[id], v); }); });
     T.sort(function (a, b) { return b.i - a.i; }); O.sort(function (a, b) { return b.d - a.d; });
-    set(KT, T.length ? T : null); set(KB, Object.keys(S).length ? S : null); set(KO, O.length ? O : null);
+    set(KT, T.length ? T : null); set(KB, Object.keys(S).length ? S : null); set(KO, O.length ? O : null); X.sort(function (a, b) { return a.id < b.id ? -1 : 1; }); set(KX, X.length ? X : null);
   }
   // anota en M (momento y huella de cada registro) lo que cambió en este dispositivo
   function anotar(M, C) {

@@ -16,7 +16,8 @@
     { "src": "/assets/app/icono-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Empezar un tiempo con Dios", "short_name": "Intimidad", "url": "/intimidad.html?app=1" },
+    { "name": "Empezar un tiempo con Dios", "short_name": "Intimidad", "url": "/intimidad.html?app=1#tiempo" },
+    { "name": "Devocional de hoy", "short_name": "Devocional", "url": "/intimidad.html?app=1#devocional" },
     { "name": "Orar hoy", "url": "/intimidad.html?app=1#orar" },
     { "name": "Mis cursos", "url": "/campus.html" },
     { "name": "Biblia", "url": "/biblia.html" }
