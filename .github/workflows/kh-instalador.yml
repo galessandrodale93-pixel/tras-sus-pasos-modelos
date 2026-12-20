@@ -39,6 +39,7 @@ jobs:
       - name: Probar la ventana (modo de prueba, sin bajar nada) y sacar fotos
         shell: pwsh
         continue-on-error: true
+        timeout-minutes: 14
         run: |
           New-Item -ItemType Directory -Force fotos | Out-Null
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
@@ -81,6 +82,9 @@ jobs:
           Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8123", "lento=4", "cae=26:33" -WindowStyle Hidden
           Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8124", "corta=0.15", "rompe=0.08" -WindowStyle Hidden
           Start-Sleep 2
+          function Correr($que, $exe, $a, $seg) { $x = Start-Process $exe -ArgumentList $a -PassThru; $null = $x.Handle; $t0 = Get-Date
+            if (-not $x.WaitForExit($seg * 1000)) { Foto "trabado_$que"; "$que TRABADO a los $seg s" | Out-File -Append fotos\real.txt; Get-Content "$env:TEMP\KidsHero-Instalador.log" -Tail 12 | Out-File -Append fotos\real.txt; Get-Process | Where-Object { $_.ProcessName -match "Kids|unins|_iu" } | ForEach-Object { "$($_.Id) $($_.ProcessName) $($_.MainWindowTitle)" } | Out-File -Append fotos\real.txt; Get-Process | Where-Object { $_.ProcessName -match "Kids" } | Stop-Process -Force -ErrorAction SilentlyContinue }
+            else { "$que salida $($x.ExitCode) en $([int]((Get-Date) - $t0).TotalSeconds) s" | Out-File -Append fotos\real.txt } }
           function Igual($v) { python $pr\comparar.py "srv\juego$v" "$app\KidsHero" | Out-File -Append fotos\real.txt }
           Start-Process $ins -ArgumentList "/AUTO=1", "/BASE=http://127.0.0.1:8123/descargas/", "/ANOTAR=$PWD\fotos\anotar_real.txt"
           Start-Sleep 14; Foto "f_real_14s"
@@ -93,17 +97,16 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           # versión 2 encima, en silencio, con una red que corta y daña
           python $pr\juego_chico.py srv 2 400 "$env:WINDIR\System32\notepad.exe"
-          $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/BASE=http://127.0.0.1:8124/descargas/" -PassThru -Wait
-          "en silencio, red mala: salida $($p.ExitCode)" | Out-File -Append fotos\real.txt; Igual 2
+          Correr "silencio_red_mala" $ins @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/BASE=http://127.0.0.1:8124/descargas/") 150; Igual 2
           # se cierra a la mitad y se vuelve a abrir
-          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -PassThru -Wait; Start-Sleep 5
+          Correr "desinstalar" "$app\unins000.exe" @("/VERYSILENT", "/SUPPRESSMSGBOXES") 60; Start-Sleep 5
           "desinstalado: " + (-not (Test-Path "$app\KidsHero")) | Out-File -Append fotos\real.txt
           Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8125", "lento=4" -WindowStyle Hidden; Start-Sleep 1
           $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/BASE=http://127.0.0.1:8125/descargas/" -PassThru; Start-Sleep 14
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force; Start-Sleep 3
           "cortado: motor vivo " + [bool](Get-Process KidsHero-Bajar -ErrorAction SilentlyContinue) + ", partes guardadas " + (Get-Content "$app\KidsHero\instalacion.txt").Count | Out-File -Append fotos\real.txt
-          $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/BASE=http://127.0.0.1:8125/descargas/" -PassThru -Wait
-          "retomado: salida $($p.ExitCode)" | Out-File -Append fotos\real.txt; Igual 2
+          Correr "retomado" $ins @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/BASE=http://127.0.0.1:8125/descargas/") 150; Igual 2
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
           Get-ChildItem "$env:TEMP" -Recurse -Filter "KidsHero-Instalador.log" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName fotos\motor.txt }
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-Content fotos\*.txt
