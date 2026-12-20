@@ -30,7 +30,7 @@
   function verso(p) { return '<blockquote class="or-v"><p>' + esc(p[0]) + '</p><cite>' + p[1] + '</cite></blockquote>'; }
   O.montar = function (el) {
     var l = lug(), h = O.hoy();
-    el.innerHTML = '<div class="nt-h"><span class="kick">Orar hoy</span><h2>Por tu barrio y tu provincia</h2></div><section class="or-l"><span><small>Orás por</small><b>' + (l ? esc(l.b) + ', ' + esc(l.p) : 'Elegí tu barrio') + '</b></span><button type="button" class="ap-b s" id="orC">' + (l ? 'Cambiar' : 'Elegir') + '</button></section>' +
+    el.innerHTML = '<div class="nt-h"><span class="kick">Seguimos orando</span><h2>Por tu barrio y tu provincia</h2></div><section class="or-l"><span><small>Orás por</small><b>' + (l ? esc(l.b) + ', ' + esc(l.p) : 'Elegí tu barrio') + '</b></span><button type="button" class="ap-b s" id="orC">' + (l ? 'Cambiar' : 'Elegir') + '</button></section>' +
       '<form class="or-f" id="orF" hidden><label>Provincia<select name="p">' + PROV.map(function (p) { return '<option' + (l && l.p === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label><label>Barrio o localidad<input name="b" maxlength="60" required value="' + esc(l ? l.b : '') + '" placeholder="Versalles"></label><button class="ap-b">Guardar</button></form>' +
       '<section class="or-s"><h3>Que Dios nos inunde de luz el corazón</h3><p>Todos empezamos con esta oración. Leela en voz alta y poné nombres.</p>' + verso(FIJA) + '</section>' +
       '<section class="or-s"><h3>La oración apostólica de hoy</h3>' + verso(h.rota) + '</section>' +

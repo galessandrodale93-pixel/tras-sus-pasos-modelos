@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     { "name": "Empezar un tiempo con Dios", "short_name": "Intimidad", "url": "/intimidad.html?app=1#tiempo" },
-    { "name": "Devocional de hoy", "short_name": "Devocional", "url": "/intimidad.html?app=1#devocional" },
+    { "name": "Devocional de hoy", "short_name": "Devocional", "url": "/intimidad.html?app=1#hoy" },
     { "name": "Orar hoy", "url": "/intimidad.html?app=1#orar" },
     { "name": "Mis cursos", "url": "/campus.html" },
     { "name": "Biblia", "url": "/biblia.html" }

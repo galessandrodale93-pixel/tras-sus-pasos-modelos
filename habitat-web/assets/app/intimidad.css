@@ -141,3 +141,4 @@ a.ap-t{display:grid;place-items:center;width:max-content}.dv-l .ap-t{margin:0}.s
 [data-prev]{scroll-margin-top:110px}
 #dp.wrap{max-width:740px}
 .tm-ch .mas{border-style:dashed;color:var(--sea);font-weight:600}.tm-px{margin:0;color:var(--muted)}
+#inOr:not([hidden]){margin-top:44px;padding-top:44px;border-top:1px solid var(--line)}

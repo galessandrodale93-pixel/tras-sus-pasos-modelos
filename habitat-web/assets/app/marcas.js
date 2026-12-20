@@ -43,7 +43,7 @@
       var b = e.target.closest('button'); if (!b) return; var d = b.dataset, ns = B.sel(), t = ns.map(txt).join(' ');
       if ('x' in d) B.limpiar();
       else if (d.k != null) { var S = get(KS, {}), k = +d.k; if (b.getAttribute('aria-pressed') === 'true') k = 0; ns.forEach(function (n) { if (k) S[clave(n)] = { k: k, t: txt(n), d: Date.now(), l: B.libro() }; else delete S[clave(n)]; }); set(KS, S); B.limpiar(); pintar(); }
-      else if ('o' in d) { var L = get(KO, []), r = B.ref(); if (L.some(function (x) { return !x.r && x.ref === r; })) aviso('Ya lo tenés para orar'); else { L.unshift({ id: 'o' + Date.now(), ref: r, t: t, b: B.st.b, c: B.st.c, n: ns[0], ns: ns, d: Date.now() }); set(KO, L); aviso('Lo vas a encontrar en Intimidad › Orar hoy 🙏'); } B.limpiar(); pintar(); }
+      else if ('o' in d) { var L = get(KO, []), r = B.ref(); if (L.some(function (x) { return !x.r && x.ref === r; })) aviso('Ya lo tenés para orar'); else { L.unshift({ id: 'o' + Date.now(), ref: r, t: t, b: B.st.b, c: B.st.c, n: ns[0], ns: ns, d: Date.now() }); set(KO, L); aviso('Lo vas a encontrar en Intimidad › Hoy 🙏'); } B.limpiar(); pintar(); }
       else if ('d' in d) { bar.remove(); bar = null; side.classList.add('abre'); document.getElementById('bR').focus(); }
       else if ('s' in d) { var m = '“' + t + '”\n' + B.ref(); if (navigator.share) navigator.share({ text: m }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(m).then(function () { aviso('Copiado'); }); }
     }

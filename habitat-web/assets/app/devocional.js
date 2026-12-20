@@ -30,7 +30,7 @@
     raiz.innerHTML = '<div class="dv-n"><button type="button" data-mv="1" aria-label="Día anterior"' + (num(f) <= min ? ' disabled' : '') + '>‹</button><b>' + (off ? off === 1 ? 'Ayer' : larga(f) : 'Hoy, ' + larga(f)) + '</b><button type="button" data-mv="-1" aria-label="Día siguiente"' + (off ? '' : ' disabled') + '>›</button></div>' +
       '<article class="dv">' + V.cuerpo(d) + '</article>' +
       '<form class="dv-q"><label for="dvT">' + esc(d.q || '¿Qué me habló Dios hoy?') + '</label><textarea id="dvT" maxlength="4000" placeholder="Escribilo con tus palabras. Solo lo ves vos.">' + esc(nota) + '</textarea><button class="ap-b s">Guardar en mi diario</button><p role="status" id="dvM"></p></form>' +
-      '<button type="button" class="ap-b big" data-orar>Empezar a orar</button><div class="dv-l"><button type="button" class="ap-t" data-share>Compartir</button>' + (d.p ? '<a class="ap-t" href="/biblia.html?b=' + d.p[0] + '&c=' + d.p[1] + '&n=' + d.p[2] + '">Leer el capítulo</a>' : '') + '</div>';
+      '<div class="dv-l"><button type="button" class="ap-t" data-share>Compartir</button>' + (d.p ? '<a class="ap-t" href="/biblia.html?b=' + d.p[0] + '&c=' + d.p[1] + '&n=' + d.p[2] + '">Leer el capítulo</a>' : '') + '</div>';
     raiz.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { off = Math.max(0, off + +b.dataset.mv); pintar(); raiz.querySelector('.dv-n').scrollIntoView({ block: 'center' }); }; });
     var ta = raiz.querySelector('textarea'), m = raiz.querySelector('#dvM');
     ta.oninput = function () { var N = get(KN, {}); if (ta.value.trim()) N[f] = ta.value; else delete N[f]; set(KN, Object.keys(N).length ? N : null); };
@@ -41,7 +41,6 @@
       try { await window.CampusExtra.saveEntry({ title: 'Devocional · ' + d.t, cita: d.r + ' (NTV)', versiculo: d.v, texto: (d.q ? d.q + '\n\n' : '') + t }); ta.value = ''; ta.oninput(); m.innerHTML = 'Guardado. <a href="/diario.html">Ver mi diario</a>'; } catch (x) { m.textContent = 'No se pudo guardar. Probá de nuevo: lo que escribiste sigue acá.'; }
       b.disabled = false;
     };
-    raiz.querySelector('[data-orar]').onclick = function () { if (!get('habitat:corre', null)) set('habitat:corre', { a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); window.HabitatApp.corriendo(); };
-    raiz.querySelector('[data-share]').onclick = function () { var t = d.t + '\n\n“' + d.v + '”\n' + d.r + ' (NTV)\n\n' + d.o + '\n\nDevocional de Habitat: https://www.habitat-cfm.org/intimidad.html#devocional'; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Devocional copiado'); }); };
+    raiz.querySelector('[data-share]').onclick = function () { var t = d.t + '\n\n“' + d.v + '”\n' + d.r + ' (NTV)\n\n' + d.o + '\n\nDevocional de Habitat: https://www.habitat-cfm.org/intimidad.html#hoy'; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Devocional copiado'); }); };
   }
 })();
