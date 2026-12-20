@@ -1,4 +1,4 @@
-/* Orar hoy: la oración apostólica de cada día (Efesios 1 siempre + una que rota) y el foco por provincia y barrio.
+/* Orar hoy: una oración apostólica por día (Efesios 1 día por medio; las otras se turnan) y el foco por provincia y barrio.
    Texto bíblico: Nueva Traducción Viviente (NTV), © Tyndale House Foundation, 2010. Copiado y verificado en biblegateway.com y bible.com.
    Son citas sueltas con su crédito (la NTV no es de uso libre): no sumar capítulos enteros. */
 (function () {
@@ -25,15 +25,14 @@
   var nDia = function () { var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   var O = window.HabitatOrar = {
     nDia: nDia, lugar: lug,
-    hoy: function () { var l = lug(), b = l && l.b || 'tu barrio', p = l && l.p && l.p !== 'Otro país' ? (l.p === 'Buenos Aires' ? 'la provincia de Buenos Aires' : l.p === 'Ciudad de Buenos Aires' ? 'la Ciudad de Buenos Aires' : l.p) : l && l.p ? 'tu país' : 'tu provincia', f = FOCO[new Date().getDay()], x = function (t) { return t.replace(/\{b\}/g, b).replace(/\{p\}/g, p); }; return { t: f[0], q: x(f[1]), o: x(f[2]), rota: ROTA[nDia() % ROTA.length] }; }
+    hoy: function () { var l = lug(), b = l && l.b || 'tu barrio', p = l && l.p && l.p !== 'Otro país' ? (l.p === 'Buenos Aires' ? 'la provincia de Buenos Aires' : l.p === 'Ciudad de Buenos Aires' ? 'la Ciudad de Buenos Aires' : l.p) : l && l.p ? 'tu país' : 'tu provincia', f = FOCO[new Date().getDay()], x = function (t) { return t.replace(/\{b\}/g, b).replace(/\{p\}/g, p); }; return { t: f[0], q: x(f[1]), o: x(f[2]), rota: nDia() % 2 ? ROTA[(nDia() - 1) / 2 % ROTA.length] : FIJA }; }
   };
   function verso(p) { return '<blockquote class="or-v"><p>' + esc(p[0]) + '</p><cite>' + p[1] + '</cite></blockquote>'; }
   O.montar = function (el) {
     var l = lug(), h = O.hoy();
     el.innerHTML = '<div class="nt-h"><span class="kick">Seguimos orando</span><h2>Por tu barrio y tu provincia</h2></div><section class="or-l"><span><small>Orás por</small><b>' + (l ? esc(l.b) + ', ' + esc(l.p) : 'Elegí tu barrio') + '</b></span><button type="button" class="ap-b s" id="orC">' + (l ? 'Cambiar' : 'Elegir') + '</button></section>' +
       '<form class="or-f" id="orF" hidden><label>Provincia<select name="p">' + PROV.map(function (p) { return '<option' + (l && l.p === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label><label>Barrio o localidad<input name="b" maxlength="60" required value="' + esc(l ? l.b : '') + '" placeholder="Versalles"></label><button class="ap-b">Guardar</button></form>' +
-      '<section class="or-s"><h3>Que Dios nos inunde de luz el corazón</h3><p>Todos empezamos con esta oración. Leela en voz alta y poné nombres.</p>' + verso(FIJA) + '</section>' +
-      '<section class="or-s"><h3>La oración apostólica de hoy</h3>' + verso(h.rota) + '</section>' +
+      '<section class="or-s"><h3>La oración apostólica de hoy</h3><p>Leela en voz alta y poné los nombres de tu gente.</p>' + verso(h.rota) + '</section>' +
       '<section class="or-s foco"><h3>' + h.t + '</h3><p>' + esc(h.q) + '</p><p class="or-o">' + esc(h.o) + '</p><p class="or-li">Seguí orando con tus palabras, por lo que el Espíritu Santo te muestre.</p></section>' +
       (window.HabitatMarcas ? window.HabitatMarcas.seccion() : '') + '<button type="button" class="ap-b big" id="orE">Empezar a orar</button>';
     if (window.HabitatMarcas) window.HabitatMarcas.activar(el, function () { O.montar(el); });
