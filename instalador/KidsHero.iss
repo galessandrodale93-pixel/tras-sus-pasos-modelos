@@ -823,20 +823,23 @@ begin
     if KHIsWindowVisible(WizardForm.Handle) = 0 then exit;
     PonerMarco;
     KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
-    KHSetForegroundWindow(WizardForm.Handle);
-    if ExpandConstant('{param:SINVIDEO|0}') <> '1' then
-      PonerVideo;
     Tics := 0;
     Tapada := True;
   end;
   Tics := Tics + 1;
-  if Tapada and (Tics >= 12) then
+  if Tapada and (Tics >= 3) then
   begin
     Tapada := False;
     Tapar(Marco, False);
     Tapar(WizardForm.Handle, False);
     KHSetForegroundWindow(WizardForm.Handle);
     Anotar('a la vista, todo junto');
+  end;
+  { el video se prepara con la ventana ya a la vista (en una compu lenta tarda un momento) }
+  if (Tics = 10) and (ExpandConstant('{param:SINVIDEO|0}') <> '1') then
+  begin
+    PonerVideo;
+    Tics := 11;
   end;
   if Tics = 20 then
     KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
