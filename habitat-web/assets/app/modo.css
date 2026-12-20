@@ -1,13 +1,7 @@
-/* Modo app: solo actúa con la web instalada */
-.modo-app .top,.modo-app .foot,.modo-app .lang-dd{display:none!important}
-.modo-app body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
-.modo-app body.campus .cx-hero{padding-top:calc(28px + env(safe-area-inset-top,0px))!important}
-.modo-app body.campus .cx-hero .wrap{padding-top:0}
-.ab{position:fixed;inset:auto 0 0;z-index:60;display:grid;grid-template-columns:repeat(5,1fr);background:var(--paper);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
-.ab a{display:grid;justify-items:center;gap:3px;min-height:52px;align-content:center;text-decoration:none;color:var(--muted);font:600 .69rem/1 var(--sans);border-radius:14px}
-.ab svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.ab [aria-current]{color:var(--ink)}
-.ab [aria-current] svg{stroke-width:2.1}
-.ab a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-
-@media (prefers-reduced-motion:reduce){.ab *{transition:none!important}}
+/* Modo app: la barra de abajo. Solo se ve con la web instalada. */
+.modo-app body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
+.ab{position:fixed;inset:auto 0 0;z-index:49;display:grid;grid-template-columns:repeat(5,1fr);background:#10251d;border-top:1px solid rgba(217,184,120,.28);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.ab a{display:grid;justify-items:center;gap:5px;min-height:54px;align-content:center;text-decoration:none;color:rgba(246,240,228,.72);font:600 10.5px/1 "Raleway","Helvetica Neue",Arial,sans-serif;letter-spacing:.06em;border-radius:14px}
+.ab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ab [aria-current]{color:#d9b878}
+.ab a:focus-visible{outline:2px solid #d9b878;outline-offset:-2px}

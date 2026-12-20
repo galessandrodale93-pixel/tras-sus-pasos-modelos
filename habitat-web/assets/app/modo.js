@@ -1,5 +1,5 @@
-/* Modo app: cuando la web se abre instalada (Android, iPhone o la app de las tiendas) saca el menú y el pie de la web
-   y pone la barra de abajo. En el navegador común no cambia nada. */
+/* Modo app: con la web instalada (Android, iPhone o la app de las tiendas) suma la barra de abajo. La web queda tal cual,
+   con su menú y su pie. En el navegador común no cambia nada. */
 (function () {
   var q = new URLSearchParams(location.search), K = 'habitat:app';
   var inst = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer);
@@ -15,14 +15,12 @@
     biblia: '<path d="M6 3.500h12.500v17H7.500A2 2 0 0 1 5.500 18.500V4z"/><path d="M5.500 18.500a2 2 0 0 1 2-2h11"/><path d="M12 6.500v6M9.700 8.700h4.600"/>',
     mas: '<circle cx="12" cy="8" r="3.600"/><path d="M4.800 20c.6-3.800 3.500-6 7.200-6s6.600 2.200 7.200 6"/>'
   };
-  var T = [['hoy', 'Hoy', '/app.html'], ['cursos', 'Cursos', '/campus.html'], ['orar', 'Intimidad', '/app.html#intimidad'], ['biblia', 'Biblia', '/biblia.html'], ['mas', 'Yo', '/app.html#yo']];
+  var T = [['hoy', 'Inicio', '/index.html'], ['cursos', 'Campus', '/campus.html'], ['orar', 'Intimidad', '/intimidad.html'], ['biblia', 'Biblia', '/biblia.html'], ['mas', 'Perfil', '/perfil.html']];
   function actual() {
     var p = location.pathname.replace(/\.html$/, '');
-    if (/\/app$/.test(p)) return /^#(intimidad|orar|tiempo|estadisticas)$/.test(location.hash) ? 'orar' : location.hash === '#yo' ? 'mas' : 'hoy';
-    if (/\/(campus|clase|curso|examen|formacion)$/.test(p)) return 'cursos';
-    if (/\/biblia$/.test(p)) return 'biblia';
-    if (/\/intercesion$/.test(p)) return 'orar';
-    return 'mas';
+    if (/^\/(index)?$/.test(p)) return 'hoy';
+    if (/\/(campus|clase|curso|examen|diario|intercesion|voluntario|tutor|profesor|musicos)$/.test(p)) return 'cursos';
+    return /\/intimidad$/.test(p) ? 'orar' : /\/biblia$/.test(p) ? 'biblia' : /\/perfil$/.test(p) ? 'mas' : '';
   }
   function barra() {
     if (/\/ingresar(\.html)?$/.test(location.pathname)) return;
@@ -30,7 +28,7 @@
     n.innerHTML = T.map(function (t) { return '<a href="' + t[2] + '" data-t="' + t[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + I[t[0]] + '</svg><span>' + t[1] + '</span></a>'; }).join('');
     document.body.appendChild(n);
     function m() { var a = actual(); n.querySelectorAll('a').forEach(function (x) { if (x.dataset.t === a) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); }
-    m(); window.addEventListener('hashchange', m);
+    m();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', barra); else barra();
 })();

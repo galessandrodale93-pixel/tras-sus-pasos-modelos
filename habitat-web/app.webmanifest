@@ -1,10 +1,10 @@
 {
-  "id": "/app.html",
+  "id": "/habitat",
   "name": "Habitat CFM",
   "short_name": "Habitat",
   "description": "Tus clases, la Biblia y la oración de cada día en Habitat.",
   "lang": "es-AR",
-  "start_url": "/app.html?app=1",
+  "start_url": "/index.html?app=1",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -16,8 +16,8 @@
     { "src": "/assets/app/icono-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Empezar un tiempo con Dios", "short_name": "Intimidad", "url": "/app.html?app=1#intimidad" },
-    { "name": "Orar hoy", "url": "/app.html?app=1#orar" },
+    { "name": "Empezar un tiempo con Dios", "short_name": "Intimidad", "url": "/intimidad.html?app=1" },
+    { "name": "Orar hoy", "url": "/intimidad.html?app=1#orar" },
     { "name": "Mis cursos", "url": "/campus.html" },
     { "name": "Biblia", "url": "/biblia.html" }
   ]

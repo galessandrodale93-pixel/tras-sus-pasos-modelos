@@ -26,7 +26,7 @@
   function verso(p) { return '<blockquote class="or-v"><p data-v="' + p.slice(0, 4).join(',') + '">Cargando…</p><cite>' + p[4] + '</cite></blockquote>'; }
   O.montar = function (el) {
     var l = lug(), h = O.hoy();
-    el.innerHTML = '<section class="or-l"><span><small>Orás por</small><b>' + (l ? esc(l.b) + ', ' + esc(l.p) : 'Elegí tu barrio') + '</b></span><button type="button" class="ap-b s" id="orC">' + (l ? 'Cambiar' : 'Elegir') + '</button></section>' +
+    el.innerHTML = '<div class="nt-h"><span class="kick">Orar hoy</span><h2>Por tu barrio y tu provincia</h2></div><section class="or-l"><span><small>Orás por</small><b>' + (l ? esc(l.b) + ', ' + esc(l.p) : 'Elegí tu barrio') + '</b></span><button type="button" class="ap-b s" id="orC">' + (l ? 'Cambiar' : 'Elegir') + '</button></section>' +
       '<form class="or-f" id="orF" hidden><label>Provincia<select name="p">' + PROV.map(function (p) { return '<option' + (l && l.p === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label><label>Barrio o localidad<input name="b" maxlength="60" required value="' + esc(l ? l.b : '') + '" placeholder="Versalles"></label><button class="ap-b">Guardar</button></form>' +
       '<section class="or-s"><h3>Que se abran los ojos del corazón</h3><p>Todos empezamos con esta oración. Leela en voz alta y poné nombres.</p>' + verso(FIJA) + '</section>' +
       '<section class="or-s"><h3>La oración apostólica de hoy</h3>' + verso(h.rota) + '</section>' +
@@ -36,6 +36,6 @@
     var f = document.getElementById('orF');
     document.getElementById('orC').onclick = function () { f.hidden = !f.hidden; if (!f.hidden) f.elements.b.focus(); };
     f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(f), b = String(v.get('b')).trim(); if (!b) return; try { localStorage.setItem('habitat:lugar', JSON.stringify({ p: v.get('p'), b: b })); } catch (x) {} O.montar(el); };
-    document.getElementById('orE').onclick = function () { try { localStorage.setItem('habitat:ultimo', JSON.stringify({ a: 'interceder', c: 'solo' })); if (!localStorage.getItem('habitat:corre')) localStorage.setItem('habitat:corre', JSON.stringify({ a: 'interceder', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (x) {} if (window.HabitatApp) window.HabitatApp.corriendo(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    document.getElementById('orE').onclick = function () { try { localStorage.setItem('habitat:ultimo', JSON.stringify({ a: 'interceder', c: 'solo' })); if (!localStorage.getItem('habitat:corre')) localStorage.setItem('habitat:corre', JSON.stringify({ a: 'interceder', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (x) {} if (window.HabitatApp) window.HabitatApp.corriendo(); };
   };
 })();
