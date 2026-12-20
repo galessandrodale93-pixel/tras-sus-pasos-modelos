@@ -645,8 +645,6 @@ begin
   BytesAntes := Hecho; TVel := Ahora;
 end;
 
-procedure Terminar; forward;
-
 procedure AvanceMotor(Ahora: DWORD);
 begin
   if not LeerAvance then
