@@ -58,7 +58,7 @@ p{margin:0}
 .burger{display:none;background:none;border:0;color:var(--cream);width:44px;height:44px;cursor:pointer}
 .burger span{display:block;height:2px;background:currentColor;margin:6px 8px;transition:.3s}
 @media (max-width:1240px){.brand small{display:none}}
-@media (max-width:1020px){
+@media (max-width:1180px){
   .burger{display:block}
   .top .wrap{display:flex;justify-content:space-between;gap:16px}
   .nav{position:fixed;inset:0;background:var(--ink);display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:90px 28px 40px;gap:18px;transform:translateY(-100%);transition:transform .4s;overflow:auto}
@@ -310,12 +310,12 @@ section[id]{scroll-margin-top:140px}
 .foot .brand>span{gap:16px}
 
 /* menú móvil: que ocupe toda la pantalla */
-@media (max-width:1020px){
+@media (max-width:1180px){
   .top.solid,body.menu .top{backdrop-filter:none;-webkit-backdrop-filter:none}
   body.menu .top{background:var(--ink)}
   .nav{height:100vh;height:100dvh}
 }
-@media (max-width:1020px){
+@media (max-width:1180px){
   .nav{justify-content:flex-start;padding:96px 28px calc(36px + env(safe-area-inset-bottom,0px));gap:22px}
   .nav-main{align-items:stretch;justify-content:flex-start}
   .nav .dd{display:block}
@@ -327,6 +327,9 @@ section[id]{scroll-margin-top:140px}
 }
 .fx input[type=password]{width:100%;font:400 1rem/1.4 var(--sans);padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--text)}
 /* menús desplegables (compu): puente invisible entre el botón y el menú, así no se cierra al bajar el mouse */
-@media (min-width:1021px){
+@media (min-width:1181px){
   .dd-m::before{content:"";position:absolute;left:0;right:0;top:-14px;height:14px}
 }
+
+.dd-m a[hidden],.out[hidden]{display:none}
+@media (min-width:1181px) and (max-width:1300px){.nav-main>a,.nav .dd>.ddt{padding:0 9px;letter-spacing:.11em}}
