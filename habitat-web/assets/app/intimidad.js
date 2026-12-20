@@ -13,7 +13,7 @@
     document.querySelectorAll('.nt-nav a').forEach(function (a) { if (a.hash === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     $('inTi').hidden = h === 'orar'; $('inOr').hidden = h !== 'orar';
     if (h === 'orar') O.montar($('inOr')); else T.montar($('inTi'), h);
-    var n = document.querySelector('.nt-nav'), y = n.offsetTop - document.querySelector('.top').offsetHeight; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
+    var y = document.querySelector('.nt-hero').offsetHeight - document.querySelector('.top').offsetHeight; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
   }
   window.addEventListener('hashchange', ir);
   var v = VD[O.nDia() % VD.length]; O.pasaje(v).then(function (x) { $('ntV').textContent = x; $('ntC').textContent = v[4]; }).catch(function () {});

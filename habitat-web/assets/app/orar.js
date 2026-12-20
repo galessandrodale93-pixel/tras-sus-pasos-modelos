@@ -31,11 +31,12 @@
       '<section class="or-s"><h3>Que se abran los ojos del corazón</h3><p>Todos empezamos con esta oración. Leela en voz alta y poné nombres.</p>' + verso(FIJA) + '</section>' +
       '<section class="or-s"><h3>La oración apostólica de hoy</h3>' + verso(h.rota) + '</section>' +
       '<section class="or-s foco"><h3>' + h.t + '</h3><p>' + esc(h.q) + '</p><p class="or-o">' + esc(h.o) + '</p><p class="or-li">Seguí orando con tus palabras, por lo que el Espíritu Santo te muestre.</p></section>' +
-      '<button type="button" class="ap-b big" id="orE">Empezar a orar</button><p class="st-pie">Texto bíblico: Reina-Valera 1909.</p>';
+      (window.HabitatMarcas ? window.HabitatMarcas.seccion() : '') + '<button type="button" class="ap-b big" id="orE">Empezar a orar</button><p class="st-pie">Texto bíblico: Reina-Valera 1909.</p>';
     el.querySelectorAll('[data-v]').forEach(function (p) { pasaje(p.dataset.v.split(',').map(Number)).then(function (t) { p.textContent = t; }).catch(function () { p.textContent = 'Necesitás internet la primera vez para traer este texto.'; }); });
+    if (window.HabitatMarcas) window.HabitatMarcas.activar(el, function () { O.montar(el); });
     var f = document.getElementById('orF');
     document.getElementById('orC').onclick = function () { f.hidden = !f.hidden; if (!f.hidden) f.elements.b.focus(); };
     f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(f), b = String(v.get('b')).trim(); if (!b) return; try { localStorage.setItem('habitat:lugar', JSON.stringify({ p: v.get('p'), b: b })); } catch (x) {} O.montar(el); };
-    document.getElementById('orE').onclick = function () { try { localStorage.setItem('habitat:ultimo', JSON.stringify({ a: 'interceder', c: 'solo' })); if (!localStorage.getItem('habitat:corre')) localStorage.setItem('habitat:corre', JSON.stringify({ a: 'interceder', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (x) {} if (window.HabitatApp) window.HabitatApp.corriendo(); };
+    document.getElementById('orE').onclick = function () { try { localStorage.setItem('habitat:ultimo', JSON.stringify({ a: 'orar', c: 'solo' })); if (!localStorage.getItem('habitat:corre')) localStorage.setItem('habitat:corre', JSON.stringify({ a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (x) {} if (window.HabitatApp) window.HabitatApp.corriendo(); };
   };
 })();

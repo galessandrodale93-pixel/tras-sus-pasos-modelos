@@ -47,7 +47,7 @@
     var y0 = window.scrollY; window.addEventListener('scroll', function () { var y = Math.max(0, window.scrollY), fin = y + innerHeight > document.documentElement.scrollHeight - 80; if (Math.abs(y - y0) < 10) return; n.classList.toggle('chica', y > y0 && y > 120 && !fin); y0 = y; }, { passive: true });
     // mantener apretada la llama: empezar un tiempo desde cualquier página
     var largo = false, tm = null, px = 0, py = 0;
-    var A = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer', '📖'], ['lenguas', 'Lenguas', '🔥'], ['meditar', 'Meditar', '🌿'], ['interceder', 'Interceder', '🛡️']];
+    var A = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer', '📖']];
     function cerrar() { var r = n.querySelector('.ab-r'), f = document.querySelector('.ab-v'); if (r) r.remove(); if (f) f.remove(); document.removeEventListener('keydown', esc); }
     function esc(e) { if (e.key === 'Escape') { cerrar(); co.focus(); } }
     function rapido() {

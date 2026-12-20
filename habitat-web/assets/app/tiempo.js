@@ -3,7 +3,7 @@
    así sigue contando aunque se cierre la app. */
 (function () {
   var K = 'habitat:tiempos', KC = 'habitat:corre', KM = 'habitat:meta', KU = 'habitat:ultimo';
-  var ACT = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer la Palabra', '📖'], ['lenguas', 'Orar en lenguas', '🔥'], ['meditar', 'Meditar en silencio', '🌿'], ['interceder', 'Interceder', '🛡️']];
+  var ACT = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer', '📖']];
   var CON = [['solo', 'Solo', 'A solas con Dios'], ['familia', 'En familia', 'En casa, juntos'], ['iglesia', 'Con la iglesia', 'Con hermanos y amigos']];
   var DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], DC = ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'];
   var ML = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
