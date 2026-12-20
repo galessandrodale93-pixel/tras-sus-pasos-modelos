@@ -1,0 +1,13 @@
+3220 Kids-and-Hero-Instalador responde=True ventana=0
+3224 Kids-and-Hero-Instalador.tmp responde=True ventana=328218
+3224 | visible False | ComboLBox |  | 0,23,735,25
+3224 | visible False | FilterGraphWindow | ActiveMovie Window | 78,78,398,318
+3224 | visible True | Static |  | 5,8,1003,692
+3224 | visible True | TWizardForm | Instalar - Kids & Hero versión 1.5 | 104,126,919,593
+3224 | visible True | TApplication |  | 512,384,512,384
+3224 | visible False | TPUtilWindow |  | 0,0,0,0
+3220 | visible False | Static | InnoSetupLdrWindow | 0,0,136,39
+3224 | visible False | MSCTFIME UI | MSCTFIME UI | 0,0,0,0
+3224 | visible False | IME | Default IME | 0,0,0,0
+3224 | visible False | IME | Default IME | 0,0,0,0
+3220 | visible False | IME | Default IME | 0,0,0,0

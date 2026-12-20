@@ -1,0 +1,13 @@
+estado 0
+pagina 1
+reloj 32732
+siguiente en 1
+pagina 10
+marco: ventana 66138, imagen 50661543, capa puesta
+a la vista, todo junto
+video: abrir 0, ubicar 0, reproducir 0
+ventana: visible 1, en 104,126 a 919,593; pantalla 1024x768; escala 45
+estado 1
+estado 2
+estado 3
+estado 4

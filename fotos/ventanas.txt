@@ -1,0 +1,10 @@
+9744 Kids-and-Hero-Instalador responde=True ventana=0
+8544 Kids-and-Hero-Instalador.tmp responde=True ventana=2753034
+8544 | visible True | Static |  | 5,8,1003,692
+8544 | visible True | TWizardForm | Instalar - Kids & Hero versión 1.5 | 104,126,919,593
+8544 | visible True | TApplication |  | 512,384,512,384
+8544 | visible False | TPUtilWindow |  | 0,0,0,0
+9744 | visible False | Static | InnoSetupLdrWindow | 0,0,136,39
+8544 | visible False | MSCTFIME UI | MSCTFIME UI | 0,0,0,0
+8544 | visible False | IME | Default IME | 0,0,0,0
+9744 | visible False | IME | Default IME | 0,0,0,0

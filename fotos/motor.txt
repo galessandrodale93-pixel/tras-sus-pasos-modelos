@@ -1,0 +1,24 @@
+11:54:00 --- instalador v3
+11:54:00 version 1: 66 archivos, 88 partes, 386 MB; ya hay 0 MB (nueva)
+11:54:17   parte 87: respuesta 0, reintento en 1000 ms
+11:54:18   parte 87: respuesta 0, reintento en 2000 ms
+11:54:20   parte 87: respuesta 0, reintento en 4000 ms
+11:54:25 bajada: 88 partes en 25 s, completa
+11:54:25 verificado: 0 partes para rehacer
+11:54:25 fin: fase 3 codigo 0
+11:55:13 --- instalador v3
+11:55:13 version 2: 66 archivos, 88 partes, 386 MB; ya hay 386 MB (nueva)
+11:55:13 bajada: 0 partes en 0 s, completa
+11:55:13 verificado: 2 partes para rehacer
+11:55:13   parte 63: respuesta 0, reintento en 1000 ms
+11:55:14 bajada: 2 partes en 1 s, completa
+11:55:14 verificado: 0 partes para rehacer
+11:55:15 fin: fase 3 codigo 0
+11:55:28 --- instalador v3
+11:55:29 version 2: 66 archivos, 88 partes, 386 MB; ya hay 0 MB (nueva)
+11:55:40 se cerro el instalador: lo bajado queda guardado
+11:55:44 --- instalador v3
+11:55:44 version 2: 66 archivos, 88 partes, 386 MB; ya hay 196 MB (sigue)
+11:55:55 bajada: 13 partes en 10 s, completa
+11:55:55 verificado: 0 partes para rehacer
+11:55:55 fin: fase 3 codigo 0

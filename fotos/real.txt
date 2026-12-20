@@ -1,0 +1,10 @@
+srv\juego1 66 archivos, 0 distintos []
+desinstalador: True
+acceso directo: True
+silencio_red_mala salida 0 en 4 s
+srv\juego2 66 archivos, 0 distintos []
+desinstalar salida 0 en 1 s
+desinstalado: True
+cortado: motor vivo False, partes guardadas 76
+retomado salida 0 en 13 s
+srv\juego2 66 archivos, 0 distintos []
