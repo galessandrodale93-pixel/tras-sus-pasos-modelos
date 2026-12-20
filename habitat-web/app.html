@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Habitat</title>
+<meta name="description" content="La app de Habitat: tus clases, la Biblia y tu tiempo con Dios.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fbf8f2">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Habitat"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="icon" type="image/png" href="/assets/app/icono-192.png"><link rel="apple-touch-icon" href="/assets/app/icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Raleway:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/app/modo.css"><link rel="stylesheet" href="/assets/app/app.css">
+<script>try{sessionStorage.setItem('habitat:app','1');}catch(e){}</script>
+<script src="/assets/app/modo.js"></script>
+</head>
+<body class="ap">
+<main>
+<section id="vHoy">
+  <div class="ap-top"><div><small id="hyF"></small><h1 id="hyS">Hola</h1></div><img src="/assets/app/icono-192.png" alt=""></div>
+  <article class="hy-v"><p id="hyV">Cargando…</p><footer><span id="hyC"></span><button type="button" id="hyX">Compartir</button></footer></article>
+  <section class="hy-s"><div class="hy-i"><div><small id="hyTs">Tu tiempo con Dios hoy</small><b id="hyT"></b></div><a class="ap-b" href="#intimidad" id="hyTb">Empezar</a></div></section>
+  <section class="hy-s"><h2>Orar hoy</h2><a class="hy-r" href="#orar"><div class="tx"><b id="hyO"></b><small id="hyOq"></small></div></a></section>
+  <section class="hy-s" id="hyCu"></section>
+  <section class="hy-s" id="hyAg"></section>
+</section>
+<section id="vIn" hidden>
+  <div class="ap-top"><h1>Intimidad</h1></div>
+  <nav class="in-t" aria-label="Intimidad"><a href="#intimidad">Tiempo</a><a href="#orar">Orar hoy</a><a href="#estadisticas">Estadísticas</a></nav>
+  <div id="inTi"></div><div id="inOr" hidden></div>
+</section>
+<section id="vYo" hidden>
+  <div class="ap-top"><h1>Yo</h1></div>
+  <div id="yoL"></div>
+</section>
+</main>
+<div class="ap-toast" id="apT" role="status"></div>
+<script src="/assets/auth.js"></script>
+<script src="/assets/campus-data.js"></script>
+<script src="/assets/campus-extra.js"></script>
+<script src="/assets/app/tiempo.js"></script>
+<script src="/assets/app/orar.js"></script>
+<script src="/assets/app/app.js"></script>
+</body>
+</html>

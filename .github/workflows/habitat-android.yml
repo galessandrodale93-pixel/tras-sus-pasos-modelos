@@ -1,0 +1,38 @@
+name: App de Habitat para Android
+# Arma la app de Android (carpeta android-habitat/): un .aab para Google Play (sin firmar; se firma aparte con la llave de subida) y un .apk de prueba.
+# Los deja en la rama habitat-android-salida.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-habitat]
+    paths: ["android-habitat/**", ".github/workflows/habitat-android.yml"]
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            android-habitat
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Armar
+        working-directory: android-habitat
+        env: { HAB_CODE: "${{ github.run_number }}" }
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+          gradle --no-daemon bundleRelease assembleDebug > /tmp/armado.txt 2>&1 || { tail -60 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+      - name: Guardar en habitat-android-salida
+        run: |
+          mkdir -p /tmp/s && cd /tmp/s && git init -q && git checkout -q -b habitat-android-salida
+          tail -80 /tmp/armado.txt > armado.txt
+          cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/bundle/release/*.aab habitat-sin-firma.aab || true
+          cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/apk/debug/*.apk habitat-prueba.apk || true
+          echo "${{ github.run_number }}" > version.txt
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "App de Habitat armada (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" habitat-android-salida
+          [ -z "$fallo" ]

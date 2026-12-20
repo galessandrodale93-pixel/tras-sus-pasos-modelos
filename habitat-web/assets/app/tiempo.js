@@ -1,0 +1,109 @@
+/* Intimidad · registro de tiempos con Dios: cronómetro, carga a mano, historial y estadísticas.
+   Es privado: se guarda en el aparato de la persona (localStorage «habitat:tiempos»). El cronómetro guarda la hora de inicio,
+   así sigue contando aunque se cierre la app. */
+(function () {
+  var K = 'habitat:tiempos', KC = 'habitat:corre', KM = 'habitat:meta', KU = 'habitat:ultimo';
+  var ACT = [['orar', 'Orar', '🙏'], ['adorar', 'Adorar', '🎶'], ['leer', 'Leer la Palabra', '📖'], ['lenguas', 'Orar en lenguas', '🔥'], ['meditar', 'Meditar en silencio', '🌿'], ['interceder', 'Interceder', '🛡️']];
+  var CON = [['solo', 'Solo', 'A solas con Dios'], ['familia', 'En familia', 'En casa, juntos'], ['iglesia', 'Con la iglesia', 'Con hermanos y amigos']];
+  var DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], DC = ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'];
+  var ML = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var get = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  var set = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  var n2 = function (n) { return ('0' + n).slice(-2); };
+  var dia = function (d) { d = new Date(d); return d.getFullYear() + '-' + n2(d.getMonth() + 1) + '-' + n2(d.getDate()); };
+  var deDia = function (k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); };
+  var nom = function (L, id) { var x = L.filter(function (a) { return a[0] === id; })[0]; return x || [id, id, '•']; };
+  function reloj(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600); return (h ? h + ':' : '') + (h ? n2(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + n2(s % 60); }
+  function dura(s) { var m = Math.round(s / 60); if (s > 0 && m < 1) return 'menos de 1 min'; var h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; }
+  var todos = function () { return get(K, []); };
+  var T = window.HabitatTiempo = {
+    ACT: ACT, CON: CON, dura: dura,
+    corre: function () { return get(KC, null); },
+    hoy: function () { var k = dia(new Date()); return todos().filter(function (x) { return dia(x.i) === k; }).reduce(function (a, x) { return a + x.s; }, 0); },
+    meta: function () { return get(KM, 20); }
+  };
+  function seg(c) { return c.ac + (c.pausa ? 0 : (Date.now() - c.desde) / 1000); }
+  T.seg = seg;
+  function guardar(x) { var L = todos(); L.push(x); L.sort(function (a, b) { return b.i - a.i; }); return set(K, L); }
+
+  var sel = get(KU, { a: 'orar', c: 'solo' }), per = 'semana', off = 0, tic = null, raiz = null, aviso = null, despierta = null;
+  function toast(t) { if (window.HabitatApp) window.HabitatApp.toast(t); }
+  async function pantalla(on) { try { if (on && navigator.wakeLock) despierta = await navigator.wakeLock.request('screen'); else if (despierta) { await despierta.release(); despierta = null; } } catch (e) {} }
+
+  function chips(L, campo) { return '<div class="tm-ch" role="radiogroup" aria-label="' + (campo === 'a' ? 'Qué vas a hacer' : 'Con quién') + '">' + L.map(function (x) { return '<button type="button" role="radio" aria-checked="' + (sel[campo] === x[0]) + '" data-' + campo + '="' + x[0] + '">' + (campo === 'a' ? '<i aria-hidden="true">' + x[2] + '</i>' : '') + x[1] + '</button>'; }).join('') + '</div>'; }
+
+  function vistaTiempo() {
+    var c = T.corre(), h = T.hoy() + (c ? seg(c) : 0), meta = T.meta() * 60, pct = Math.min(1, h / meta), R = 104, C = 2 * Math.PI * R;
+    var hist = todos().slice(0, 40), grupos = [], g = null;
+    hist.forEach(function (x) { var k = dia(x.i); if (!g || g.k !== k) grupos.push(g = { k: k, L: [] }); g.L.push(x); });
+    var hoyK = dia(new Date()), ayK = dia(Date.now() - 864e5);
+    raiz.innerHTML =
+      '<section class="tm-top"><div class="tm-ring"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="' + R + '"/><circle class="p" cx="120" cy="120" r="' + R + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C * (1 - pct) + '"/></svg>' +
+      '<div><small id="tmQ">' + (c ? (c.pausa ? 'En pausa' : nom(ACT, c.a)[1]) : 'Hoy con Él') + '</small><b id="tmR">' + (c ? reloj(seg(c)) : dura(h)) + '</b><button type="button" class="tm-meta" data-meta>Meta: ' + T.meta() + ' min por día</button></div></div>' +
+      (c ? '<p class="tm-con">' + nom(CON, c.c)[1] + ' · desde las ' + n2(new Date(c.i).getHours()) + ':' + n2(new Date(c.i).getMinutes()) + '</p><div class="tm-bt"><button type="button" class="ap-b s" data-pausa>' + (c.pausa ? 'Seguir' : 'Pausar') + '</button><button type="button" class="ap-b" data-fin>Terminar y guardar</button></div><button type="button" class="ap-t" data-descartar>Descartar</button>'
+        : '<h3>¿Qué vas a hacer?</h3>' + chips(ACT, 'a') + '<h3>¿Con quién?</h3>' + chips(CON, 'c') + '<button type="button" class="ap-b big" data-empezar>Empezar</button><button type="button" class="ap-t" data-mano>Cargar un tiempo que ya pasó</button>') + '</section>' +
+      '<section class="tm-h">' + (grupos.length ? grupos.map(function (g) { var d = deDia(g.k), t = g.L.reduce(function (a, x) { return a + x.s; }, 0);
+        return '<div class="tm-d"><h3>' + (g.k === hoyK ? 'Hoy' : g.k === ayK ? 'Ayer' : DL[d.getDay()][0].toUpperCase() + DL[d.getDay()].slice(1) + ' ' + d.getDate() + ' de ' + ML[d.getMonth()]) + '</h3><span>' + dura(t) + '</span></div>' +
+          g.L.map(function (x) { var a = nom(ACT, x.a); return '<div class="tm-i"><i aria-hidden="true">' + a[2] + '</i><button type="button" class="tx" data-ed="' + x.id + '"><b>' + esc(a[1]) + '</b><small>' + nom(CON, x.c)[1] + ' · ' + dura(x.s) + (x.n ? ' · ' + esc(x.n) : '') + '</small></button>' + (c ? '' : '<button type="button" class="pl" data-otra="' + x.a + '|' + x.c + '" aria-label="Empezar de nuevo: ' + esc(a[1]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg></button>') + '</div>'; }).join(''); }).join('')
+        : '<p class="ap-v">Acá vas a ver cada tiempo que guardes. Solo lo ves vos.</p>') + '</section>';
+    clearInterval(tic);
+    if (c && !c.pausa) tic = setInterval(function () { var b = document.getElementById('tmR'), k = T.corre(); if (!b || !k) { clearInterval(tic); return; } b.textContent = reloj(seg(k)); var p = raiz.querySelector('.tm-ring .p'), tot = T.hoy() + seg(k); if (p) p.style.strokeDashoffset = C * (1 - Math.min(1, tot / meta)); if (tot >= meta && aviso !== hoyK) { aviso = hoyK; if (T.hoy() < meta && tot - meta < 3) { toast('Llegaste a tu meta de hoy 🙌🏽'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} } } }, 500);
+  }
+  function empezar(a, c) { sel = { a: a, c: c }; set(KU, sel); set(KC, { a: a, c: c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); pantalla(true); vistaTiempo(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+  function hoja(html) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + html + '</form>'; document.body.appendChild(m); var f = m.querySelector('form'); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); }); var p = f.querySelector('input,select,button'); if (p) p.focus({ preventScroll: true }); return { m: m, f: f }; }
+  var opc = function (L, v) { return L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>'; }).join(''); };
+  function editar(x) {
+    var nuevo = !x; x = x || { a: sel.a, c: sel.c, i: Date.now(), s: 900, n: '' }; var d = new Date(x.i);
+    var o = hoja('<h3>' + (nuevo ? 'Cargar un tiempo' : 'Editar') + '</h3><label>Qué hiciste<select name="a">' + opc(ACT, x.a) + '</select></label><label>Con quién<select name="c">' + opc(CON, x.c) + '</select></label><div class="dos"><label>Día<input type="date" name="d" max="' + dia(new Date()) + '" value="' + dia(d) + '" required></label><label>Minutos<input type="number" name="m" inputmode="numeric" min="1" max="1440" value="' + Math.max(1, Math.round(x.s / 60)) + '" required></label></div><label>Nota (opcional)<input name="n" maxlength="140" value="' + esc(x.n || '') + '" placeholder="Salmo 27, la célula…"></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>' + (nuevo ? '' : '<button type="button" class="ap-t" data-del>Borrar este tiempo</button>'));
+    o.f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(o.f), k = v.get('d'), i = k === dia(d) ? x.i : +deDia(k), y = { id: x.id || 't' + Date.now(), a: v.get('a'), c: v.get('c'), i: i, s: Math.round(+v.get('m') * 60), n: String(v.get('n') || '').trim() }; if (!nuevo && Math.round(x.s / 60) === +v.get('m')) y.s = x.s; if (!nuevo) set(K, todos().filter(function (z) { return z.id !== x.id; })); guardar(y); o.m.remove(); vistaTiempo(); toast('Guardado'); };
+    var b = o.f.querySelector('[data-del]'); if (b) b.onclick = function () { if (b.dataset.ok) { set(K, todos().filter(function (z) { return z.id !== x.id; })); o.m.remove(); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo para borrar'; } };
+  }
+
+  /* ---------- estadísticas ---------- */
+  function rango() {
+    var h = new Date(); h.setHours(0, 0, 0, 0); var a, b, t, B = [];
+    if (per === 'semana') { a = new Date(h); a.setDate(h.getDate() - (h.getDay() + 6) % 7 + off * 7); b = new Date(a); b.setDate(a.getDate() + 7); var u = new Date(b); u.setDate(b.getDate() - 1); t = off === 0 ? 'Esta semana' : a.getDate() + ' de ' + ML[a.getMonth()].slice(0, 3) + ' al ' + u.getDate() + ' de ' + ML[u.getMonth()].slice(0, 3); for (var i = 0; i < 7; i++) { var d = new Date(a); d.setDate(a.getDate() + i); B.push({ k: dia(d), l: DC[d.getDay()], t: DL[d.getDay()] + ' ' + d.getDate() }); } }
+    else if (per === 'mes') { a = new Date(h.getFullYear(), h.getMonth() + off, 1); b = new Date(h.getFullYear(), h.getMonth() + off + 1, 1); t = ML[a.getMonth()][0].toUpperCase() + ML[a.getMonth()].slice(1) + (a.getFullYear() !== h.getFullYear() ? ' ' + a.getFullYear() : ''); for (var d2 = new Date(a); d2 < b; d2.setDate(d2.getDate() + 1)) { var nn = d2.getDate(); B.push({ k: dia(d2), l: nn === 1 || nn % 7 === 1 ? String(nn) : '', t: DL[d2.getDay()] + ' ' + nn }); } }
+    else { a = new Date(h.getFullYear() + off, 0, 1); b = new Date(h.getFullYear() + off + 1, 0, 1); t = String(a.getFullYear()); for (var m = 0; m < 12; m++) B.push({ k: a.getFullYear() + '-' + n2(m + 1), l: ML[m][0].toUpperCase(), t: ML[m] }); }
+    return { a: +a, b: +b, t: t, B: B };
+  }
+  function barrasH(tit, L, tot) { var mx = Math.max.apply(0, L.map(function (x) { return x.s; }).concat(1)); return '<section class="st-c"><h3>' + tit + '</h3>' + L.map(function (x) { return '<div class="st-f"><span>' + (x.ic ? '<i aria-hidden="true">' + x.ic + '</i>' : '') + x.n + '</span><em>' + (x.s ? dura(x.s) + ' · ' + Math.round(x.s * 100 / tot) + ' %' : '–') + '</em><div><u style="width:' + (x.s * 100 / mx) + '%"></u></div></div>'; }).join('') + '</section>'; }
+  function vistaStats() {
+    clearInterval(tic); var r = rango(), L = todos().filter(function (x) { return x.i >= r.a && x.i < r.b; }), tot = L.reduce(function (a, x) { return a + x.s; }, 0), by = {}, ds = {};
+    L.forEach(function (x) { var k = dia(x.i); ds[k] = 1; if (per === 'anio') k = k.slice(0, 7); by[k] = (by[k] || 0) + x.s; });
+    var mx = Math.max.apply(0, r.B.map(function (b) { return by[b.k] || 0; }).concat(60)), nd = Object.keys(ds).length, W = 320, H = 150, w = W / r.B.length, g = per === 'mes' ? 2 : 8;
+    var hasta = per === 'semana' && off === 0 ? (new Date().getDay() + 6) % 7 + 1 : Math.min(Math.round((r.b - r.a) / 864e5), Math.max(1, Math.ceil((Date.now() - r.a) / 864e5)));
+    var sum = function (c, id) { return L.filter(function (x) { return x[c] === id; }).reduce(function (a, x) { return a + x.s; }, 0); };
+    var ot = L.filter(function (x) { return nom(ACT, x.a)[1] === x.a; });
+    raiz.innerHTML = '<div class="st-p" role="group" aria-label="Período">' + [['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(function (p) { return '<button type="button" aria-pressed="' + (per === p[0]) + '" data-per="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="st-n"><button type="button" data-mv="-1" aria-label="Período anterior">‹</button><b>' + r.t + '</b><button type="button" data-mv="1" aria-label="Período siguiente"' + (off >= 0 ? ' disabled' : '') + '>›</button></div>' +
+      '<section class="st-k"><div><b>' + dura(tot) + '</b><small>con Él</small></div><div><b>' + nd + ' de ' + hasta + '</b><small>días</small></div><div><b>' + (nd ? dura(tot / nd) : '–') + '</b><small>por día que estuviste</small></div></section>' +
+      (tot ? '<section class="st-c"><h3>' + (per === 'anio' ? 'Tiempo por mes' : 'Tiempo por día') + '</h3><p class="st-tt" id="stT" aria-live="polite">Tocá una barra para ver el detalle</p><svg class="st-g" viewBox="0 0 ' + W + ' ' + (H + 22) + '" role="img" aria-label="' + esc(r.B.filter(function (b) { return by[b.k]; }).map(function (b) { return b.t + ': ' + dura(by[b.k]); }).join(', ')) + '"><line x1="0" x2="' + W + '" y1="' + H + '" y2="' + H + '"/>' +
+        r.B.map(function (b, i) { var v = by[b.k] || 0, h = v ? Math.max(4, v / mx * (H - 8)) : 0, bw = Math.min(26, w - g), x = i * w + (w - bw) / 2, q = Math.min(4, bw / 2, h), y = H - h; return (h ? '<path class="br" data-i="' + i + '" d="M' + x + ' ' + H + 'V' + (y + q) + 'q0 ' + -q + ' ' + q + ' ' + -q + 'H' + (x + bw - q) + 'q' + q + ' 0 ' + q + ' ' + q + 'V' + H + 'z"/>' : '') + (b.l ? '<text x="' + (i * w + w / 2) + '" y="' + (H + 16) + '">' + b.l + '</text>' : '') + '<rect class="ht" data-i="' + i + '" x="' + i * w + '" y="0" width="' + w + '" height="' + (H + 20) + '"/>'; }).join('') + '</svg></section>' +
+        barrasH('Qué hiciste', ACT.map(function (a) { return { n: a[1], ic: a[2], s: sum('a', a[0]) }; }).sort(function (a, b) { return b.s - a.s; }).filter(function (x) { return x.s; }), tot) + barrasH('Con quién', CON.map(function (c) { return { n: c[1], s: sum('c', c[0]) }; }), tot)
+        : '<p class="ap-v">Todavía no hay tiempos guardados en este período.</p>') +
+      '<p class="st-pie">Tus tiempos son privados: quedan en este celular y solo los ves vos.</p>';
+    raiz.querySelectorAll('.st-g .ht').forEach(function (z) { z.onclick = z.onmouseenter = function () { var i = z.dataset.i, b = r.B[i]; raiz.querySelectorAll('.br').forEach(function (p) { p.classList.toggle('on', p.dataset.i === i); }); document.getElementById('stT').innerHTML = '<b>' + (by[b.k] ? dura(by[b.k]) : 'Sin registros') + '</b> · ' + b.t; }; });
+  }
+
+  function clic(e) {
+    var b = e.target.closest('button'); if (!b) return; var d = b.dataset, c = T.corre();
+    if (d.a || d.c) { sel[d.a ? 'a' : 'c'] = d.a || d.c; set(KU, sel); b.parentNode.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }
+    else if ('empezar' in d) empezar(sel.a, sel.c);
+    else if (d.otra) { var p = d.otra.split('|'); empezar(p[0], p[1]); }
+    else if ('pausa' in d && c) { if (c.pausa) { c.pausa = false; c.desde = Date.now(); } else { c.ac = seg(c); c.pausa = true; } set(KC, c); pantalla(!c.pausa); vistaTiempo(); }
+    else if ('fin' in d && c) { var s = Math.round(seg(c)); if (s < 5) { toast('Recién empezaste'); return; }
+      if (guardar({ id: 't' + Date.now(), a: c.a, c: c.c, i: c.i, s: s, n: '' })) { set(KC, null); pantalla(false); vistaTiempo(); toast('Guardado: ' + dura(s)); } else toast('No se pudo guardar. Liberá espacio en el celular.'); }
+    else if ('descartar' in d) { if (d.ok) { set(KC, null); pantalla(false); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo'; } }
+    else if ('mano' in d) editar();
+    else if (d.ed) { var x = todos().filter(function (z) { return z.id === d.ed; })[0]; if (x) editar(x); }
+    else if ('meta' in d) { var o = hoja('<h3>Tu meta de cada día</h3><label>Minutos por día<input type="number" name="m" inputmode="numeric" min="1" max="600" value="' + T.meta() + '" required></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>'); o.f.onsubmit = function (ev) { ev.preventDefault(); set(KM, +new FormData(o.f).get('m')); o.m.remove(); vistaTiempo(); }; }
+    else if (d.per) { per = d.per; off = 0; vistaStats(); }
+    else if (d.mv) { off = Math.min(0, off + +d.mv); vistaStats(); }
+  }
+  T.montar = function (el, v) { if (raiz !== el) { raiz = el; el.addEventListener('click', clic); } if (v === 'estadisticas') vistaStats(); else vistaTiempo(); };
+  T.soltar = function () { clearInterval(tic); };
+  document.addEventListener('visibilitychange', function () { var c = T.corre(); if (!document.hidden && c && !c.pausa) pantalla(true); });
+})();

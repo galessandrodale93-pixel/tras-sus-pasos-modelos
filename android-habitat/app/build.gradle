@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'org.habitatcfm.app'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'org.habitatcfm.app'
+    minSdk 23
+    targetSdk 36
+    versionCode Integer.parseInt(System.getenv('HAB_CODE') ?: '1')
+    versionName '1.0.' + (System.getenv('HAB_CODE') ?: '1')
+  }
+  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
