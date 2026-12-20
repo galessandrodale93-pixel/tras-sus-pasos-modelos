@@ -49,8 +49,8 @@
 .tm-i .tx{flex:1;min-width:0;min-height:52px;text-align:left;background:none;border:0;padding:4px 0;color:var(--text);font:400 1rem/1.35 var(--sans);cursor:pointer}
 .tm-i .tx b{display:block;font-weight:600}
 .tm-i .tx small{color:var(--muted);font-size:.92rem}
-.tm-i .pl{width:46px;height:46px;border:0;background:none;cursor:pointer;display:grid;place-items:center}
-.tm-i .pl svg{width:24px;fill:var(--ink)}
+.tm-i .rep{width:46px;height:46px;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.tm-i .rep svg{width:24px;fill:var(--ink)}
 
 /* orar */
 .or-l{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px 20px}
@@ -97,3 +97,7 @@
 .ap-h h3{font-size:1.7rem}.ap-h{background:var(--paper);border-radius:24px 24px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));max-width:620px;width:100%;margin:0 auto;max-height:92svh;overflow:auto}
 .ap-h .dos{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
 @media (prefers-reduced-motion:reduce){.nt *{transition:none!important}}
+/* en la compu: dos columnas */
+@media (min-width:960px){.nt-sec .wrap,.nt-nav .wrap{max-width:1080px}.nt-nav .wrap{justify-content:flex-start;gap:10px}.nt-nav a{flex:0 0 auto;padding:0 26px;font-size:.78rem}.nt-hero .wrap{padding-block:150px 64px}
+#inTi:has(.tm-top){display:grid;grid-template-columns:430px 1fr;gap:56px;align-items:start}.tm-h{margin-top:0}.tm-top{position:sticky;top:164px}
+#inTi:has(.st-k),#inOr{max-width:760px;margin:0 auto}}
