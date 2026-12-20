@@ -81,7 +81,7 @@ jobs:
           Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8123", "lento=4", "cae=26:33" -WindowStyle Hidden
           Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8124", "corta=0.15", "rompe=0.08" -WindowStyle Hidden
           Start-Sleep 2
-          function Igual($v) { python -c "import filecmp,os,sys; a,b='srv/juego$v',sys.argv[1]; n=[os.path.relpath(os.path.join(r,f),a) for r,_,fs in os.walk(a) for f in fs]; x=[f for f in n if not os.path.exists(os.path.join(b,f)) or not filecmp.cmp(os.path.join(a,f),os.path.join(b,f),False)]; print('version $v:', len(n),'archivos,', len(x),'distintos', x[:3])" "$app\KidsHero" | Out-File -Append fotos\real.txt }
+          function Igual($v) { python $pr\comparar.py "srv\juego$v" "$app\KidsHero" | Out-File -Append fotos\real.txt }
           Start-Process $ins -ArgumentList "/AUTO=1", "/BASE=http://127.0.0.1:8123/descargas/", "/ANOTAR=$PWD\fotos\anotar_real.txt"
           Start-Sleep 14; Foto "f_real_14s"
           Start-Sleep 12; Foto "g_real_sin_internet"
