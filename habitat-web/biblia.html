@@ -28,7 +28,7 @@
 <main>
 
 <section class="cx-hero dy-hero"><div class="wrap">
-  <div class="hi rv in"><span class="kick">Campus Habitat</span><h1>Biblia</h1><p>Leé, marcá lo que te habla y guardalo en tu diario espiritual.</p><div class="hi-act"><a class="out" href="/campus.html">← Mis cursos</a><a class="out" href="/diario.html">Mi diario</a><button class="out" type="button" id="mkB">Mis marcas</button></div></div>
+  <div class="hi rv in"><span class="kick">Campus Habitat</span><h1>Biblia</h1><p>Leé, marcá lo que te habla y guardalo en tu diario espiritual.</p><div class="hi-act"><a class="out" href="/campus.html">← Mis cursos</a><a class="out" href="/diario.html">Mi diario</a><button class="out" type="button" id="mkB" hidden>Mis marcas</button></div></div>
 </div></section>
 <section class="cx-sec"><div class="wrap bb">
   <div class="bb-main">
@@ -43,7 +43,7 @@
   </div>
   <aside class="bb-side" id="bS">
     <h3>Mi diario</h3>
-    <p class="muted" id="bHint">Tocá uno o varios versículos para subrayarlos, marcarlos para orar o guardarlos con lo que Dios te habló.</p>
+    <p class="muted" id="bHint">Tocá uno o varios versículos para guardarlos con lo que Dios te habló.</p>
     <form id="bF" hidden><blockquote id="bQ"></blockquote><textarea id="bR" placeholder="¿Qué te habló Dios con esto?"></textarea><div class="qa-r"><button class="btn-s" type="button" id="bClr">Limpiar</button><button class="btn-done" type="submit">Guardar en mi diario</button></div><small id="bM" role="status"></small></form>
   </aside>
 </div></section>
@@ -73,7 +73,8 @@ var VN={rv1909:'RV1909',rv1865:'RV1865',web:'WEB',blivre:'BLIVRE'};
 var XL={es:[[127,'NTV'],[128,'NVI'],[149,'RVR1960']],en:[[111,'NIV'],[116,'NLT'],[1,'KJV']],pt:[[129,'NVI'],[1608,'ARA'],[1930,'NVT']]}[LG]||[[127,'NTV'],[128,'NVI'],[149,'RVR1960']];
 var q=new URLSearchParams(location.search);if(q.get('b'))st.b=+q.get('b');if(q.get('c'))st.c=+q.get('c');var irA=+q.get('n')||0;
 var IDX=null,cache={},sel=[],yaVi=false;
-var M=window.HabitatMarcas.biblia({st:st,sel:function(){return sel.slice().sort(function(a,b){return a-b;});},ref:function(){return ref();},limpiar:function(){sel=[];side();},libro:function(){return IDX.books[st.b-1];},ir:function(b,c,n){st.b=b;st.c=c;irA=n;draw();}});
+/* subrayar y marcar para orar: solo en la app */
+var EA=!!window.HABITAT_APP,M=!EA?{pintar:function(){},barra:function(){}}:window.HabitatMarcas.biblia({st:st,sel:function(){return sel.slice().sort(function(a,b){return a-b;});},ref:function(){return ref();},limpiar:function(){sel=[];side();},libro:function(){return IDX.books[st.b-1];},ir:function(b,c,n){st.b=b;st.c=c;irA=n;draw();}});
 async function idx(){if(!IDX)IDX=await fetch('/assets/biblia/'+st.v+'/index.json').then(function(r){return r.json();});return IDX;}
 async function book(v,b){var k=v+b;if(!cache[k])cache[k]=fetch('/assets/biblia/'+v+'/'+('0'+b).slice(-2)+'.json').then(function(r){return r.json();});return cache[k];}
 function save(){try{localStorage.setItem('campus:bib',JSON.stringify(st));}catch(e){}}
@@ -84,7 +85,7 @@ async function draw(){var I=await idx();st.b=Math.min(66,Math.max(1,st.b));var n
  var u=function(id,code){return 'https://www.bible.com/bible/'+id+'/'+U[st.b-1]+'.'+st.c+'.'+code;};['xNTV','xNVI','xRVR'].forEach(function(id,k){var e=$(id);e.href=u(XL[k][0],XL[k][1]);e.textContent=XL[k][1];e.setAttribute('data-notr','');});
  $('bX').innerHTML='<p class="cx-empty">Cargando…</p>';var B=await book(st.v,st.b);var vs=B[st.c-1]||[];
  $('bX').innerHTML=vs.map(function(t,i){return '<span class="vs" data-n="'+(i+1)+'"><sup>'+(i+1)+'</sup>'+esc(t)+' </span>';}).join('');
- sel=[];side();M.pintar();$('bP').disabled=st.b===1&&st.c===1;$('bN').disabled=st.b===66&&st.c===I.chapters[65];var eN=irA&&document.querySelector('.vs[data-n="'+irA+'"]');irA=0;if(eN)eN.scrollIntoView({block:'center'});else if(yaVi)window.scrollTo({top:Math.max(0,$('bT').getBoundingClientRect().top+scrollY-110)});yaVi=true;}
+ sel=[];side();M.pintar();$('bP').disabled=st.b===1&&st.c===1;$('bN').disabled=st.b===66&&st.c===I.chapters[65];var eN=irA&&document.querySelector('.vs[data-n="'+irA+'"]');irA=0;if(eN)eN.scrollIntoView({block:'center'});else if(!EA)window.scrollTo({top:0});else if(yaVi)window.scrollTo({top:Math.max(0,$('bT').getBoundingClientRect().top+scrollY-110)});yaVi=true;}
 function ref(){if(!sel.length)return '';var I=IDX,a=sel.slice().sort(function(x,y){return x-y;}),r=[],s=a[0],p=a[0];for(var i=1;i<=a.length;i++){if(a[i]===p+1){p=a[i];continue;}r.push(s===p?s:s+'-'+p);s=p=a[i];}return I.books[st.b-1]+' '+st.c+':'+r.join(',')+' ('+(VN[st.v]||st.v.toUpperCase())+')';}
 function side(){var on=sel.length>0;$('bS').classList.toggle('sel',on);$('bF').hidden=!on;$('bHint').hidden=on;document.querySelectorAll('.vs').forEach(function(e){e.classList.toggle('on',sel.indexOf(+e.dataset.n)>=0);});
  if(on){var t=sel.slice().sort(function(x,y){return x-y;}).map(function(n){return document.querySelector('.vs[data-n="'+n+'"]').textContent.replace(/^\d+/,'').trim();}).join(' ');$('bQ').innerHTML=esc(t)+' <cite>'+esc(ref())+'</cite>';$('bQ').dataset.t=t;}M.barra(on);}

@@ -57,7 +57,7 @@
       dib(); m.onclick = function (e) { if (e.target === m) return m.remove(); var b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) m.remove(); else if (b.dataset.v) { ver = +b.dataset.v; dib(); } else if (b.dataset.g) { var p = b.dataset.g.split('.').map(Number); m.remove(); B.ir(p[0], p[1], p[2]); } };
       m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); }); m.querySelector('[data-x]').focus();
     }
-    document.getElementById('mkB').onclick = lista;
+    var bt = document.getElementById('mkB'); bt.hidden = false; bt.onclick = lista;
     return { pintar: pintar, barra: barra };
   };
 })();
