@@ -119,7 +119,6 @@ var
   MFase, MCodigo: Integer;
   MBajado, MTotal, MVer, MVerTotal: Int64;
   TMotor: DWORD;
-  LAviso: TLabel;
   VelMedia: Int64;
 
 function TamMB(const Archivo: String): Integer;
@@ -486,7 +485,6 @@ begin
   LInst.Visible := LDesc.Visible;
   LPie.Visible := (E = 1) or (E = 2) or (E = 3);
   LCarpeta.Visible := E = 0;
-  LAviso.Visible := E = 0;
   LCambiar.Visible := E = 0;
   ImgFill1.Visible := False;
   ImgFill2.Visible := False;
@@ -993,8 +991,6 @@ begin
   LInst := Rotulo(542, 610, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LPie := Rotulo(26, 654, 768, 34, 20, $CBAEB9, False, taCenter);
   LCarpeta := Rotulo(26, 556, 768, 32, 21, $CBAEB9, False, taCenter);
-  LAviso := Rotulo(14, 508, 792, 42, 24, $EDE3E8, False, taCenter);
-  LAviso.Caption := 'El juego se descarga una sola vez. Ocupa 25 GB en el disco.';
   LCambiar := Rotulo(580, 624, 214, 32, 21, $A4DDF4, False, taRightJustify);
   LCambiar.Caption := 'Cambiar carpeta';
   LCambiar.Font.Style := [fsUnderline];
