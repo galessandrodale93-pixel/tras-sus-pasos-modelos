@@ -27,7 +27,7 @@
   function ir() {
     var h = location.hash.slice(1); if (h === 'orar') h = 'intercesion'; if (h === 'hoy') h = 'devocional'; if (['devocional', 'intercesion', 'estadisticas'].indexOf(h) < 0) h = 'tiempo'; T.soltar();
     document.querySelectorAll('.nt-nav a').forEach(function (a) { if (a.hash === '#' + (h === 'estadisticas' ? 'tiempo' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $('inDe').hidden = h !== 'devocional'; $('inOr').hidden = h !== 'intercesion'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas';
+    $('inDe').hidden = h !== 'devocional'; $('inOr').hidden = h !== 'intercesion'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas'; $('inAv').hidden = h !== 'tiempo';
     if (h === 'devocional') window.HabitatDevocional.montar($('inDe')); else if (h === 'intercesion') O.montar($('inOr')); else T.montar($('inTi'), h);
     var y = document.querySelector('.nt-hero').offsetHeight - document.querySelector('.top').offsetHeight; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
   }

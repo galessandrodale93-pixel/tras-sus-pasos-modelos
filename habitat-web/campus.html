@@ -220,6 +220,7 @@
 <script src="/assets/auth.js"></script>
 <script src="/assets/bloqueo.js" defer></script>
 <script src="/assets/opina.js" defer></script>
+<script src="/assets/app/nube.js"></script>
 <script src="/assets/app/cuenta.js"></script>
 <script src="/assets/campus-data.js"></script>
 <script src="/assets/campus-extra.js"></script>
@@ -242,6 +243,7 @@ var X=window.CampusExtra;
  C(dir?DI:SV,!!(r.tutor||r.voluntario)&&hoy<='2026-12-20','evoto','/equipo-voto.html','🗳️','Sumamos al equipo','Votá de 1 a 3 estudiantes · anónimo',(function(){var n=Math.ceil((new Date(2026,11,20)-new Date().setHours(0,0,0,0))/864e5);return n>0?'Quedan '+n+' día'+(n===1?'':'s'):n===0?'¡Último día!':'';})(),true);
  C(dir?DI:SV,!!(r.tutor||r.voluntario)&&hoy<'2026-12-13','efin','/equipo-fin.html','🎉','Fin de año del equipo','Sábado 5 de diciembre · 11 h',(function(){var n=Math.ceil((new Date(2026,11,5)-new Date().setHours(0,0,0,0))/864e5);return n>0?'Faltan '+n+' día'+(n===1?'':'s'):n===0?'¡Es hoy!':'Gracias por este año';})(),true);
  C(SV,r.intercesion,'ora','/intercesion.html','🙏','Intercesión y ayuno','El foco del día, los pedidos y tu turno',oraT,d.oracion===hoy||d.oracion===man);
+ C(DI,dir,'com','/comunidad-panel.html','💬','Comunidad','Apertura, denuncias y líderes','');
  C(dir?DI:SV,!!(r.tutor||r.voluntario||r.profe),'dev','/devocionales-panel.html','✍🏽','Devocionales','Escribí uno para la app y la web',d.devocionales>0?d.devocionales+' para revisar':'',d.devocionales>0);
  C(dir?DI:SV,r.org,'org','/organizacion.html','🗓️','Organización','Calendario, clases, servicio y equipo','');
  C(dir?DI:SV,dir||r.org,'zar','/musicos-panel.html','🎶','Músicos de Zarza','Repertorio, tonos y quién ensayó','');
@@ -319,7 +321,7 @@ function cuota(){var tk='',R=null,MC=['ene','feb','mar','abr','may','jun','jul',
  async function cargar(){try{R=await api('GET');if(!R.ok||!R.alumno||!(R.escuelas||[]).length)return;pintar();}catch(e){}}
  (async function(){try{var A=window.HabitatAuth;await A.api('GET','/members/v1/members/my');tk=JSON.parse(localStorage.getItem('habitat:mtok')).a;cargar();}catch(e){}})();}
 cuota();
-function agenda(pids,car){X.agenda(pids,car).then(function(L){miniCal(L);
+function agenda(pids,car){try{localStorage.setItem('habitat:carreras',JSON.stringify(car||[]));}catch(e){}X.agenda(pids,car).then(function(L){miniCal(L);
  var now=Date.now(),up=L.filter(function(e){return (e.end||e.ini).getTime()>=now-3600e3;}),av=L.filter(function(e){return /aviso/i.test(e.tipo||'')&&e.ini.getTime()<=now;}).reverse().slice(0,4);
  var n=X.unseen(L);var bn=document.getElementById('bellN');if(n){bn.textContent=n;bn.hidden=false;}
  document.getElementById('bell').addEventListener('click',function(){X.markSeen();bn.hidden=true;});

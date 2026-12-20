@@ -1,4 +1,4 @@
-/* Intimidad › Devocional del día. Orden: el que escribió el equipo para esa fecha (/api/devocional), la fecha fija, o el recorrido de 28 días. */
+/* Intimidad › Devocional del día. Orden: el que escribió el equipo para esa fecha (/api/devocional), la fecha fija, o el recorrido de 56 días. */
 (function () {
   var D = window.HabitatDevocionales, KP = 'habitat:devos', KN = 'habitat:devonota';
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -11,7 +11,7 @@
   var off = 0, equipo = get(KP, {}), raiz = null, pedido = 0;
   var V = window.HabitatDevocional = {
     hoy: hoy, dia: dia, num: num, larga: larga, esc: esc,
-    base: function (f) { var fx = D.f[f.slice(5)], n = num(f) - num(D.inicio), i = (n % 28 + 28) % 28; return fx ? Object.assign({ k: '' }, fx) : Object.assign({ k: 'Día ' + (i + 1) + ' · ' + D.semanas[Math.floor(i / 7)] }, D.c[i]); },
+    base: function (f) { var fx = D.f[f.slice(5)], n = num(f) - num(D.inicio), i = (n % D.c.length + D.c.length) % D.c.length; return fx ? Object.assign({ k: '' }, fx) : Object.assign({ k: 'Día ' + (i + 1) + ' · ' + D.semanas[Math.floor(i / 7)] }, D.c[i]); },
     de: function (f) { return equipo[f] ? Object.assign({ k: '' }, equipo[f]) : V.base(f); },
     // cuerpo del devocional; también lo usa el panel del equipo para mostrar cómo queda
     cuerpo: function (d) {
