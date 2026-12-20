@@ -10,7 +10,7 @@
 [Setup]
 AppId={{B6E3C0C2-5A0E-4B7B-9E55-2F7C4A1D9A11}
 AppName=Kids & Hero
-AppVersion=1.3
+AppVersion=1.4
 AppPublisher=Habitat CFM
 AppPublisherURL=https://www.habitat-cfm.org/kids-hero.html
 DefaultDirName={localappdata}\Programs\Kids and Hero
@@ -68,6 +68,7 @@ function KHCreateWindowEx(ExStyle: DWORD; ClassName, WindowName: String; Style: 
 function KHShowWindow(Wnd: HWND; Cmd: Integer): Integer; external 'ShowWindow@user32.dll stdcall';
 function KHSetWindowPos(Wnd, After: HWND; X, Y, CX, CY: Integer; Flags: UINT): Integer; external 'SetWindowPos@user32.dll stdcall';
 function KHGetWindowRect(Wnd: HWND; var R: TKHRect): Integer; external 'GetWindowRect@user32.dll stdcall';
+function KHDwmSet(Wnd: HWND; Atributo: DWORD; var Valor: Integer; Largo: DWORD): Integer; external 'DwmSetWindowAttribute@dwmapi.dll stdcall';
 function KHGetDC(Wnd: HWND): Longint; external 'GetDC@user32.dll stdcall';
 function KHReleaseDC(Wnd: HWND; DC: Longint): Integer; external 'ReleaseDC@user32.dll stdcall';
 function KHCreateCompatibleDC(DC: Longint): Longint; external 'CreateCompatibleDC@gdi32.dll stdcall';
@@ -104,7 +105,7 @@ var
   LEstado, LDer, LDesc, LInst, LPie, LCarpeta, LCambiar: TLabel;
   Marco: HWND;
   Estado: Integer;           { 0 inicio, 1 bajando, 2 instalando, 3 terminando, 4 listo, 9 error }
-  Prueba, VideoOk, Permitir, Terminado, Arrastrando, BotonAntes: Boolean;
+  Prueba, VideoOk, Permitir, Terminado, Arrastrando, BotonAntes, Tapada: Boolean;
   Reloj: UINT_PTR;
   Tics, Intentos: Integer;
   TotalBytes, LibreAntes, BytesAntes: Int64;
@@ -384,6 +385,18 @@ begin
   Result.Caption := '';
 end;
 
+{ v3.1 (Gui: «a veces abría otra ventana cuadrada»): la tarjeta y el marco se arman sin que se vean y aparecen juntos }
+procedure Tapar(Wnd: HWND; Si: Boolean);
+var
+  V: Integer;
+begin
+  if Si then V := 1 else V := 0;
+  try
+    KHDwmSet(Wnd, 13, V, 4);   { DWMWA_CLOAK }
+  except
+  end;
+end;
+
 procedure PonerMarco;
 var
   DCPant, DCMem, Bmp, Viejo: Longint;
@@ -410,6 +423,7 @@ begin
   KHSelectObject(DCMem, Viejo);
   KHDeleteDC(DCMem);
   KHReleaseDC(0, DCPant);
+  Tapar(Marco, True);
   KHShowWindow(Marco, 8);   { SW_SHOWNA }
   UltX := WR.Left; UltY := WR.Top;
 end;
@@ -813,8 +827,17 @@ begin
     if ExpandConstant('{param:SINVIDEO|0}') <> '1' then
       PonerVideo;
     Tics := 0;
+    Tapada := True;
   end;
   Tics := Tics + 1;
+  if Tapada and (Tics >= 12) then
+  begin
+    Tapada := False;
+    Tapar(Marco, False);
+    Tapar(WizardForm.Handle, False);
+    KHSetForegroundWindow(WizardForm.Handle);
+    Anotar('a la vista, todo junto');
+  end;
   if Tics = 20 then
     KHSetWindowPos(WizardForm.Handle, Marco, 0, 0, 0, 0, $0013);
   if (Tics = 60) and (PruebaLog <> '') then
@@ -883,7 +906,8 @@ begin
   begin
     if (not Prueba) and (not Auto) and GetSpaceOnDisk64(ExtractFileDrive(DestinoApp) + '\', Libre, Total) and (Libre < 27000000000) and (not DirExists(DestinoApp + '\KidsHero')) then
     begin
-      MsgBox('Hacen falta 27 GB libres en el disco y hay ' + IntToStr(Libre div 1073741824) + ' GB. Elegí otra carpeta o liberá espacio.', mbError, MB_OK);
+      Fallo('Hacen falta 27 GB libres en el disco y hay ' + IntToStr(Libre div 1073741824) + ' GB. Liberá espacio y tocá Reintentar, o elegí otra carpeta.');
+      LCambiar.Visible := True;
       exit;
     end;
     Motor := (not Prueba) and (UrlJuego = '{#Url}') and (ExpandConstant('{param:SINMOTOR|0}') <> '1');
@@ -1008,6 +1032,7 @@ begin
   MarcaFin := ExpandConstant('{tmp}\fin2.txt');
   LCarpeta.Caption := 'Se instala en ' + DestinoApp;
   Vista(0);
+  Tapar(WizardForm.Handle, True);
 end;
 
 procedure InitializeWizard;
