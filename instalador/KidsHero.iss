@@ -879,9 +879,9 @@ begin
       Frente := KHGetForegroundWindow;
       Nuestro := (Frente = Marco) or (Frente = WizardForm.Handle);
       { sobre el marco (dentro de su caja) y fuera de la tarjeta }
-      if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1694, 286, 1762, 346) then
+      if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1728, 1228, 1866, 1280) then
         TocarMin(nil)
-      else if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1768, 286, 1834, 346) then
+      else if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1876, 1228, 1962, 1280) then
         TocarCerrar(nil)
       else if Nuestro and (P.X > WR.Left - R(CX0) + R(60)) and (P.X < WR.Left - R(CX0) + R(TW - 50)) and (P.Y > WR.Top - R(CY0) + R(60)) and (P.Y < WR.Top - R(CY0) + R(TH - 50))
         and not EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 705, 1012, 1535, 1226) then
