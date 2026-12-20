@@ -24,7 +24,7 @@
     d.innerHTML = '<p class="k">Campus Habitat</p><h2>Tu acceso está en pausa</h2>' +
       '<p>Todavía no registramos el pago de <b>' + r.vencidos.length + ' cuotas</b> (' + lista(r.vencidos) + '). Para seguir viendo las clases, el material y rendir los exámenes, es necesario regularizar tu cuota.</p>' +
       '<p>Apenas se registre el pago, el acceso vuelve solo. Si ya pagaste, subí el comprobante y lo revisamos.</p>' +
-      (enCampus ? '<a class="b" href="#cuotaSec">💳 Ver mi cuota y pagar</a>' : '<a class="b" href="/campus.html#cuotaSec">💳 Ver mi cuota y pagar</a><a class="b s" href="/campus.html">Volver al campus</a>') +
+      (window.HABITAT_PLAY ? '<a class="b" href="/ubicacion.html">Hablar con Habitat</a>' : enCampus ? '<a class="b" href="#cuotaSec">💳 Ver mi cuota y pagar</a>' : '<a class="b" href="/campus.html#cuotaSec">💳 Ver mi cuota y pagar</a><a class="b s" href="/campus.html">Volver al campus</a>') +
       '<p style="margin-top:14px;font-size:14px;color:#5d6b64">¿Ves algo que no coincide o necesitás hablarlo? Escribinos y lo vemos juntos.</p>';
     return d;
   }
