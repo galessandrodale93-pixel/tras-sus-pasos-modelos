@@ -1,0 +1,43 @@
+# Publica en Cloudflare el servidor de la app de Habitat (carpeta habitat-comunidad).
+name: Servidor de la app Habitat
+on:
+  push:
+    branches: [app-habitat]
+    paths: ['habitat-comunidad/**', '.github/workflows/habitat-comunidad.yml']
+  workflow_dispatch:
+concurrency: habitat-comunidad
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: habitat-comunidad } }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Depósito de archivos (privado)
+        run: npx -y wrangler@4 r2 bucket create habitat-comunidad 2>&1 | grep -iE "creat|already|exists|error|permission" | head -5 || true
+      - name: Publicar
+        run: npx -y wrangler@4 deploy
+      - name: Permiso para claves de videollamada (solo dice si se puede)
+        run: |
+          c=$(curl -s -o r.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/calls/turn_keys"); echo "turn: HTTP $c"
+      - name: Forma del pase de Wix (visitante anónimo, sin mostrar el pase)
+        run: |
+          curl -s https://www.wixapis.com/oauth2/token -H 'content-type: application/json' -d '{"clientId":"5aef9a95-3bae-4199-b47d-0ef2db70dc76","grantType":"anonymous"}' > t.json
+          python3 - <<'P'
+          import json,base64
+          t=json.load(open('t.json')).get('access_token','')
+          def f(x,p=''):
+              if isinstance(x,str) and x[:1]=='{':
+                  try: x=json.loads(x)
+                  except Exception: pass
+              if isinstance(x,dict):
+                  for k,v in x.items(): f(v,p+'.'+k)
+              else: print(p, 'SITIO' if str(x)=='1a595c6b-303a-4413-b8cb-9146149fad06' else type(x).__name__)
+          print(t[:12], t.count('.'))
+          for s in t.split('.'):
+              try: f(json.loads(base64.urlsafe_b64decode(s+'='*(-len(s)%4))))
+              except Exception: pass
+          P

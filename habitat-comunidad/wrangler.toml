@@ -1,0 +1,23 @@
+# Servidor de la app de Habitat: avisos, Comunidad (mensajes, historias, llamadas) e intercesión por barrio.
+# Se publica solo con .github/workflows/habitat-comunidad.yml. Las claves se generan adentro o van como secretos, nunca en este repo.
+name = "habitat-comunidad"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[vars]
+WIX = "https://www.wixapis.com"
+WEB = "https://www.habitat-cfm.org"
+SITIO = "1a595c6b-303a-4413-b8cb-9146149fad06"
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]
+
+[[r2_buckets]]
+binding = "ARCH"
+bucket_name = "habitat-comunidad"
