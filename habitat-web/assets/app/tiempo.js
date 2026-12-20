@@ -1,5 +1,5 @@
 /* Intimidad · registro de tiempos con Dios: cronómetro, carga a mano, historial y estadísticas.
-   Es privado: se guarda en el aparato de la persona (localStorage «habitat:tiempos»). El cronómetro guarda la hora de inicio,
+   Es privado: se guarda en localStorage «habitat:tiempos» y cuenta.js lo lleva a la cuenta de la persona. El cronómetro guarda la hora de inicio,
    así sigue contando aunque se cierre la app. */
 (function () {
   var K = 'habitat:tiempos', KC = 'habitat:corre', KM = 'habitat:meta', KU = 'habitat:ultimo';
@@ -84,7 +84,7 @@
         r.B.map(function (b, i) { var v = by[b.k] || 0, h = v ? Math.max(4, v / mx * (H - 8)) : 0, bw = Math.min(26, w - g), x = i * w + (w - bw) / 2, q = Math.min(4, bw / 2, h), y = H - h; return (h ? '<path class="br" data-i="' + i + '" d="M' + x + ' ' + H + 'V' + (y + q) + 'q0 ' + -q + ' ' + q + ' ' + -q + 'H' + (x + bw - q) + 'q' + q + ' 0 ' + q + ' ' + q + 'V' + H + 'z"/>' : '') + (b.l ? '<text x="' + (i * w + w / 2) + '" y="' + (H + 16) + '">' + b.l + '</text>' : '') + '<rect class="ht" data-i="' + i + '" x="' + i * w + '" y="0" width="' + w + '" height="' + (H + 20) + '"/>'; }).join('') + '</svg></section>' +
         barrasH('Qué hiciste', ACT.map(function (a) { return { n: a[1], ic: a[2], s: sum('a', a[0]) }; }).sort(function (a, b) { return b.s - a.s; }).filter(function (x) { return x.s; }), tot) + barrasH('Con quién', CON.map(function (c) { return { n: c[1], s: sum('c', c[0]) }; }), tot)
         : '<p class="ap-v">Todavía no hay tiempos guardados en este período.</p>') +
-      '<p class="st-pie">Tus tiempos son privados: quedan en este celular y solo los ves vos.</p>';
+      '<p class="st-pie">Tus tiempos son privados. Solo los ves vos.</p>';
     raiz.querySelectorAll('.st-g .ht').forEach(function (z) { z.onclick = z.onmouseenter = function () { var i = z.dataset.i, b = r.B[i]; raiz.querySelectorAll('.br').forEach(function (p) { p.classList.toggle('on', p.dataset.i === i); }); document.getElementById('stT').innerHTML = '<b>' + (by[b.k] ? dura(by[b.k]) : 'Sin registros') + '</b> · ' + b.t; }; });
   }
 

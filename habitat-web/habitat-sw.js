@@ -1,8 +1,8 @@
 /* App de Habitat: guarda las pantallas principales para abrir rápido y funcionar sin internet.
    Solo se registra cuando la web se usa como app (assets/app/modo.js). El juego tiene el suyo (tsp-sw.js, alcance /jugar).
    Nunca toca /api/ ni a Wix: los datos del alumno van siempre directo a la red. */
-const V = 'habitat-app-v1', B = 'habitat-biblia-v1';
-const BASE = ['/index.html', '/intimidad.html', '/biblia.html', '/sin-conexion.html', '/assets/site.css', '/assets/campus.css', '/assets/site.js', '/assets/i18n-web.js', '/assets/auth.js', '/assets/campus-extra.js', '/assets/app/modo.css', '/assets/app/modo.js', '/assets/app/intimidad.css', '/assets/app/intimidad.js', '/assets/app/tiempo.js', '/assets/app/orar.js', '/assets/app/marcas.js', '/assets/app/marcas.css', '/assets/app/icono-192.png'];
+const V = 'habitat-app-v2', B = 'habitat-biblia-v1';
+const BASE = ['/index.html', '/intimidad.html', '/biblia.html', '/sin-conexion.html', '/assets/site.css', '/assets/campus.css', '/assets/site.js', '/assets/i18n-web.js', '/assets/auth.js', '/assets/campus-extra.js', '/assets/app/modo.css', '/assets/app/modo.js', '/assets/app/intimidad.css', '/assets/app/intimidad.js', '/assets/app/tiempo.js', '/assets/app/orar.js', '/assets/app/cuenta.js', '/assets/app/marcas.js', '/assets/app/marcas.css', '/assets/app/icono-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(L => Promise.all(L.filter(k => /^habitat-app-/.test(k) && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

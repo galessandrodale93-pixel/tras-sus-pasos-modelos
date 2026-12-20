@@ -41,3 +41,9 @@
 @keyframes ab-v{from{opacity:0}}
 ::view-transition-group(barra){z-index:9}
 @media (prefers-reduced-motion:reduce){.ab,.ab *{transition:none!important;animation:none!important}@view-transition{navigation:none}}
+
+/* estado del guardado en la cuenta */
+.cu{margin:22px auto 0;max-width:620px;text-align:center;color:var(--muted);font-size:.93rem;line-height:1.5}
+.cu.ok::before{content:"✓ ";color:#1c7a72;font-weight:600}
+.cu.sin{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:center}
+.cu.sin a{font-weight:600;color:#1c7a72;text-decoration:underline;text-underline-offset:4px;padding:8px 0}

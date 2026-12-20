@@ -33,7 +33,7 @@
     if (!t) return null;
     if (t.e > now()) return t.a;
     try { t = await token({ grantType: 'refresh_token', refreshToken: t.r }); set(KM, t); return t.a; }
-    catch (e) { set(KM, null); return null; }
+    catch (e) { if (e.status >= 400 && e.status < 500) set(KM, null); return null; } // sin internet la sesión sigue abierta
   }
   async function auth() { return (await member()) || (await visitor()); }
 
