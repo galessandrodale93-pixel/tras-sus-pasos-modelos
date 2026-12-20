@@ -1,4 +1,9 @@
-[
+// Vínculo de confianza entre la web y las apps de Android (Kids & Hero y Habitat): con esto abren a pantalla completa.
+// Va como ruta porque Wix no publica los archivos de carpetas que empiezan con punto.
+// Al subir cada app a Google Play hay que sumar acá la huella de la clave de Google.
+import type { APIRoute } from "astro";
+
+const ENLACES = [
   {
     "relation": [
       "delegate_permission/common.handle_all_urls"
@@ -23,4 +28,6 @@
       ]
     }
   }
-]
+];
+
+export const GET: APIRoute = () => new Response(JSON.stringify(ENLACES), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
