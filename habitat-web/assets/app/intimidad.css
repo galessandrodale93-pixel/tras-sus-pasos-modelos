@@ -14,7 +14,7 @@
 .nt-h{display:grid;gap:10px;margin-bottom:22px}
 .nt-h h2{font-size:2.15rem}
 .nt-sec h3{font-size:1.5rem;line-height:1.15}
-.nt-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--cream);padding:13px 22px;border-radius:999px;font-size:.95rem;opacity:0;pointer-events:none;transition:.25s;z-index:90;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.nt-toast{position:fixed;left:50%;bottom:calc(126px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--cream);padding:13px 22px;border-radius:999px;font-size:.95rem;opacity:0;pointer-events:none;transition:.25s;z-index:90;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .nt-toast.on{opacity:1;transform:translate(-50%,0)}
 .ap-b{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;border:1px solid var(--gold);background:var(--gold);color:#fff;font:600 .8rem/1.15 var(--sans);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;cursor:pointer}
 .ap-b.s{background:none;color:var(--ink);border-color:var(--ink)}
