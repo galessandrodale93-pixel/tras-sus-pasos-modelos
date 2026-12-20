@@ -1,4 +1,4 @@
-/* Intimidad: arma las partes: Hoy (devocional y, enseguida, orar) y Tiempo con sus estadísticas y el versículo del día. */
+/* Intimidad: arma las partes: Tiempo (con sus estadísticas), Devocional e Intercesión comunitaria y el versículo del día. */
 (function () {
   var $ = function (i) { return document.getElementById(i); }, T = window.HabitatTiempo, O = window.HabitatOrar, tt;
   // versículo del día: [texto, cita]. Nueva Traducción Viviente (NTV), © Tyndale House Foundation, 2010. Verificado en biblegateway.com
@@ -25,11 +25,11 @@
   };
   var lista = false;
   function ir() {
-    var h = location.hash.slice(1); var aOrar = h === 'orar'; if (h === 'orar' || h === 'devocional') h = 'hoy'; if (['hoy', 'tiempo', 'estadisticas'].indexOf(h) < 0) h = T.corre() ? 'tiempo' : 'hoy'; T.soltar();
+    var h = location.hash.slice(1); if (h === 'orar') h = 'intercesion'; if (h === 'hoy') h = 'devocional'; if (['devocional', 'intercesion', 'estadisticas'].indexOf(h) < 0) h = 'tiempo'; T.soltar();
     document.querySelectorAll('.nt-nav a').forEach(function (a) { if (a.hash === '#' + (h === 'estadisticas' ? 'tiempo' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $('inDe').hidden = $('inOr').hidden = h !== 'hoy'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas';
-    if (h === 'hoy') { window.HabitatDevocional.montar($('inDe')); O.montar($('inOr')); } else T.montar($('inTi'), h);
-    var y = document.querySelector('.nt-hero').offsetHeight - document.querySelector('.top').offsetHeight; if (aOrar) y = $('inOr').getBoundingClientRect().top + window.scrollY - document.querySelector('.top').offsetHeight - 80; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
+    $('inDe').hidden = h !== 'devocional'; $('inOr').hidden = h !== 'intercesion'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas';
+    if (h === 'devocional') window.HabitatDevocional.montar($('inDe')); else if (h === 'intercesion') O.montar($('inOr')); else T.montar($('inTi'), h);
+    var y = document.querySelector('.nt-hero').offsetHeight - document.querySelector('.top').offsetHeight; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
   }
   window.addEventListener('hashchange', ir);
   // llegó algo nuevo desde otro dispositivo
