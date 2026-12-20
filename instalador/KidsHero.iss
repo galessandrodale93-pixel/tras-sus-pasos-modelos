@@ -10,7 +10,7 @@
 [Setup]
 AppId={{B6E3C0C2-5A0E-4B7B-9E55-2F7C4A1D9A11}
 AppName=Kids & Hero
-AppVersion=1.4
+AppVersion=1.5
 AppPublisher=Habitat CFM
 AppPublisherURL=https://www.habitat-cfm.org/kids-hero.html
 DefaultDirName={localappdata}\Programs\Kids and Hero
@@ -92,7 +92,9 @@ function KHIsWindowVisible(Wnd: HWND): Integer; external 'IsWindowVisible@user32
 const
   { el tablero del marco (el mismo de la entrada del juego) y la tarjeta del instalador adentro }
   TW = 2218; TH = 1520;
-  CX0 = 712; CY0 = 508; CW0 = 820; CH0 = 700;
+  CX0 = 220; CY0 = 262; CW0 = 1810; CH0 = 1038;   { v4 (Gui: «lo metería todo adentro del marco»): la ventana es todo el interior }
+  DX = 489; DY = 264;   { dónde van los controles: los textos y botones se siguen midiendo desde la tarjeta de antes }
+  ALTOVIDEO = 740;
   FLAT = $270D16;   { el color parejo de la tarjeta, en BGR }
 
 var
@@ -324,12 +326,12 @@ end;
 { posición en la ventana de algo que en el tablero está en (X, Y) de la tarjeta }
 function TX(V: Integer): Integer;
 begin
-  Result := R(CX0 + V) - R(CX0);
+  Result := R(CX0 + DX + V) - R(CX0);
 end;
 
 function TY(V: Integer): Integer;
 begin
-  Result := R(CY0 + V) - R(CY0);
+  Result := R(CY0 + DY + V) - R(CY0);
 end;
 
 function Arch(const Nombre: String): String;
@@ -470,8 +472,8 @@ begin
   end;
   ExtractTemporaryFile(Nombre + '_' + IntToStr(Esc) + '.bmp');
   ImgBoton.Bitmap.LoadFromFile(Arch(Nombre));
-  ImgBoton.Left := R(CX0 + 10 + X) - R(CX0);
-  ImgBoton.Top := R(CY0 + 504 + Y) - R(CY0);
+  ImgBoton.Left := TX(10 + X);
+  ImgBoton.Top := TY(504 + Y);
   ImgBoton.Visible := True;
 end;
 
@@ -809,6 +811,14 @@ begin
 end;
 
 procedure TocarBoton(Sender: TObject); forward;
+procedure TocarMin(Sender: TObject); forward;
+procedure TocarCerrar(Sender: TObject); forward;
+
+{ ¿está ese punto (en píxeles, desde la esquina del marco) adentro de este rectángulo del tablero? }
+function EnZona(X, Y, X0, Y0, X1, Y1: Integer): Boolean;
+begin
+  Result := (X >= R(X0)) and (X < R(X1)) and (Y >= R(Y0)) and (Y < R(Y1));
+end;
 
 procedure TicDentro;
 var
@@ -869,8 +879,12 @@ begin
       Frente := KHGetForegroundWindow;
       Nuestro := (Frente = Marco) or (Frente = WizardForm.Handle);
       { sobre el marco (dentro de su caja) y fuera de la tarjeta }
-      if Nuestro and (P.X > WR.Left - R(CX0) + R(60)) and (P.X < WR.Left - R(CX0) + R(TW - 50)) and (P.Y > WR.Top - R(CY0) + R(60)) and (P.Y < WR.Top - R(CY0) + R(TH - 50))
-        and not ((P.X >= WR.Left) and (P.X < WR.Right) and (P.Y >= WR.Top) and (P.Y < WR.Bottom)) then
+      if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1694, 286, 1762, 346) then
+        TocarMin(nil)
+      else if Nuestro and EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 1768, 286, 1834, 346) then
+        TocarCerrar(nil)
+      else if Nuestro and (P.X > WR.Left - R(CX0) + R(60)) and (P.X < WR.Left - R(CX0) + R(TW - 50)) and (P.Y > WR.Top - R(CY0) + R(60)) and (P.Y < WR.Top - R(CY0) + R(TH - 50))
+        and not EnZona(P.X - (WR.Left - R(CX0)), P.Y - (WR.Top - R(CY0)), 705, 1005, 1535, 1226) then
       begin
         Arrastrando := True;
         ArrX := P.X - WR.Left; ArrY := P.Y - WR.Top;
@@ -999,19 +1013,16 @@ begin
   Base.SetBounds(0, 0, Ancho, Alto);
   Base.BringToFront;
 
-  ImgCard := Imagen('card', 0, 0);
+  Base.Color := FLAT;
+  WizardForm.Color := FLAT;
+  ImgCard := Imagen('po', 0, 0);   { el primer cuadro del video, hasta que el video arranca }
   ImgPanel := Imagen('pa', TX(10), TY(504));
-  ImgFill1 := Imagen('fill', R(CX0 + 10 + 190) - R(CX0), R(CY0 + 504 + 66) - R(CY0));
-  ImgFill2 := Imagen('fill', R(CX0 + 10 + 190) - R(CX0), R(CY0 + 504 + 110) - R(CY0));
+  ImgFill1 := Imagen('fill', TX(200), TY(570));
+  ImgFill2 := Imagen('fill', TX(200), TY(614));
   ImgFill1.AutoSize := False; ImgFill2.AutoSize := False;
   ImgBoton := Imagen('bi', 0, 0);
   ImgBoton.Cursor := crHand;
   ImgBoton.OnClick := @TocarBoton;
-  ImgMin := Imagen('bmin', TX(CW0 - 92), TY(6));
-  ImgMin.Cursor := crHand; ImgMin.OnClick := @TocarMin;
-  ImgCerrar := Imagen('bclo', TX(CW0 - 50), TY(6));
-  ImgCerrar.Cursor := crHand; ImgCerrar.OnClick := @TocarCerrar;
-
   LEstado := Rotulo(26, 512, 370, 38, 29, $A4DDF4, True, taLeftJustify);
   LDer := Rotulo(400, 516, 394, 32, 22, $E4C6D3, False, taRightJustify);
   LDesc := Rotulo(542, 566, 252, 30, 22, $E4C6D3, False, taRightJustify);
@@ -1028,7 +1039,8 @@ begin
   VideoCaja.Parent := Base;
   VideoCaja.BevelOuter := bvNone;
   VideoCaja.Caption := '';
-  VideoCaja.SetBounds(TX(10), TY(46), TX(10 + 800) - TX(10), TY(46 + 450) - TY(46));
+  VideoCaja.Color := $1A0E14;
+  VideoCaja.SetBounds(0, 0, Ancho, R(CY0 + ALTOVIDEO) - R(CY0));
 
   DestinoApp := WizardDirValue;
   ZipArchivo := DestinoApp + '\descarga.zip';
