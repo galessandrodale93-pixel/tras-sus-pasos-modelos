@@ -4,7 +4,7 @@ name: Kids & Hero - instalador de Windows (juego Unreal)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, instalador-v3]
     paths: ["instalador/**", ".github/workflows/kh-instalador.yml"]
 permissions:
   contents: write
@@ -21,6 +21,14 @@ jobs:
         run: |
           python -m pip install --quiet pillow
           python instalador\armar_ui.py
+      - name: Motor del instalador (si no está el firmado, se compila acá)
+        shell: cmd
+        run: |
+          if exist instalador\motor\KidsHero-Bajar.exe (echo motor firmado & exit /b 0)
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cd instalador\motor
+          rc /nologo bajar.rc
+          cl /nologo /utf-8 /O2 /MT /EHsc /std:c++17 /W3 /DUNICODE /D_UNICODE bajar.cpp bajar.res /Fe:KidsHero-Bajar.exe /link /SUBSYSTEM:WINDOWS
       - name: Compilar con Inno Setup
         shell: pwsh
         run: |
@@ -68,23 +76,35 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
           # el camino completo con un juego de mentira (chico), servido desde esta misma máquina
-          New-Item -ItemType Directory -Force zp\KidsHero, srv | Out-Null
-          Copy-Item "$env:WINDIR\System32\notepad.exe" "zp\KidsHero\Kids & Hero.exe"
-          $r = New-Object byte[] (120MB); (New-Object Random).NextBytes($r)
-          1..3 | ForEach-Object { [IO.File]::WriteAllBytes("$PWD\zp\KidsHero\datos$_.bin", $r) }
-          tar -a -cf srv\KidsHero_TrasSusPasos.zip -C zp KidsHero
-          Start-Process python -ArgumentList "-m", "http.server", "8123", "--directory", "srv" -WindowStyle Hidden
+          $app = "$env:LOCALAPPDATA\Programs\Kids and Hero"; $pr = "instalador\pruebas"; $ins = "instalador\salida\Kids-and-Hero-Instalador.exe"
+          python $pr\juego_chico.py srv 1 400 "$env:WINDIR\System32\notepad.exe"
+          Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8123", "lento=4", "cae=26:33" -WindowStyle Hidden
+          Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8124", "corta=0.15", "rompe=0.08" -WindowStyle Hidden
           Start-Sleep 2
-          Start-Process "instalador\salida\Kids-and-Hero-Instalador.exe" -ArgumentList "/AUTO=1", "/URL=http://127.0.0.1:8123/KidsHero_TrasSusPasos.zip", "/ANOTAR=$PWD\fotos\anotar_real.txt"
-          Start-Sleep 8;  Foto "f_real_8s"
-          Start-Sleep 6;  Foto "g_real_14s"
-          Start-Sleep 12; Foto "h_real_26s"; Ventanas "ventanas_real"
-          $app = "$env:LOCALAPPDATA\Programs\Kids and Hero"
-          "juego instalado: " + (Test-Path "$app\KidsHero\Kids & Hero.exe") | Out-File -Append fotos\real.txt
-          "datos: " + ((Get-ChildItem "$app\KidsHero" -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) | Out-File -Append fotos\real.txt
-          "zip borrado: " + (-not (Test-Path "$app\descarga.zip")) | Out-File -Append fotos\real.txt
+          function Igual($v) { python -c "import filecmp,os,sys; a,b='srv/juego$v',sys.argv[1]; n=[os.path.relpath(os.path.join(r,f),a) for r,_,fs in os.walk(a) for f in fs]; x=[f for f in n if not os.path.exists(os.path.join(b,f)) or not filecmp.cmp(os.path.join(a,f),os.path.join(b,f),False)]; print('version $v:', len(n),'archivos,', len(x),'distintos', x[:3])" "$app\KidsHero" | Out-File -Append fotos\real.txt }
+          Start-Process $ins -ArgumentList "/AUTO=1", "/BASE=http://127.0.0.1:8123/descargas/", "/ANOTAR=$PWD\fotos\anotar_real.txt"
+          Start-Sleep 14; Foto "f_real_14s"
+          Start-Sleep 12; Foto "g_real_sin_internet"
+          $t = 0; while ($t -lt 120 -and -not ((Get-Content fotos\anotar_real.txt -ErrorAction SilentlyContinue) -match "estado 2")) { Start-Sleep -Milliseconds 300; $t++ }
+          Foto "h_real_instala"; Start-Sleep 12; Foto "i_real_listo"; Ventanas "ventanas_real"
+          Igual 1
           "desinstalador: " + (Test-Path "$app\unins000.exe") | Out-File -Append fotos\real.txt
           "acceso directo: " + (Test-Path "$env:USERPROFILE\Desktop\Kids & Hero.lnk") | Out-File -Append fotos\real.txt
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          # versión 2 encima, en silencio, con una red que corta y daña
+          python $pr\juego_chico.py srv 2 400 "$env:WINDIR\System32\notepad.exe"
+          $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/BASE=http://127.0.0.1:8124/descargas/" -PassThru -Wait
+          "en silencio, red mala: salida $($p.ExitCode)" | Out-File -Append fotos\real.txt; Igual 2
+          # se cierra a la mitad y se vuelve a abrir
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT" -PassThru -Wait; Start-Sleep 5
+          "desinstalado: " + (-not (Test-Path "$app\KidsHero")) | Out-File -Append fotos\real.txt
+          Start-Process python -ArgumentList "$pr\servidor.py", "srv", "8125", "lento=4" -WindowStyle Hidden; Start-Sleep 1
+          $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/BASE=http://127.0.0.1:8125/descargas/" -PassThru; Start-Sleep 14
+          Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force; Start-Sleep 3
+          "cortado: motor vivo " + [bool](Get-Process KidsHero-Bajar -ErrorAction SilentlyContinue) + ", partes guardadas " + (Get-Content "$app\KidsHero\instalacion.txt").Count | Out-File -Append fotos\real.txt
+          $p = Start-Process $ins -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/BASE=http://127.0.0.1:8125/descargas/" -PassThru -Wait
+          "retomado: salida $($p.ExitCode)" | Out-File -Append fotos\real.txt; Igual 2
+          Get-ChildItem "$env:TEMP" -Recurse -Filter "KidsHero-Instalador.log" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName fotos\motor.txt }
           Get-Process | Where-Object { $_.ProcessName -like "Kids-and-Hero-Instalador*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-Content fotos\*.txt
           if (Test-Path fotos\anotar.txt) { Get-Content fotos\anotar.txt }

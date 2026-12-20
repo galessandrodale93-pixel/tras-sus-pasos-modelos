@@ -1,13 +1,16 @@
 ; Instalador de Kids & Hero para Windows (chico): baja el juego desde la web de Habitat, lo instala,
 ; deja el acceso directo en el escritorio y en el menú Inicio, y lo abre. Si la descarga se corta, sigue desde donde quedó.
+; v3 (G296): el juego se instala directo mientras baja (motor/bajar.cpp): la mitad de disco, cada parte verificada, varias a la
+; vez, y sigue desde donde quedó. Si el motor no pudiera correr en esa compu, queda el camino de antes (curl y tar).
 ; v2: ventana con el marco de Kids & Hero (bordes con transparencia real), video del juego y dos barras
 ; (una de descarga y otra de instalación). En silencio (/VERYSILENT) se comporta como la v1.
+#define Base "https://tsp-assets.galessandrodale-93.workers.dev/descargas/"
 #define Url "https://tsp-assets.galessandrodale-93.workers.dev/descargas/KidsHero_TrasSusPasos.zip"
 
 [Setup]
 AppId={{B6E3C0C2-5A0E-4B7B-9E55-2F7C4A1D9A11}
 AppName=Kids & Hero
-AppVersion=1.2
+AppVersion=1.3
 AppPublisher=Habitat CFM
 AppPublisherURL=https://www.habitat-cfm.org/kids-hero.html
 DefaultDirName={localappdata}\Programs\Kids and Hero
@@ -35,6 +38,7 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Source: "icono.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "banner.bmp"; Flags: dontcopy
 Source: "ui\*"; Flags: dontcopy
+Source: "motor\KidsHero-Bajar.exe"; Flags: dontcopy
 
 [Icons]
 Name: "{autodesktop}\Kids & Hero"; Filename: "{app}\KidsHero\Kids & Hero.exe"; WorkingDir: "{app}\KidsHero"; IconFilename: "{app}\icono.ico"
@@ -46,6 +50,7 @@ Filename: "{app}\KidsHero\Kids & Hero.exe"; Description: "Abrir Kids & Hero"; Fl
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\KidsHero"
 Type: files; Name: "{app}\descarga.zip"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 type
@@ -77,6 +82,7 @@ function KHGetAsyncKeyState(Key: Integer): Smallint; external 'GetAsyncKeyState@
 function KHGetCursorPos(var P: TKHPunto): Integer; external 'GetCursorPos@user32.dll stdcall';
 function KHGetForegroundWindow: HWND; external 'GetForegroundWindow@user32.dll stdcall';
 function KHSetForegroundWindow(Wnd: HWND): Integer; external 'SetForegroundWindow@user32.dll stdcall';
+function KHGetCurrentProcessId: DWORD; external 'GetCurrentProcessId@kernel32.dll stdcall';
 function KHGetTickCount: DWORD; external 'GetTickCount@kernel32.dll stdcall';
 function KHIsIconic(Wnd: HWND): Integer; external 'IsIconic@user32.dll stdcall';
 function KHGetSystemMetrics(Index: Integer): Integer; external 'GetSystemMetrics@user32.dll stdcall';
@@ -107,6 +113,14 @@ var
   ZipArchivo, DestinoApp, MarcaFin: String;
   PruebaLog, UrlJuego: String;
   Auto: Boolean;
+  { --- v3: el motor que instala mientras baja }
+  Motor, MotorVivo: Boolean;
+  BaseWeb, AvanceArchivo: String;
+  MFase, MCodigo: Integer;
+  MBajado, MTotal, MVer, MVerTotal: Int64;
+  TMotor: DWORD;
+  LAviso: TLabel;
+  VelMedia: Int64;
 
 function TamMB(const Archivo: String): Integer;
 var
@@ -131,6 +145,64 @@ begin
   if (V = '') or (StrToIntDef(V, -1) < 0) then
     V := '0';
   Exec(ExpandConstant('{sys}\curl.exe'), '-s -m 20 -o NUL "https://tsp-assets.galessandrodale-93.workers.dev/descargas/kh-instalado-' + V + '.txt"', '', SW_HIDE, ewNoWait, RC);
+end;
+
+{ ---------------------------------------------------------------- v3: el motor }
+
+{ Larga el motor; deja el avance en AvanceArchivo. Devuelve False si no se pudo abrir }
+function LanzarMotor(const Destino: String): Boolean;
+var
+  RC: Integer;
+begin
+  Result := False;
+  MFase := 0; MCodigo := 0; MBajado := 0; MTotal := 0; MVer := 0; MVerTotal := 0;
+  MotorVivo := False;
+  try
+    if not FileExists(ExpandConstant('{tmp}\KidsHero-Bajar.exe')) then
+      ExtractTemporaryFile('KidsHero-Bajar.exe');
+  except
+    exit;
+  end;
+  AvanceArchivo := ExpandConstant('{tmp}\avance.txt');
+  DeleteFile(AvanceArchivo);
+  TMotor := KHGetTickCount;
+  Result := Exec(ExpandConstant('{tmp}\KidsHero-Bajar.exe'), '--destino "' + Destino + '\KidsHero" --avance "' + AvanceArchivo + '" --base "' + BaseWeb + '" --padre ' + IntToStr(KHGetCurrentProcessId), '', SW_HIDE, ewNoWait, RC);
+end;
+
+function Campo(var S: String): Int64;
+var
+  P: Integer;
+begin
+  P := Pos(';', S);
+  if P = 0 then P := Length(S) + 1;
+  Result := StrToInt64Def(Trim(Copy(S, 1, P - 1)), 0);
+  S := Copy(S, P + 1, Length(S));
+end;
+
+{ Lee el avance. False si todavía no hay o justo se está escribiendo }
+function LeerAvance: Boolean;
+var
+  Datos: AnsiString;
+  S: String;
+begin
+  Result := False;
+  if not LoadStringFromFile(AvanceArchivo, Datos) then exit;
+  S := String(Datos);
+  if Pos(';', S) = 0 then exit;
+  MFase := Campo(S); MBajado := Campo(S); MTotal := Campo(S); MVer := Campo(S); MVerTotal := Campo(S); MCodigo := Campo(S);
+  MotorVivo := True;
+  Result := True;
+end;
+
+function TextoFallo: String;
+begin
+  case MCodigo of
+    1: Result := 'No hay conexión con la web de Habitat. Revisá internet y tocá Reintentar: sigue desde donde quedó.';
+    2: Result := 'Falta espacio en el disco: el juego ocupa unos ' + IntToStr(MTotal div 1073741824 + 2) + ' GB. Liberá espacio y tocá Reintentar.';
+    3: Result := 'No se puede escribir en la carpeta. Si el juego está abierto, cerralo y tocá Reintentar.';
+  else
+    Result := 'Algunas partes llegaron mal. Tocá Reintentar: baja solo esas partes.';
+  end;
 end;
 
 { ---------------------------------------------------------------- v1 (en silencio) }
@@ -170,6 +242,35 @@ var
 begin
   Destino := ExpandConstant('{app}');
   ForceDirectories(Destino);
+  { v3: con el motor; si no arranca, sigue el camino de antes }
+  if LanzarMotor(Destino) then
+  begin
+    Pagina := CreateOutputProgressPage('Instalando Kids & Hero', 'Se baja una sola vez. Si se corta internet, sigue desde donde quedó.');
+    Pagina.Show;
+    try
+      while True do
+      begin
+        Sleep(500);
+        if LeerAvance then
+        begin
+          if MFase = 1 then begin Pagina.SetProgress(MBajado div 1048576, MTotal div 1048576 + 1); Pagina.SetText('Descargando el juego...', IntToStr(MBajado div 1048576) + ' de ' + IntToStr(MTotal div 1048576) + ' MB'); end;
+          if MFase = 2 then begin Pagina.SetProgress(MVer div 1048576, MVerTotal div 1048576 + 1); Pagina.SetText('Verificando el juego...', ''); end;
+          if MFase >= 3 then break;
+        end
+        else if (not MotorVivo) and (KHGetTickCount - TMotor > 30000) then
+          break;
+      end;
+    finally
+      Pagina.Hide;
+    end;
+    if MFase = 3 then
+    begin
+      ContarInstalacion(Destino);
+      exit;
+    end;
+    if MotorVivo then
+      RaiseException(TextoFallo);
+  end;
   Zip := Destino + '\descarga.zip';
   Curl := ExpandConstant('{sys}\curl.exe');
   Tar := ExpandConstant('{sys}\tar.exe');
@@ -385,6 +486,7 @@ begin
   LInst.Visible := LDesc.Visible;
   LPie.Visible := (E = 1) or (E = 2) or (E = 3);
   LCarpeta.Visible := E = 0;
+  LAviso.Visible := E = 0;
   LCambiar.Visible := E = 0;
   ImgFill1.Visible := False;
   ImgFill2.Visible := False;
@@ -432,6 +534,14 @@ begin
   Result := LoadStringFromFile(MarcaFin, Datos) and (Trim(String(Datos)) = '0');
 end;
 
+{ v2: el zip entero con curl y después tar (hacen falta 50 GB) }
+procedure CaminoDeAntes;
+begin
+  if TotalBytes <= 0 then
+    TotalBytes := DownloadTemporaryFileSize(UrlJuego);
+  Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "' + UrlJuego + '"');
+end;
+
 procedure EmpezarDescarga;
 begin
   Vista(1);
@@ -445,7 +555,14 @@ begin
   T0 := KHGetTickCount; TVel := T0; BytesAntes := -1;
   if Prueba then exit;
   ForceDirectories(DestinoApp);
-  Lanzar('"' + ExpandConstant('{sys}\curl.exe') + '" -L -s -C - --retry 20 --retry-delay 5 -o "' + ZipArchivo + '" "' + UrlJuego + '"');
+  if Motor then
+  begin
+    LDesc.Caption := ''; LDer.Caption := 'Preparando…';
+    if LanzarMotor(DestinoApp) then exit;
+    Anotar('el motor no abre: sigue el camino de antes');
+    Motor := False;
+  end;
+  CaminoDeAntes;
 end;
 
 procedure EmpezarInstalacion;
@@ -492,6 +609,98 @@ begin
   Vista(4);
 end;
 
+{ velocidad y tiempo que falta, cada 3 segundos }
+procedure Ritmo(Hecho, Todo: Int64; Ahora: DWORD);
+var
+  Seg: DWORD;
+  Vel, Falta: Int64;
+  S: String;
+begin
+  if (BytesAntes < 0) or (Hecho < BytesAntes) then
+  begin
+    BytesAntes := Hecho; TVel := Ahora;
+    exit;
+  end;
+  if Ahora - TVel < 3000 then exit;
+  Seg := (Ahora - TVel) div 1000;
+  Vel := (Hecho - BytesAntes) div Seg;
+  { promedio con lo anterior, para que el tiempo no salte }
+  if VelMedia > 0 then VelMedia := (VelMedia * 3 + Vel) div 4 else VelMedia := Vel;
+  if Todo > 0 then S := IntToStr((Hecho * 100) div Todo) + ' %' else S := '';
+  if VelMedia > 65536 then
+  begin
+    if VelMedia >= 10485760 then
+      S := S + ' · ' + IntToStr(VelMedia div 1048576) + ' MB/s'
+    else
+      S := S + ' · ' + IntToStr(VelMedia div 1048576) + ',' + IntToStr(((VelMedia mod 1048576) * 10) div 1048576) + ' MB/s';
+    Falta := (Todo - Hecho) div VelMedia;
+    if Falta >= 3600 then
+      S := S + ' · faltan ' + IntToStr(Falta div 3600) + ' h ' + IntToStr((Falta mod 3600) div 60) + ' min'
+    else if Falta >= 60 then
+      S := S + ' · faltan ' + IntToStr(Falta div 60 + 1) + ' min'
+    else
+      S := S + ' · falta menos de 1 min';
+  end;
+  LDer.Caption := S;
+  BytesAntes := Hecho; TVel := Ahora;
+end;
+
+procedure Terminar; forward;
+
+procedure AvanceMotor(Ahora: DWORD);
+begin
+  if not LeerAvance then
+  begin
+    { 30 segundos sin señales de vida desde que se lanzó: el camino de antes }
+    if (not MotorVivo) and (Ahora - TMotor > 30000) then
+    begin
+      Anotar('el motor no dio señales: sigue el camino de antes');
+      Motor := False;
+      CaminoDeAntes;
+    end;
+    exit;
+  end;
+  if (MFase = 0) and (MCodigo = 1) then
+    LDer.Caption := 'Buscando conexión…';
+  if MFase = 1 then
+  begin
+    if Estado = 2 then Vista(1);
+    Barra(ImgFill1, MBajado, MTotal);
+    Barra(ImgFill2, MVer, MVerTotal);
+    LDesc.Caption := Miles(MBajado div 1048576) + ' de ' + Miles(MTotal div 1048576) + ' MB';
+    if MCodigo = 1 then
+    begin
+      LEstado.Caption := 'Sin internet…';
+      LPie.Caption := 'Sigue sola apenas vuelva la conexión. Lo que ya bajó queda guardado.';
+      BytesAntes := -1; VelMedia := 0; LDer.Caption := '';
+    end
+    else
+    begin
+      LEstado.Caption := 'Descargando el juego…';
+      LPie.Caption := 'Si se corta internet, sigue desde donde quedó. Podés minimizar esta ventana.';
+      Ritmo(MBajado, MTotal, Ahora);
+    end;
+  end
+  else if MFase = 2 then
+  begin
+    if Estado <> 2 then
+    begin
+      Vista(2);
+      LEstado.Caption := 'Instalando el juego…';
+      LDesc.Caption := 'Completa';
+      LDer.Caption := '';
+      LPie.Caption := 'Falta poco: se revisa que cada parte haya quedado perfecta.';
+    end;
+    Barra(ImgFill1, 1, 1);
+    Barra(ImgFill2, MVer, MVerTotal);
+    if MVerTotal > 0 then LInst.Caption := IntToStr((MVer * 100) div MVerTotal) + ' %';
+  end
+  else if MFase = 3 then
+    Terminar
+  else if MFase = 4 then
+    Fallo(TextoFallo);
+end;
+
 procedure Avance;
 var
   Hecho, Libre, Total, Usado: Int64;
@@ -500,6 +709,11 @@ var
   S: String;
 begin
   Ahora := KHGetTickCount;
+  if Motor and (not Prueba) then
+  begin
+    if (Estado = 1) or (Estado = 2) then AvanceMotor(Ahora);
+    exit;
+  end;
   if Estado = 1 then
   begin
     if Prueba then
@@ -671,14 +885,16 @@ var
 begin
   if (Estado = 0) or (Estado = 9) then
   begin
-    if (not Prueba) and (not Auto) and GetSpaceOnDisk64(ExtractFileDrive(DestinoApp) + '\', Libre, Total) and (Libre < 50000000000) and (TamMB(ZipArchivo) < 1000) then
+    if (not Prueba) and (not Auto) and GetSpaceOnDisk64(ExtractFileDrive(DestinoApp) + '\', Libre, Total) and (Libre < 27000000000) and (not DirExists(DestinoApp + '\KidsHero')) then
     begin
-      MsgBox('Hacen falta unos 50 GB libres en el disco para bajar e instalar el juego. Elegí otra carpeta o liberá espacio.', mbError, MB_OK);
+      MsgBox('Hacen falta 27 GB libres en el disco y hay ' + IntToStr(Libre div 1073741824) + ' GB. Elegí otra carpeta o liberá espacio.', mbError, MB_OK);
       exit;
     end;
-    if TotalBytes <= 0 then
+    Motor := (not Prueba) and (UrlJuego = '{#Url}') and (ExpandConstant('{param:SINMOTOR|0}') <> '1');
+    VelMedia := 0;
+    if (not Motor) and (TotalBytes <= 0) then
       TotalBytes := DownloadTemporaryFileSize(UrlJuego);
-    if TotalBytes <= 0 then
+    if (not Motor) and (TotalBytes <= 0) then
     begin
       Fallo('No hay conexión con la web de Habitat. Revisá internet y tocá Reintentar.');
       exit;
@@ -779,6 +995,8 @@ begin
   LInst := Rotulo(542, 610, 252, 30, 22, $E4C6D3, False, taRightJustify);
   LPie := Rotulo(26, 654, 768, 34, 20, $CBAEB9, False, taCenter);
   LCarpeta := Rotulo(26, 556, 768, 32, 21, $CBAEB9, False, taCenter);
+  LAviso := Rotulo(14, 508, 792, 42, 24, $EDE3E8, False, taCenter);
+  LAviso.Caption := 'El juego se descarga una sola vez. Ocupa 25 GB en el disco.';
   LCambiar := Rotulo(580, 624, 214, 32, 21, $A4DDF4, False, taRightJustify);
   LCambiar.Caption := 'Cambiar carpeta';
   LCambiar.Font.Style := [fsUnderline];
@@ -808,6 +1026,7 @@ begin
   if UrlJuego = '' then
     UrlJuego := '{#Url}';
   Auto := ExpandConstant('{param:AUTO|0}') = '1';
+  BaseWeb := ExpandConstant('{param:BASE|{#Base}}');
   if WizardSilent then exit;
   ArmarVentana;
   if Prueba then
