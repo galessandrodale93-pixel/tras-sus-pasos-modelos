@@ -332,4 +332,5 @@ section[id]{scroll-margin-top:140px}
 }
 
 .dd-m a[hidden],.out[hidden]{display:none}
-@media (min-width:1181px) and (max-width:1300px){.nav-main>a,.nav .dd>.ddt{padding:0 9px;letter-spacing:.11em}}
+@media (min-width:1181px) and (max-width:1340px){.nav-main>a,.nav .dd>.ddt{padding:0 7px;letter-spacing:.09em}}
+.solo-app{display:none}.modo-app .solo-app{display:inline}.modo-app .solo-web{display:none}
