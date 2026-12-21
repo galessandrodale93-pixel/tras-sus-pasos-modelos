@@ -42,9 +42,11 @@ jobs:
           xcrun simctl install "$DEV" /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app
           xcrun simctl launch "$DEV" org.habitatcfm.app
           sleep 25; xcrun simctl io "$DEV" screenshot /tmp/cap/1-inicio.png
-          xcrun simctl openurl "$DEV" "habitat://devocional"; sleep 15; xcrun simctl io "$DEV" screenshot /tmp/cap/2-devocional.png
-          xcrun simctl openurl "$DEV" "habitat://ruta/biblia.html"; sleep 12; xcrun simctl io "$DEV" screenshot /tmp/cap/3-biblia.png
-          xcrun simctl openurl "$DEV" "habitat://ruta/campus.html"; sleep 12; xcrun simctl io "$DEV" screenshot /tmp/cap/4-campus.png
+          for r in "2-intimidad:/intimidad.html" "3-biblia:/biblia.html" "4-campus:/campus.html" "5-perfil:/perfil.html"; do
+            xcrun simctl terminate "$DEV" org.habitatcfm.app || true
+            xcrun simctl launch "$DEV" org.habitatcfm.app -ruta "${r#*:}"; sleep 15
+            xcrun simctl io "$DEV" screenshot "/tmp/cap/${r%%:*}.png"
+          done
       - name: Firmar y subir a App Store Connect (TestFlight)
         if: env.fallo == '' && env.ASC_KEY_ID != ''
         working-directory: ios-habitat

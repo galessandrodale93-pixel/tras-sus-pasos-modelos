@@ -23,6 +23,13 @@ final class Navegacion: ObservableObject {
     static let base = URL(string: "https://www.habitat-cfm.org")!
     @Published var destino: URL?
 
+    init() {
+        // Para las capturas automáticas: la app se abre con «-ruta /biblia.html».
+        if let r = UserDefaults.standard.string(forKey: "ruta"), r.hasPrefix("/") {
+            destino = URL(string: r + (r.contains("?") ? "&" : "?") + "app=1", relativeTo: Navegacion.base)?.absoluteURL
+        }
+    }
+
     func abrir(_ url: URL) {
         if url.scheme == "habitat" {
             // habitat://devocional → Intimidad, devocional; habitat://ruta/campus.html → esa página
