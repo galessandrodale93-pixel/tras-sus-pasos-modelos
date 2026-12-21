@@ -1,0 +1,76 @@
+name: App de Habitat para iPhone
+# Arma la app de iPhone (carpeta ios-habitat/) en una Mac de GitHub, sin necesitar una Mac propia.
+# 1) Siempre: compila para el simulador, la abre y saca capturas → rama habitat-ios-salida.
+# 2) Cuando existan los secretos de App Store Connect (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 y APPLE_TEAM_ID),
+#    la firma y la sube a App Store Connect para TestFlight.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-habitat]
+    paths: ["ios-habitat/**", ".github/workflows/habitat-ios.yml"]
+permissions:
+  contents: write
+jobs:
+  ios:
+    runs-on: macos-15
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ios-habitat
+      - name: Preparar
+        run: |
+          brew install xcodegen > /dev/null
+          sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || true
+          xcodebuild -version
+      - name: Compilar para el simulador
+        working-directory: ios-habitat
+        run: |
+          HABITAT_TEAM="" xcodegen generate
+          xcodebuild -project Habitat.xcodeproj -scheme Habitat -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd \
+            CODE_SIGNING_ALLOWED=NO build > /tmp/armado.txt 2>&1 || { grep -E "error:|warning: .*Swift" /tmp/armado.txt | head -60; tail -40 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+      - name: Abrir en el simulador y sacar capturas
+        if: env.fallo == ''
+        run: |
+          mkdir -p /tmp/cap
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone 16')))" 2>/dev/null || true)
+          [ -z "$DEV" ] && DEV=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b > /dev/null
+          xcrun simctl install "$DEV" /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app
+          xcrun simctl launch "$DEV" org.habitatcfm.app
+          sleep 25; xcrun simctl io "$DEV" screenshot /tmp/cap/1-inicio.png
+          xcrun simctl openurl "$DEV" "habitat://devocional"; sleep 15; xcrun simctl io "$DEV" screenshot /tmp/cap/2-devocional.png
+          xcrun simctl openurl "$DEV" "habitat://ruta/biblia.html"; sleep 12; xcrun simctl io "$DEV" screenshot /tmp/cap/3-biblia.png
+          xcrun simctl openurl "$DEV" "habitat://ruta/campus.html"; sleep 12; xcrun simctl io "$DEV" screenshot /tmp/cap/4-campus.png
+      - name: Firmar y subir a App Store Connect (TestFlight)
+        if: env.fallo == '' && env.ASC_KEY_ID != ''
+        working-directory: ios-habitat
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          HABITAT_TEAM="$APPLE_TEAM_ID" xcodegen generate
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project Habitat.xcodeproj -scheme Habitat -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath /tmp/Habitat.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive > /tmp/firma.txt 2>&1 || { tail -60 /tmp/firma.txt; exit 1; }
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string><key>signingStyle</key><string>automatic</string></dict></plist>\n' "$APPLE_TEAM_ID" > /tmp/export.plist
+          xcodebuild -exportArchive -archivePath /tmp/Habitat.xcarchive -exportOptionsPlist /tmp/export.plist -exportPath /tmp/exp $AUTH > /tmp/subida.txt 2>&1 || { tail -60 /tmp/subida.txt; exit 1; }
+          tail -5 /tmp/subida.txt
+          rm -f ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+      - name: Guardar en habitat-ios-salida
+        if: always()
+        run: |
+          mkdir -p /tmp/s && cd /tmp/s && git init -q && git checkout -q -b habitat-ios-salida
+          tail -120 /tmp/armado.txt > armado.txt 2>/dev/null || true
+          grep -E "error:" /tmp/armado.txt > errores.txt 2>/dev/null || true
+          cp /tmp/cap/*.png . 2>/dev/null || true
+          echo "${{ github.run_number }}" > version.txt
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "App de iPhone armada (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" habitat-ios-salida
+          [ -z "$fallo" ]

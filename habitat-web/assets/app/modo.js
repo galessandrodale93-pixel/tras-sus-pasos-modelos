@@ -2,12 +2,13 @@
    con su menú y su pie. En el navegador común no cambia nada. */
 (function () {
   var q = new URLSearchParams(location.search), K = 'habitat:app';
-  var inst = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer);
+  var ios = /HabitatApp\//.test(navigator.userAgent) || !!(window.HabitatNativo && window.HabitatNativo.ios); // la app de iPhone (App Store)
+  var inst = ios || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer);
   var on = inst; try { if (q.get('app') === '1') sessionStorage.setItem(K, '1'); on = on || sessionStorage.getItem(K) === '1'; } catch (e) { on = on || q.get('app') === '1'; }
   window.HABITAT_APP = on;
-  /* Adentro de la app de Google Play no se muestran precios ni compras de contenido digital ni pedidos de donación (reglas de pagos de Google).
+  /* Adentro de las apps de Google Play y del App Store no se muestran precios ni compras de contenido digital ni pedidos de donación (reglas de pagos de las tiendas).
      Se reconoce por de dónde se abre; en Android también vale la app instalada, porque una ventana nueva pierde ese dato. La web y el iPhone no cambian. */
-  var pl = /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer) || (inst && /Android/i.test(navigator.userAgent)); try { if (pl) sessionStorage.setItem('habitat:play', '1'); pl = pl || sessionStorage.getItem('habitat:play') === '1'; } catch (e) {}
+  var pl = ios || /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer) || (inst && /Android/i.test(navigator.userAgent)); try { if (pl) sessionStorage.setItem('habitat:play', '1'); pl = pl || sessionStorage.getItem('habitat:play') === '1'; } catch (e) {}
   window.HABITAT_PLAY = pl; if (pl) document.documentElement.classList.add('modo-play');
   if ('serviceWorker' in navigator && on) window.addEventListener('load', function () { navigator.serviceWorker.register('/habitat-sw.js').catch(function () {}); });
   if (!on) return;

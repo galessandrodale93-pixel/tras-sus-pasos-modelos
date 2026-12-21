@@ -1,0 +1,45 @@
+# App de Habitat para iPhone. El proyecto de Xcode se genera con XcodeGen (en la Mac de GitHub, workflow habitat-ios.yml).
+name: Habitat
+options:
+  bundleIdPrefix: org.habitatcfm
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${HABITAT_TEAM}
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Habitat:
+    type: application
+    platform: iOS
+    sources:
+      - path: Habitat
+    resources:
+      - path: Recursos
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.app
+        PRODUCT_NAME: Habitat
+        INFOPLIST_FILE: Habitat/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - target: HabitatWidget
+        embed: true
+  HabitatWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HabitatWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.app.widget
+        PRODUCT_NAME: HabitatWidget
+        INFOPLIST_FILE: HabitatWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
