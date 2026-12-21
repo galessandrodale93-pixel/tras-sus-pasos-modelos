@@ -24,6 +24,8 @@ const ENLACES = [
       "namespace": "android_app",
       "package_name": "org.habitatcfm.app",
       "sha256_cert_fingerprints": [
+        "29:08:A2:4D:80:1F:92:65:10:20:C4:0C:69:21:8E:AB:5E:B8:5D:0F:A3:07:AE:F2:0F:9E:45:B5:AE:BE:03:81",
+        "F0:34:EF:2D:D4:EE:01:DC:A7:70:4D:A1:11:67:54:FD:00:7E:CC:FC:28:E9:BA:EC:BD:CE:2C:6F:C6:11:09:01",
         "F5:19:B3:94:F1:CD:7C:E5:14:FD:BC:AB:98:06:66:D3:F5:5F:E5:7F:6E:1D:1E:CE:0E:3C:06:C0:B5:7D:5F:6B"
       ]
     }
