@@ -58,3 +58,4 @@
 
 /* app de Google Play: sin precios ni compras digitales ni donaciones */
 .modo-play :is([href^="/sembradores"],[href^="/kids-hero"],.solo-compra,#cuotaSec,#deudaBox,#csPrice){display:none!important}
+.modo-ios #gBtn,.modo-ios .lg-card .or{display:none!important}
