@@ -27,6 +27,21 @@
   var au = null, C = null, L = null, i = -1, on = false, gesto = false, mudo = false, base = 0, desde = 0, raf = 0, espera = 0, vigia = 0, foco = null, frase = '', ult = null, x0 = null;
 
   function ir(h) { if (location.hash !== '#' + h) { history.replaceState(null, '', '#' + h); window.dispatchEvent(new HashChangeEvent('hashchange')); } }
+  /* Instrumental de fondo: muy bajito, entra con la voz, da vueltas sin corte y se apaga de a poco. Si no carga, queda la voz sola. */
+  var F = { url: M + 'f6631c9221a042e299fb3344fafc4257.mp3', vol: .18, x: null, g: null, n: null, datos: null };
+  function fondoCargar() { if (!F.datos && window.fetch) F.datos = fetch(F.url).then(function (q) { if (!q.ok) throw 0; return q.arrayBuffer(); }).catch(function () { F.datos = null; return null; }); }
+  function fondoSuena() {
+    var X = window.AudioContext || window.webkitAudioContext; if (!X || F.n) return; fondoCargar();
+    try { if (!F.x) F.x = new X(); if (F.x.state !== 'running') F.x.resume(); } catch (e) { return; }
+    var n = F.n = {}; Promise.resolve(F.buf || (F.datos && F.datos.then(function (d) { return d && new Promise(function (ok, no) { F.x.decodeAudioData(d.slice(0), ok, no); }); }))).then(function (b) {
+      if (!b || F.n !== n || !C) return; F.buf = b; var t = F.x.currentTime, g = F.x.createGain(), o = F.x.createBufferSource();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(F.vol, t + 3); o.buffer = b; o.loop = true; o.loopStart = .06; o.loopEnd = b.duration - .06; o.connect(g); g.connect(F.x.destination); o.start(0, .06); n.o = o; n.g = g;
+    }).catch(function () {});
+  }
+  function fondoApaga(s) {
+    var n = F.n; F.n = null; if (!n || !n.o) return; var t = F.x.currentTime, v = n.g.gain.value;
+    n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(v, t); n.g.gain.linearRampToValueAtTime(0, t + s); try { n.o.stop(t + s + .1); } catch (e) {}
+  }
   function armar() {
     foco = document.activeElement;
     L = document.createElement('div'); L.className = 'rc-l'; L.innerHTML = '<i></i>';
@@ -48,28 +63,29 @@
     if (!gesto) sonar(); else if (!desliza) paso(i + 1);
   }
   function solapa(e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); e.stopPropagation(); parte(a.hash); }
-  function parte(h) { gesto = true; visto(1); aviso(); for (var k = 1; k < P.length - 1; k++) if ('#' + P[k].h === h) return paso(k); }
+  function parte(h) { gesto = true; fondoSuena(); visto(1); aviso(); for (var k = 1; k < P.length - 1; k++) if ('#' + P[k].h === h) return paso(k); }
   function tecla(e) { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') paso(i + 1); else if (e.key === 'ArrowLeft') paso(Math.max(0, i - 1)); else if (e.key === ' ' && e.target === C) { e.preventDefault(); if (!gesto) sonar(); else on ? pausar() : seguir(); } }
   function oculta() { if (document.hidden) pausar(); else if (!on) seguir(); }
-  function cerrar() {
+  function cerrar(final) {
+    if (F.x && F.x.state === 'suspended') F.x.resume(); fondoApaga(final === true ? 3.5 : 1);
     cancelAnimationFrame(raf); clearTimeout(espera); clearTimeout(vigia); espera = 0; on = false; i = -1; visto(1); if (au) { au.onerror = null; au.pause(); }
     $('.nt-nav').removeEventListener('click', solapa, true); document.documentElement.classList.remove('rc-n'); $('.nt-nav').style.removeProperty('--av'); document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculta); document.documentElement.classList.remove('rc-on');
     var c = C, l = L; C = L = null; if (c) { c.classList.add('sale'); l.classList.add('sale'); setTimeout(function () { c.remove(); l.remove(); }, 450); } if (foco && foco.focus) foco.focus({ preventScroll: true });
   }
   function empezar(solo) {
     if (C) return; gesto = solo !== true; armar(); if (!au) { au = new Audio(); au.preload = 'auto'; }
-    paso(0); raf = requestAnimationFrame(cuadro);
+    fondoCargar(); if (gesto) fondoSuena(); paso(0); raf = requestAnimationFrame(cuadro);
   }
   function aviso() { if (C) C.querySelector('.rc-so').hidden = gesto; }
   // el navegador pide un toque para sonar: sigue con los textos
-  function callar() { if (!C || (mudo && !gesto)) return; gesto = false; au.pause(); mudo = true; base = 0; desde = Date.now(); aviso(); }
-  function sonar() { if (gesto || !C) return; gesto = true; visto(1); aviso(); paso(i < 2 ? 0 : i); }
+  function callar() { if (!C || (mudo && !gesto)) return; gesto = false; fondoApaga(.2); au.pause(); mudo = true; base = 0; desde = Date.now(); aviso(); }
+  function sonar() { if (gesto || !C) return; gesto = true; fondoSuena(); visto(1); aviso(); paso(i < 2 ? 0 : i); }
   function tiempo() { return mudo ? base + (on ? (Date.now() - desde) / 1000 : 0) : au.currentTime; }
   function sinAudio() { if (mudo || !C) return; mudo = true; base = au.currentTime || 0; desde = Date.now(); }
-  function pausar() { if (!on) return; if (mudo) base = tiempo(); on = false; au.pause(); }
-  function seguir() { on = true; desde = Date.now(); if (!mudo) { var p = au.play(); if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') callar(); else if (e.name !== 'AbortError') sinAudio(); }); } }
+  function pausar() { if (!on) return; if (F.x && F.n) F.x.suspend(); if (mudo) base = tiempo(); on = false; au.pause(); }
+  function seguir() { on = true; desde = Date.now(); if (F.x && F.n) F.x.resume(); if (!mudo) { var p = au.play(); if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') callar(); else if (e.name !== 'AbortError') sinAudio(); }); } }
   function paso(n) {
-    clearTimeout(espera); clearTimeout(vigia); espera = 0; if (n >= P.length) return cerrar();
+    clearTimeout(espera); clearTimeout(vigia); espera = 0; if (n >= P.length) return cerrar(true);
     var p = P[n], callada = i >= 0 && !gesto; i = n; mudo = callada; base = 0; frase = ''; ult = null;
     au.pause(); au.onerror = sinAudio; if (!callada) au.src = M + p.a + '.mp3'; if (gesto && P[n + 1]) { var s = new Audio(); s.preload = 'auto'; s.src = M + P[n + 1].a + '.mp3'; }
     ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n) { var c = $('.nt-nav').getBoundingClientRect().top; if (n === 1 || c > $('.top').offsetHeight + 4) solapas(); } document.documentElement.classList.toggle('rc-n', !p.arriba);
