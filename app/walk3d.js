@@ -749,7 +749,7 @@ function olInit(HW, Q, hx) {
   OL.X1 = HW.X1; OL.kk = hx ? 1 : .5; OL.Z1 = HW.Z1; OL.Z0 = HW.Z0; OL.dz = HW.dz; OL.TZ = 32 * HW.dz; OL.mat = HW.terrain.material; OL.seg = Q.tg > 1.8 ? 22 : 28; OL.on = true; OL.tiles.clear(); OL.mt = null; OL.hx = hx; OL.R = hx ? 300 : 230;
   const h1 = HW.hAt; HW.hAt0 = h1; HW.hAt = (x, z) => olH(h1, x, z); HW.mtnH = null;
   OL.sg.clear(); OL.sites = []; const PL = OL.plan || []; PL.forEach(p => { p.y = HW.hAt(p.x, p.z); }); PL.forEach(p => olSiteAdd({ x: p.x, z: p.z, r: p.r, y: p.y, dirt: p.dirt, id: p.id }));
-  OL.far = null; setTimeout(() => { try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }, 4000);
+  OL.far = null; let esp = 0; const lej = () => { if (!S && esp++ < 60) { setTimeout(lej, 1500); return; } try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }; setTimeout(lej, 4000); /* si el mundo todavía se está armando, espera */
 }
 /* tierras lejanas: una malla gruesa (24 m) de todo lo de afuera y de las montañas del borde, un poco hundida para que las parcelas de detalle la tapen donde existen.
    Sin esto, desde la cima del monte (donde la niebla se abre para ver los reinos) más allá de 300 m no había suelo y se veía una llanura vacía */
@@ -1339,7 +1339,11 @@ function heroFlora(scene, W, allPts, zMax, R, Q) {
 
 // pasos del armado del mundo: se registran y se muestran en la sala de espera, así nunca queda colgado en silencio
 const BSTEP = { u: null, log: [] };
-function buildStep(n) { BSTEP.log.push([n, Math.round(performance.now())]); try { console.log('[armado]', n); } catch (e) {} try { if (BSTEP.u) BSTEP.u.prog(null, 'Armando el mundo… · ' + n); } catch (e) {} window.__armado = BSTEP.log; try { localStorage.setItem('tsp:armado', JSON.stringify(BSTEP.log.map(([a, t]) => [a, t - BSTEP.log[0][1]]))); } catch (e) {} }
+/* lo que ve el jugador mientras se arma: seis etapas con nombre. [etapa, texto, cuánto se llena la barra, ms que suele tardar en un celular] */
+const ARM = { 'personajes': [1, 'Preparando a los personajes', 16, 7000], 'vegetación': [2, 'Trayendo árboles y flores', 26, 5000], 'mundo y flora': [3, 'Levantando montes y caminos', 46, 6000], 'relieve listo': [4, 'Sembrando el campo', 58, 4000], 'estado': [5, 'Construyendo los pueblos', 80, 8000], 'primer cuadro': [6, 'Encendiendo la luz del mundo', 97, 14000] };
+/* deja que la pantalla se dibuje antes de un trabajo pesado: si no, el aviso de la etapa nueva no llega a verse y parece tildado */
+const respiro = () => new Promise(ok => { let f = 0; const z = () => { if (!f) { f = 1; ok(); } }; setTimeout(z, 250); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(z, 0))); });
+function buildStep(n) { BSTEP.log.push([n, Math.round(performance.now())]); try { console.log('[armado]', n); } catch (e) {} try { if (BSTEP.u) BSTEP.u.arm(n); } catch (e) {} window.__armado = BSTEP.log; try { localStorage.setItem('tsp:armado', JSON.stringify(BSTEP.log.map(([a, t]) => [a, t - BSTEP.log[0][1]]))); } catch (e) {} }
 const withTO = (p, ms, n) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('tiempo: ' + n)), ms))]);
 function buildFail(U, e) {
   console.warn('armado', e); const ov = U && U.ov; if (!ov) return; const box = document.createElement('div'); box.className = 'lb-fail';
@@ -1381,7 +1385,7 @@ const KL = {};
   let HW = null, uGrass = null;
   const pois = planPois(g), doors = planDoors(g), poiPts = pois.flatMap(q => q.flat).concat(doors.flatMap(q => q.flat)); waterPlan(pois); try { olPlan(); } catch (e) { console.warn('plan de afuera', e); } GREENS = pois.filter(q => GREEN_K[q.k]).map(q => [q.x, q.z, GREEN_K[q.k]]); MAPT.tiles.clear();
   buildStep('vegetación'); { let ok = null; try { ok = await withTO(grpInit(), 9000, 'r2'); } catch (e) {} FLORA.paidG = !!(ok && GRP.man['grass/']); FLORA.paidT = !!(ok && GRP.man['trees/']); }
-  buildStep('mundo y flora'); { const flat = g.VIGN.map(([r, x, y]) => toV(x, g.TOP + r * g.RH + y)).concat(poiPts); FLORA.kids = !hx; FLORA.chunks = []; HW = heroWorld(scene, g, allPts, flat, zMax, QL, hx ? null : KL); olInit(HW, QL, hx); buildStep('relieve listo'); uGrass = heroFlora(scene, HW, allPts, zMax, R, hx ? QL : Object.assign({}, QL, { grass: QL.grass * .8, trees: QL.trees * .8 })); if (!FLORA.paidG) realFlora(scene, HW, allPts, QL, uGrass); if (!hx) { ground.visible = false; KL.sun.position.set(-14, 26, 12); } }
+  buildStep('mundo y flora'); await respiro(); { const flat = g.VIGN.map(([r, x, y]) => toV(x, g.TOP + r * g.RH + y)).concat(poiPts); FLORA.kids = !hx; FLORA.chunks = []; HW = heroWorld(scene, g, allPts, flat, zMax, QL, hx ? null : KL); olInit(HW, QL, hx); buildStep('relieve listo'); await respiro(); uGrass = heroFlora(scene, HW, allPts, zMax, R, hx ? QL : Object.assign({}, QL, { grass: QL.grass * .8, trees: QL.trees * .8 })); if (!FLORA.paidG) realFlora(scene, HW, allPts, QL, uGrass); if (!hx) { ground.visible = false; KL.sun.position.set(-14, 26, 12); } }
   const spots = { tree: [], bush: [], rock: [] };
   for (let i = 0; i < (HW ? 0 : 1500); i++) {
     const x = (R() - .5) * (XB * 2 + 40), z = R() * zMax - 6; if (near(x, z, 2.2)) continue;
@@ -1443,7 +1447,7 @@ const KL = {};
   buildStep('personaje');
   // personaje
   const av = (hx || H3.ok) ? buildHeroAvatar(lookOf(g.P())) : buildAvatar(lookOf(g.P()), hx); if (hx || H3.ok) av.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(av);
-  const n0 = g.NODES[g.P().pos], [ax, az] = toV(n0.x, n0.y); av.position.set(ax, 0, az); buildStep('estado');
+  const n0 = g.NODES[g.P().pos], [ax, az] = toV(n0.x, n0.y); av.position.set(ax, 0, az); buildStep('estado'); await respiro();
   S = { renderer, scene, camera, hx, av, markers, edgePts, allPts, items, joy: { x: 0, y: 0 }, keys: {}, flies, ground, yaw: Math.PI, camYaw: 0, camDist: 2.4, camPitch: .4, walking: false, moving: false, t: 0, root, cv, sig: '', onStop: g.P().pos, W: HW, uGrass, KL, zEnd: zMax };
   // orientar al personaje hacia la próxima parada
   buildStep('lugares'); buildPois(scene, pois, hx, HW, rng(77), ribbon); buildStep('pueblos'); S.pois = pois; buildTowns(scene, g, hx, HW, pois); buildStep('lugares de afuera'); try { olSitesBuild(scene, HW, hx); } catch (e) { console.warn('afuera', e); } buildStep('puertas y misiones'); ambReset(); S_stair = null; S.doors = buildDoors(scene, doors, hx, HW); S.stair = S_stair; GUIA.t0 = performance.now(); setTimeout(() => { if (MP.code) { const keep = Object.entries(MP.players).map(([id, p]) => [id, p.info]); MP.players = {}; keep.forEach(([id, info]) => mpAdd(id, info)); } mpUI(); mpAuto(); try { amStart(); } catch (e) {} try { pueBuild(); } catch (e) { console.warn('pueblos', e); } }, 0);
@@ -1459,7 +1463,7 @@ const KL = {};
   buildStep('efectos'); renderer.info.autoReset = false; qInit(); fxInit(); buildStep('primer cuadro');
   vivoStart();
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); r2log('contexto WebGL perdido'); posSave(true); try { QUAL.mode = 'bajo'; localStorage.setItem('tsp:q', 'bajo'); localStorage.setItem('tsp:qcr', '1'); } catch (er) {} let auto = true; try { const t0 = +(sessionStorage.getItem('tsp:glr') || 0); auto = Date.now() - t0 > 90000; sessionStorage.setItem('tsp:glr', String(Date.now())); } catch (er) {} v3fail(auto ? 'El celular se quedó sin memoria gráfica. Volvemos a abrir el mundo en calidad Baja, en el mismo lugar donde estabas…' : 'El celular se quedó sin memoria gráfica otra vez. Cerrá otras pestañas o apps y tocá «Probar de nuevo»: volvés al mismo lugar.'); if (auto) setTimeout(() => location.reload(), 2500); }, { once: true }); svBuild(scene, HW, R); /* en Kids también: frutales, mercados y mendigos del camino (sin la supervivencia) */ try { roadLife(scene, HW, hx); } catch (e) { console.warn('vida del camino', e); } try { clayBuild(scene, HW); } catch (e) { console.warn('barriales', e); } try { farmBuild(scene, HW); } catch (e) { console.warn('trigal', e); } try { orchBuild(scene); } catch (e) { console.warn('olivos y viña', e); } try { woolBuild(scene, HW); } catch (e) { console.warn('lana y lino', e); } if (!hx) try { hueBuild(scene, HW); } catch (e) { console.warn('huerta', e); } try { phWorld(scene, HW, allPts, zMax, hx, R); } catch (e) { console.warn('ph', e); } PG.ready = false; PG.ims.forEach(im => im.parent && im.parent.remove(im)); PG.ims = []; PG.cache.clear(); GT.done = 0; GT.pdone = 0; GT.rdone = 0; GT.zaq = 0; GT.ims.forEach(im => im.parent && im.parent.remove(im)); GT.ims = []; setTimeout(() => { /* el pasto va por su cuenta: si algo de los árboles se traba, el piso igual se cubre */ pgBuild().catch(e => r2log('pasto nuevo falló: ' + ((e && e.message) || e))); galTrees().catch(e => r2log('árboles: ' + ((e && e.message) || e))).then(() => galPalms()).then(() => galRocks()).catch(e => r2log('árboles fallaron: ' + ((e && e.message) || e))); }, 1500); try { ambWorld(scene, HW, allPts, zMax, hx); } catch (e) { console.warn('amb', e); } try { mergeHouses(scene); } catch (e) { console.warn('merge', e); } [1200, 9000, 25000].forEach(ms => setTimeout(() => { try { if (!/[?&]nomerge/.test(location.search) && S && S.scene === scene) worldMerge(scene); } catch (e) { console.warn('wmerge', e); } }, ms)); setTimeout(() => { try { if (S && S.renderer.compileAsync) S.renderer.compileAsync(S.scene, S.camera); } catch (e) {} }, 300);
-  const me = S, run = n => { if (S !== me) return; requestAnimationFrame(run); try { loop(n); if (!run.k) { run.k = 1; buildStep('cuadro dibujado'); } } catch (e) { if (!run.err || run.err !== e.message) { run.err = e.message; r2log('error en el bucle: ' + e.message); console.error(e); } } }; requestAnimationFrame(run);
+  const me = S, run = n => { if (S !== me) return; requestAnimationFrame(run); try { loop(n); if (!run.k) { run.k = 1; buildStep('cuadro dibujado'); } if (run.k < 4 && ++run.k === 4 && BSTEP.vivo) BSTEP.vivo(); } catch (e) { if (!run.err || run.err !== e.message) { run.err = e.message; r2log('error en el bucle: ' + e.message); console.error(e); } } }; respiro().then(() => requestAnimationFrame(run));
 }
 // tres formas de pantalla, cada una con su propio CSS: pc, movil-v (celular parado) y movil-h (celular acostado)
 function layoutClass() { const coarse = matchMedia('(pointer: coarse)').matches, w = innerWidth, h = innerHeight, lay = !coarse && w >= 900 ? 'pc' : (w > h ? 'movil-h' : 'movil-v'); try { if (document.body && document.body.dataset && document.body.dataset.layout !== lay) document.body.dataset.layout = lay; } catch (e) {} return lay; }
@@ -1651,7 +1655,7 @@ function lobbyUI(kid) {
       ${modoHTML(kid)}
       <blockquote class="lb-vs" aria-live="polite"><p></p><cite></cite></blockquote>
       <div class="lb-cards" hidden></div>
-      <div class="lb-dl"><div class="lb-path">${steps.map((n, i) => `<i class="${i < cur ? 'done' : i === cur ? 'here' : ''}" title="${esc3(n)}"></i>`).join('')}<div class="lb-bar"><i></i></div></div><p class="lb-n">Preparando el mundo…</p></div>
+      <div class="lb-dl"><div class="lb-path">${steps.map((n, i) => `<i class="${i < cur ? 'done' : i === cur ? 'here' : ''}" title="${esc3(n)}"></i>`).join('')}<div class="lb-bar"><i></i></div></div><div class="la-bar" aria-hidden="true"><i></i><s></s></div><div class="la-row"><span class="la-spin" aria-hidden="true"></span><p class="lb-n" role="status">Preparando el mundo…</p><span class="la-paso"></span></div><p class="la-calma"></p></div>
       <div class="lb-act"><button class="lb-go" hidden></button></div><p class="lb-note"></p></div>`;
   document.body.appendChild(ov); document.body.classList.add('v3lb');
   if (kid) foamWord(ov.querySelector('.lb-foam canvas'), 'KIDS');
@@ -1665,7 +1669,9 @@ function lobbyUI(kid) {
   let mus = null, on = false; const L2 = MUS[kid ? 'kids' : 'hero'] || [], mb = $('.lb-mus');
   mb.onclick = () => { if (!L2.length) return; if (!mus) { mus = new Audio(L2[Math.floor(Math.random() * L2.length)]); mus.loop = true; mus.volume = .5; } on = !on; if (on) mus.play().catch(() => {}); else mus.pause(); mb.innerHTML = on ? '🔊 <span>Música</span>' : '🔇 <span>Música</span>'; mb.classList.toggle('on', on); };
   const U = { ov, $, bar: $('.lb-bar i'), num: $('.lb-n'), go: $('.lb-go'), note: $('.lb-note'), dl: $('.lb-dl'),
-    prog(f, txt) { if (f == null) this.bar.parentNode.classList.add('ind'); else { this.bar.parentNode.classList.remove('ind'); this.bar.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; } if (txt != null) this.num.textContent = txt; },
+    /* armado del mundo: la barra avanza sola hacia el final de cada etapa. Se mueve con transform, así sigue andando aunque el celular esté ocupado */
+    et: 0, arm(n) { const a = ARM[n]; if (!a || a[0] <= this.et) return; const q = $('.la-bar i'), calma = $('.la-calma'); this.et = a[0]; ov.classList.add('armando'); this.num.textContent = a[1]; $('.la-paso').textContent = a[0] + '/6'; calma.textContent = a[0] === 6 ? 'Último paso: la pantalla puede quedarse quieta unos segundos. Es normal, ya entrás.' : 'Sigue avanzando. La primera vez puede tardar hasta un minuto.'; calma.classList.toggle('ya', a[0] === 6); q.style.transition = `transform ${a[3]}ms cubic-bezier(.15,.6,.3,1)`; q.style.transform = `translateX(${a[2] - 100}%)`; },
+    prog(f, txt) { if (f == null) ov.classList.add('armando'); else ov.classList.remove('armando'); if (f == null) this.bar.parentNode.classList.add('ind'); else { this.bar.parentNode.classList.remove('ind'); this.bar.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; } if (txt != null) this.num.textContent = txt; },
     close() { T.forEach(clearInterval); try { localStorage.setItem('tsp:howto', '1'); } catch (e) {} ov.classList.add('out'); document.body.classList.remove('v3lb'); if (mus) { const m = mus; const f = setInterval(() => { m.volume = Math.max(0, m.volume - .05); if (m.volume <= 0) { clearInterval(f); m.pause(); } }, 60); } setTimeout(() => ov.remove(), 750); } };
   return U;
 }
@@ -1675,13 +1681,13 @@ export function lobbyPreview(kid) { const U = lobbyUI(!!kid); U.prog(.62, 'Desca
 function lobbyTier() { let manual = false; try { const m = localStorage.getItem('tsp:q'); manual = !!m && m !== 'auto'; } catch (e) {} const lv = qEarly(); if (manual) return lv; return Math.min(matchMedia('(pointer: coarse)').matches ? 1 : 2, lv); }
 // devuelve la sala abierta (para cerrarla cuando el mundo está armado) o null
 async function lobby() {
-  const kid = G().branch !== 'ados'; const U = lobbyUI(kid);
+  const kid = G().branch !== 'ados'; const U = lobbyUI(kid); U.prog(null, 'Preparando el mundo…');
   if (LOBBY.done || !('caches' in window)) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   let list = null, c = null, miss = [], files = [];
   try { list = await dlList(lobbyTier()); files = list.files; c = await caches.open(DLW.cache); const have = new Set((await c.keys()).map(r => r.url)); miss = files.filter(([u]) => !have.has(u)); } catch (e) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   const tot = files.reduce((a, f) => a + f[1], 0) || 1, MB = n => (n / 1048576).toFixed(0);
   const purge = () => { try { const keep = new Set(files.map(f => f[0])); c.keys().then(K => K.forEach(rq => { const m = rq.url.match(DLM.rx); if (m && DLM.r2ok.test(rq.url.slice(m[0].length)) && !keep.has(rq.url)) c.delete(rq); })); } catch (e) {} };
-  if (!miss.length) { LOBBY.done = true; purge(); U.prog(1, 'Mundo guardado en este aparato ✓ · Armando el mundo…'); return U; }
+  if (!miss.length) { LOBBY.done = true; purge(); U.prog(null, 'Armando el mundo…'); return U; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   U.note.textContent = `Se guarda el mundo completo en máxima calidad (${MB(tot)} MB). Solo la primera vez: después entrás al instante, aun sin internet.`;
   return new Promise(resolve => {
@@ -10464,8 +10470,10 @@ async function show3d(on) {
   root.hidden = false; document.body.classList.add('v3on'); btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Mapa</span>';
   const g = G(), key = g.branch + '|' + g.P().id + '|' + JSON.stringify(g.P().avatar);
   if (!THREE) { if (!loading) loading = import(THREE_URL); try { THREE = await loading; } catch (e) { loading = null; v3fail('Revisá la conexión a internet y volvé a intentar.'); return; } }
-  r2hooks(); let LBU = null; if (builtFor !== key || !S) { if (!window.__noLobby && !/[?&]lobby=0/.test(location.search)) { try { LBU = await lobby(); } catch (e) { console.warn('lobby', e); } } if (S) { S.renderer.dispose(); S = null; } builtFor = key; BSTEP.u = LBU; BSTEP.log = [];
-    let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; buildFail(LBU, e); if (!LBU) v3fail('Probá de nuevo. Si sigue pasando, elegí la calidad Baja en el menú.'); return; } finally { BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {} if (LBU && ok) { LBU.close(); try { modoAplicar(); } catch (e) {} } } if (ok) setTimeout(r2summary, 6000); }
+  r2hooks(); let LBU = null; if (builtFor !== key || !S) { if (!window.__noLobby && !/[?&]lobby=0/.test(location.search)) { try { LBU = await lobby(); } catch (e) { console.warn('lobby', e); } } if (S) { S.renderer.dispose(); S = null; } builtFor = key; BSTEP.u = LBU; BSTEP.log = []; const vivo = new Promise(q => { BSTEP.vivo = q; });
+    let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; buildFail(LBU, e); if (!LBU) v3fail('Probá de nuevo. Si sigue pasando, elegí la calidad Baja en el menú.'); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
+      /* la sala se abre recién cuando el mundo ya se dibujó: antes se cerraba justo cuando el celular hacía el primer cuadro (lo más pesado) y quedaba la pantalla quieta sin explicación */
+      if (LBU && ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => { BSTEP.u = null; LBU.close(); try { modoAplicar(); } catch (e) {} }); } if (ok) setTimeout(r2summary, 6000); }
   else { const n = g.NODES[g.P().pos], [x, z] = (S.npos && S.npos[n.id]) || toV(n.x, n.y); S.av.position.set(x, 0, z); S.sig = ''; S.onStop = g.P().pos; S.quiet = false; }
   resize(); refresh(); bagBtn(); try { fanInit(); miniInit(); bagHud(); } catch (e) { console.warn('hud', e); } setTimeout(fullHint, 1500); setTimeout(iosHint, 1800); setTimeout(fidDaily, 5000); document.body.classList.remove('v3boot');
 }

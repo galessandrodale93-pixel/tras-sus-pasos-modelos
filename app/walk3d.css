@@ -2077,3 +2077,39 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 .cal-b .cal-ok{background:linear-gradient(180deg,#FFE2A0,#E9B65A);color:#2A1A08}
 /* celular acostado: la ayuda de controles entra entre el joystick y los botones */
 @media (orientation:landscape) and (max-height:520px){.v3hint{left:calc(50% - 65px);max-width:min(420px,calc(100vw - 440px));border-radius:16px}}
+
+/* carga del mundo: barra ancha que nunca se queda quieta, rueda girando y etapa con nombre (todo con transform/opacity: lo mueve la placa y sigue aunque el celular esté ocupado) */
+.la-bar,.la-spin,.la-paso,.la-calma{display:none}
+.la-row{display:flex;align-items:center;gap:10px;width:100%}
+.v3lobby.armando .lb-path{display:none}
+.v3lobby.armando .la-bar{display:block;position:relative;height:10px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.16);box-shadow:0 0 0 1px rgba(233,201,138,.45)}
+.la-bar i{position:absolute;inset:0;border-radius:99px;background:linear-gradient(90deg,#B8862E,#FFE09A);transform:translateX(-96%);will-change:transform}
+.la-bar s{position:absolute;top:0;bottom:0;left:0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:laBrillo 1.5s linear infinite;will-change:transform}
+@keyframes laBrillo{from{transform:translateX(-110%)}to{transform:translateX(310%)}}
+.v3lobby.armando .la-spin{display:block;flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(233,201,138,.28);border-top-color:#FFE09A;animation:laGira .9s linear infinite;will-change:transform}
+@keyframes laGira{to{transform:rotate(360deg)}}
+.v3lobby.armando .la-paso{display:block;margin-left:auto;font:800 13px "Nunito",sans-serif;color:#F4E2B8;opacity:.85}
+.v3lobby.armando .lb-n{font:800 15px/1.3 "Nunito",sans-serif;letter-spacing:0;text-transform:none;color:#FBF1DC;opacity:1}
+.v3lobby.armando .la-calma{display:block;margin:0;font:600 13px/1.4 "Nunito",sans-serif;color:rgba(251,241,220,.88);opacity:0;animation:laCalma .8s ease 7s forwards}
+.v3lobby.armando .la-calma.ya{animation:none;opacity:1}
+@keyframes laCalma{to{opacity:1}}
+.v3lobby.kid .la-bar{background:rgba(255,255,255,.35);box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.v3lobby.kid .la-bar i{background:linear-gradient(90deg,#FFD54A,#FF8A2B)}
+.v3lobby.kid .la-spin{border-color:rgba(255,255,255,.35);border-top-color:#FFD54A}
+.v3lobby.kid .la-paso,.v3lobby.kid .lb-n,.v3lobby.kid .la-calma{color:#fff}
+/* celular acostado con las barras del navegador (quedan unos 300 px de alto): el avance y el botón de entrar siempre a la vista. Antes quedaban abajo, fuera de la pantalla */
+@media (max-height:460px){
+.v3lobby.lb2 .lb-in{bottom:calc(10px + env(safe-area-inset-bottom,0px));max-height:calc(100% - 18px);gap:7px}
+.v3lobby.lb2 .lb-head{gap:2px}
+.v3lobby.lb2 .lb-in .lb-hero img{max-height:42px}
+.v3lobby.lb2.kid .lb-foam canvas{height:58px}.v3lobby.lb2.kid .lb-kidlogo.lb-foam{margin:0}
+.v3lobby.lb2 .lb-title,.v3lobby.lb2 .lb-vs{display:none}
+.v3lobby.lb2 .lb-dl{position:sticky;bottom:0;z-index:2}
+.v3lobby.lb2 .lb-act{position:sticky;bottom:0;z-index:3}
+.v3lobby.lb2 .lb-act .lb-go{padding:10px 26px;margin:0}
+.v3lobby.armando .lb-act{display:none}
+.v3lobby.armando .lb-dl{padding:7px 10px 8px;box-sizing:border-box;border-radius:12px;background:rgba(8,6,4,.62)}
+.v3lobby.kid.armando .lb-dl{background:rgba(16,34,86,.72)}
+.v3lobby.armando .la-calma{font-size:12px}
+}
+@media (max-height:350px){.v3lobby.lb2 .lb-modo button{height:76px!important;min-height:0!important}}
