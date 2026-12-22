@@ -1,5 +1,5 @@
 # Servidor de los agentes de Candlestick: recibe la pregunta de un director, lee el panel con SU sesión y responde con Claude.
-# La clave ANTHROPIC_API_KEY va como secreto en Cloudflare, nunca en este repo.
+# Las claves ANTHROPIC_API_KEY, META_APP_SECRET y META_TOKEN van como secreto en Cloudflare, nunca en este repo.
 name = "candlestick-agentes"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
@@ -11,6 +11,11 @@ CLAUDE = "https://api.anthropic.com"
 SITIO = "76b239df-a39c-4189-989f-ff7f422b1e24"
 ORIGENES = "https://www.somoscandlestick.com,https://somoscandlestick.com,https://headless-tsxlqxrmnnq-galessandrodale93-1411.wix-site-host.com"
 TOPE_USD = "100"
+# WhatsApp: app "Candlestick Mensajes" y número de prueba de Meta. Al pasar al número propio se cambian WA_CUENTA y WA_NUMERO.
+META = "https://graph.facebook.com/v24.0"
+WA_APP = "1943102673521703"
+WA_CUENTA = "2981121005586769"
+WA_NUMERO = "1558512064005241"
 
 [[durable_objects.bindings]]
 name = "GASTO"
@@ -19,3 +24,11 @@ class_name = "Gasto"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Gasto"]
+
+[[durable_objects.bindings]]
+name = "MENSAJES"
+class_name = "Mensajes"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Mensajes"]

@@ -1,0 +1,130 @@
+// WhatsApp de Candlestick: Meta entrega acá los mensajes (firmados) y los directores los leen y contestan desde el panel.
+// Secretos en Cloudflare, nunca en este repo: META_APP_SECRET (clave secreta de la app) y META_TOKEN (token del usuario del sistema).
+const cod = new TextEncoder();
+const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
+const DIA = 864e5;
+
+export async function firmaBuena(secreto, crudo, firma) {
+  const hex = /^sha256=([0-9a-f]{64})$/.exec(firma || "");
+  if (!hex) return false;
+  const k = await crypto.subtle.importKey("raw", cod.encode(secreto), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  return crypto.subtle.verify("HMAC", k, Uint8Array.from(hex[1].match(/../g), (x) => parseInt(x, 16)), crudo);
+}
+// Lo que no es texto se guarda con una palabra que dice qué llegó.
+const QUE = { image: "Foto", video: "Video", audio: "Audio", voice: "Audio", document: "Archivo", sticker: "Sticker", location: "Ubicación", contacts: "Contacto" };
+export function textoDe(m) {
+  if (m.type === "text") return m.text?.body || "";
+  if (m.type === "button") return m.button?.text || "";
+  if (m.type === "interactive") return m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || "Respondió un botón";
+  if (m.type === "reaction") return m.reaction?.emoji ? "Reaccionó con " + m.reaction.emoji : "Sacó su reacción";
+  const q = QUE[m.type] || "Mensaje que todavía no podemos mostrar", x = m[m.type] || {};
+  return "[" + q + "]" + (x.caption || x.filename ? " " + (x.caption || x.filename) : "");
+}
+
+export class Mensajes {
+  constructor(st) {
+    this.sql = st.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS msj (id TEXT PRIMARY KEY, linea TEXT, tel TEXT, yo INTEGER, quien TEXT, texto TEXT, ts INTEGER, estado TEXT, error TEXT)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS i_tel ON msj (linea, tel, ts)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS gente (linea TEXT, tel TEXT, nombre TEXT, leido INTEGER DEFAULT 0, PRIMARY KEY (linea, tel))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS dato (k TEXT PRIMARY KEY, v TEXT)");
+  }
+  async fetch(req) {
+    const b = await req.json(), q = (s, ...a) => [...this.sql.exec(s, ...a)];
+    const R = (o) => Response.json(o);
+    if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
+    if (b.op === "pone") { q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.k, b.v); return R({ ok: 1 }); }
+    if (b.op === "guarda") {
+      for (const m of b.msjs) {
+        q("INSERT OR IGNORE INTO msj VALUES (?,?,?,?,?,?,?,?,?)", m.id, m.linea, m.tel, m.yo ? 1 : 0, m.quien || "", m.texto, m.ts, m.estado || "", "");
+        q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET nombre=CASE WHEN excluded.nombre='' THEN nombre ELSE excluded.nombre END", m.linea, m.tel, m.nombre || "");
+      }
+      // Los avisos de Meta pueden llegar desordenados: "leído" no vuelve a "entregado".
+      const o = { sent: 1, delivered: 2, read: 3, failed: 4 };
+      for (const e of b.estados || []) { const a = q("SELECT estado FROM msj WHERE id=?", e.id)[0]; if (a && (o[e.estado] || 0) > (o[a.estado] || 0)) q("UPDATE msj SET estado=?, error=? WHERE id=?", e.estado, e.error || "", e.id); }
+      return R({ ok: 1 });
+    }
+    if (b.op === "chats") return R({ chats: q("SELECT g.tel, g.nombre, m.texto, m.yo, m.ts, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos FROM gente g JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY m.ts DESC LIMIT 200", b.linea) });
+    if (b.op === "chat") return R({ msjs: q("SELECT * FROM (SELECT id, yo, quien, texto, ts, estado, error, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 200) ORDER BY ts, r", b.linea, b.tel), ultima: this.ultima(b), nombre: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
+    if (b.op === "ultima") return R({ ultima: this.ultima(b) });
+    if (b.op === "leido") { q("UPDATE gente SET leido=MAX(leido,?) WHERE linea=? AND tel=?", b.ts, b.linea, b.tel); return R({ ok: 1 }); }
+    return R({});
+  }
+  ultima(b) { return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
+}
+const caja = (env) => { const s = env.MENSAJES.get(env.MENSAJES.idFromName("candlestick")); return async (b) => (await s.fetch("https://m/", { method: "POST", body: JSON.stringify(b) })).json(); };
+
+async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
+  const r = await fetch(env.META + ruta, { method: metodo, headers: form ? {} : { Authorization: "Bearer " + env.META_TOKEN, ...(cuerpo ? { "Content-Type": "application/json" } : {}) }, body: form ? new URLSearchParams(form) : cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return j;
+  const e = j.error || {}, c = e.code;
+  console.error("meta", r.status, c, String(e.message || "").slice(0, 200));
+  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, c);
+}
+
+/* Lo llama Meta: sin sesión, pero con firma */
+export async function webhook(req, env) {
+  const u = new URL(req.url), M = caja(env);
+  if (req.method === "GET") {
+    const { v } = await M({ op: "lee", k: "palabra" });
+    return v && u.searchParams.get("hub.mode") === "subscribe" && u.searchParams.get("hub.verify_token") === v
+      ? new Response(u.searchParams.get("hub.challenge") || "", { headers: { "Content-Type": "text/plain" } }) : new Response("no", { status: 403 });
+  }
+  if (req.method !== "POST") return new Response("no", { status: 405 });
+  if (!env.META_APP_SECRET) return new Response("falta configurar", { status: 503 });
+  const crudo = await req.arrayBuffer();
+  if (crudo.byteLength > 4e6 || !(await firmaBuena(env.META_APP_SECRET, crudo, req.headers.get("X-Hub-Signature-256")))) return new Response("no", { status: 403 });
+  let d = {}; try { d = JSON.parse(new TextDecoder().decode(crudo)); } catch { return new Response("no", { status: 400 }); }
+  const msjs = [], estados = [];
+  for (const e of d.entry || []) for (const c of e.changes || []) {
+    if (c.field !== "messages") continue;
+    const v = c.value || {}, linea = v.metadata?.phone_number_id || "";
+    const nom = Object.fromEntries((v.contacts || []).map((k) => [k.wa_id, k.profile?.name || ""]));
+    for (const m of v.messages || []) if (m.id && m.from) msjs.push({ id: m.id, linea, tel: m.from, nombre: (nom[m.from] || "").slice(0, 120), texto: textoDe(m).slice(0, 5000), ts: +m.timestamp * 1000 || Date.now() });
+    for (const s of v.statuses || []) estados.push({ id: s.id, estado: s.status, error: s.errors?.[0]?.title || "" });
+  }
+  if (msjs.length || estados.length) await M({ op: "guarda", msjs, estados });
+  return new Response("ok");
+}
+
+/* Lo llaman los directores: index.js ya revisó la sesión */
+export async function panel(ruta, req, env, cuerpo) {
+  const M = caja(env), linea = env.WA_NUMERO, metodo = req.method, u = new URL(req.url);
+  const tel = (v) => { const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
+  if (ruta === "/wa/estado" && metodo === "GET") {
+    const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN, conectado: (await M({ op: "lee", k: "conectado" })).v };
+    if (o.token) try { const n = await meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating`); o.numero = n.display_phone_number; o.nombre = n.verified_name; } catch (e) { o.falla = e.message; }
+    return o;
+  }
+  if (ruta === "/wa/conectar" && metodo === "POST") {
+    if (!env.META_APP_SECRET || !env.META_TOKEN) throw falla("faltan_claves", 503);
+    const palabra = crypto.randomUUID() + crypto.randomUUID();
+    await M({ op: "pone", k: "palabra", v: palabra });
+    await meta(env, `/${env.WA_APP}/subscriptions`, { metodo: "POST", form: { object: "whatsapp_business_account", callback_url: u.origin + "/meta", verify_token: palabra, fields: "messages", access_token: env.WA_APP + "|" + env.META_APP_SECRET } });
+    await meta(env, `/${env.WA_CUENTA}/subscribed_apps`, { metodo: "POST" });
+    const v = new Date().toISOString(); await M({ op: "pone", k: "conectado", v });
+    return { conectado: v };
+  }
+  if (ruta === "/wa/chats" && metodo === "GET") return M({ op: "chats", linea });
+  if (ruta === "/wa/chat" && metodo === "GET") return M({ op: "chat", linea, tel: tel(u.searchParams.get("tel")) });
+  if (ruta === "/wa/leido" && metodo === "POST") return M({ op: "leido", linea, tel: tel(cuerpo.tel), ts: Math.min(+cuerpo.ts || 0, Date.now() + 3e5) });
+  if (ruta === "/wa/enviar" && metodo === "POST") {
+    if (!env.META_TOKEN) throw falla("faltan_claves", 503);
+    const para = tel(cuerpo.tel), texto = String(cuerpo.texto || "").trim().slice(0, 4000), prueba = cuerpo.prueba === true;
+    if (!prueba && !texto) throw falla("vacio");
+    // Regla de WhatsApp: texto libre solo dentro de las 24 h desde el último mensaje de la persona.
+    if (!prueba && Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
+    const manda = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...(prueba ? { type: "template", template: { name: "hello_world", language: { code: "en_US" } } } : { type: "text", text: { body: texto } }) } });
+    let r;
+    try { r = await manda(para); } catch (e) {
+      // Celulares de Buenos Aires: la lista de prueba de Meta los guarda con 15 en lugar de 9.
+      if (e.message !== "no_autorizado" || !/^54911\d{8}$/.test(para)) throw e;
+      r = await manda("541115" + para.slice(5));
+    }
+    const id = r.messages?.[0]?.id, quien = cuerpo.quien === "adri" ? "adri" : "guido", ts = Date.now();
+    await M({ op: "guarda", msjs: [{ id, linea, tel: r.contacts?.[0]?.wa_id || para, yo: 1, quien, texto: prueba ? "Mensaje de prueba de Meta (Hello World)" : texto, ts, estado: "" }] });
+    return { id, tel: r.contacts?.[0]?.wa_id || para, ts };
+  }
+  throw falla("no_existe", 404);
+}

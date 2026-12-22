@@ -1,4 +1,6 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
+import { webhook, panel } from "./whatsapp.js";
+export { Mensajes } from "./whatsapp.js";
 class Mal extends Error { constructor(m, c = 400) { super(m); this.c = c; } }
 
 const NIVELES = {
@@ -192,8 +194,14 @@ export default {
     try {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
+      if (ruta === "/meta") return await webhook(req, env);
       if (!bien) throw new Mal("sin_acceso", 403);
-      const tok = await director(env, req), G = libreta(env), tope = +env.TOPE_USD || 100;
+      const tok = await director(env, req);
+      if (ruta.startsWith("/wa/")) {
+        const t = req.method === "POST" ? await req.text() : ""; if (t.length > 20000) throw new Mal("muy_largo", 413);
+        return J(await panel(ruta, req, env, js(t, {})));
+      }
+      const G = libreta(env), tope = +env.TOPE_USD || 100;
       const gasto = async () => { const { hora, ...g } = await G({ op: "ver" }); return { ...g, tope, conectado: !!env.ANTHROPIC_API_KEY, hora }; };
       if (ruta === "/gasto" && req.method === "GET") { const { hora, ...g } = await gasto(); return J(g); }
       if (ruta !== "/preguntar" || req.method !== "POST") throw new Mal("no_existe", 404);
@@ -218,6 +226,7 @@ export default {
       const { hora, ...fin } = await gasto();
       return J({ ...r, gasto: fin });
     } catch (e) {
+      if (e && e.wa) return J({ error: e.message, meta: e.extra }, e.wa);
       if (!(e instanceof Mal)) console.error(e && e.message);
       return J({ error: e instanceof Mal ? e.message : "interno" }, e instanceof Mal ? e.c : 500);
     }
