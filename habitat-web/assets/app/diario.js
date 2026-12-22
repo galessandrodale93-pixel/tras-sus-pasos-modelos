@@ -1,26 +1,160 @@
-/* Mi diario espiritual: escribir, buscar, editar y descargar. Se usa en la página del diario y en la solapa «Mi diario» de Tiempo con Dios.
-   Cada persona ve solo lo suyo (colección CampusDiario). */
+/* Mi diario: una hoja continua por mes. La fecha se pone sola, se guarda solo mientras se escribe y a la noche se lee en grande para pasarlo al papel.
+   Se usa en la página del diario y en la solapa «Mi diario» de Tiempo con Dios. Cada persona ve solo lo suyo (colección CampusDiario). */
 (function () {
-var A=window.HabitatAuth,X=window.CampusExtra,esc=X.esc,HTML='<form class="dy-new" id="dyF"><h2 id="dyH">Nueva entrada</h2><input id="dyT" maxlength="160" placeholder="Título (por ejemplo: Lo que aprendí hoy)"><div class="dy-row"><input id="dyC" maxlength="80" placeholder="Cita bíblica (ej. Juan 15:5)"><input id="dyV" maxlength="600" placeholder="Versículo o frase que te marcó"></div><textarea id="dyX" placeholder="Escribí con libertad…" required></textarea><div class="qa-r"><small id="dyM" role="status"></small><span><button class="btn-s" type="button" id="dyCancel" hidden>Cancelar</button><button class="btn-done" type="submit">Guardar</button></span></div></form><div class="dy-side"><input id="dyS" type="search" placeholder="Buscar en mi diario…"><div id="dyL"><p class="cx-empty">Cargando tu diario…</p></div></div>';
-var L=[],edit=null,$=function(i){return document.getElementById(i);};
-function card(e){var f=e.f?X.fecha(e.f)+' '+e.f.getFullYear():'';return '<article class="dy-it" data-id="'+esc(e._id)+'"><small>'+esc(f)+(e.clase?' · '+esc(e.clase):'')+'</small><b>'+esc(e.title||'Sin título')+'</b>'+(e.cita||e.versiculo?'<blockquote>'+esc(e.versiculo||'')+(e.cita?' <cite>'+esc(e.cita)+'</cite>':'')+'</blockquote>':'')+'<p>'+esc(e.texto||'').replace(/\n/g,'<br>')+'</p><div class="dy-a"><button type="button" data-a="e">Editar</button><button type="button" data-a="d">Borrar</button></div></article>';}
-function draw(){var t=($('dyS').value||'').toLowerCase();var F=L.filter(function(e){return !t||[e.title,e.texto,e.cita,e.versiculo,e.clase].join(' ').toLowerCase().indexOf(t)>=0;});$('dyL').innerHTML=F.length?F.map(card).join(''):'<p class="cx-empty">'+(L.length?'No encontramos entradas con esa búsqueda.':'Tu diario está vacío. Escribí tu primera entrada, o anotá algo en la pestaña “Mi diario” de cualquier clase.')+'</p>';}
-async function load(){try{L=await X.diary(200);}catch(e){$('dyL').innerHTML='<p class="cx-empty">No pudimos cargar tu diario.</p>';return;}draw();}
-function reset(){edit=null;$('dyF').reset();$('dyH').textContent='Nueva entrada';$('dyCancel').hidden=true;}
-function montar(el){
-if(!A||!A.loggedIn()){el.innerHTML='<p class="cx-empty" style="text-align:center">Tu diario se guarda en tu cuenta y solo lo ves vos.</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret='+encodeURIComponent('/intimidad.html')+'">Ingresar</a></p>';return;}
-if($('dyF')){load();return;}
-el.classList.add('dy');el.innerHTML=HTML;
-$('dyS').addEventListener('input',draw);
-$('dyCancel').onclick=reset;
-$('dyF').addEventListener('submit',async function(ev){ev.preventDefault();$('dyM').textContent='Guardando…';
- try{await X.saveEntry({_id:edit&&edit._id,title:$('dyT').value,cita:$('dyC').value,versiculo:$('dyV').value,texto:$('dyX').value,programId:edit&&edit.programId,stepId:edit&&edit.stepId,clase:edit&&edit.clase,f:edit&&edit.f});$('dyM').textContent='Guardado.';reset();load();}catch(e){$('dyM').textContent='No se pudo guardar. Probá de nuevo.';}});
-$('dyL').addEventListener('click',async function(ev){var b=ev.target.closest('button');if(!b)return;var id=b.closest('.dy-it').dataset.id,e=L.find(function(x){return x._id===id;});if(!e)return;
- if(b.dataset.a==='e'){edit=e;$('dyT').value=e.title||'';$('dyC').value=e.cita||'';$('dyV').value=e.versiculo||'';$('dyX').value=e.texto||'';$('dyH').textContent='Editar entrada';$('dyCancel').hidden=false;window.scrollTo({top:$('dyF').getBoundingClientRect().top+scrollY-(document.querySelector('.nt-nav')?170:90),behavior:'smooth'});}
- if(b.dataset.a==='d'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Tocá de nuevo';return;}try{await X.removeEntry(id);L=L.filter(function(x){return x._id!==id;});draw();}catch(e){b.textContent='No se pudo borrar';}}});
-load();
+var A = window.HabitatAuth, X = window.CampusExtra, esc = X.esc, KB = 'habitat:dh', KV = 'habitat:dh-visto';
+var MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'], DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+var el, yo = '', mes, L = [], abierto = null, busca = '', turno = 0, E = null, hoyK = '';
+var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, pon = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+var $ = function (s) { return el.querySelector(s); }, dk = function (f) { return f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2); };
+var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+var I = { ant: ic('<path d="M14.5 6l-6 6 6 6"/>'), sig: ic('<path d="M9.5 6l6 6-6 6"/>'), lupa: ic('<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>'), luna: ic('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lapiz: ic('<path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/>'), ok: ic('<path d="M5.5 12.5l4.300 4.300L18.5 8"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>') };
+var nomDia = function (f, largo) { return DIA[f.getDay()] + ' ' + f.getDate() + (largo ? ' de ' + MES[f.getMonth()].toLowerCase() + (f.getFullYear() !== new Date().getFullYear() ? ' de ' + f.getFullYear() : '') : ''); };
+var lleno = function (e) { return !!((e.texto || '').trim() || (e.title || '').trim() || e.cita || e.versiculo); };
+
+/* ---- datos ---- */
+async function pedir(filter) {
+  var R = [], off = 0;
+  for (;;) {
+    var r = await A.api('POST', '/wix-data/v2/items/query', { dataCollectionId: 'CampusDiario', query: { filter: filter || {}, sort: [{ fieldName: 'fecha', order: 'DESC' }], paging: { limit: 100, offset: off } } }), D = r.dataItems || [];
+    D.forEach(function (d) { var x = d.data || {}; x._id = d.id || x._id; x.f = X.date(x.fecha) || X.date(x._createdDate) || new Date(); R.push(x); });
+    if (D.length < 100 || off > 4000) return R; off += 100;
+  }
 }
-function descargar(){var t='MI DIARIO ESPIRITUAL · HABITAT\n\n'+L.slice().reverse().map(function(e){return (e.f?X.fecha(e.f)+' '+e.f.getFullYear():'')+(e.clase?' · '+e.clase:'')+'\n'+(e.title||'')+'\n'+(e.versiculo?'«'+e.versiculo+'» '+(e.cita||'')+'\n':e.cita?e.cita+'\n':'')+'\n'+(e.texto||'')+'\n\n— — —\n';}).join('\n');
- var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));a.download='mi-diario-habitat.txt';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
-window.HabitatDiario={montar:montar,descargar:descargar};
+var rango = function (a, b) { return { $and: [{ fecha: { $gte: { $date: a.toISOString() } } }, { fecha: { $lt: { $date: b.toISOString() } } }] }; };
+var delMes = function (m) { return pedir(rango(new Date(m.getFullYear(), m.getMonth(), 1), new Date(m.getFullYear(), m.getMonth() + 1, 1))); };
+/* si la misma hoja se escribió en otro aparato, se junta: nunca se pisa lo escrito */
+function juntar(rem, base, loc) { rem = rem || ''; if (rem === base || rem === loc || loc.indexOf(rem) >= 0) return loc; if (rem.indexOf(loc) >= 0) return rem; return rem + '\n\n' + loc; }
+function guardar(e) { // de a uno por hoja, en orden
+  clearTimeout(e._t); e._t = 0;
+  e._cola = (e._cola || Promise.resolve()).then(async function () {
+    if (!e._sucia) return; e._sucia = false; var txt = e.texto || '';
+    try {
+      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, e._base, txt); if (j !== txt) { txt = j; if (!e._sucia) { e.texto = j; if (e._ta && document.activeElement !== e._ta) { e._ta.value = j; crece(e._ta); } } } if (r.papel) e.papel = true; } }
+      else if (!lleno(e)) return;
+      var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt;
+      if (!e._sucia) { pon(KB, null); estado(e, 'Guardado'); } else guardar(e);
+    } catch (x) { e._sucia = true; estado(e, 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
+  });
+  return e._cola;
+}
+function estado(e, t) { if (e._st) e._st.textContent = t; }
+function toco(e) { e._sucia = true; estado(e, 'Guardando…'); pon(KB, { o: yo, id: e._id || '', f: e.f.toISOString(), base: e._base || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '' }); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 1200); }
+async function rescatar() { // lo último que no llegó a guardarse
+  var b = ls(KB, null); if (!b || b.o !== yo) return;
+  var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId; })[0];
+  var o = r || { f: new Date(b.f) }; o.texto = juntar(o.texto, b.base, b.texto); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
+  if (lleno(o)) await X.saveEntry(o); pon(KB, null);
+}
+
+/* ---- pantalla ---- */
+var crece = function (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+var BASE = '<details class="dj-pq"><summary>Meditar de día y de noche</summary><div><blockquote>«…se deleitan en la ley del Señor meditando en ella día y noche.» <cite>Salmo 1:2</cite></blockquote><p>Meditar es volver sobre lo que Dios dijo hasta que se queda en el corazón. Por eso este diario acompaña todo el día:</p><ol><li><b>De día, escribilo.</b> Anotá lo que Dios te va hablando, en el momento.</li><li><b>Pasalo al papel.</b> Dios le pidió al rey que hiciera su propia copia de la ley y la leyera todos los días (Deuteronomio 17:18-19). Lo que escribís con tu mano se graba más.</li><li><b>De noche, leelo.</b> Que sea lo último antes de dormir. Al volver a leerlo, lo retenés todavía más.</li></ol><p class="jo">«Medita en él de día y de noche para asegurarte de obedecer todo lo que allí está escrito.» <cite>Josué 1:8</cite></p></div></details>';
+function marco() {
+  el.innerHTML = '<div class="dj">' + BASE + '<div class="dj-m"><button type="button" data-a="ant" aria-label="Mes anterior">' + I.ant + '</button><h2 id="djM"></h2><button type="button" data-a="sig" aria-label="Mes siguiente">' + I.sig + '</button><button type="button" data-a="lupa" aria-label="Buscar en mi diario">' + I.lupa + '</button></div><input id="djQ" type="search" placeholder="Buscar en todo mi diario…" aria-label="Buscar en mi diario" hidden><div class="dj-h" id="djL"></div><p class="dj-w">Descargar en Word: <button type="button" data-a="wm">este mes</button> · <button type="button" data-a="wa">todo el año</button></p></div>';
+  var d = $('.dj-pq'); if (!ls(KV, 0)) d.open = true; d.addEventListener('toggle', function () { pon(KV, 1); });
+  $('#djQ').addEventListener('input', function () { var v = this.value.trim(), t = ++turno; busca = v; clearTimeout(marco.t); marco.t = setTimeout(async function () { if (!v) return cargar(); var T; try { T = await pedir(); } catch (e) { return falla(); } if (t !== turno) return; var n = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }; L = T.filter(function (e) { return n([e.title, e.texto, e.cita, e.versiculo, e.clase].join(' ')).indexOf(n(v)) >= 0; }); pintar(); }, 350); });
+}
+function falla() { $('#djL').innerHTML = '<p class="cx-empty">No pudimos cargar tu diario. Revisá la conexión.</p>'; }
+function cita(e) { return e.cita || e.versiculo ? '<blockquote data-notr>' + esc(e.versiculo || '') + (e.cita ? ' <cite>' + esc(e.cita) + '</cite>' : '') + '</blockquote>' : ''; }
+function hoja(e, hoy) { // la hoja que se está escribiendo
+  var d = document.createElement('section'); d.className = 'dj-d ed';
+  d.innerHTML = '<div class="dj-c"><h3>' + nomDia(e.f, !!busca) + '</h3><small aria-live="polite">' + (hoy ? 'Hoy' : '') + '</small></div>' + (e.title ? '<b class="ti" data-notr>' + esc(e.title) + '</b>' : '') + '<label class="dj-lb" for="dj-' + (hoy ? 'hoy' : 'ed') + '">Lo que Dios me habló ' + (hoy ? 'hoy' : 'ese día') + '</label><textarea data-notr id="dj-' + (hoy ? 'hoy' : 'ed') + '" placeholder="Empezá a escribir acá…"></textarea><div class="dj-ci"' + (e.cita || e.versiculo ? '' : ' hidden') + '><input maxlength="80" data-k="cita" placeholder="Cita bíblica (ej. Juan 15:5)" aria-label="Cita bíblica"><input maxlength="600" data-k="versiculo" placeholder="Versículo o frase que te marcó" aria-label="Versículo"></div><div class="dj-a">' + (e.cita || e.versiculo ? '' : '<button type="button" data-x="cita">+ Sumar un versículo</button>') + (hoy ? '' : '<button type="button" data-x="fin">Listo</button><button type="button" data-x="borrar">Borrar</button>') + '</div>';
+  var t = d.querySelector('textarea'); t.value = e.texto || ''; if (e._base == null) e._base = e.texto || ''; e._ta = t; e._st = d.querySelector('small');
+  t.addEventListener('input', function () { e.texto = t.value; crece(t); toco(e); });
+  t.addEventListener('blur', function () { if (e._sucia) guardar(e); });
+  d.querySelectorAll('.dj-ci input').forEach(function (i) { i.value = e[i.dataset.k] || ''; i.addEventListener('input', function () { e[i.dataset.k] = i.value; toco(e); }); });
+  d.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'cita') { d.querySelector('.dj-ci').hidden = false; b.remove(); d.querySelector('.dj-ci input').focus(); }
+    if (b.dataset.x === 'fin') { if (e._sucia) await guardar(e); abierto = null; pintar(); }
+    if (b.dataset.x === 'borrar') { if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Tocá de nuevo'; return; } clearTimeout(e._t); e._sucia = false; try { await e._cola; await X.removeEntry(e._id); pon(KB, null); L = L.filter(function (x) { return x !== e; }); abierto = null; pintar(); } catch (x) { b.textContent = 'No se pudo borrar'; } }
+  });
+  return d;
+}
+function pintar() {
+  var c = $('#djL'), ahora = new Date(), esMes = mes.getFullYear() === ahora.getFullYear() && mes.getMonth() === ahora.getMonth();
+  $('#djM').textContent = busca ? 'Resultados' : MES[mes.getMonth()] + ' ' + mes.getFullYear(); $('[data-a=sig]').disabled = esMes || !!busca; $('[data-a=ant]').disabled = !!busca;
+  c.innerHTML = ''; hoyK = dk(ahora); var V = L.slice();
+  if (esMes && !busca) { E = V.find(function (e) { return dk(e.f) === hoyK && !e.stepId; }) || null; if (!E) { E = { f: ahora, texto: '', _base: '' }; L.unshift(E); } V = L.filter(function (e) { return e !== E; }); c.appendChild(hoja(E, true)); var bn = document.createElement('button'); bn.type = 'button'; bn.className = 'dj-n'; bn.dataset.a = 'noche'; bn.innerHTML = I.luna + '<span>Leer antes de dormir</span>'; c.appendChild(bn); }
+  V = V.filter(lleno); var ant = E && esMes && !busca ? hoyK : '';
+  V.forEach(function (e) {
+    if (e === abierto) { c.appendChild(hoja(e, false)); ant = dk(e.f); return; }
+    var s = document.createElement('section'), k = dk(e.f); s.className = 'dj-d'; s._e = e;
+    s.innerHTML = (k !== ant || e.clase ? '<div class="dj-c"><h3>' + (k !== ant ? nomDia(e.f, !!busca) : '') + '</h3><small>' + (e.clase ? '<span data-notr>' + esc(e.clase) + '</span>' : '') + '</small></div>' : '') + (e.title && e.title !== e.clase ? '<b class="ti" data-notr>' + esc(e.title) + '</b>' : '') + cita(e) + '<p data-notr>' + esc(e.texto || '') + '</p><div class="dj-a"><button type="button" data-a="ed">Editar</button><button type="button" data-a="leer">Leer</button>' + (e.papel ? '<span>' + I.ok + 'Pasado al papel</span>' : '') + '</div>';
+    c.appendChild(s); ant = k;
+  });
+  if (!V.length && (busca || !esMes)) c.innerHTML = '<p class="cx-empty">' + (busca ? 'No encontramos nada con esa búsqueda.' : 'En este mes no hay nada escrito.') + '</p>';
+  c.querySelectorAll('textarea').forEach(crece);
+}
+async function cargar() {
+  var t = ++turno; if (!L.length) $('#djL').innerHTML = '<p class="cx-empty">Cargando tu diario…</p>';
+  try { var N = await delMes(mes); if (t !== turno) return; L = N; pintar(); } catch (e) { if (t === turno) falla(); }
+}
+var salvarTodo = function () { return Promise.all(L.filter(function (e) { return e._sucia; }).map(guardar)); };
+
+/* ---- la noche: letra grande sobre papel cálido, con la pantalla prendida mientras se copia ---- */
+function noche(D) {
+  var ya = document.getElementById('djN'); if (ya) ya.remove();
+  var n = document.createElement('div'), T = +ls('habitat:dh-letra', 21), luz = null; n.id = 'djN'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true'); n.setAttribute('aria-label', 'Leer antes de dormir');
+  var hoy = D.length && dk(D[0].f) === dk(new Date()), papel = D.length && D.every(function (e) { return e.papel; });
+  n.innerHTML = '<div class="in"><div class="to"><button type="button" data-n="-" aria-label="Letra más chica">A−</button><button type="button" data-n="+" aria-label="Letra más grande">A+</button><button type="button" data-n="x" aria-label="Cerrar">' + I.x + '</button></div><small>' + (hoy ? 'Lo que Dios me habló hoy' : 'Lo que Dios me habló') + '</small><h2>' + (D.length ? nomDia(D[0].f, true) : '') + '</h2><div class="tx" data-notr></div>' + (D.length ? '<button type="button" class="pa" data-n="papel" aria-pressed="' + !!papel + '">' + (papel ? I.ok : I.lapiz) + '<span>' + (papel ? 'Pasado al papel' : 'Ya lo pasé al papel') + '</span></button>' : '') + '<p class="ve">«…meditando en ella día y noche.» <cite>Salmo 1:2</cite></p></div>';
+  var tx = n.querySelector('.tx'); tx.style.fontSize = T + 'px';
+  tx.innerHTML = D.length ? D.map(function (e) { return (e.title && e.title !== e.clase ? '<b>' + esc(e.title) + '</b>' : '') + cita(e) + '<p>' + esc(e.texto || '') + '</p>'; }).join('') : '<p>Todavía no escribiste nada. Volvé a la hoja y anotá lo que Dios te habló hoy.</p>';
+  var foco = document.activeElement, cerrar = function () { n.remove(); document.documentElement.classList.remove('dj-lee'); document.removeEventListener('keydown', tecla); if (luz) try { luz.release(); } catch (e) {} if (foco && foco.focus) foco.focus({ preventScroll: true }); }, tecla = function (e) { if (e.key === 'Escape') cerrar(); };
+  n.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-n]'); if (!b) return; var a = b.dataset.n; if (a === 'x') return cerrar();
+    if (a === 'papel') { if (b.getAttribute('aria-pressed') === 'true') return; b.setAttribute('aria-pressed', 'true'); b.innerHTML = I.ok + '<span>Pasado al papel</span>'; try { for (var i = 0; i < D.length; i++) { D[i].papel = true; if (D[i]._cola) await D[i]._cola; await X.saveEntry(D[i]); } if (!abierto) pintar(); } catch (e) { b.setAttribute('aria-pressed', 'false'); b.innerHTML = I.lapiz + '<span>No se guardó. Tocá de nuevo</span>'; } return; }
+    T = Math.max(17, Math.min(34, T + (a === '+' ? 2 : -2))); tx.style.fontSize = T + 'px'; pon('habitat:dh-letra', T);
+  });
+  document.body.appendChild(n); document.documentElement.classList.add('dj-lee'); document.addEventListener('keydown', tecla); n.querySelector('[data-n=x]').focus();
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(function (l) { luz = l; if (!n.isConnected) l.release(); }).catch(function () {}); } catch (e) {}
+}
+
+/* ---- Word (.docx) armado en el aparato ---- */
+function zip(F) {
+  var te = new TextEncoder(), P = [], C = [], off = 0, tb = []; for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[i] = c >>> 0; }
+  F.forEach(function (f) { var n = te.encode(f[0]), d = te.encode(f[1]), c = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) c = tb[(c ^ d[i]) & 255] ^ (c >>> 8); c = (c ^ 0xFFFFFFFF) >>> 0;
+    var cab = function (cen) { var b = new DataView(new ArrayBuffer(cen ? 46 : 30)), o = cen ? 2 : 0; b.setUint32(0, cen ? 0x02014b50 : 0x04034b50, true); if (cen) b.setUint16(4, 20, true); b.setUint16(4 + o, 20, true); b.setUint16(6 + o, 0x800, true); b.setUint16(12 + o, 0x21, true); b.setUint32(14 + o, c, true); b.setUint32(18 + o, d.length, true); b.setUint32(22 + o, d.length, true); b.setUint16(26 + o, n.length, true); if (cen) b.setUint32(42, off, true); return new Uint8Array(b.buffer); };
+    var l = cab(false); C.push(cab(true), n); P.push(l, n, d); off += l.length + n.length + d.length; });
+  var cl = C.reduce(function (a, x) { return a + x.length; }, 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, F.length, true); z.setUint16(10, F.length, true); z.setUint32(12, cl, true); z.setUint32(16, off, true);
+  return P.concat(C, [new Uint8Array(z.buffer)]);
+}
+async function descargar(que) {
+  await salvarTodo(); var m = mes || new Date(), anio = que !== 'mes', T = (anio ? await pedir(rango(new Date(m.getFullYear(), 0, 1), new Date(m.getFullYear() + 1, 0, 1))) : await delMes(m)).filter(lleno).reverse(), ult = '', dia = '';
+  var x = function (t) { return esc(String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')); }, p = function (t, sz, o) { o = o || {}; return '<w:p><w:pPr>' + (o.nv ? '<w:pStyle w:val="Heading' + o.nv + '"/>' : '') + '<w:spacing w:before="' + (o.an || 0) + '" w:after="' + (o.de == null ? 120 : o.de) + '"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria" w:cs="Cambria"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') + '<w:color w:val="' + (o.c || '222222') + '"/><w:sz w:val="' + sz + '"/></w:rPr><w:t xml:space="preserve">' + x(t) + '</w:t></w:r></w:p>'; };
+  var B = p('Mi diario · ' + (anio ? '' : MES[m.getMonth()] + ' ') + m.getFullYear(), 44, { c: '10251D', de: 240 });
+  T.forEach(function (e) { var k = MES[e.f.getMonth()]; if (anio && k !== ult) { B += p(k, 36, { c: '8A6A34', an: 360, nv: 1 }); ult = k; } if (dk(e.f) !== dia) { B += p(nomDia(e.f), 26, { b: 1, c: '8A6A34', an: 240, nv: 2 }); dia = dk(e.f); } if (e.clase) B += p(e.clase, 20, { c: '5D6B64' }); if (e.title && e.title !== e.clase) B += p(e.title, 24, { b: 1 }); if (e.versiculo || e.cita) B += p((e.versiculo ? '«' + e.versiculo + '» ' : '') + (e.cita || ''), 24, { i: 1 }); String(e.texto || '').split('\n').forEach(function (l) { B += p(l, 24); }); });
+  if (!T.length) B += p('Todavía no hay nada escrito.', 24);
+  var H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', nom = 'Mi diario ' + (anio ? '' : MES[m.getMonth()] + ' ') + m.getFullYear() + '.docx';
+  var est = function (n) { return '<w:style w:type="paragraph" w:styleId="Heading' + n + '"><w:name w:val="heading ' + n + '"/><w:pPr><w:keepNext/><w:outlineLvl w:val="' + (n - 1) + '"/></w:pPr></w:style>'; }, W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var b = new Blob(zip([['[Content_Types].xml', H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'], ['_rels/.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="' + R + '/officeDocument" Target="word/document.xml"/></Relationships>'], ['word/_rels/document.xml.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'], ['word/styles.xml', H + '<w:styles ' + W + '><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>' + est(1) + est(2) + '</w:styles>'], ['word/document.xml', H + '<w:document ' + W + '><w:body>' + B + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1300" w:bottom="1300" w:left="1300" w:header="700" w:footer="700" w:gutter="0"/></w:sectPr></w:body></w:document>']]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  var f = null; try { f = new File([b], nom, { type: b.type }); } catch (e) {}
+  if (f && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+async function montar(donde) {
+  el = donde;
+  if (!A || !A.loggedIn()) { el.innerHTML = '<p class="cx-empty" style="text-align:center">Tu diario se guarda en tu cuenta.</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
+  if ($('.dj')) { el.querySelectorAll('textarea').forEach(crece); return; }
+  mes = new Date(); mes = new Date(mes.getFullYear(), mes.getMonth(), 1); marco();
+  el.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, s = b.closest('.dj-d'), e = s && s._e;
+    if (a === 'ant' || a === 'sig') { await salvarTodo(); mes = new Date(mes.getFullYear(), mes.getMonth() + (a === 'ant' ? -1 : 1), 1); abierto = null; L = []; cargar(); }
+    if (a === 'lupa') { var i = $('#djQ'); i.hidden = !i.hidden; if (i.hidden) { if (busca) { i.value = ''; busca = ''; L = []; cargar(); } } else { salvarTodo(); i.focus(); } }
+    if (a === 'ed') { if (abierto && abierto._sucia) await guardar(abierto); abierto = e; pintar(); var t = $('#dj-ed'); if (t) { t.focus(); } }
+    if (a === 'leer') noche([e]);
+    if (a === 'noche') { await Promise.race([salvarTodo(), new Promise(function (r) { setTimeout(r, 2500); })]); var V = L.filter(lleno), k = V.length ? dk(V[0].f) : ''; noche(V.filter(function (x) { return dk(x.f) === k; })); }
+    if (a === 'wm' || a === 'wa') { var o = b.textContent; b.textContent = 'preparando…'; try { await descargar(a === 'wm' ? 'mes' : 'anio'); b.textContent = o; } catch (x) { b.textContent = 'no se pudo, tocá de nuevo'; } }
+  });
+  try { var m = (await A.api('GET', '/members/v1/members/my')).member; yo = (m && m.id) || ''; await rescatar(); } catch (e) {}
+  await cargar();
+  document.addEventListener('visibilitychange', async function () {
+    if (document.hidden) { salvarTodo(); return; }
+    if (!el.isConnected || busca || abierto || document.getElementById('djN') || L.some(function (e) { return e._sucia; })) return;
+    var ahora = new Date(); if (hoyK && hoyK !== dk(ahora) && dk(mes).slice(0, 7) === hoyK.slice(0, 7)) mes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+    if (!E || document.activeElement !== E._ta || hoyK !== dk(ahora)) cargar();
+  });
+}
+window.HabitatDiario = { montar: montar, descargar: descargar };
 })();

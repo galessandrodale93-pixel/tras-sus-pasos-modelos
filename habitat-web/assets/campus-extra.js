@@ -56,6 +56,7 @@
     },
     async saveEntry(e) {
       var data = { title: e.title || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '', programId: e.programId || '', stepId: e.stepId || '', clase: e.clase || '', fecha: { $date: (e.f || new Date()).toISOString() } };
+      if (e.papel) data.papel = true;
       if (e._id) { data._id = e._id; var u = await A.api('PUT', '/wix-data/v2/items/' + encodeURIComponent(e._id), { dataCollectionId: 'CampusDiario', dataItem: { id: e._id, data: data } }); return (u.dataItem && u.dataItem.id) || e._id; }
       var r = await A.api('POST', '/wix-data/v2/items', { dataCollectionId: 'CampusDiario', dataItem: { data: data } });
       return r.dataItem && r.dataItem.id;

@@ -49,6 +49,6 @@
 <script src="/assets/app/diario.js"></script>
 <script>
 if(!window.HabitatAuth.loggedIn()){try{sessionStorage.setItem('habitat:ret','/diario.html');}catch(e){}location.replace('/ingresar.html');}
-else{window.HabitatDiario.montar(document.getElementById('dyP'));document.getElementById('dlBtn').onclick=window.HabitatDiario.descargar;}
+else{window.HabitatDiario.montar(document.getElementById('dyP'));document.getElementById('dlBtn').onclick=function(){window.HabitatDiario.descargar('anio');};}
 </script></body>
 </html>
