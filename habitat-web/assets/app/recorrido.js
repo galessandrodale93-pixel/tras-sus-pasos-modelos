@@ -84,7 +84,7 @@
     if (on && !espera && (t >= p.d || (!mudo && au.ended))) espera = setTimeout(function () { espera = 0; if (C && on) paso(i + 1); }, 450);
     var el = null; for (var k = 1; k < v.length && !el; k++) { el = $(v[k]); if (el && !el.offsetHeight) el = null; }
     var g = L.firstChild; if (!el) { g.style.opacity = 0; return; }
-    var r = el.getBoundingClientRect(), nav = $('.nt-nav').getBoundingClientRect(), enNav = el.closest('.nt-nav'), min = p.arriba && !enNav ? $('.top').offsetHeight + 6 : enNav ? 0 : nav.bottom + 8, max = e.getBoundingClientRect().top - 26, m = enNav ? 0 : 10;
+    var r = el.getBoundingClientRect(), nav = $('.nt-nav').getBoundingClientRect(), enNav = el.closest('.nt-nav'), min = p.arriba && !enNav ? $('.top').offsetHeight + 6 : enNav ? 0 : nav.bottom + 8, max = e.getBoundingClientRect().top - 26, m = enNav || p.arriba ? 0 : 10;
     // lo que se nombra se acerca a la vista
     if (el !== ult) { ult = el; if (!enNav && !p.arriba && (r.top < min || Math.min(r.bottom, r.top + 200) > max)) window.scrollBy({ top: r.top - m - min - Math.max(0, (max - min - r.height - 2 * m) / 2), behavior: 'smooth' }); }
     var y = Math.max(min, r.top - m), b = Math.min(max, r.bottom + m), x = Math.max(6, r.left - m), w = Math.min(innerWidth - 6, r.right + m) - x;
