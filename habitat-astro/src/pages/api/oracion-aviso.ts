@@ -1,5 +1,5 @@
 // Avisos de intercesión. Lo dispara GitHub Actions: a la noche (?cuando=noche, avisa al responsable de mañana)
-// y a la mañana (?cuando=manana, al de hoy, más el recordatorio de ayuno 3 días antes). Cada aviso sale una sola vez.
+// y a la mañana (?cuando=manana, al de hoy). Cada aviso sale una sola vez.
 import type { APIRoute } from "astro";
 import { q, hoyAR } from "../../lib/sem";
 import { oracionAviso } from "../../lib/oracion";

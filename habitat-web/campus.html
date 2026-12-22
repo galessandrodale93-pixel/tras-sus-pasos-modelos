@@ -249,7 +249,7 @@ function linea(t){var e=document.getElementById('hiLine');e.textContent=t;e.hidd
  C(SV,r.voluntario,'vol','/voluntario.html','🙌🏽','Mi servicio','Tus turnos, avisos y el equipo del mes','');
  C(dir?DI:SV,!!(r.tutor||r.voluntario)&&hoy<='2026-12-23','evoto','/equipo-voto.html','🗳️','Sumamos al equipo','Segunda vuelta: elegí a 2 · anónimo',(function(){var n=Math.ceil((new Date(2026,11,23)-new Date().setHours(0,0,0,0))/864e5);return n>0?'Quedan '+n+' día'+(n===1?'':'s'):n===0?'¡Último día!':'';})(),true);
  C(dir?DI:SV,!!(r.tutor||r.voluntario)&&hoy<'2026-12-13','efin','/equipo-fin.html','🎉','Fin de año del equipo','Sábado 5 de diciembre · 11 h',(function(){var n=Math.ceil((new Date(2026,11,5)-new Date().setHours(0,0,0,0))/864e5);return n>0?'Faltan '+n+' día'+(n===1?'':'s'):n===0?'¡Es hoy!':'Gracias por este año';})(),true);
- C(SV,r.intercesion,'ora','/intercesion.html','🙏','Intercesión y ayuno','El foco del día, los pedidos y tu turno',oraT,d.oracion===hoy||d.oracion===man);
+ C(SV,r.intercesion,'ora','/intercesion.html','🙏','Por Habitat en oración','El motivo del día, los pedidos y tu turno',oraT,d.oracion===hoy||d.oracion===man);
  C(DI,dir,'com','/comunidad-panel.html','💬','Comunidad','Apertura, denuncias y líderes','');
  C(dir?DI:SV,!!(r.tutor||r.voluntario||r.profe),'dev','/devocionales-panel.html','✍🏽','Devocionales','Escribí uno para la app y la web',d.devocionales>0?d.devocionales+' para revisar':'',d.devocionales>0);
  C(dir?DI:SV,r.org,'org','/organizacion.html','🗓️','Organización','Calendario, clases, servicio y equipo','');

@@ -27,13 +27,13 @@
   function ir() {
     var h = location.hash.slice(1); if (h === 'orar') h = 'intercesion'; if (h === 'hoy') h = 'devocional'; if (['devocional', 'intercesion', 'estadisticas', 'diario'].indexOf(h) < 0) h = 'tiempo'; T.soltar();
     document.querySelectorAll('.nt-nav a').forEach(function (a) { if (a.hash === '#' + (h === 'estadisticas' ? 'tiempo' : h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $('inDe').hidden = h !== 'devocional'; $('inOr').hidden = h !== 'intercesion'; $('inDi').hidden = h !== 'diario'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas'; $('inAv').hidden = h !== 'tiempo';
-    if (h === 'devocional') window.HabitatDevocional.montar($('inDe')); else if (h === 'intercesion') O.montar($('inOr')); else if (h === 'diario') { window.HabitatDiario.montar($('inDiP')); } else T.montar($('inTi'), h);
+    $('inDe').hidden = h !== 'devocional'; $('inOrW').hidden = h !== 'intercesion'; $('inDi').hidden = h !== 'diario'; $('inTi').hidden = h !== 'tiempo' && h !== 'estadisticas'; $('inAv').hidden = h !== 'tiempo';
+    if (h === 'devocional') window.HabitatDevocional.montar($('inDe')); else if (h === 'intercesion') { O.montar($('inOr')); window.HabitatPorHabitat.montar($('inOrT'), $('inOr'), $('inHa')); } else if (h === 'diario') { window.HabitatDiario.montar($('inDiP')); } else T.montar($('inTi'), h);
     var y = document.querySelector('.nt-hero').offsetHeight - document.querySelector('.top').offsetHeight; if (lista || location.hash) window.scrollTo({ top: y, behavior: lista ? 'smooth' : 'auto' }); lista = true;
   }
   window.addEventListener('hashchange', ir);
   // llegó algo nuevo desde otro dispositivo
-  document.addEventListener('habitat:datos', function () { if (document.querySelector('.ap-m, .or-f:not([hidden])')) return; if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOr').hidden) O.montar($('inOr')); });
+  document.addEventListener('habitat:datos', function () { if (document.querySelector('.ap-m, .or-f:not([hidden])')) return; if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOrW').hidden) O.montar($('inOr')); });
   var v = VD[O.nDia() % VD.length]; $('ntV').textContent = v[0]; $('ntC').textContent = v[1];
   $('ntX').onclick = function () { var t = '“' + $('ntV').textContent + '” ' + $('ntC').textContent + ' (NTV)'; if (navigator.share) navigator.share({ text: t + '\n\nhabitat-cfm.org' }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Versículo copiado'); }); };
   document.querySelectorAll('.nt-nav a').forEach(function (a) { a.addEventListener('click', function (e) { if (a.hash && a.hash === location.hash) { e.preventDefault(); ir(); } }); });
