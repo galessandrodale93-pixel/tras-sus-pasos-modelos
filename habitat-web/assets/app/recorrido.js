@@ -1,9 +1,10 @@
 /* Recorrido guiado de Tiempo con Dios: una voz cuenta para qué es cada parte mientras la pantalla pasa sola y la ilumina,
-   con la frase abajo como el subtítulo de una película. Se toca a la derecha para avanzar y a la izquierda para volver.
+   con la frase abajo como un subtítulo. No hay controles: las solapas siguen vivas (tocar una cuenta esa parte y su línea dorada marca
+   el avance), tocar la pantalla pasa a la siguiente y el «Empezar» del final es el botón de verdad.
    La primera vez en cada aparato arranca solo. Los navegadores piden un toque para dejar sonar: hasta ese toque (o deslizar)
    va con los textos y dice «Tocá para escuchar». Después queda en «Para qué es cada parte». */
 (function () {
-  var M = 'https://music.wixstatic.com/mp3/43ca3b_', K = 'habitat:recorrido2';
+  var M = 'https://music.wixstatic.com/mp3/43ca3b_', K = 'habitat:recorrido3';
   var $ = function (s) { return document.querySelector(s); };
   // h: solapa · a: audio · d: segundos · f: frases [desde, texto] · v: qué se ilumina [desde, ...selectores, del más preciso al más general]
   var P = [
@@ -30,20 +31,26 @@
     foco = document.activeElement;
     L = document.createElement('div'); L.className = 'rc-l'; L.innerHTML = '<i></i>';
     C = document.createElement('section'); C.className = 'rc'; C.setAttribute('role', 'dialog'); C.setAttribute('aria-label', 'Recorrido por Tiempo con Dios'); C.tabIndex = -1;
-    C.innerHTML = '<button type="button" class="rc-x">Saltar</button><p class="rc-f"></p><button type="button" class="rc-so" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Tocá para escuchar</span></button><div class="rc-b" aria-hidden="true">' + P.map(function () { return '<i><b></b></i>'; }).join('') + '</div>';
+    C.innerHTML = '<button type="button" class="rc-x">Saltar</button><p class="rc-f"></p><button type="button" class="rc-so" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Tocá para escuchar</span></button>';
     document.body.appendChild(L); document.body.appendChild(C); document.documentElement.classList.add('rc-on');
     C.querySelector('.rc-x').onclick = cerrar; C.querySelector('.rc-so').onclick = sonar;
     L.addEventListener('touchstart', function (e) { x0 = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
-    L.addEventListener('touchend', function (e) { e.preventDefault(); var t = e.changedTouches[0]; toque(t.clientX, x0 && Math.abs(t.clientX - x0[0]) + Math.abs(t.clientY - x0[1]) > 14); });
-    L.onclick = function (e) { toque(e.clientX); };
+    L.addEventListener('touchend', function (e) { e.preventDefault(); var t = e.changedTouches[0]; toque(t.clientX, x0 && Math.abs(t.clientX - x0[0]) + Math.abs(t.clientY - x0[1]) > 14, t.clientY); });
+    L.onclick = function (e) { toque(e.clientX, false, e.clientY); };
+    $('.nt-nav').addEventListener('click', solapa, true);
     document.addEventListener('keydown', tecla); document.addEventListener('visibilitychange', oculta); C.focus({ preventScroll: true });
   }
-  function toque(x, desliza) { if (!gesto) sonar(); else if (!desliza) paso(x < innerWidth / 3 ? Math.max(0, i - 1) : i + 1); }
+  function toque(x, desliza, y) {
+    var b = $('#inTi [data-empezar]'), q = i === P.length - 1 && b && b.getBoundingClientRect();
+    if (q && !desliza && x > q.left && x < q.right && y > q.top && y < q.bottom) { cerrar(); b.click(); return; }
+    if (!gesto) sonar(); else if (!desliza) paso(i + 1);
+  }
+  function solapa(e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); e.stopPropagation(); gesto = true; visto(1); aviso(); for (var k = 1; k < P.length - 1; k++) if ('#' + P[k].h === a.hash) return paso(k); }
   function tecla(e) { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') paso(i + 1); else if (e.key === 'ArrowLeft') paso(Math.max(0, i - 1)); else if (e.key === ' ' && e.target === C) { e.preventDefault(); if (!gesto) sonar(); else on ? pausar() : seguir(); } }
   function oculta() { if (document.hidden) pausar(); else if (!on) seguir(); }
   function cerrar() {
     cancelAnimationFrame(raf); clearTimeout(espera); clearTimeout(vigia); espera = 0; on = false; i = -1; visto(1); if (au) { au.onerror = null; au.pause(); }
-    document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculta); document.documentElement.classList.remove('rc-on');
+    $('.nt-nav').removeEventListener('click', solapa, true); document.documentElement.classList.remove('rc-n'); $('.nt-nav').style.removeProperty('--av'); document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculta); document.documentElement.classList.remove('rc-on');
     var c = C, l = L; C = L = null; if (c) { c.classList.add('sale'); l.classList.add('sale'); setTimeout(function () { c.remove(); l.remove(); }, 450); } if (foco && foco.focus) foco.focus({ preventScroll: true });
   }
   function empezar(solo) {
@@ -62,17 +69,18 @@
     clearTimeout(espera); clearTimeout(vigia); espera = 0; if (n >= P.length) return cerrar();
     var p = P[n], callada = i >= 0 && !gesto; i = n; mudo = callada; base = 0; frase = ''; ult = null;
     au.pause(); au.onerror = sinAudio; if (!callada) au.src = M + p.a + '.mp3'; if (gesto && P[n + 1]) { var s = new Audio(); s.preload = 'auto'; s.src = M + P[n + 1].a + '.mp3'; }
-    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n === 1) window.scrollTo({ top: $('.nt-hero').offsetHeight - $('.top').offsetHeight, behavior: 'smooth' });
-    C.querySelectorAll('.rc-b b').forEach(function (b, k) { b.style.transform = 'scaleX(' + (k < n ? 1 : 0) + ')'; });
+    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n === 1) solapas(); document.documentElement.classList.toggle('rc-n', !p.arriba);
     seguir();
     // hay teléfonos que no avisan que frenaron el sonido; y si la conexión no lo trae, siguen los textos
     vigia = setTimeout(function () { if (C && on && !mudo && !au.currentTime) gesto ? sinAudio() : callar(); }, gesto ? 5000 : 900);
   }
+  function solapas() { window.scrollTo({ top: $('.nt-hero').offsetHeight - $('.top').offsetHeight, behavior: 'smooth' }); }
   function cuadro() {
     if (!C) return; raf = requestAnimationFrame(cuadro); var p = P[i], t = tiempo(), f = p.f[0], v = p.v[0];
     p.f.forEach(function (x) { if (t >= x[0]) f = x; }); p.v.forEach(function (x) { if (t >= x[0]) v = x; });
     var e = C.querySelector('.rc-f'); if (f[1] !== frase) { frase = f[1]; e.textContent = frase; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
-    C.querySelectorAll('.rc-b b')[i].style.transform = 'scaleX(' + Math.min(1, t / p.d) + ')';
+    $('.nt-nav').style.setProperty('--av', p.arriba ? 0 : Math.min(1, t / p.d));
+    if (p.arriba && v !== p.v[0] && !document.documentElement.classList.contains('rc-n')) { document.documentElement.classList.add('rc-n'); solapas(); }
     if (on && !espera && (t >= p.d || (!mudo && au.ended))) espera = setTimeout(function () { espera = 0; if (C && on) paso(i + 1); }, 450);
     var el = null; for (var k = 1; k < v.length && !el; k++) { el = $(v[k]); if (el && !el.offsetHeight) el = null; }
     var g = L.firstChild; if (!el) { g.style.opacity = 0; return; }
