@@ -73,6 +73,8 @@ var LG=window.HAB_LANG||'es',VL={en:'web',pt:'blivre',es:'rv1909'}[LG]||'rv1909'
 var VN={rv1909:'RV1909',rv1865:'RV1865',web:'WEB',blivre:'BLIVRE'};
 var XL={es:[[127,'NTV'],[128,'NVI'],[149,'RVR1960']],en:[[111,'NIV'],[116,'NLT'],[1,'KJV']],pt:[[129,'NVI'],[1608,'ARA'],[1930,'NVT']]}[LG]||[[127,'NTV'],[128,'NVI'],[149,'RVR1960']];
 var q=new URLSearchParams(location.search);if(q.get('b'))st.b=+q.get('b');if(q.get('c'))st.c=+q.get('c');var irA=+q.get('n')||0;
+/* con 45 segundos de lectura a la vista queda marcada la Biblia de hoy en «tu día» del Campus */
+(function(){var n=0,t=setInterval(function(){if(document.hidden||!document.querySelector('.vs'))return;if(++n<45)return;clearInterval(t);try{localStorage.setItem('habitat:leido',String(Date.now()));}catch(e){}},1000);})();
 var IDX=null,cache={},sel=[],yaVi=false;
 /* subrayar y marcar para orar (app y web) */
 var M=window.HabitatMarcas.biblia({st:st,sel:function(){return sel.slice().sort(function(a,b){return a-b;});},ref:function(){return ref();},limpiar:function(){sel=[];side();},libro:function(){return IDX.books[st.b-1];},ir:function(b,c,n){st.b=b;st.c=c;irA=n;draw();}});document.addEventListener('habitat:datos',function(){if(IDX)M.pintar();});
