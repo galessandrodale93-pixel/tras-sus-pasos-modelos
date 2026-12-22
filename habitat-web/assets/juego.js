@@ -18,13 +18,27 @@
     var mx = Math.max.apply(null, L.map(function (x) { return x[1]; })) || 1;
     return '<div class="kj-rows">' + L.map(function (x) { return '<div class="kj-row"><span title="' + esc(x[0]) + '">' + esc(x[0]) + '</span><div><i style="width:' + Math.max(2, x[1] / mx * 100) + '%"></i></div><b>' + (fmt ? fmt(x[1]) : num(x[1])) + '</b></div>'; }).join('') + '</div>';
   }
-  function cols(V, labels, fmt) {
-    var mx = Math.max.apply(null, V) || 1, hi = V.indexOf(Math.max.apply(null, V));
-    return '<div class="kj-cols">' + V.map(function (v, i) { return '<div class="kj-col" title="' + esc(labels[i]) + ': ' + esc(fmt ? fmt(v) : v) + '"><i class="' + (i === hi && v ? 'hi' : '') + '" style="height:' + Math.max(1, v / mx * 100) + '%"></i><small>' + esc(labels[i]) + '</small></div>'; }).join('') + '</div>';
+  // barras verticales; al tocar una se lee su dato arriba (de entrada, el de la más alta). nom = nombre completo de cada barra
+  function cols(V, labels, fmt, nom) {
+    var mx = Math.max.apply(null, V.concat(0)); if (!mx) return '<p class="kj-none">Todavía no hay datos.</p>';
+    var hi = V.indexOf(mx), f = fmt || num;
+    return '<div class="kj-graf"><p class="kj-dato" aria-live="polite"><b>' + esc(f(mx)) + '</b> ' + esc(nom[hi]) + '</p><div class="kj-cols">' + V.map(function (v, i) { return '<button type="button" class="kj-col' + (i === hi ? ' hi on' : '') + '" data-v="' + esc(f(v)) + '" data-n="' + esc(nom[i]) + '" aria-label="' + esc(nom[i]) + ': ' + esc(f(v)) + '"><span><i' + (v ? '' : ' class="cero"') + ' style="height:' + (v / mx * 100) + '%"></i></span><small>' + (labels[i] ? esc(labels[i]) : '&nbsp;') + '</small></button>'; }).join('') + '</div></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('.kj-col'); if (!c) return; var g = c.closest('.kj-graf');
+    g.querySelectorAll('.on').forEach(function (x) { x.classList.remove('on'); }); c.classList.add('on');
+    var d = g.querySelector('.kj-dato'), n = document.createElement('b'); n.textContent = c.dataset.v; d.textContent = ''; d.appendChild(n); d.appendChild(document.createTextNode(' ' + c.dataset.n));
+  });
+  // todos los días del período, también los que no tuvieron partidas
+  function seguidas(L) {
+    if (!L.length) return []; var M = {}, R = []; L.forEach(function (f) { M[f[0].slice(0, 10)] = f[1]; });
+    var K = Object.keys(M).sort(), d = new Date(K[0] + 'T12:00:00Z'), fin = K[K.length - 1];
+    for (var i = 0; i < 800; i++) { var k = d.toISOString().slice(0, 10); R.push([k, M[k] || 0]); if (k >= fin) break; d.setUTCDate(d.getUTCDate() + 1); }
+    return R;
   }
 
   function render(D) {
-    var R = D.resumen, P = D.pase;
+    var R = D.resumen, P = D.pase, FE = seguidas(D.fechas), dm = function (k) { return k.slice(8, 10) + '/' + k.slice(5, 7); };
     var out = '<div class="kj-kpis">' +
       kpi(num(R.jugadores), 'Jugadores', R.conCuenta + ' con cuenta') +
       kpi(num(R.sesiones), 'Sesiones', R.sesPorJugador.toString().replace('.', ',') + ' por jugador') +
@@ -36,9 +50,9 @@
       kpi(pct(R.hero, R.sesiones), 'Hero', pct(R.kids, R.sesiones) + ' Kids') + '</div>';
 
     out += '<div class="kj-grid">' +
-      card('A qué hora juegan', 'Minutos jugados según la hora del día (hora de Argentina).', cols(D.horas, D.horas.map(function (_, i) { return i % 3 ? '' : String(i); }), mins)) +
-      card('Qué días juegan', 'Minutos jugados por día de la semana.', cols(D.dias, ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], mins)) +
-      card('Día a día', 'Sesiones por día en el período.', cols(D.fechas.map(function (f) { return f[1]; }), D.fechas.map(function (f, i, L) { return i === 0 || i === L.length - 1 ? f[0].slice(8, 10) + '/' + f[0].slice(5, 7) : ''; }), num)) +
+      card('A qué hora juegan', 'Minutos jugados según la hora del día (hora de Argentina).', cols(D.horas, D.horas.map(function (_, i) { return i % 3 ? '' : String(i); }), mins, D.horas.map(function (_, i) { return 'de ' + i + ' a ' + (i + 1) + ' h'; }))) +
+      card('Qué días juegan', 'Minutos jugados por día de la semana.', cols(D.dias, ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], mins, ['los domingos', 'los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados'])) +
+      card('Día a día', 'Sesiones por día en el período.', cols(FE.map(function (f) { return f[1]; }), FE.map(function (f, i, L) { return i === 0 || i === L.length - 1 ? dm(f[0]) : ''; }), function (v) { return num(v) + (v === 1 ? ' sesión' : ' sesiones'); }, FE.map(function (f) { return 'el ' + dm(f[0]); }))) +
       '</div>';
 
     out += '<div class="kj-grid">' +

@@ -33,11 +33,15 @@
 .kj-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:10px;align-content:start}
 .kj-card h3{margin:0;font-family:var(--serif);font-weight:500;font-size:1.25rem}
 .kj-card > p{margin:0;font-size:.85rem;color:var(--muted)}
-.kj-cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;align-items:end;height:130px;padding-top:6px}
-.kj-col{display:grid;align-content:end;justify-items:center;gap:4px;height:100%}
-.kj-col i{display:block;width:100%;min-height:2px;border-radius:4px 4px 1px 1px;background:var(--g,#2f6b4f)}
-.kj-col i.hi{background:#b58a3a}
-.kj-col small{font-size:.66rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.kj-graf{display:grid;gap:8px}.kj-graf .kj-dato{margin:0;font-size:.9rem;color:var(--muted)}.kj-dato b{font:500 1.35rem/1.2 var(--serif);color:var(--ink);font-variant-numeric:lining-nums tabular-nums;margin-right:4px}
+.kj-cols{display:flex;gap:3px;height:150px}
+.kj-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.kj-col span{position:relative;flex:1 1 auto;border-bottom:1px solid var(--line)}
+.kj-col i{position:absolute;left:0;right:0;bottom:0;min-height:3px;border-radius:4px 4px 0 0;background:var(--g,#2f6b4f);transition:opacity .2s}
+.kj-col i.cero{min-height:0}.kj-col.hi i{background:#b58a3a}
+.kj-graf:has(.on) .kj-col:not(.on) i{opacity:.55}
+.kj-col small{flex:none;font:400 .7rem/1.2 var(--sans);color:var(--muted);white-space:nowrap;align-self:center;font-variant-numeric:lining-nums tabular-nums}
+.kj-col:first-child:nth-last-child(n+8) small{align-self:flex-start}.kj-col:last-child:nth-child(n+8) small{align-self:flex-end}.kj-col.on small{color:var(--ink);font-weight:600}
 .kj-rows{display:grid;gap:7px}
 .kj-row{display:grid;grid-template-columns:minmax(0,1.3fr) 2fr auto;gap:10px;align-items:center;font-size:.88rem}
 .kj-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -165,6 +169,6 @@
 <script src="/assets/auth.js"></script>
 <script src="/assets/aliento.js"></script>
 <script src="/assets/panel-ui.js"></script>
-<script src="/assets/juego.js?v=3"></script>
+<script src="/assets/juego.js?v=4"></script>
 </body>
 </html>
