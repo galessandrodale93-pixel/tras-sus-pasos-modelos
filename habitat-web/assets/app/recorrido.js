@@ -36,6 +36,7 @@
     C.querySelector('.rc-x').onclick = cerrar; C.querySelector('.rc-so').onclick = sonar;
     L.addEventListener('touchstart', function (e) { x0 = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
     L.addEventListener('touchend', function (e) { e.preventDefault(); var t = e.changedTouches[0]; toque(t.clientX, x0 && Math.abs(t.clientX - x0[0]) + Math.abs(t.clientY - x0[1]) > 14, t.clientY); });
+    L.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
     L.onclick = function (e) { toque(e.clientX, false, e.clientY); };
     $('.nt-nav').addEventListener('click', solapa, true);
     document.addEventListener('keydown', tecla); document.addEventListener('visibilitychange', oculta); C.focus({ preventScroll: true });
@@ -43,9 +44,11 @@
   function toque(x, desliza, y) {
     var b = $('#inTi [data-empezar]'), q = i === P.length - 1 && b && b.getBoundingClientRect();
     if (q && !desliza && x > q.left && x < q.right && y > q.top && y < q.bottom) { cerrar(); b.click(); return; }
+    var a = !desliza && [].filter.call(document.querySelectorAll('.nt-nav a'), function (e) { var c = e.getBoundingClientRect(); return x > c.left && x < c.right && y > c.top && y < c.bottom; })[0]; if (a) { parte(a.hash); return; }
     if (!gesto) sonar(); else if (!desliza) paso(i + 1);
   }
-  function solapa(e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); e.stopPropagation(); gesto = true; visto(1); aviso(); for (var k = 1; k < P.length - 1; k++) if ('#' + P[k].h === a.hash) return paso(k); }
+  function solapa(e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); e.stopPropagation(); parte(a.hash); }
+  function parte(h) { gesto = true; visto(1); aviso(); for (var k = 1; k < P.length - 1; k++) if ('#' + P[k].h === h) return paso(k); }
   function tecla(e) { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') paso(i + 1); else if (e.key === 'ArrowLeft') paso(Math.max(0, i - 1)); else if (e.key === ' ' && e.target === C) { e.preventDefault(); if (!gesto) sonar(); else on ? pausar() : seguir(); } }
   function oculta() { if (document.hidden) pausar(); else if (!on) seguir(); }
   function cerrar() {
@@ -69,7 +72,7 @@
     clearTimeout(espera); clearTimeout(vigia); espera = 0; if (n >= P.length) return cerrar();
     var p = P[n], callada = i >= 0 && !gesto; i = n; mudo = callada; base = 0; frase = ''; ult = null;
     au.pause(); au.onerror = sinAudio; if (!callada) au.src = M + p.a + '.mp3'; if (gesto && P[n + 1]) { var s = new Audio(); s.preload = 'auto'; s.src = M + P[n + 1].a + '.mp3'; }
-    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n === 1) solapas(); document.documentElement.classList.toggle('rc-n', !p.arriba);
+    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n) { var c = $('.nt-nav').getBoundingClientRect().top; if (n === 1 || c > $('.top').offsetHeight + 4) solapas(); } document.documentElement.classList.toggle('rc-n', !p.arriba);
     seguir();
     // hay teléfonos que no avisan que frenaron el sonido; y si la conexión no lo trae, siguen los textos
     vigia = setTimeout(function () { if (C && on && !mudo && !au.currentTime) gesto ? sinAudio() : callar(); }, gesto ? 5000 : 900);
@@ -83,12 +86,12 @@
     if (p.arriba && v !== p.v[0] && !document.documentElement.classList.contains('rc-n')) { document.documentElement.classList.add('rc-n'); solapas(); }
     if (on && !espera && (t >= p.d || (!mudo && au.ended))) espera = setTimeout(function () { espera = 0; if (C && on) paso(i + 1); }, 450);
     var el = null; for (var k = 1; k < v.length && !el; k++) { el = $(v[k]); if (el && !el.offsetHeight) el = null; }
-    var g = L.firstChild; if (!el) { g.style.opacity = 0; return; }
+    var g = L.firstChild; if (!el) { g.style.opacity = 0; L.classList.add('os'); return; }
     var r = el.getBoundingClientRect(), nav = $('.nt-nav').getBoundingClientRect(), enNav = el.closest('.nt-nav'), min = p.arriba && !enNav ? $('.top').offsetHeight + 6 : enNav ? 0 : nav.bottom + 8, max = e.getBoundingClientRect().top - 26, m = enNav || p.arriba ? 0 : 10;
     // lo que se nombra se acerca a la vista
     if (el !== ult) { ult = el; if (!enNav && !p.arriba && (r.top < min || Math.min(r.bottom, r.top + 200) > max)) window.scrollBy({ top: r.top - m - min - Math.max(0, (max - min - r.height - 2 * m) / 2), behavior: 'smooth' }); }
     var y = Math.max(min, r.top - m), b = Math.min(max, r.bottom + m), x = Math.max(6, r.left - m), w = Math.min(innerWidth - 6, r.right + m) - x;
-    g.style.opacity = b - y > 20 ? 1 : 0; g.style.transform = 'translate(' + x + 'px,' + y + 'px)'; g.style.width = w + 'px'; g.style.height = Math.max(0, b - y) + 'px';
+    g.style.opacity = b - y > 20 ? 1 : 0; L.classList.toggle('os', b - y <= 20); g.style.transform = 'translate(' + x + 'px,' + y + 'px)'; g.style.width = w + 'px'; g.style.height = Math.max(0, b - y) + 'px';
   }
   var bt = $('#ntR'); if (bt) bt.onclick = function () { if (corre()) { window.HabitatApp.toast('Terminá tu tiempo y después lo ves'); return; } empezar(); };
   // la primera vez arranca solo, salvo que haya un tiempo en curso
