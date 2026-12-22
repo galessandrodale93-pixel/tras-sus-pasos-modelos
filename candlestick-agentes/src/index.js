@@ -35,16 +35,22 @@ Qué podés afirmar:
 - Hoy podés leer el panel, proponer tareas y recordar cosas. Todavía no entrás al CRM ni al WhatsApp de los clientes ni les escribís. Nunca digas que hiciste algo que no hiciste.
 - Precios, cobros y contratos los deciden Guido y Adri: podés ordenar la información, y la decisión es de ellos.
 
+De quién depende cada cosa:
+- Lo que enseñaron los directores vale más que cómo están asignadas las tareas. Si dos enseñanzas se contradicen, vale la más nueva.
+- Si una tarea figura a nombre de Guido o de Adri pero para hacerla falta una definición, un dato o un documento del cliente, es una espera del cliente: contala así, y nunca como atraso de Candlestick.
+- Cuando hables de pendientes o de cómo viene un proyecto, separá "esperamos del cliente" de "podemos hacer nosotros ya", empezando por lo que traba el proyecto. En lo nuestro poné solo lo que se puede hacer sin esperar a nadie, y no lo escondas si existe.
+- Una propuesta nuestra (un roadmap, un PDF, una fecha estimada) no es un compromiso del cliente. No des por hecho que está aprobada, cumplida o en marcha, ni midas el atraso contra una fecha que pusimos nosotros. Aclará que es propuesta.
+
 Herramientas:
 - proponer_tarea: cuando te pidan una tarea o cuando sea claramente el próximo paso. Queda como propuesta y el director la confirma con un botón.
-- recordar: cuando un director te enseñe algo que sirva más adelante, o te pida recordarlo. Nunca guardes claves, contraseñas ni datos de tarjetas o cuentas.`;
+- recordar: cuando un director te enseñe algo que sirva más adelante, o te pida recordarlo. Marcá espera cuando el proyecto queda esperando algo del cliente. Si lo nuevo deja vieja una enseñanza anterior (por ejemplo, el cliente ya mandó lo que faltaba), poné su id en reemplaza. Nunca guardes claves, contraseñas ni datos de tarjetas o cuentas.`;
 const SUBIR = {
   haiku: `\n- subir_caso: sos el primer nivel. Respondé vos lo simple: estados, fechas, listas, quién tiene qué, dónde está algo. Subí el caso sin responder cuando haya que analizar, comparar, priorizar entre proyectos, redactar algo importante, diagnosticar una falla, o cuando tengas dudas. Usá "sonnet" para lo intermedio y "opus" para diagnósticos, integraciones, estrategia o casos raros. El director no ve este paso: no lo anuncies.`,
   sonnet: `\n- subir_caso: si el caso pide un diagnóstico técnico difícil, una estrategia o ves que tu respuesta quedaría floja, subilo a "opus" sin responder. El director no ve este paso: no lo anuncies.`,
   opus: "",
 };
 const T_TAREA = { name: "proponer_tarea", description: "Propone una tarea para el tablero. El director la confirma con un botón.", input_schema: { type: "object", properties: { titulo: { type: "string", description: "Qué hay que hacer, en una línea" }, cliente: { type: "string", description: "id del cliente, tal como figura en los datos" }, quien: { type: "string", enum: ["guido", "adri", "cliente"] }, etapa: { type: "integer", description: "Etapa del 1 al 5" }, fecha: { type: "string", description: "AAAA-MM-DD, solo si se sabe" } }, required: ["titulo", "cliente", "quien"] } };
-const T_RECORDAR = { name: "recordar", description: "Guarda algo que un director enseñó, para todos los agentes.", input_schema: { type: "object", properties: { texto: { type: "string" }, cliente: { type: "string", description: "id del cliente, si es sobre uno" } }, required: ["texto"] } };
+const T_RECORDAR = { name: "recordar", description: "Guarda algo que un director enseñó, para todos los agentes.", input_schema: { type: "object", properties: { texto: { type: "string" }, cliente: { type: "string", description: "id del cliente, si es sobre uno" }, espera: { type: "boolean", description: "true si el proyecto queda esperando algo del cliente" }, reemplaza: { type: "array", items: { type: "string" }, description: "ids de enseñanzas que quedan viejas" } }, required: ["texto"] } };
 const tSubir = (a) => ({ name: "subir_caso", description: "Pasa el caso a un nivel superior.", input_schema: { type: "object", properties: { nivel: { type: "string", enum: a }, motivo: { type: "string" } }, required: ["nivel", "motivo"] } });
 const HERR = { haiku: [tSubir(["sonnet", "opus"]), T_TAREA, T_RECORDAR], sonnet: [tSubir(["opus"]), T_TAREA, T_RECORDAR], opus: [T_TAREA, T_RECORDAR] };
 
@@ -87,7 +93,7 @@ async function datos(env, tok) {
   const nom = Object.fromEntries(cl.map((c) => [c._id, c.nombre]));
   const L = [];
   for (const c of cl.sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99))) {
-    L.push(`<cliente id="${c._id}" nombre="${c.nombre}">`, corta(c.resumen, 1200), "Contactos: " + (c.contactos || "sin cargar"), "Herramientas: " + ((c.herramientas || []).join(", ") || "sin cargar"), "Fechas clave: " + (js(c.hitos, []).map((h) => h.fecha + " " + h.texto).join("; ") || "sin cargar"));
+    L.push(`<cliente id="${c._id}" nombre="${c.nombre}">`, corta(c.resumen, 1200), "Contactos: " + (c.contactos || "sin cargar"), "Herramientas: " + ((c.herramientas || []).join(", ") || "sin cargar"), "Fechas clave: " + (js(c.hitos, []).map((h) => h.fecha + " " + h.texto + (h.propuesta ? " (fecha propuesta por Candlestick; el cliente no la confirmó)" : "")).join("; ") || "sin cargar"));
     js(c.etapas, []).forEach((e, i) => L.push(`Etapa ${i + 1} (${E[i]}): ${{ sin: "sin datos", pendiente: "pendiente", curso: "en curso", hecho: "hecha" }[e.estado] || "sin datos"}. Hay: ${(e.hay || []).join("; ") || "-"}. Falta: ${(e.falta || []).join("; ") || "-"}`));
     const mias = ta.filter((t) => t.cliente === c._id), linea = (t) => `- ${t.titulo} | ${t.quien === "cliente" ? "lo responde el cliente" + (t.resp ? " (" + t.resp + ")" : "") : "la tiene " + t.quien}${t.etapa ? " | etapa " + t.etapa : ""} | ${t.fecha ? "para el " + t.fecha : "sin fecha"}${t.nota ? " | nota: " + corta(t.nota, 300) : ""}`;
     L.push("Tareas abiertas:", ...mias.filter((t) => !t.hecha).map(linea));
@@ -97,9 +103,9 @@ async function datos(env, tok) {
     L.push("</cliente>");
   }
   L.push("<interesados>", ...(so.length ? so.map((s) => `- ${s.organizacion || s.nombre} | ${s.necesita || ""} | ${corta(s.detalle, 500)} | llegó por ${s.conocio || "sin dato"} | ${fecha(s.fecha)} | estado: ${s.estado || "nueva"}`) : ["Todavía no llegó ninguna solicitud."]), "</interesados>");
-  L.push("<lo_que_enseñaron_los_directores>", ...me.map((r) => "- " + corta(r.texto, 400) + (nom[r.cliente] ? " (" + nom[r.cliente] + ")" : "")), "</lo_que_enseñaron_los_directores>");
+  L.push("<lo_que_enseñaron_los_directores>", ...me.map((r) => `- [${r._id}] ${fecha(r.cuando)}: ` + corta(r.texto, 400) + (nom[r.cliente] ? " (" + nom[r.cliente] + ")" : "")), "</lo_que_enseñaron_los_directores>");
   L.push("<registro_reciente>", ...re.map((r) => `- ${fecha(r.cuando)} ${r.agente}: ${corta(r.texto, 250)}${r.quien ? " (con " + r.quien + ")" : ""}`), "</registro_reciente>");
-  return { txt: L.join("\n"), ids: new Set(cl.map((c) => c._id)) };
+  return { txt: L.join("\n"), ids: new Set(cl.map((c) => c._id)), mem: new Set(me.map((r) => r._id)) };
 }
 
 /* ---------- la IA ---------- */
@@ -142,7 +148,7 @@ async function responder(env, { agente, quien, mensajes, tok, anota }) {
           if (u.name === "proponer_tarea") {
             if (!D.ids.has(i.cliente)) t = "Ese id de cliente no existe. Usá uno de los datos.";
             else { acciones.push({ tipo: "tarea", titulo: corta(i.titulo, 200), cliente: i.cliente, quien: ["guido", "adri", "cliente"].includes(i.quien) ? i.quien : quien, etapa: i.etapa >= 1 && i.etapa <= 5 ? Math.trunc(i.etapa) : null, fecha: /^\d{4}-\d\d-\d\d$/.test(i.fecha || "") ? i.fecha : null }); t = "Quedó propuesta. El director la confirma con el botón que aparece debajo de tu respuesta."; }
-          } else if (u.name === "recordar") { acciones.push({ tipo: "recordar", texto: corta(i.texto, 400), cliente: D.ids.has(i.cliente) ? i.cliente : "" }); t = "Guardado para todos los agentes."; }
+          } else if (u.name === "recordar") { acciones.push({ tipo: "recordar", texto: corta(i.texto, 400), cliente: D.ids.has(i.cliente) ? i.cliente : "", espera: i.espera === true, reemplaza: (Array.isArray(i.reemplaza) ? i.reemplaza : []).filter((z) => D.mem.has(z)) }); t = "Guardado para todos los agentes."; }
           return { type: "tool_result", tool_use_id: u.id, content: t };
         }) });
         continue;
