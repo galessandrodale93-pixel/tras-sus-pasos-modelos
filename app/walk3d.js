@@ -9028,17 +9028,19 @@ function h3dress(o, av, c) {
 }
 /* el cuerpo del modelo no se dibuja debajo de la túnica (cadera, muslos y rodillas): así la pierna nunca asoma a través de la tela al caminar o agacharse */
 function h3tapa(m, B, y0, y1) {
-  const inv = m.bindMatrixInverse, old = m.material, prev = old.onBeforeCompile, pk = old.customProgramCacheKey, mt = old.clone(), f = v => v.toFixed(5), p0 = B.P.pelvis.clone().setY(y0).applyMatrix4(inv), n = new THREE.Vector3(0, 1, 0).transformDirection(inv), l = B.lat.clone().transformDirection(inv), e = new THREE.Vector3(0, y1, 0).applyMatrix4(inv).sub(new THREE.Vector3(0, y0, 0).applyMatrix4(inv)).length(), w = e / (y1 - y0) * B.H * .3;
-  mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(old, sh, r); sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vTap;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 dTap = position - vec3( ${f(p0.x)}, ${f(p0.y)}, ${f(p0.z)} ); vTap = vec2( dot( dTap, vec3( ${f(n.x)}, ${f(n.y)}, ${f(n.z)} ) ), dot( dTap, vec3( ${f(l.x)}, ${f(l.y)}, ${f(l.z)} ) ) ); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec2 vTap;\nvoid main() {\nif ( vTap.x > 0. && vTap.x < ${f(e)} && abs( vTap.y ) < ${f(w)} ) discard;`); };
-  mt.customProgramCacheKey = () => (pk ? pk.call(old) : '') + 'tapa' + f(p0.y) + f(e) + f(w); m.material = mt;
+  const inv = m.bindMatrixInverse, old = m.material, prev = old.onBeforeCompile, pk = old.customProgramCacheKey, mt = old.clone(), p0 = B.P.pelvis.clone().setY(y0).applyMatrix4(inv), n = new THREE.Vector3(0, 1, 0).transformDirection(inv), l = B.lat.clone().transformDirection(inv), e = new THREE.Vector3(0, y1, 0).applyMatrix4(inv).sub(new THREE.Vector3(0, y0, 0).applyMatrix4(inv)).length(), w = e / (y1 - y0) * B.H * .3;
+  /* las medidas de cada persona van como datos (uniforms), no escritas en el programa: antes la placa preparaba 122 programas casi iguales y el celular quedaba quieto al entrar */
+  const uP = { value: p0 }, uN = { value: n }, uL = { value: l }, uE = { value: new THREE.Vector2(e, w) };
+  mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(old, sh, r); sh.uniforms.tapP = uP; sh.uniforms.tapN = uN; sh.uniforms.tapL = uL; sh.uniforms.tapE = uE; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec3 tapP, tapN, tapL;\nvarying vec2 vTap;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 dTap = position - tapP; vTap = vec2( dot( dTap, tapN ), dot( dTap, tapL ) ); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform vec2 tapE;\nvarying vec2 vTap;\nvoid main() {\nif ( vTap.x > 0. && vTap.x < tapE.x && abs( vTap.y ) < tapE.y ) discard;`); };
+  mt.customProgramCacheKey = () => (pk ? pk.call(old) : '') + 'tapa'; m.material = mt;
 }
 /* corta una prenda del modelo por debajo de una altura (la camisa original tenía un faldón que asomaba por la túnica) */
 function h3clipBelow(m, yBind) {
-  const inv = m.bindMatrixInverse, p0 = new THREE.Vector3(0, yBind, 0).applyMatrix4(inv), n = new THREE.Vector3(0, 1, 0).transformDirection(inv), old = m.material, prev = old.onBeforeCompile, pk = old.customProgramCacheKey, mt = old.clone(), f = v => v.toFixed(5);
-  mt.onBeforeCompile = sh => { if (prev) prev.call(old, sh); sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vH3c;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\nvH3c = dot( position - vec3( ${f(p0.x)}, ${f(p0.y)}, ${f(p0.z)} ), vec3( ${f(n.x)}, ${f(n.y)}, ${f(n.z)} ) );`);
+  const inv = m.bindMatrixInverse, p0 = new THREE.Vector3(0, yBind, 0).applyMatrix4(inv), n = new THREE.Vector3(0, 1, 0).transformDirection(inv), old = m.material, prev = old.onBeforeCompile, pk = old.customProgramCacheKey, mt = old.clone(), uP = { value: p0 }, uN = { value: n };
+  mt.onBeforeCompile = sh => { if (prev) prev.call(old, sh); sh.uniforms.clipP = uP; sh.uniforms.clipN = uN; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec3 clipP, clipN;\nvarying float vH3c;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\nvH3c = dot( position - clipP, clipN );`);
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vH3c;\nvoid main() {\nif ( vH3c < 0. ) discard;'); };
-  mt.customProgramCacheKey = () => (pk ? pk.call(old) : '') + 'clip' + f(p0.y) + f(n.y); m.material = mt;
+  mt.customProgramCacheKey = () => (pk ? pk.call(old) : '') + 'clip'; m.material = mt;
 }
 const h3skinTex = (sk) => sk ? new THREE.Color(sk) : null;
 function h3cloth(mt, rb, skin) {
