@@ -14,5 +14,5 @@
   });
   S.querySelector('.ap-f').addEventListener('click', function () { paso(); reloj(); });
   if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { ve = e[0].isIntersecting; reloj(); }, { threshold: .2 }).observe(S);
-  ir('h');
+  if (window.HABITAT_PLAY) { S.querySelector('h2').textContent = 'Kids & Hero, en su propia app'; ir('k'); } else ir('h');
 })();

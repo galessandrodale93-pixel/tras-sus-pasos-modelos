@@ -10,6 +10,8 @@
      Se reconoce por de dónde se abre; en Android también vale la app instalada, porque una ventana nueva pierde ese dato. La web y el iPhone no cambian. */
   var pl = ios || /^android-app:\/\/org\.habitatcfm\.app/.test(document.referrer) || (inst && /Android/i.test(navigator.userAgent)); try { if (pl) sessionStorage.setItem('habitat:play', '1'); pl = pl || sessionStorage.getItem('habitat:play') === '1'; } catch (e) {}
   window.HABITAT_PLAY = pl; if (pl) document.documentElement.classList.add('modo-play');
+  // el botón Kids & Hero del menú queda a la vista y lleva al anuncio de su app (la página del juego, con el pase que se paga afuera, no se abre desde las tiendas)
+  if (pl) { var kh = function () { document.querySelectorAll('.nav-side a.kh').forEach(function (a) { a.setAttribute('href', '/index.html#apps'); }); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', kh); else kh(); }
   // En la app de iPhone se entra con email y contraseña: Google bloquea su ingreso dentro de las apps y Apple pide sumar «Ingresar con Apple» si está.
   if (ios) document.documentElement.classList.add('modo-ios');
   if ('serviceWorker' in navigator && on) window.addEventListener('load', function () { navigator.serviceWorker.register('/habitat-sw.js').catch(function () {}); });
