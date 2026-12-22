@@ -28,7 +28,7 @@
 
   function ir(h) { if (location.hash !== '#' + h) { history.replaceState(null, '', '#' + h); window.dispatchEvent(new HashChangeEvent('hashchange')); } }
   /* Instrumental de fondo: muy bajito, entra con la voz, da vueltas sin corte y se apaga de a poco. Si no carga, queda la voz sola. */
-  var F = { url: M + 'f6631c9221a042e299fb3344fafc4257.mp3', vol: .36, x: null, g: null, n: null, datos: null };
+  var F = { url: M + 'f6631c9221a042e299fb3344fafc4257.mp3', vol: .18, x: null, g: null, n: null, datos: null };
   function fondoCargar() { if (!F.datos && window.fetch) F.datos = fetch(F.url).then(function (q) { if (!q.ok) throw 0; return q.arrayBuffer(); }).catch(function () { F.datos = null; return null; }); }
   function fondoSuena() {
     var X = window.AudioContext || window.webkitAudioContext; if (!X || F.n) return; fondoCargar();
