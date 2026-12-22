@@ -188,3 +188,4 @@ a.ap-t{display:grid;place-items:center;width:max-content}.dv-l .ap-t{margin:0}.s
 @keyframes rcE{from{opacity:0;transform:translate(-50%,30px)}}@keyframes rcF{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.rc-l i{transition:none}.rc,.rc-f{animation:none}}
 html.rc-on .lang-aviso{display:none!important}
+#inTi[hidden]{display:none!important}
