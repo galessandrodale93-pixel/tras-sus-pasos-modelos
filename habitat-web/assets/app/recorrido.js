@@ -1,8 +1,9 @@
-/* Recorrido guiado de Tiempo con Dios: una voz cuenta para qué es cada parte mientras la pantalla pasa sola y la ilumina.
-   La primera vez en cada aparato arranca solo si el navegador deja sonar; si no, arranca con la voz
-   en el primer toque. Después queda en el botón «Para qué es cada parte». Si el audio no carga, siguen los textos. */
+/* Recorrido guiado de Tiempo con Dios: una voz cuenta para qué es cada parte mientras la pantalla pasa sola y la ilumina,
+   con la frase abajo como el subtítulo de una película. Se toca a la derecha para avanzar y a la izquierda para volver.
+   La primera vez en cada aparato arranca solo. Los navegadores piden un toque para dejar sonar: hasta ese toque (o deslizar)
+   va con los textos y dice «Tocá para escuchar». Después queda en «Para qué es cada parte». */
 (function () {
-  var M = 'https://music.wixstatic.com/mp3/43ca3b_', K = 'habitat:recorrido';
+  var M = 'https://music.wixstatic.com/mp3/43ca3b_', K = 'habitat:recorrido2';
   var $ = function (s) { return document.querySelector(s); };
   // h: solapa · a: audio · d: segundos · f: frases [desde, texto] · v: qué se ilumina [desde, ...selectores, del más preciso al más general]
   var P = [
@@ -19,79 +20,69 @@
     { t: 'Empezá hoy', h: 'tiempo', a: '60e570541c764ad0918fa7b349b9b611', d: 3.55, v: [[0, '#inTi [data-empezar]', '.tm-top', '#inTi']],
       f: [[0, 'Empezá hoy con 10 minutos.'], [1.8, 'Él ya te está esperando.']] }
   ];
-  var IC = { pausa: '<path d="M9 5v14M15 5v14"/>', sigue: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', ade: '<path d="M5 5l9 7-9 7zM18 5v14"/>', atr: '<path d="M19 5l-9 7 9 7zM6 5v14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
-  var svg = function (n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; };
   var corre = function () { try { return !!localStorage.getItem('habitat:corre'); } catch (e) { return false; } };
   var visto = function (v) { try { if (v) localStorage.setItem(K, '1'); return !!localStorage.getItem(K); } catch (e) { return true; } };
-  var au = null, C = null, L = null, i = -1, on = false, mudo = false, base = 0, desde = 0, raf = 0, espera = 0, foco = null, ult = null, frase = '';
+  // gesto: ya se puede sonar · mudo: el tiempo lo lleva el reloj y no el audio
+  var au = null, C = null, L = null, i = -1, on = false, gesto = false, mudo = false, base = 0, desde = 0, raf = 0, espera = 0, vigia = 0, foco = null, frase = '', ult = null, x0 = null;
 
   function ir(h) { if (location.hash !== '#' + h) { history.replaceState(null, '', '#' + h); window.dispatchEvent(new HashChangeEvent('hashchange')); } }
   function armar() {
     foco = document.activeElement;
     L = document.createElement('div'); L.className = 'rc-l'; L.innerHTML = '<i></i>';
-    C = document.createElement('section'); C.className = 'rc'; C.setAttribute('role', 'dialog'); C.setAttribute('aria-label', 'Recorrido por Tiempo con Dios');
+    C = document.createElement('section'); C.className = 'rc'; C.setAttribute('role', 'dialog'); C.setAttribute('aria-label', 'Recorrido por Tiempo con Dios'); C.tabIndex = -1;
+    C.innerHTML = '<button type="button" class="rc-x">Saltar</button><p class="rc-f"></p><button type="button" class="rc-so" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Tocá para escuchar</span></button><div class="rc-b" aria-hidden="true">' + P.map(function () { return '<i><b></b></i>'; }).join('') + '</div>';
     document.body.appendChild(L); document.body.appendChild(C); document.documentElement.classList.add('rc-on');
-    document.addEventListener('keydown', tecla);
+    C.querySelector('.rc-x').onclick = cerrar; C.querySelector('.rc-so').onclick = sonar;
+    L.addEventListener('touchstart', function (e) { x0 = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+    L.addEventListener('touchend', function (e) { e.preventDefault(); var t = e.changedTouches[0]; toque(t.clientX, x0 && Math.abs(t.clientX - x0[0]) + Math.abs(t.clientY - x0[1]) > 14); });
+    L.onclick = function (e) { toque(e.clientX); };
+    document.addEventListener('keydown', tecla); document.addEventListener('visibilitychange', oculta); C.focus({ preventScroll: true });
   }
-  function tecla(e) { if (e.key === 'Escape') cerrar(); else if (i >= 0 && e.key === 'ArrowRight') paso(i + 1); else if (i > 0 && e.key === 'ArrowLeft') paso(i - 1); }
+  function toque(x, desliza) { if (!gesto) sonar(); else if (!desliza) paso(x < innerWidth / 3 ? Math.max(0, i - 1) : i + 1); }
+  function tecla(e) { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') paso(i + 1); else if (e.key === 'ArrowLeft') paso(Math.max(0, i - 1)); else if (e.key === ' ' && e.target === C) { e.preventDefault(); if (!gesto) sonar(); else on ? pausar() : seguir(); } }
+  function oculta() { if (document.hidden) pausar(); else if (!on) seguir(); }
   function cerrar() {
-    cancelAnimationFrame(raf); clearTimeout(espera); if (au) { au.pause(); au.onended = au.onerror = null; } on = false; i = -1; visto(1);
-    if (C) { C.remove(); L.remove(); C = L = null; } document.documentElement.classList.remove('rc-on'); document.removeEventListener('keydown', tecla); if (foco && foco.focus) foco.focus({ preventScroll: true });
+    cancelAnimationFrame(raf); clearTimeout(espera); clearTimeout(vigia); espera = 0; on = false; i = -1; visto(1); if (au) { au.onerror = null; au.pause(); }
+    document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculta); document.documentElement.classList.remove('rc-on');
+    var c = C, l = L; C = L = null; if (c) { c.classList.add('sale'); l.classList.add('sale'); setTimeout(function () { c.remove(); l.remove(); }, 450); } if (foco && foco.focus) foco.focus({ preventScroll: true });
   }
-  // ¿se puede sonar sin un toque? (pasa cuando ya venía usando la web)
-  function arrancar() {
-    if (!au) { au = new Audio(); au.preload = 'auto'; } au.src = M + P[0].a + '.mp3'; var q = au.play();
-    if (q) q.then(function () { au.pause(); if (!C) empezar(); }, function () { if (!C) esperar(); }); else esperar();
+  function empezar(solo) {
+    if (C) return; gesto = solo !== true; armar(); if (!au) { au = new Audio(); au.preload = 'auto'; }
+    paso(0); raf = requestAnimationFrame(cuadro);
   }
-  // sin cartel: la página queda como siempre y el primer toque lo arranca. Los enlaces que salen de la página y el menú funcionan igual.
-  function esperar() { document.documentElement.classList.add('rc-es'); document.addEventListener('click', toque, true); }
-  function toque(e) {
-    var a = e.target.closest('a[href]'); if ((a && a.getAttribute('href')[0] !== '#' && a.pathname !== location.pathname) || e.target.closest('.top,.ab,.lang-aviso,.foot')) return;
-    dejar(); if (C || corre()) return; e.preventDefault(); e.stopPropagation(); empezar();
-  }
-  function dejar() { document.documentElement.classList.remove('rc-es'); document.removeEventListener('click', toque, true); }
-  function empezar() {
-    dejar(); if (!C) armar(); C.classList.remove('rc-inv'); visto(1);
-    C.innerHTML = '<div class="rc-b" aria-hidden="true">' + P.map(function () { return '<i><b></b></i>'; }).join('') + '</div><button type="button" class="rc-x" data-x aria-label="Cerrar">' + svg('x') + '</button><h2 class="rc-t"></h2><p class="rc-f"></p><div class="rc-c"><button type="button" data-a aria-label="Anterior">' + svg('atr') + '</button><button type="button" class="rc-p" data-p aria-label="Pausar">' + svg('pausa') + '</button><button type="button" data-s aria-label="Siguiente">' + svg('ade') + '</button></div>';
-    C.querySelector('[data-x]').onclick = cerrar; C.querySelector('[data-a]').onclick = function () { paso(Math.max(0, i - 1)); }; C.querySelector('[data-s]').onclick = function () { paso(i + 1); }; C.querySelector('[data-p]').onclick = function () { on ? pausar() : seguir(); };
-    if (!au) { au = new Audio(); au.preload = 'auto'; }
-    paso(0); cancelAnimationFrame(raf); raf = requestAnimationFrame(cuadro); C.querySelector('[data-p]').focus({ preventScroll: true });
-  }
-  function boton() { var b = C.querySelector('[data-p]'); b.innerHTML = svg(on ? 'pausa' : 'sigue'); b.setAttribute('aria-label', on ? 'Pausar' : 'Seguir'); }
-  function tiempo() { if (!mudo) return au.currentTime; return base + (on ? (Date.now() - desde) / 1000 : 0); }
+  function aviso() { if (C) C.querySelector('.rc-so').hidden = gesto; }
+  // el navegador pide un toque para sonar: sigue con los textos
+  function callar() { if (!C || (mudo && !gesto)) return; gesto = false; au.pause(); mudo = true; base = 0; desde = Date.now(); aviso(); }
+  function sonar() { if (gesto || !C) return; gesto = true; visto(1); aviso(); paso(i < 2 ? 0 : i); }
+  function tiempo() { return mudo ? base + (on ? (Date.now() - desde) / 1000 : 0) : au.currentTime; }
   function sinAudio() { if (mudo || !C) return; mudo = true; base = au.currentTime || 0; desde = Date.now(); }
-  function pausar() { if (mudo) base = tiempo(); on = false; au.pause(); boton(); }
-  function seguir() { on = true; desde = Date.now(); boton(); if (!mudo) { var p = au.play(); if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') { on = false; if (C) boton(); } else if (e.name !== 'AbortError') sinAudio(); }); } }
+  function pausar() { if (!on) return; if (mudo) base = tiempo(); on = false; au.pause(); }
+  function seguir() { on = true; desde = Date.now(); if (!mudo) { var p = au.play(); if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') callar(); else if (e.name !== 'AbortError') sinAudio(); }); } }
   function paso(n) {
-    clearTimeout(espera); if (n >= P.length) return fin();
-    i = n; mudo = false; base = 0; frase = ''; ult = null; var p = P[i]; au.onended = null; au.onerror = sinAudio; au.src = M + p.a + '.mp3'; if (P[i + 1]) { var s = new Audio(); s.preload = 'auto'; s.src = M + P[i + 1].a + '.mp3'; }
-    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (i === 1) subir();
-    C.querySelector('.rc-t').textContent = p.t; C.querySelector('[data-a]').disabled = !i;
-    C.querySelectorAll('.rc-b b').forEach(function (b, k) { b.style.transform = 'scaleX(' + (k < i ? 1 : 0) + ')'; });
+    clearTimeout(espera); clearTimeout(vigia); espera = 0; if (n >= P.length) return cerrar();
+    var p = P[n], callada = i >= 0 && !gesto; i = n; mudo = callada; base = 0; frase = ''; ult = null;
+    au.pause(); au.onerror = sinAudio; if (!callada) au.src = M + p.a + '.mp3'; if (gesto && P[n + 1]) { var s = new Audio(); s.preload = 'auto'; s.src = M + P[n + 1].a + '.mp3'; }
+    ir(p.h); if (p.arriba) window.scrollTo({ top: 0, behavior: 'smooth' }); else if (n === 1) window.scrollTo({ top: $('.nt-hero').offsetHeight - $('.top').offsetHeight, behavior: 'smooth' });
+    C.querySelectorAll('.rc-b b').forEach(function (b, k) { b.style.transform = 'scaleX(' + (k < n ? 1 : 0) + ')'; });
     seguir();
-  }
-  function subir() { window.scrollTo({ top: $('.nt-hero').offsetHeight - $('.top').offsetHeight, behavior: 'smooth' }); }
-  function fin() {
-    on = false; i = P.length; au.pause(); C.classList.add('rc-inv'); C.innerHTML = '<h2>Él ya te está esperando</h2><button type="button" class="rc-ok" data-ok>Ir a mi tiempo</button><button type="button" class="rc-no" data-no>Ver de nuevo</button>';
-    C.querySelector('[data-ok]').onclick = function () { cerrar(); ir('tiempo'); subir(); }; C.querySelector('[data-no]').onclick = function () { empezar(); };
+    // hay teléfonos que no avisan que frenaron el sonido; y si la conexión no lo trae, siguen los textos
+    vigia = setTimeout(function () { if (C && on && !mudo && !au.currentTime) gesto ? sinAudio() : callar(); }, gesto ? 5000 : 900);
   }
   function cuadro() {
-    if (!C) return; raf = requestAnimationFrame(cuadro); var p = P[Math.min(i, P.length - 1)], t = i >= P.length ? 99 : tiempo(), f = p.f[0], v = p.v[0];
+    if (!C) return; raf = requestAnimationFrame(cuadro); var p = P[i], t = tiempo(), f = p.f[0], v = p.v[0];
     p.f.forEach(function (x) { if (t >= x[0]) f = x; }); p.v.forEach(function (x) { if (t >= x[0]) v = x; });
-    if (i < P.length) {
-      if (f[1] !== frase) { frase = f[1]; var e = C.querySelector('.rc-f'); e.textContent = frase; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
-      C.querySelectorAll('.rc-b b')[i].style.transform = 'scaleX(' + Math.min(1, t / p.d) + ')';
-      if (on && !espera && (t >= p.d || (!mudo && au.ended))) espera = setTimeout(function () { espera = 0; if (C && on) paso(i + 1); }, 450);
-    }
+    var e = C.querySelector('.rc-f'); if (f[1] !== frase) { frase = f[1]; e.textContent = frase; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+    C.querySelectorAll('.rc-b b')[i].style.transform = 'scaleX(' + Math.min(1, t / p.d) + ')';
+    if (on && !espera && (t >= p.d || (!mudo && au.ended))) espera = setTimeout(function () { espera = 0; if (C && on) paso(i + 1); }, 450);
     var el = null; for (var k = 1; k < v.length && !el; k++) { el = $(v[k]); if (el && !el.offsetHeight) el = null; }
     var g = L.firstChild; if (!el) { g.style.opacity = 0; return; }
-    var r = el.getBoundingClientRect(), nav = $('.nt-nav').getBoundingClientRect(), enNav = el.closest('.nt-nav'), min = p.arriba && !enNav ? $('.top').offsetHeight + 6 : enNav ? 0 : nav.bottom + 8, max = C.getBoundingClientRect().top - 12, m = enNav ? 0 : 10;
+    var r = el.getBoundingClientRect(), nav = $('.nt-nav').getBoundingClientRect(), enNav = el.closest('.nt-nav'), min = p.arriba && !enNav ? $('.top').offsetHeight + 6 : enNav ? 0 : nav.bottom + 8, max = e.getBoundingClientRect().top - 26, m = enNav ? 0 : 10;
     // lo que se nombra se acerca a la vista
     if (el !== ult) { ult = el; if (!enNav && !p.arriba && (r.top < min || Math.min(r.bottom, r.top + 200) > max)) window.scrollBy({ top: r.top - m - min - Math.max(0, (max - min - r.height - 2 * m) / 2), behavior: 'smooth' }); }
     var y = Math.max(min, r.top - m), b = Math.min(max, r.bottom + m), x = Math.max(6, r.left - m), w = Math.min(innerWidth - 6, r.right + m) - x;
     g.style.opacity = b - y > 20 ? 1 : 0; g.style.transform = 'translate(' + x + 'px,' + y + 'px)'; g.style.width = w + 'px'; g.style.height = Math.max(0, b - y) + 'px';
   }
   var bt = $('#ntR'); if (bt) bt.onclick = function () { if (corre()) { window.HabitatApp.toast('Terminá tu tiempo y después lo ves'); return; } empezar(); };
-  // la primera vez arranca solo, si entró a Tiempo y no hay un tiempo en curso
-  setTimeout(function solo() { if (document.hidden) { document.addEventListener('visibilitychange', function () { setTimeout(solo, 600); }, { once: true }); return; } if (!C && !visto() && !corre() && ['', '#tiempo'].indexOf(location.hash) >= 0 && !$('.ap-m')) arrancar(); }, 1200);
+  // la primera vez arranca solo, salvo que haya un tiempo en curso
+  setTimeout(function solo() { if (document.hidden) { document.addEventListener('visibilitychange', function () { setTimeout(solo, 600); }, { once: true }); return; } if (!C && !visto() && !corre() && !$('.ap-m')) empezar(true); }, 900);
 })();
