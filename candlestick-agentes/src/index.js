@@ -95,15 +95,17 @@ async function datos(env, tok) {
   for (const c of cl.sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99))) {
     L.push(`<cliente id="${c._id}" nombre="${c.nombre}">`, corta(c.resumen, 1200), "Contactos: " + (c.contactos || "sin cargar"), "Herramientas: " + ((c.herramientas || []).join(", ") || "sin cargar"), "Fechas clave: " + (js(c.hitos, []).map((h) => h.fecha + " " + h.texto + (h.propuesta ? " (fecha propuesta por Candlestick; el cliente no la confirmó)" : "")).join("; ") || "sin cargar"));
     js(c.etapas, []).forEach((e, i) => L.push(`Etapa ${i + 1} (${E[i]}): ${{ sin: "sin datos", pendiente: "pendiente", curso: "en curso", hecho: "hecha" }[e.estado] || "sin datos"}. Hay: ${(e.hay || []).join("; ") || "-"}. Falta: ${(e.falta || []).join("; ") || "-"}`));
+    const ens = me.filter((r) => r.cliente === c._id);
+    if (ens.length) L.push("Lo que enseñaron los directores sobre este cliente (manda sobre todo lo demás; la más nueva primero):", ...ens.map((r) => `- [${r._id}] ${fecha(r.cuando)}: ${corta(r.texto, 400)}`));
     const mias = ta.filter((t) => t.cliente === c._id), linea = (t) => `- ${t.titulo} | ${t.quien === "cliente" ? "lo responde el cliente" + (t.resp ? " (" + t.resp + ")" : "") : "la tiene " + t.quien}${t.etapa ? " | etapa " + t.etapa : ""} | ${t.fecha ? "para el " + t.fecha : "sin fecha"}${t.nota ? " | nota: " + corta(t.nota, 300) : ""}`;
-    L.push("Tareas abiertas:", ...mias.filter((t) => !t.hecha).map(linea));
+    L.push("Tareas abiertas (el nombre dice quién la sigue, no de quién depende: antes de contarla como nuestra, fijate si espera algo del cliente):", ...mias.filter((t) => !t.hecha).map(linea));
     const he = mias.filter((t) => t.hecha).sort((a, b) => String(b.hechaEl || "").localeCompare(String(a.hechaEl || ""))).slice(0, 15);
     if (he.length) L.push("Últimas hechas:", ...he.map((t) => `- ${t.titulo} (${t.hechaEl || "sin fecha"})`));
     for (const m of ma.filter((m) => m.cliente === c._id && !m.borrado)) L.push(`<mapa nombre="${m.nombre}" actualizado="${fecha(m._updatedDate)}">`, corta(m.resumen, 9000), "</mapa>");
     L.push("</cliente>");
   }
   L.push("<interesados>", ...(so.length ? so.map((s) => `- ${s.organizacion || s.nombre} | ${s.necesita || ""} | ${corta(s.detalle, 500)} | llegó por ${s.conocio || "sin dato"} | ${fecha(s.fecha)} | estado: ${s.estado || "nueva"}`) : ["Todavía no llegó ninguna solicitud."]), "</interesados>");
-  L.push("<lo_que_enseñaron_los_directores>", ...me.map((r) => `- [${r._id}] ${fecha(r.cuando)}: ` + corta(r.texto, 400) + (nom[r.cliente] ? " (" + nom[r.cliente] + ")" : "")), "</lo_que_enseñaron_los_directores>");
+  L.push("<lo_que_enseñaron_los_directores>", ...me.filter((r) => !nom[r.cliente]).map((r) => `- [${r._id}] ${fecha(r.cuando)}: ` + corta(r.texto, 400)), "</lo_que_enseñaron_los_directores>");
   L.push("<registro_reciente>", ...re.map((r) => `- ${fecha(r.cuando)} ${r.agente}: ${corta(r.texto, 250)}${r.quien ? " (con " + r.quien + ")" : ""}`), "</registro_reciente>");
   return { txt: L.join("\n"), ids: new Set(cl.map((c) => c._id)), mem: new Set(me.map((r) => r._id)) };
 }
@@ -125,6 +127,8 @@ async function responder(env, { agente, quien, mensajes, tok, anota }) {
   const D = await datos(env, tok);
   const ultimo = mensajes[mensajes.length - 1].content.toLowerCase();
   let nivel = mensajes.length > 1 && /(est[aá] mal|no es as[ií]|te equivoc|no entendiste|sigue igual|no se resolvi|no me sirve)/.test(ultimo) ? "sonnet" : "haiku";
+  // Saber de quién depende cada cosa o cómo viene un proyecto pide criterio: arranca un nivel más arriba.
+  if (/c[oó]mo (viene|va|vienen|van|est[aá])|falta|depende|priori|urgen|llegamos|trabad|frena|atras|esper|resumen|reporte|panorama|pendiente|qu[eé] (hacemos|hago)|plan\b/.test(ultimo) && ["supervisor", "procesos"].includes(agente)) nivel = "sonnet";
   let usd = 0;
   const acciones = [], pasos = [];
   for (let sube = 0; sube < 3; sube++) {
