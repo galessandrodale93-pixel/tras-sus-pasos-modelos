@@ -189,3 +189,4 @@ a.ap-t{display:grid;place-items:center;width:max-content}.dv-l .ap-t{margin:0}.s
 @media(prefers-reduced-motion:reduce){.rc-l i{transition:none}.rc,.rc-f{animation:none}}
 html.rc-on .lang-aviso{display:none!important}
 #inTi[hidden]{display:none!important}
+@media(pointer:coarse){html.rc-es body{cursor:pointer}}
