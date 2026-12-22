@@ -39,7 +39,7 @@
   }
   // el servidor sabe cuánto llevás hoy para no avisarte de más (solo el total, si activaste los avisos)
   var ult = ''; async function hoy(ya) { if (!N || !N.dentro() || !window.HabitatTiempo || !(await activo())) return; var d = new Date(), k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), s = Math.round(window.HabitatTiempo.hoy()), m = window.HabitatTiempo.meta(), f = k + s + m; if (f === ult && !ya) return; ult = f; if (NAT && s >= m * 60) nat('metaCumplida').catch(function () {}); N.api('hoy', { d: k, s: s, m: m }).catch(function () { ult = ''; }); }
-  window.HabitatAvisos = { pintar: function () { document.querySelectorAll('[data-avisos]').forEach(function (e) { e.className = 'av'; pintar(e); }); }, activo: activo };
+  window.HabitatAvisos = { pintar: function () { document.querySelectorAll('[data-avisos]').forEach(function (e) { e.className = 'avs'; pintar(e); }); }, activo: activo };
   function ini() { window.HabitatAvisos.pintar(); hoy(); if (NAT) activo().then(async function (a) { if (!a || !N.dentro()) return; try { if (!P) { P = (await N.api('avisos')).prefs || P0; cargado = true; } programar(); } catch (e) {} }); setInterval(function () { if (!document.hidden) hoy(); }, 20000); document.addEventListener('habitat:datos', function () { hoy(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ini); else ini();
 })();
