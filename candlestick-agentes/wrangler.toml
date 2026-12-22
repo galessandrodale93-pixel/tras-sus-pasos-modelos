@@ -1,0 +1,21 @@
+# Servidor de los agentes de Candlestick: recibe la pregunta de un director, lee el panel con SU sesión y responde con Claude.
+# La clave ANTHROPIC_API_KEY va como secreto en Cloudflare, nunca en este repo.
+name = "candlestick-agentes"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[vars]
+WIX = "https://www.wixapis.com"
+CLAUDE = "https://api.anthropic.com"
+SITIO = "76b239df-a39c-4189-989f-ff7f422b1e24"
+ORIGENES = "https://www.somoscandlestick.com,https://somoscandlestick.com,https://headless-tsxlqxrmnnq-galessandrodale93-1411.wix-site-host.com"
+TOPE_USD = "100"
+
+[[durable_objects.bindings]]
+name = "GASTO"
+class_name = "Gasto"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gasto"]

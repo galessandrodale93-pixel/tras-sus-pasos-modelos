@@ -1,0 +1,29 @@
+# Publica en Cloudflare el servidor de los agentes de Candlestick (carpeta candlestick-agentes).
+name: Agentes de Candlestick
+on:
+  push:
+    branches: [candlestick-agentes]
+    paths: ['candlestick-agentes/**', '.github/workflows/candlestick-agentes.yml']
+concurrency: candlestick-agentes
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: candlestick-agentes } }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: candlestick-agentes }
+      - name: Publicar
+        run: npx -y wrangler@4 deploy
+      - name: Probar que responde y que está cerrado
+        run: |
+          sleep 12
+          U=https://candlestick-agentes.galessandrodale-93.workers.dev
+          curl -s -w ' %{http_code}\n' $U/
+          curl -s -w ' %{http_code}\n' $U/gasto
+          curl -s -w ' %{http_code}\n' -H 'Origin: https://www.somoscandlestick.com' $U/gasto
+          T=$(curl -s https://www.wixapis.com/oauth2/token -H 'content-type: application/json' -d '{"clientId":"6c9f0e65-351c-4f30-8031-79f17077ba33","grantType":"anonymous"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')
+          echo "visitante sin cuenta:"; curl -s -w ' %{http_code}\n' -H 'Origin: https://www.somoscandlestick.com' -H "Authorization: $T" $U/gasto
