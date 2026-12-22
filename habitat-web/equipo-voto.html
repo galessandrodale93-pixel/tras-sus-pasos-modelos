@@ -49,6 +49,8 @@
 @keyframes evp{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @media(max-width:640px){.ev-cd div{min-width:64px}.ev-tray .tt-btn{margin-left:0;width:100%}.ev-bar{grid-template-columns:minmax(0,1fr) 80px auto}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ev-ya{background:var(--ink);color:var(--cream);border-radius:18px;padding:18px;margin-bottom:22px}.ev-ya small{font:600 .74rem var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2)}.ev-ya p{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.ev-ya span{background:var(--gold-2);color:var(--ink);border-radius:999px;padding:8px 16px;font:500 1.2rem/1.2 var(--serif)}.ev-ya .mo{display:block;line-height:1.55;opacity:.9}
+.ev-ant{margin-top:18px}.ev-ant summary{cursor:pointer;font-weight:600;color:var(--sea);padding:8px 0}
 </style>
 </head>
 <body data-solid="1" class="campus tutor">
@@ -100,7 +102,7 @@ var HASTA=(D&&D.hasta)||(AD&&AD.hasta)||'2026-12-20',FIN=new Date(HASTA+'T23:59:
 var ML=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 var hastaTxt=(function(){var p=HASTA.split('-');return +p[2]+' de '+ML[+p[1]-1];})();
 function head(){
-  $('#vWho').textContent=D&&D.nombre?'¡Hola '+D.nombre+'! Queremos que el equipo siga creciendo con gente que ya está sirviendo con el corazón. Tu mirada importa.':(D&&D.error&&!AD?D.error:'Así va la votación del equipo.');
+  $('#vWho').textContent=D&&D.nombre&&D.vuelta===2?'¡Hola '+D.nombre+'! Gracias por votar. Falta un último paso para definir a quiénes sumamos.':D&&D.nombre?'¡Hola '+D.nombre+'! Queremos que el equipo siga creciendo con gente que ya está sirviendo con el corazón. Tu mirada importa.':(D&&D.error&&!AD?D.error:'Así va la votación del equipo.');
   var cd=$('#vCd');cd.hidden=false;var tick=function(){var ms=FIN-Date.now();if(ms<=0){cd.innerHTML='<div style="min-width:auto;padding:12px 18px"><b>Cerrada</b></div>';return;}$('#cdD').textContent=Math.floor(ms/864e5);$('#cdH').textContent=Math.floor(ms/36e5)%24;$('#cdM').textContent=Math.floor(ms/6e4)%60;};tick();setInterval(tick,30000);
 }
 function crit(){
@@ -112,22 +114,24 @@ function voto(){
   if(!D||!D.candidatos)return;var b=$('#vVoto');b.hidden=false;var M=D.max||3,P={};D.candidatos.forEach(function(c){P[c.id]=c;});
   if(!D.abierta){b.innerHTML='<div class="ev-ok"><span style="font-size:2rem">🗳️</span><b>La votación cerró</b><p class="tt-tip">Gracias por tu mirada. La dirección va a compartir los resultados con el equipo.</p></div>';return;}
   if(GUARDADO){b.innerHTML='<div class="ev-ok"><span style="font-size:2.4rem">🙌🏽</span><b>¡Tu voto quedó guardado!</b><p class="tt-tip">Elegiste a '+SEL.map(function(id){return '<strong>'+esc(P[id]?P[id].nombre:'')+'</strong>';}).join(', ').replace(/, ([^,]*)$/,' y $1')+'. Es anónimo: nadie sabe a quién votaste.<br>Podés cambiarlo hasta el '+hastaTxt+'.</p><button class="tt-btn s" type="button" id="vEd">Cambiar mi voto</button></div>';$('#vEd').onclick=function(){GUARDADO=false;voto();};return;}
+  var V2=D.vuelta===2,intro=V2&&D.ya&&D.ya.length?'<div class="ev-ya"><small>Ya quedaron en el equipo</small><p>'+D.ya.map(function(n){return '<span>🎉 '+esc(n)+'</span>';}).join('')+'</p>'+(D.motivo?'<p class="mo">'+esc(D.motivo)+'</p>':'')+'</div>':'';
   var lista=D.candidatos.filter(function(c){return !Q||nrm(c.nombre+' '+c.carrera).indexOf(nrm(Q))>=0;});
-  var slots='';for(var i=0;i<M;i++){var id=SEL[i];slots+=id?'<span class="ev-chip">'+esc(P[id].nombre.split(' ')[0])+'<button type="button" data-x="'+esc(id)+'" aria-label="Quitar">✕</button></span>':'<span class="ev-slot">'+(i===0?'Tu elección':'Opcional')+'</span>';}
-  b.innerHTML='<h2 class="tt-h">🗳️ ¿A quiénes sumarías?</h2><p class="tt-tip">Elegí de 1 a '+M+' estudiantes. Tu voto es anónimo: la dirección solo ve los totales. Tenés tiempo hasta el '+hastaTxt+'.</p>'+
-   '<div class="ev-tray"><span>Tus elegidos '+SEL.length+'/'+M+'</span>'+slots+'<button class="tt-btn" type="button" id="vG"'+(SEL.length?'':' disabled')+'>Guardar mi voto</button></div>'+
-   '<input class="ev-q" id="vQ" type="search" placeholder="Buscá por nombre o carrera ('+D.candidatos.length+' estudiantes)" value="'+esc(Q)+'" aria-label="Buscar estudiante">'+
+  var slots='';for(var i=0;i<M;i++){var id=SEL[i];slots+=id?'<span class="ev-chip">'+esc(P[id].nombre.split(' ')[0])+'<button type="button" data-x="'+esc(id)+'" aria-label="Quitar">✕</button></span>':'<span class="ev-slot">'+(V2?'Elegí a '+(i+1)+' de '+M:i===0?'Tu elección':'Opcional')+'</span>';}
+  b.innerHTML=intro+'<h2 class="tt-h">🗳️ '+(V2?'¿Quiénes completan el equipo?':'¿A quiénes sumarías?')+'</h2><p class="tt-tip">Elegí '+(V2?'a '+M:'de 1 a '+M)+' estudiantes. Tu voto es anónimo: la dirección solo ve los totales. Tenés tiempo hasta el '+hastaTxt+'.</p>'+
+   '<div class="ev-tray"><span>Tus elegidos '+SEL.length+'/'+M+'</span>'+slots+'<button class="tt-btn" type="button" id="vG"'+((V2?SEL.length===M:SEL.length)?'':' disabled')+'>Guardar mi voto</button></div>'+
+   (V2?'':'<input class="ev-q" id="vQ" type="search" placeholder="Buscá por nombre o carrera ('+D.candidatos.length+' estudiantes)" value="'+esc(Q)+'" aria-label="Buscar estudiante">')+
    '<div class="ev-list">'+(lista.length?lista.map(function(c){var on=SEL.indexOf(c.id)>=0,off=!on&&SEL.length>=M;var ini=c.nombre.split(/\s+/).slice(0,2).map(function(w){return w[0]||'';}).join('').toUpperCase();return '<button type="button" class="ev-p'+(on?' on':'')+(off?' off':'')+'" data-id="'+esc(c.id)+'" aria-pressed="'+on+'"><span class="ev-av">'+(on?'✓':esc(ini))+'</span><span><b>'+esc(c.nombre)+'</b>'+(c.carrera?'<small>'+esc(c.carrera)+'</small>':'')+'</span></button>';}).join(''):'<p class="tt-tip">No encontramos a nadie con ese nombre.</p>')+'</div>';
-  var q=$('#vQ');q.oninput=function(){Q=q.value;var pos=q.selectionStart;voto();var n=$('#vQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
+  var q=$('#vQ');if(q)q.oninput=function(){Q=q.value;var pos=q.selectionStart;voto();var n=$('#vQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
   $$('[data-id]',b).forEach(function(x){x.onclick=function(){var id=x.dataset.id,i=SEL.indexOf(id);if(i>=0)SEL.splice(i,1);else if(SEL.length<M)SEL.push(id);else{toast('Podés elegir hasta '+M+'. Quitá a alguien para sumar a otra persona.');return;}voto();};});
   $$('[data-x]',b).forEach(function(x){x.onclick=function(){SEL=SEL.filter(function(id){return id!==x.dataset.x;});voto();};});
   $('#vG').onclick=async function(){this.disabled=true;this.textContent='Guardando…';try{var r=await api('POST',{ids:SEL});SEL=r.elegidos;GUARDADO=true;voto();toast('¡Gracias! Tu voto quedó guardado 🙌🏽');if(AD){AD=await api('GET',null,'?admin=1');adm();}}catch(e){toast(e.message);this.disabled=false;this.textContent='Guardar mi voto';}};
 }
 function adm(){
-  if(!AD)return;var b=$('#vAdm');b.hidden=false;var R=AD.ranking||[],mx=R.length?R[0].n:1;
+  if(!AD)return;var b=$('#vAdm');b.hidden=false;var R=AD.ranking||[];
+  var bars=function(R){var mx=R.length?R[0].n:1;return R.map(function(r,i){return '<div class="ev-bar"><span><b>'+(i<3?['🥇','🥈','🥉'][i]+' ':'')+esc(r.nombre)+'</b>'+(r.carrera?'<br><small class="tt-tip">'+esc(r.carrera)+'</small>':'')+'</span><i style="width:'+Math.max(6,Math.round(r.n/mx*100))+'%"></i><span>'+r.n+' voto'+(r.n===1?'':'s')+'</span></div>';}).join('');};
   b.innerHTML='<h2 class="tt-h">Para la dirección</h2><p class="tt-tip">Esto lo ven solo ustedes tres. Los votos son anónimos: acá están solo los totales.</p>'+
    '<div class="ev-st"><div><b>'+AD.votantes+'/'+AD.equipo+'</b><small>ya votaron</small></div><div><b>'+R.length+'</b><small>estudiantes con votos</small></div><div><b>'+(AD.abierta?'Abierta':'Cerrada')+'</b><small>hasta el '+hastaTxt+'</small></div></div>'+
-   (R.length?R.map(function(r,i){return '<div class="ev-bar"><span><b>'+(i<3?['🥇','🥈','🥉'][i]+' ':'')+esc(r.nombre)+'</b>'+(r.carrera?'<br><small class="tt-tip">'+esc(r.carrera)+'</small>':'')+'</span><i style="width:'+Math.max(6,Math.round(r.n/mx*100))+'%"></i><span>'+r.n+' voto'+(r.n===1?'':'s')+'</span></div>';}).join(''):'<p class="tt-tip">Todavía no votó nadie.</p>');
+   (R.length?bars(R):'<p class="tt-tip">Todavía no votó nadie.</p>')+(AD.anterior?'<details class="ev-ant"><summary>Ver la primera vuelta ('+AD.anterior.votantes+' votaron en la web)</summary>'+bars(AD.anterior.ranking||[])+'</details>':'');
 }
 if(D&&D.elegidos&&D.elegidos.length){SEL=D.elegidos.slice();GUARDADO=true;}
 head();crit();voto();adm();
