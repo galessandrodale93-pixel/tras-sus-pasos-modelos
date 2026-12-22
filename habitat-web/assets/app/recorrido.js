@@ -24,7 +24,7 @@
   var corre = function () { try { return !!localStorage.getItem('habitat:corre'); } catch (e) { return false; } };
   var visto = function (v) { try { if (v) localStorage.setItem(K, '1'); return !!localStorage.getItem(K); } catch (e) { return true; } };
   // gesto: ya se puede sonar · mudo: el tiempo lo lleva el reloj y no el audio
-  var au = null, C = null, L = null, i = -1, on = false, gesto = false, mudo = false, base = 0, desde = 0, raf = 0, espera = 0, vigia = 0, foco = null, frase = '', ult = null, x0 = null;
+  var au = null, C = null, L = null, i = -1, on = false, gesto = false, mudo = false, base = 0, desde = 0, raf = 0, espera = 0, vigia = 0, foco = null, frase = '', ult = null, x0 = null, ini = 0;
 
   function ir(h) { if (location.hash !== '#' + h) { history.replaceState(null, '', '#' + h); window.dispatchEvent(new HashChangeEvent('hashchange')); } }
   /* Instrumental de fondo: muy bajito, entra con la voz, da vueltas sin corte y se apaga de a poco. Si no carga, queda la voz sola. */
@@ -75,13 +75,15 @@
     var c = C, l = L; C = L = null; if (c) { c.classList.add('sale'); l.classList.add('sale'); setTimeout(function () { c.remove(); l.remove(); }, 450); } if (foco && foco.focus) foco.focus({ preventScroll: true });
   }
   function empezar(solo) {
-    if (C) return; gesto = solo !== true; armar(); if (!au) { au = new Audio(); au.preload = 'auto'; }
-    fondoCargar(); if (gesto) fondoSuena(); paso(0); raf = requestAnimationFrame(cuadro);
+    if (C) return; gesto = solo !== true;
+    // si entró directo a una parte (por ejemplo desde un mail), empieza por esa
+    ini = 0; if (!gesto) for (var k = 2; k < P.length - 1; k++) if (location.hash === '#' + P[k].h) ini = k; armar(); if (!au) { au = new Audio(); au.preload = 'auto'; }
+    fondoCargar(); if (gesto) fondoSuena(); paso(ini); raf = requestAnimationFrame(cuadro);
   }
   function aviso() { if (C) C.querySelector('.rc-so').hidden = gesto; }
   // el navegador pide un toque para sonar: sigue con los textos
   function callar() { if (!C || (mudo && !gesto)) return; gesto = false; fondoApaga(.2); au.pause(); mudo = true; base = 0; desde = Date.now(); aviso(); }
-  function sonar() { if (gesto || !C) return; gesto = true; fondoSuena(); visto(1); aviso(); paso(i < 2 ? 0 : i); }
+  function sonar() { if (gesto || !C) return; gesto = true; fondoSuena(); visto(1); aviso(); paso(i < 2 ? 0 : i === ini + 1 && ini ? ini : i); }
   function tiempo() { return mudo ? base + (on ? (Date.now() - desde) / 1000 : 0) : au.currentTime; }
   function sinAudio() { if (mudo || !C) return; mudo = true; base = au.currentTime || 0; desde = Date.now(); }
   function pausar() { if (!on) return; if (F.x && F.n) F.x.suspend(); if (mudo) base = tiempo(); on = false; au.pause(); }
