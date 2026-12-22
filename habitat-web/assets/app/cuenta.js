@@ -5,8 +5,8 @@
 (function () {
   var A = window.HabitatAuth; if (!A) return;
   var COL = 'AppIntimidad', KS = 'habitat:sinc', KC = 'habitat:corre';
-  var KT = 'habitat:tiempos', KB = 'habitat:subrayados', KO = 'habitat:pororar', KX = 'habitat:propias', AJ = { meta: 'habitat:meta', ultimo: 'habitat:ultimo', lugar: 'habitat:lugar', leido: 'habitat:leido' };
-  var CLAVES = [KT, KB, KO, KX, AJ.meta, AJ.ultimo, AJ.lugar, AJ.leido];
+  var KT = 'habitat:tiempos', KB = 'habitat:subrayados', KO = 'habitat:pororar', KX = 'habitat:propias', AJ = { meta: 'habitat:meta', ultimo: 'habitat:ultimo', lugar: 'habitat:lugar' };
+  var CLAVES = [KT, KB, KO, KX, AJ.meta, AJ.ultimo, AJ.lugar];
   var raw = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var get = function (k, d) { try { var v = JSON.parse(raw(k)); return v == null ? d : v; } catch (e) { return d; } };
   var set = function (k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); };
