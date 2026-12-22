@@ -28,10 +28,12 @@
 
   function ir(h) { if (location.hash !== '#' + h) { history.replaceState(null, '', '#' + h); window.dispatchEvent(new HashChangeEvent('hashchange')); } }
   /* Instrumental de fondo: muy bajito, entra con la voz, da vueltas sin corte y se apaga de a poco. Si no carga, queda la voz sola. */
-  var F = { url: M + 'f6631c9221a042e299fb3344fafc4257.mp3', vol: .18, x: null, g: null, n: null, datos: null };
+  var F = { url: M + 'f6631c9221a042e299fb3344fafc4257.mp3', vol: .36, x: null, g: null, n: null, datos: null };
   function fondoCargar() { if (!F.datos && window.fetch) F.datos = fetch(F.url).then(function (q) { if (!q.ok) throw 0; return q.arrayBuffer(); }).catch(function () { F.datos = null; return null; }); }
   function fondoSuena() {
     var X = window.AudioContext || window.webkitAudioContext; if (!X || F.n) return; fondoCargar();
+    // en el iPhone en silencio el <audio> suena pero este fondo no, salvo que se pida modo reproducción
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     try { if (!F.x) F.x = new X(); if (F.x.state !== 'running') F.x.resume(); } catch (e) { return; }
     var n = F.n = {}; Promise.resolve(F.buf || (F.datos && F.datos.then(function (d) { return d && new Promise(function (ok, no) { F.x.decodeAudioData(d.slice(0), ok, no); }); }))).then(function (b) {
       if (!b || F.n !== n || !C) return; F.buf = b; var t = F.x.currentTime, g = F.x.createGain(), o = F.x.createBufferSource();
