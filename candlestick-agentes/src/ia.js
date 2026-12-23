@@ -3,7 +3,7 @@ import { NIVELES, costo } from "./precio.js";
 const falla = (m, c = 400) => Object.assign(new Error(m), { wa: c });
 const corta = (t, n) => String(t ?? "").trim().slice(0, n);
 const HOY = () => new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "full", timeStyle: "short" });
-const libreta = (env, b) => env.GASTO.get(env.GASTO.idFromName("candlestick")).fetch("https://g/", { method: "POST", body: JSON.stringify(b) }).then((r) => r.json());
+const libreta = (env, b) => env.GASTO.get(env.GASTO.idFromName(env.ESP ? "esp:" + env.ESP : "candlestick")).fetch("https://g/", { method: "POST", body: JSON.stringify(b) }).then((r) => r.json());
 
 // Una consulta. Antes mira el tope del mes y, si contesta sola a un contacto, también el del día.
 export async function pide(env, { system, messages, tools, choice, max = 1500, nivel = "haiku", quien = "guido" }) {

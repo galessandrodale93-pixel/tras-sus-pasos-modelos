@@ -26,7 +26,7 @@ const PIDE = {
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
   fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "campos",
   preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", entregas: "integraciones", reenviar: "integraciones", "reporte-auto": "reportes", ventas: "reportes", "persona-paso": "personas", claves: "integraciones", clave: "integraciones",
-  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director", redes: "canales",
+  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director", redes: "canales", conexion: "canales", "llamadas-ajuste": "canales", llamada: "bandeja", llamadas: ["bandeja", "reportes"], "llamada-permiso": "bandeja", espacios: "director", espacio: "director",
 };
 export function puede(P, ruta, cuerpo) {
   if (P.dir) return true;
@@ -53,20 +53,21 @@ export function tablasGente(sql) {
 
 export const conGente = {
   personas(linea) { return this.q("SELECT id, mid, inv, v, visto FROM persona WHERE linea=? ORDER BY ts", linea).map((p) => ({ roles: [], equipos: [], solo: false, activa: true, ...js(p.v, {}), id: p.id, entro: !!p.mid, invitada: !!p.inv, visto: p.visto })); },
+  dirs() { return this.env.ESP ? [] : DIRECTORES; },
   dato(k) { return this.q("SELECT v FROM dato WHERE k=?", k)[0]?.v || ""; },
   ponDato(k, v) { this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v); },
   // Quienes atienden chats: los directores y las personas activas con un rol que abre la bandeja.
   atienden(linea) { return this.personas(linea).filter((p) => p.activa && p.entro && areasDe(p.roles).includes("bandeja")); },
-  equipo(linea) { return [...DIRECTORES, ...this.atienden(linea).map((p) => p.n)]; },
+  equipo(linea) { return [...this.dirs(), ...this.atienden(linea).map((p) => p.n)]; },
   // A quién le puede tocar un chat ahora: nadie que esté en pausa, y primero la gente de ese equipo.
   libres(linea, g) {
-    const L = [...DIRECTORES.map((n) => ({ n, equipos: [] })), ...this.atienden(linea)].filter((p) => this.dato("pausa:" + p.n) !== "1");
+    const L = [...this.dirs().map((n) => ({ n, equipos: [] })), ...this.atienden(linea)].filter((p) => this.dato("pausa:" + p.n) !== "1");
     const suyos = g ? L.filter((p) => p.equipos.includes(g)) : [];
     return (suyos.length ? suyos : L.filter((p) => !p.equipos.length)).map((p) => p.n);
   },
   gente(linea) {
     const on = (id) => Date.now() - (+this.dato("vivo:" + id) || 0) < 9e4;
-    return [...DIRECTORES.map((n) => ({ id: n.toLowerCase(), n, dir: true, roles: ["Director"], equipos: [], activa: true, entro: true, pausa: this.dato("pausa:" + n) === "1", linea: on(n.toLowerCase()) })),
+    return [...this.dirs().map((n) => ({ id: n.toLowerCase(), n, dir: true, roles: ["Director"], equipos: [], activa: true, entro: true, pausa: this.dato("pausa:" + n) === "1", linea: on(n.toLowerCase()) })),
       ...this.personas(linea).map((p) => ({ id: p.id, n: p.n, roles: p.roles, equipos: p.equipos, activa: p.activa, entro: p.entro, pausa: this.dato("pausa:" + p.n) === "1", linea: on(p.id) }))];
   },
   anota(linea, quien, que) {

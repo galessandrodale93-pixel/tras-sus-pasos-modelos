@@ -1,4 +1,5 @@
 // Puerta para otros sistemas (API) y para otras IA (MCP). Se entra con una clave que crea un director; acá se guarda solo su huella.
+import { envDe } from "./espacios.js";
 import { caja, huella, panel } from "./whatsapp.js";
 const J = (d, s = 200) => new Response(d === null ? null : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const dig = (v) => String(v || "").replace(/\D/g, "");
@@ -10,9 +11,10 @@ const HERR = [
   { name: "ver_reporte", description: "Números de los últimos 7, 30 o 90 días.", inputSchema: O({ dias: { type: "integer", enum: [7, 30, 90] } }), annotations: { readOnlyHint: true } },
 ];
 export async function api(req, env) {
-  const u = new URL(req.url), partes = u.pathname.split("/").filter(Boolean), M = caja(env);
+  const u = new URL(req.url), partes = u.pathname.split("/").filter(Boolean), M0 = caja(env);
   const clave = (/^Bearer\s+(cs_\w+)$/i.exec(req.headers.get("Authorization") || "") || [])[1] || (partes[0] === "mcp" ? partes[1] : "") || "";
-  const c = /^cs_[0-9a-f]{44}$/.test(clave) ? await M({ op: "abre", h: await huella(clave) }) : {};
+  const h = /^cs_[0-9a-f]{44}$/.test(clave) ? await huella(clave) : "", e = h && (await M0({ op: "esp-de", k: "k:" + h })).e; if (e) { if (!e.activo) return J({ error: "clave" }, 401); env = await envDe(env, caja, e.id); }
+  const M = caja(env), c = h ? await M({ op: "abre", h }) : {};
   if (!c.linea) return J({ error: "clave" }, 401);
   if (c.mucho) return J({ error: "muchos_pedidos" }, 429);
   const { linea } = c, P = c.permiso.split(","), puede = (x) => P.includes(x), chat = async (t) => { const j = await M({ op: "chat", linea, tel: dig(t) }); return { nombre: j.nombre, mensajes: j.msjs.map((m) => ({ de: m.yo ? "equipo" : "contacto", texto: m.texto, fecha: new Date(m.ts).toISOString() })), notas: j.notas.map((n) => ({ texto: n.texto, fecha: new Date(n.ts).toISOString() })) }; };

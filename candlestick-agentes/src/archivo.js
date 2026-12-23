@@ -23,7 +23,7 @@ export class Archivo {
     return new Response(o, { headers: { "x-mime": d.mime, "x-nombre": encodeURIComponent(d.nombre) } });
   }
 }
-const casa = (env, id) => env.ARCHIVO.get(env.ARCHIVO.idFromName(id));
+const casa = (env, id) => env.ARCHIVO.get(env.ARCHIVO.idFromName((env.ESP ? env.ESP + "|" : "") + id));
 // horas: si se pasa, la copia se borra sola.
 export const guardaArchivo = (env, id, bytes, mime, nombre = "", horas = 0) => casa(env, id).fetch("https://a/", { method: "PUT", body: bytes, headers: { "x-mime": mime, "x-nombre": encodeURIComponent(nombre), ...(horas ? { "x-horas": String(horas) } : {}) } });
 export const borraArchivo = (env, id) => casa(env, id).fetch("https://a/", { method: "DELETE" });

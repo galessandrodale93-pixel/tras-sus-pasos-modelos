@@ -10,20 +10,22 @@ const firma = async (env, t) => hex(await crypto.subtle.sign("HMAC", await crypt
 const c = (v, n) => String(v ?? "").slice(0, n);
 
 /* Meta baja los archivos de una dirección: se le da una firmada, que vence en una hora */
-const puerta = async (env, id) => { const v = Date.now() + 36e5; return `${env.CASA}/meta/archivo?id=${encodeURIComponent(id)}&v=${v}&f=${await firma(env, id + "|" + v)}`; };
+const puerta = async (env, id) => { const v = Date.now() + 36e5; return `${env.CASA}/meta/archivo?id=${encodeURIComponent(id)}&v=${v}&e=${env.ESP || ""}&f=${await firma(env, id + "|" + v + "|" + (env.ESP || ""))}`; };
 export async function archivoRed(req, env) {
-  const u = new URL(req.url), id = u.searchParams.get("id") || "", v = u.searchParams.get("v") || "", f = u.searchParams.get("f") || "", b = await firma(env, id + "|" + v);
+  const u = new URL(req.url), id = u.searchParams.get("id") || "", v = u.searchParams.get("v") || "", f = u.searchParams.get("f") || "", e = u.searchParams.get("e") || "", b = await firma(env, id + "|" + v + "|" + e);
   let d = f.length ^ b.length; for (let i = 0; i < b.length; i++) d |= b.charCodeAt(i) ^ f.charCodeAt(i);
   if (!env.META_APP_SECRET || d || !(+v > Date.now()) || !/^(red|bib):/.test(id)) return new Response("no", { status: 403 });
-  const a = await leeArchivo(env, id); if (!a) return new Response("no", { status: 404 });
+  const a = await leeArchivo({ ...env, ESP: e }, id); if (!a) return new Response("no", { status: 404 });
   return new Response(a.bytes, { headers: { "Content-Type": a.mime, "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment", "Cache-Control": "no-store" } });
 }
 
+// En el espacio de un cliente, las páginas salen de lo que autorizó ese cliente.
+const delCliente = (env) => (env.ESP ? { ...env, META_TOKEN: env.RED_TOKEN } : env);
 const llaves = new Map();
 async function comoPagina(env, meta, pag) {
-  const y = llaves.get(pag); if (y && y.v > Date.now()) return { ...env, META_TOKEN: y.t };
-  const t = (await meta(env, `/${pag}?fields=access_token`)).access_token; if (!t) throw falla("sin_permiso", 502);
-  llaves.set(pag, { t, v: Date.now() + 6e5 }); return { ...env, META_TOKEN: t };
+  const k = (env.ESP || "") + "|" + pag, y = llaves.get(k); if (y && y.v > Date.now()) return { ...env, META_TOKEN: y.t };
+  const t = (await meta(delCliente(env), `/${pag}?fields=access_token`)).access_token; if (!t) throw falla("sin_permiso", 502);
+  llaves.set(k, { t, v: Date.now() + 6e5 }); return { ...env, META_TOKEN: t };
 }
 export const conectadas = async (M) => js((await M({ op: "lee", k: "redes" })).v, {});
 const abre = async (env, M, meta, para) => { const r = (await conectadas(M))[para.slice(0, 2)]; if (!r) throw falla("red_sin_conectar", 409); return { pag: r.pag, e: await comoPagina(env, meta, r.pag) }; };
@@ -97,15 +99,17 @@ export async function quienEs(env, M, meta, tel) {
 /* Conectar y cortar desde Canales */
 export async function redes(env, M, meta) {
   const con = await conectadas(M); let paginas = [], mal = "";
-  try { paginas = ((await meta(env, "/me/accounts?fields=id,name,instagram_business_account{id,username}&limit=50")).data || []).map((p) => ({ id: p.id, n: p.name, ig: p.instagram_business_account ? { id: p.instagram_business_account.id, n: p.instagram_business_account.username || "" } : null })); } catch (e) { mal = e.message; }
+  if (env.ESP && !env.RED_TOKEN) return { conectadas: {}, paginas: [], mal: "sin_facebook" };
+  try { paginas = ((await meta(delCliente(env), "/me/accounts?fields=id,name,instagram_business_account{id,username}&limit=50")).data || []).map((p) => ({ id: p.id, n: p.name, ig: p.instagram_business_account ? { id: p.instagram_business_account.id, n: p.instagram_business_account.username || "" } : null })); } catch (e) { mal = e.message; }
   return { conectadas: Object.fromEntries(Object.entries(con).map(([k, v]) => [k, { id: v.id, n: v.n }])), paginas, mal };
 }
 const CAMPOS = { page: "messages,messaging_postbacks,messaging_referrals,message_deliveries,message_reads,message_reactions,message_echoes", instagram: "messages,messaging_postbacks,messaging_seen,message_reactions,messaging_referral" };
-export async function conectaRed(env, M, meta, b) {
+export async function conectaRed(env, M, meta, b, M0) {
   const con = await conectadas(M), red = b.red === "ig" ? "ig" : "fb";
-  if (b.a === "corta") { const v = con[red]; delete con[red]; await M({ op: "pone", k: "redes", v: JSON.stringify(con) }); if (v && !Object.values(con).some((x) => x.pag === v.pag)) await comoPagina(env, meta, v.pag).then((e) => meta(e, `/${v.pag}/subscribed_apps`, { metodo: "DELETE" })).catch(() => {}); return { ok: 1 }; }
+  if (b.a === "corta") { const v = con[red]; delete con[red]; if (v && M0) await M0({ op: "esp-saca", k: red + ":" + v.id, esp: env.ESP }); await M({ op: "pone", k: "redes", v: JSON.stringify(con) }); if (v && !Object.values(con).some((x) => x.pag === v.pag)) await comoPagina(env, meta, v.pag).then((e) => meta(e, `/${v.pag}/subscribed_apps`, { metodo: "DELETE" })).catch(() => {}); return { ok: 1 }; }
   const p = (await redes(env, M, meta)).paginas.find((x) => x.id === String(b.pagina)); if (!p) throw falla("no_existe", 404); if (red === "ig" && !p.ig) throw falla("sin_instagram", 409);
-  let { v: palabra } = await M({ op: "lee", k: "palabra" }); if (!palabra) { palabra = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ""); await M({ op: "pone", k: "palabra", v: palabra }); }
+  const T = M0 || M; let { v: palabra } = await T({ op: "lee", k: "palabra" }); if (!palabra) { palabra = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ""); await T({ op: "pone", k: "palabra", v: palabra }); }
+  const cual = red === "ig" ? p.ig.id : p.id; if (M0) { const r = await M0({ op: "esp-pon", k: red + ":" + cual, esp: env.ESP }); if (r.error) throw falla(r.error, 409); if (con[red] && con[red].id !== cual) await M0({ op: "esp-saca", k: red + ":" + con[red].id, esp: env.ESP }); }
   const object = red === "ig" ? "instagram" : "page";
   await meta(env, `/${env.WA_APP}/subscriptions`, { metodo: "POST", form: { object, callback_url: env.CASA + "/meta", verify_token: palabra, fields: CAMPOS[object], access_token: env.WA_APP + "|" + env.META_APP_SECRET } });
   await meta(await comoPagina(env, meta, p.id), `/${p.id}/subscribed_apps?subscribed_fields=${CAMPOS.page}`, { metodo: "POST" });

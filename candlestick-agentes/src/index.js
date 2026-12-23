@@ -1,5 +1,6 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
 import { webhook, panel, caja, huella } from "./whatsapp.js";
+import { envDe, base, ESP } from "./espacios.js";
 import { archivoRed } from "./redes.js";
 import { hx } from "./paso.js";
 export { Archivo } from "./archivo.js";
@@ -79,6 +80,12 @@ async function socio(env, tok) {
   const r = await fetch(env.WIX + "/members/v1/members/my?fieldsets=FULL", { headers: { Authorization: tok } }); if (!r.ok) return null;
   const m = (await r.json().catch(() => ({}))).member; return m?.id ? { mid: m.id, mail: String(m.loginEmail || "").toLowerCase() } : null;
 }
+// Una persona es del equipo de Candlestick o de un solo espacio de cliente.
+async function personaDe(env, mid) {
+  const r = await caja(env)({ op: "persona-de", mid }); if (r.P || r.baja) return r;
+  const { e } = await caja(env)({ op: "esp-de", k: "mid:" + mid }); if (!e) return r; if (!e.activo) return { baja: 1 };
+  const x = await caja(base(env, e.id))({ op: "persona-de", mid }); return x.P ? { P: { ...x.P, esp: e.id, espN: e.n } } : x;
+}
 async function entra(env, req, ruta, codigo) {
   const tok = req.headers.get("Authorization") || "";
   if (tok.length < 40 || sitioDe(tok) !== env.SITIO) throw new Mal("sin_acceso", 403);
@@ -90,13 +97,17 @@ async function entra(env, req, ruta, codigo) {
     if (quienes.size > 300) quienes.clear(); quienes.set(tok, q);
   }
   // Si esa persona activó el ingreso con cara, huella o PIN, sin ese paso no se abre nada.
-  if (/^\/wa\/paso(-|$)/.test(ruta)) { q.s ??= await socio(env, tok); if (!q.s) throw new Mal("sin_acceso", 403); if (!q.dir && !(await caja(env)({ op: "persona-de", mid: q.s.mid })).P) throw new Mal("sin_acceso", 403); return { mid: q.s.mid }; }
+  if (/^\/wa\/paso(-|$)/.test(ruta)) { q.s ??= await socio(env, tok); if (!q.s) throw new Mal("sin_acceso", 403); if (!q.dir && !(await personaDe(env, q.s.mid)).P) throw new Mal("sin_acceso", 403); return { mid: q.s.mid }; }
   if (!(ruta === "/wa/plataforma" && req.method === "GET") && ruta !== "/wa/entrar" && ruta !== "/wa/yo") { q.s ??= await socio(env, tok); const t = req.headers.get("X-Paso") || ""; if ((await caja(env)({ op: "paso", que: "ve", mid: q.s?.mid || "", h: t ? await hx(t) : "" })).falta) throw new Mal("falta_paso", 403); }
-  if (q.dir) return { dir: true };
+  if (q.dir) { const id = req.headers.get("X-Espacio") || ""; if (!id) return { dir: true }; const e = ESP.test(id) && (await caja(env)({ op: "esp-ve", id })).e; if (!e) throw new Mal("no_existe", 404); return { dir: true, esp: e.id, espN: e.n }; }
   if (!q.s) throw new Mal("sin_acceso", 403);
-  const M = caja(env);
-  if (codigo) { const r = await M({ op: "entra", h: await huella(codigo), ...q.s }); if (r.error && r.error !== "ya_entro") throw new Mal(r.error, 403); }
-  const r = await M({ op: "persona-de", mid: q.s.mid }); if (!r.P) throw new Mal(r.baja ? "acceso_pausado" : "sin_acceso", 403);
+  if (codigo) {
+    const [a, b] = codigo.split("."), esp = b && ESP.test(a) ? a : "", M = caja(esp ? base(env, esp) : env); if (esp && !(await caja(env)({ op: "esp-ve", id: esp })).e?.activo) throw new Mal("invitacion", 403);
+    // Un mismo correo entra a un solo espacio.
+    const ya = await personaDe(env, q.s.mid); if (ya.P || ya.baja) { if ((ya.P?.esp || "") !== esp) throw new Mal("otro_espacio", 403); }
+    else { const r = await M({ op: "entra", h: await huella(esp ? b : codigo), ...q.s }); if (r.error && r.error !== "ya_entro") throw new Mal(r.error, 403); if (esp) await caja(env)({ op: "esp-pon", k: "mid:" + q.s.mid, esp, fuerza: 1 }); }
+  }
+  const r = await personaDe(env, q.s.mid); if (!r.P) throw new Mal(r.baja ? "acceso_pausado" : "sin_acceso", 403);
   return r.P;
 }
 /* ---------- lo que saben los agentes ---------- */
@@ -210,7 +221,7 @@ export default {
     const o = req.headers.get("Origin") || "", bien = env.ORIGENES.split(",").includes(o);
     const H = { "Access-Control-Allow-Origin": bien ? o : "null", Vary: "Origin", "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" };
     const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: H });
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...H, "Access-Control-Allow-Headers": "authorization, content-type, x-paso", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Max-Age": "86400" } });
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...H, "Access-Control-Allow-Headers": "authorization, content-type, x-paso, x-espacio", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Max-Age": "86400" } });
     try {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
@@ -221,7 +232,7 @@ export default {
       if (ruta.startsWith("/wa/")) {
         const form = req.method === "POST" && /^multipart\/form-data/.test(req.headers.get("Content-Type") || "") && /^\/wa\/(archivo|plantilla-archivo|material)$/.test(ruta);
         if (form && +req.headers.get("Content-Length") > 27e6) throw new Mal("archivo_pesado", 413);
-        const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 80) : "");
+        const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 90) : "");
         if (ruta === "/wa/entrar") return J({ ok: 1 });
         if (/^\/wa\/paso(-|$)/.test(ruta)) {
           const b = req.method === "POST" ? js((await req.text()).slice(0, 12000), {}) : {}, t = req.headers.get("X-Paso") || "", s = (v, n) => String(v || "").slice(0, n);
@@ -233,7 +244,7 @@ export default {
         let b = {};
         if (form) { const f = await req.formData(); b = Object.fromEntries([...f.entries()]); }
         else if (req.method === "POST") { const t = await req.text(); if (t.length > (ruta === "/wa/plataforma" || ruta === "/wa/importar" ? 1900000 : /^\/wa\/(difundir|cosa|fuente)$/.test(ruta) ? 400000 : ruta === "/wa/ajustes" ? 100000 : 20000)) throw new Mal("muy_largo", 413); b = js(t, {}); }
-        delete b.api; const r = await panel(ruta, req, env, b, P);
+        delete b.api; const r = await panel(ruta, req, P.esp ? await envDe(env, caja, P.esp) : env, b, P);
         if (r?.crudo) return new Response(r.crudo.bytes, { headers: { ...H, "Content-Type": r.crudo.mime, "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment" } });
         return J(r);
       }
