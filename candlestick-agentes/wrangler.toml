@@ -14,6 +14,7 @@ TOPE_USD = "100"
 # Lo máximo que puede gastar por día la IA contestándoles sola a los contactos de WhatsApp.
 TOPE_SOLA_DIA = "3"
 # WhatsApp: app "Candlestick Mensajes" y número de prueba de Meta. Al pasar al número propio se cambian WA_CUENTA y WA_NUMERO.
+CASA = "https://candlestick-agentes.galessandrodale-93.workers.dev"
 META = "https://graph.facebook.com/v24.0"
 WA_APP = "1943102673521703"
 WA_CUENTA = "2981121005586769"

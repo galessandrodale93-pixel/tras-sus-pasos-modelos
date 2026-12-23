@@ -6,6 +6,7 @@ import { urlBuena } from "./bots.js";
 import { atiende, sugiere, pregunta, traduce, armaSegmento, mejora } from "./ia.js";
 import { puede, ve, ROLES } from "./gente.js";
 import { paso, tablasPaso } from "./paso.js";
+import { RED, despachaRed, gesto, subeRed, leeRed, bajaRed, quienEs, redes, conectaRed, conectadas } from "./redes.js";
 import { guardaArchivo, leeArchivo, borraArchivo, tipoDe, transcribe, TOPE_ARCHIVO } from "./archivo.js";
 const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
@@ -64,6 +65,7 @@ export class Mensajes {
     const R = (o) => o, G = X.opGente(b); if (G) return G;
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
     if (b.op === "pone") { q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.k, b.v); return R({ ok: 1 }); }
+    if (b.op === "nombrede") return R({ n: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
     if (b.op === "guarda") {
       const nuevos = [];
       for (const m of b.msjs) {
@@ -77,6 +79,8 @@ export class Mensajes {
       // Los avisos de Meta pueden llegar desordenados: "leído" no vuelve a "entregado".
       const o = { sent: 1, delivered: 2, read: 3, failed: 4 };
       for (const e of b.estados || []) { const a = q("SELECT estado, tel FROM msj WHERE id=?", e.id)[0]; if (a && (o[e.estado] || 0) > (o[a.estado] || 0)) { q("UPDATE msj SET estado=?, error=? WHERE id=?", e.estado, e.error || "", e.id); if (o[e.estado] > 1) X.gancho(e.linea || "", ["Mensaje entregado", "Mensaje leído", "Mensaje no entregado"][o[e.estado] - 2], a.tel, { mensaje_id: e.id, ...(e.error ? { motivo: e.error } : {}) }); } if (e.cat && (o[e.estado] === 2 || o[e.estado] === 3)) q("INSERT OR IGNORE INTO cobro VALUES (?,?,?,?,?)", e.id, e.linea || "", e.cat, e.paga ? 1 : 0, Date.now()); }
+      for (const e of b.leidos || []) q("UPDATE msj SET estado='read' WHERE linea=? AND tel=? AND yo=1 AND ts<=? AND estado!='failed'", e.linea, e.tel, e.ts);
+      for (const id of b.borrados || []) q("UPDATE msj SET texto='[Eliminó este mensaje]', med=NULL WHERE id=? OR id LIKE ? ESCAPE '!'", id, id.replace(/[!%_]/g, "!$&") + "#%");
       // Lo automático corre después de guardar: si falla, el mensaje igual quedó.
       for (const m of nuevos) try { await X.llega(m); } catch (e) { console.error("auto", e.message); }
       return R({ ok: 1 });
@@ -162,6 +166,12 @@ export class Mensajes {
     if (b.op === "ve") return R({ ok: ve(b.solo, X.ficha(b.linea, b.tel)) ? 1 : 0 });
     if (b.op === "ficha") {
       // Se guarda solo lo que cambió, para que dos personas a la vez no se pisen.
+      // Sin el permiso para crear, solo se eligen etiquetas, datos y opciones que ya existen (o que el contacto ya tenía).
+      if (b.limita) {
+        const f = X.ficha(b.linea, b.tel), hay = new Set([...(X.cfg(b.linea).tags || []), ...(f.tags || [])]), A = Object.fromEntries(X.cosas(b.linea, "atr").map((a) => [a.n, a]));
+        if (b.cambios.tags) b.cambios.tags = b.cambios.tags.filter((t) => hay.has(t));
+        if (b.cambios.at) b.cambios.at = Object.fromEntries(Object.entries(b.cambios.at).map(([k, v]) => [k, A[k] && (!A[k].op || !v || A[k].op.includes(v)) ? v : f.at?.[k]]).filter(([, v]) => v != null));
+      }
       if (b.cambios.w && X.equipo(b.linea).includes(b.cambios.w)) X.paraBot(b.linea, b.tel);
       await X.cambia(b.linea, b.tel, b.cambios, b.quien);
       // Le devolvieron el chat a la IA y la persona espera respuesta: contesta ya.
@@ -201,7 +211,7 @@ async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
   if (r.ok) return j;
   const e = j.error || {}, c = e.code;
   console.error("meta", r.status, c, String(e.message || "").slice(0, 200));
-  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 133010 ? "sin_registrar" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, { c, sub: e.error_subcode, ruta: ruta.split("/").pop().split("?")[0], detalle: String((e.error_user_msg ? e.error_user_msg + " · " : "") + (e.message || "")).replace(/EAA\w+|[0-9a-f]{32}/g, "…").slice(0, 300) });
+  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 || e.error_subcode === 2534022 || e.error_subcode === 2018278 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 133010 ? "sin_registrar" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, { c, sub: e.error_subcode, ruta: ruta.split("/").pop().split("?")[0], detalle: String((e.error_user_msg ? e.error_user_msg + " · " : "") + (e.message || "")).replace(/EAA\w+|[0-9a-f]{32}/g, "…").slice(0, 300) });
 }
 
 /* Archivos: se copian de Meta apenas llegan, y se suben a Meta para mandarlos */
@@ -233,6 +243,7 @@ async function registrar(env, M) {
 
 // Manda y resuelve dos cosas de Meta: un número recién agregado que falta registrar, y los celulares argentinos de la lista de prueba.
 async function despacha(env, M, linea, para, envio) {
+  if (RED.test(para)) return despachaRed(env, M, meta, para, envio);
   // Plantilla con foto, video o documento: Meta guarda el archivo 30 días, así que se vuelve a subir cuando hace falta.
   for (const r of envio.template ? [...new Set(JSON.stringify(envio).match(/"@tpl:[^"]+"/g) || [])] : []) {
     const n = JSON.parse(r).slice(5), k = `tplid:${linea}:${n}`, a = js((await M({ op: "lee", k })).v, {}); let id = a.id;
@@ -310,6 +321,24 @@ async function creaPlantilla(env, M, b) {
   return { nombre, estado: j.status || "PENDING", tipo: j.category || "" };
 }
 
+async function redesLlega(env, M, d, ctx) {
+  const L = leeRed(d, env.WA_NUMERO, env.WA_APP), con = await conectadas(M), red = d.object === "instagram" ? "ig" : "fb";
+  // Solo lo de la cuenta conectada: si se cortó el canal, lo que siga llegando no entra.
+  if (!con[red]) return; const msjs = L.msjs.filter((m) => m.cuenta === con[red].id || m.cuenta === con[red].pag), falta = [];
+  for (const m of msjs) {
+    if (!(await M({ op: "nombrede", linea: m.linea, tel: m.tel })).n) m.nombre = (await quienEs(env, M, meta, m.tel)) || "Contacto de " + { ig: "Instagram", fb: "Messenger" }[red];
+    if (m.baja) {
+      const b = bajaRed(env, m.id, m.baja).catch((e) => { console.error("baja", e.message); return null; });
+      if (m.med?.k === "audio" && !m.yo && !js((await M({ op: "lee", k: "bandeja:" + m.linea })).v, {}).ia?.sinAudio) { const a = await Promise.race([b, new Promise((r) => setTimeout(() => r(null), 8000))]), t = a && (await transcribe(env, a.bytes)); if (t) { m.texto = t; m.med.oido = 1; } }
+      falta.push(b);
+    }
+    delete m.baja; delete m.cuenta;
+  }
+  if (msjs.length || L.estados.length || L.leidos.length || L.borrados.length) await M({ op: "guarda", msjs, estados: L.estados, leidos: L.leidos, borrados: L.borrados });
+  for (const id of L.borrados) falta.push(borraArchivo(env, id));
+  if (falta.length) ctx?.waitUntil(Promise.all(falta));
+}
+
 /* Lo llama Meta: sin sesión, pero con firma */
 export async function webhook(req, env, ctx) {
   env = limpio(env);
@@ -324,6 +353,7 @@ export async function webhook(req, env, ctx) {
   const crudo = await req.arrayBuffer();
   if (crudo.byteLength > 4e6 || !(await firmaBuena(env.META_APP_SECRET, crudo, req.headers.get("X-Hub-Signature-256")))) return new Response("no", { status: 403 });
   let d = {}; try { d = JSON.parse(new TextDecoder().decode(crudo)); } catch { return new Response("no", { status: 400 }); }
+  if (d.object === "instagram" || d.object === "page") { await redesLlega(env, M, d, ctx); return new Response("ok"); }
   const msjs = [], estados = [];
   for (const e of d.entry || []) for (const c of e.changes || []) {
     if (c.field !== "messages") continue;
@@ -354,7 +384,7 @@ export async function panel(ruta, req, env, cuerpo, P = { dir: true }) {
 }
 // Lo que queda anotado en Ajustes, Registro: cambios de configuración y acciones que no se deshacen.
 const QUEHIZO = (r, c) => { const n = (v) => String(v || "").slice(0, 80); return {
-  "/wa/ajustes": () => "Cambió la configuración", "/wa/perfil": () => "Cambió el perfil del negocio", "/wa/plantilla": () => "Mandó a aprobar la plantilla " + n(c.nombre), "/wa/plantilla-borrar": () => "Borró la plantilla " + n(c.nombre), "/wa/borrar": () => "Eliminó un contacto y su chat",
+  "/wa/ajustes": () => "Cambió la configuración", "/wa/perfil": () => "Cambió el perfil del negocio", "/wa/redes": () => (c.a === "corta" ? "Desconectó " : "Conectó ") + (c.red === "ig" ? "Instagram" : "Messenger"), "/wa/plantilla": () => "Mandó a aprobar la plantilla " + n(c.nombre), "/wa/plantilla-borrar": () => "Borró la plantilla " + n(c.nombre), "/wa/borrar": () => "Eliminó un contacto y su chat",
   "/wa/difundir": () => "Creó la difusión " + n(c.nombre), "/wa/difusion": () => ({ cancela: "Canceló una difusión", borra: "Borró una difusión", mueve: "Cambió la fecha de una difusión", sigue: "Retomó una difusión" }[c.a]),
   "/wa/cosa": () => c.v === null ? "Eliminó " + COSAN[c.k] : "Cambió " + COSAN[c.k] + (c.v?.n ? " " + n(c.v.n) : ""), "/wa/clave": () => c.borra ? "Revocó una clave de API" : "Creó la clave de API " + n(c.nombre), "/wa/gancho": () => ({ crea: "Sumó un webhook", borra: "Eliminó un webhook", cambia: "Prendió o apagó un webhook" }[c.a]),
   "/wa/persona": () => ({ crea: "Invitó a " + n(c.v?.n), cambia: "Cambió los datos de " + n(c.v?.n), link: "Hizo un link de ingreso nuevo", activa: "Cambió el acceso de una persona", borra: "Quitó a una persona" }[c.a]), "/wa/importar": () => "Importó una copia de los chats",
@@ -362,7 +392,7 @@ const QUEHIZO = (r, c) => { const n = (v) => String(v || "").slice(0, 80); retur
 const COSAN = { bot: "el bot", agente: "el agente de IA", sec: "la secuencia", prod: "el producto", ped: "un pedido", form: "el formulario", atr: "el atributo" };
 async function rutas(ruta, req, env, cuerpo, P, yo) {
   const M = caja(env), linea = env.WA_NUMERO, metodo = req.method, u = new URL(req.url);
-  const tel = (v) => { const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
+  const tel = (v) => { if (RED.test(v)) return v; const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
   if (ruta === "/wa/estado" && metodo === "GET") {
     const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN,
       // Solo si tienen la forma que usa Meta, nunca el valor: sirve para saber cuál se pegó mal.
@@ -382,6 +412,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const v = new Date().toISOString(); await M({ op: "pone", k: "conectado", v });
     return { conectado: v };
   }
+  if (ruta === "/wa/redes") return metodo === "GET" ? redes(env, M, meta) : conectaRed(env, M, meta, cuerpo);
   if (ruta === "/wa/plantillas" && metodo === "GET") return { plantillas: await plantillas(env, M) };
   if (ruta === "/wa/plantilla" && metodo === "POST") return creaPlantilla(env, M, cuerpo);
   if (ruta === "/wa/plantilla-borrar" && metodo === "POST") {
@@ -451,7 +482,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const l = (Array.isArray(cuerpo.l) ? cuerpo.l : []).slice(0, 20).map((x) => ({ de: Number.isInteger(x.de) ? x.de : -1, n: corta(x.n, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || "") ? x.c : "#2f6b53" })); if (l.length < 2 || l.some((x) => !x.n) || new Set(l.map((x) => x.n.toLowerCase())).size !== l.length) throw falla("etapas_mal");
     const z = (n) => Math.max(-1, Math.min(Number.isInteger(n) ? n : -1, l.length - 1)); return M({ op: "etapas", linea, l, a: Math.max(0, z(cuerpo.a)), tipo: { g: z(cuerpo.tipo?.g), p: z(cuerpo.tipo?.p) } });
   }
-  if (ruta === "/wa/etiqueta" && metodo === "POST") { const de = corta(cuerpo.de, 40), a = cuerpo.a === null ? null : corta(cuerpo.a, 40); if (!de || a === "") throw falla("vacio"); return M({ op: "etiqueta", linea, de, a }); }
+  if (ruta === "/wa/etiqueta" && metodo === "POST") { const de = corta(cuerpo.de, 40), a = cuerpo.a === null ? null : corta(cuerpo.a, 40); if (a === "" || (!de && !a)) throw falla("vacio"); return M({ op: "etiqueta", linea, de, a }); }
   if (ruta === "/wa/recorridos" && metodo === "GET") return M({ op: "recorridos", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 30 });
   if (ruta === "/wa/recorrido" && metodo === "GET") { const g = (k) => corta(u.searchParams.get(k), 512); if (!g("tpl") && !g("camp") && !g("bot")) throw falla("no_existe", 404); return M({ op: "viajes", linea, tpl: g("tpl"), camp: g("camp"), bot: g("bot"), dias: [7, 30, 90].includes(+g("dias")) ? +g("dias") : 30 }); }
   if (ruta === "/wa/bot-registros" && metodo === "GET") return M({ op: "botregistros", linea, id: corta(u.searchParams.get("bot"), 40), dias: Math.max(1, Math.min(+u.searchParams.get("dias") || 30, 90)) });
@@ -466,7 +497,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const f = cuerpo.archivo; if (!(f instanceof File) || !f.size) throw falla("falta_archivo");
     const para = tel(cuerpo.tel), a = await deForm(f), t = tipoDe(a.mime, a.bytes.length); if (t.raro) throw falla("tipo_archivo"); if (t.pesado) throw falla("archivo_pesado", 413);
     if (Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
-    const cap = /audio|sticker/.test(t.k) ? "" : corta(cuerpo.texto, 1000), id = await subeMeta(env, linea, a);
+    const cap = /audio|sticker/.test(t.k) ? "" : corta(cuerpo.texto, 1000), id = RED.test(para) ? "@" + (await subeRed(env, a)) : await subeMeta(env, linea, a);
     const r = await despacha(env, M, linea, para, { type: t.k, [t.k]: { id, ...(cap ? { caption: cap } : {}), ...(t.k === "document" ? { filename: a.nombre } : {}) } }), ts = Date.now();
     await guardaArchivo(env, r.id, a.bytes, a.mime, a.nombre);
     await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto: "[" + QUE[t.k] + "]" + (cap || t.k === "document" ? " " + (cap || a.nombre) : ""), ts, med: { k: t.k, mime: a.mime, nom: t.k === "document" ? a.nombre : "", cap } }] }); return { ...r, ts };
@@ -476,7 +507,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const r = await despacha(env, M, linea, para, { type: "reaction", reaction: { message_id: corta(cuerpo.id, 200), emoji } }); await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto: emoji ? "Reaccionó con " + emoji : "Sacó su reacción", ts: Date.now(), ref: corta(cuerpo.id, 200) }] }); return { ok: 1 };
   }
   // Le muestra "escribiendo…" a la persona. WhatsApp marca el mensaje como leído al mismo tiempo.
-  if (ruta === "/wa/escribiendo" && metodo === "POST") { const x = await M({ op: "ultima", linea, tel: tel(cuerpo.tel) }); if (x.ban.esc && x.id && Date.now() - x.ultima < DIA) await meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", status: "read", message_id: x.id, typing_indicator: { type: "text" } } }).catch(() => {}); return { ok: 1 }; }
+  if (ruta === "/wa/escribiendo" && metodo === "POST") { const x = await M({ op: "ultima", linea, tel: tel(cuerpo.tel) }); if (RED.test(cuerpo.tel)) { if (x.ban.esc && Date.now() - x.ultima < DIA) await gesto(env, M, meta, cuerpo.tel, "typing_on").catch(() => {}); return { ok: 1 }; } if (x.ban.esc && x.id && Date.now() - x.ultima < DIA) await meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", status: "read", message_id: x.id, typing_indicator: { type: "text" } } }).catch(() => {}); return { ok: 1 }; }
   if (ruta === "/wa/noleido" && metodo === "POST") return M({ op: "noleido", linea, tel: tel(cuerpo.tel) });
   if (ruta === "/wa/ia-segmento" && metodo === "POST") return armaSegmento(env, { quien, texto: corta(cuerpo.texto, 600), campos: (Array.isArray(cuerpo.campos) ? cuerpo.campos : []).slice(0, 130).map((c) => ({ k: corta(c.k, 60), n: corta(c.n, 60), o: (c.o || []).slice(0, 10).map((x) => corta(x, 30)), v: (c.v || []).slice(0, 60).map((x) => corta(x, 60)) })).filter((c) => c.k) });
   if (ruta === "/wa/ia-plantilla" && metodo === "POST") return mejora(env, { quien, texto: corta(cuerpo.texto, 1024), modo: corta(cuerpo.modo, 3) });
@@ -484,7 +515,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   /* Copia de los chats */
   if (ruta === "/wa/exportar" && metodo === "GET") return M({ op: "exporta", linea });
   if (ruta === "/wa/importar" && metodo === "POST") {
-    const T = (v) => String(v || "").replace(/\D/g, "").slice(0, 15), l = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
+    const T = (v) => RED.test(v) ? v : String(v || "").replace(/\D/g, "").slice(0, 15), l = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
     return M({ op: "importa", linea, contactos: l(cuerpo.contactos, 3000).map((c) => ({ tel: T(c.tel), nombre: corta(c.nombre, 120), ficha: c.ficha && js(c.ficha, null) && String(c.ficha).length < 5000 ? String(c.ficha) : "" })).filter((c) => c.tel.length >= 8), mensajes: l(cuerpo.mensajes, 3000).map((m) => ({ id: corta(m.id, 200), tel: T(m.tel), yo: !!m.yo, quien: corta(m.quien, 40), texto: corta(m.texto, 5000), ts: +m.ts || 0, estado: corta(m.estado, 12) })).filter((m) => m.id && m.tel.length >= 8 && m.ts > 0 && m.ts <= Date.now()) });
   }
   if (ruta === "/wa/plataforma" && metodo === "POST") { const v = Object.fromEntries(["codigo", "estilo", "vista", "h"].map((k) => [k, String(cuerpo[k] || "")])); if (!v.codigo || !v.vista) throw falla("faltan_datos"); return M({ op: "plataforma", v }); }
@@ -494,9 +525,9 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (cuerpo.cambios?.at && typeof cuerpo.cambios.at === "object") cambios.at = Object.fromEntries(Object.entries(cuerpo.cambios.at).slice(0, 40).filter(([k]) => /^[a-z0-9_]{1,40}$/.test(k)).map(([k, v]) => [k, corta(v, 200)]));
     for (const [k, f] of Object.entries(FI)) if (Object.hasOwn(cuerpo.cambios || {}, k)) { const v = cuerpo.cambios[k]; cambios[k] = Array.isArray(f) ? (Array.isArray(v) ? v : []).slice(0, 30).map((x) => corta(x, 40)).filter(Boolean) : f === 0 ? Math.max(0, Math.min(+v || 0, 1e12)) : f === 1 ? !!v : v === null ? null : corta(v, f); }
     if (!Object.keys(cambios).length) return { ok: 1 };
-    const r = await M({ op: "ficha", linea, tel: tel(cuerpo.tel), cambios, quien });
+    const r = await M({ op: "ficha", linea, tel: tel(cuerpo.tel), cambios, quien, limita: !P.dir && !P.areas.includes("campos") });
     // Bloquear acá también bloquea en WhatsApp: deja de poder escribir.
-    if (cambios.st === "Bloqueado" || cuerpo.desbloquea) r.bloqueo = await meta(env, `/${linea}/block_users`, { metodo: cambios.st === "Bloqueado" ? "POST" : "DELETE", cuerpo: { messaging_product: "whatsapp", block_users: [{ user: "+" + tel(cuerpo.tel) }] } }).then(() => 1, () => 0);
+    if (!RED.test(cuerpo.tel) && (cambios.st === "Bloqueado" || cuerpo.desbloquea)) r.bloqueo = await meta(env, `/${linea}/block_users`, { metodo: cambios.st === "Bloqueado" ? "POST" : "DELETE", cuerpo: { messaging_product: "whatsapp", block_users: [{ user: "+" + tel(cuerpo.tel) }] } }).then(() => 1, () => 0);
     return r;
   }
   if (ruta === "/wa/nota" && metodo === "POST") { const texto = corta(cuerpo.texto, 4000); if (!texto) throw falla("vacio"); return M({ op: "nota", linea, tel: tel(cuerpo.tel), k: cuerpo.k === "e" ? "e" : "n", texto, quien, ts: Date.now() }); }
@@ -504,7 +535,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   if (ruta === "/wa/chats" && metodo === "GET") return M({ op: "chats", linea });
   if (ruta === "/wa/chat" && metodo === "GET") return M({ op: "chat", linea, tel: tel(u.searchParams.get("tel")) });
   if (ruta === "/wa/leido" && metodo === "POST") {
-    const t = tel(cuerpo.tel), x = await M({ op: "ultima", linea, tel: t }); if (x.ban.vis && x.id) await meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", status: "read", message_id: x.id } }).catch(() => {});
+    const t = tel(cuerpo.tel), x = await M({ op: "ultima", linea, tel: t }); if (x.ban.vis && RED.test(t)) await gesto(env, M, meta, t, "mark_seen").catch(() => {}); else if (x.ban.vis && x.id) await meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", status: "read", message_id: x.id } }).catch(() => {});
     return M({ op: "leido", linea, tel: t, ts: Math.min(+cuerpo.ts || 0, Date.now() + 3e5) });
   }
   if (ruta === "/wa/enviar" && metodo === "POST") {
@@ -512,6 +543,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const para = tel(cuerpo.tel);
     let texto = String(cuerpo.texto || "").trim().slice(0, 4000), envio = { type: "text", text: { body: texto } };
     if (cuerpo.plantilla) {
+      if (RED.test(para)) throw falla("solo_whatsapp", 409);
       const p = (await plantillas(env, M)).find((x) => x.nombre === cuerpo.plantilla && x.idioma === cuerpo.idioma && x.estado === "APPROVED" && x.simple);
       if (!p) throw falla("sin_plantilla", 404);
       const v = Object.fromEntries(p.datos.map((k) => [k, String(cuerpo.valores?.[k] || "").replace(/\s+/g, " ").trim().slice(0, 300)]));

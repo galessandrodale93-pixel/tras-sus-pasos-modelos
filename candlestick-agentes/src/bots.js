@@ -209,7 +209,7 @@ export const conBots = {
     const k = "bandeja:" + linea, cfg = js(this.q("SELECT v FROM dato WHERE k=?", k)[0]?.v, {}), pon = (l) => [...new Set(l.map((t) => (t === de ? a : t)).filter(Boolean))];
     for (const x of this.q("SELECT tel, v FROM ficha WHERE linea=?", linea)) { const f = js(x.v, {}); if (f.tags?.includes(de)) this.q("UPDATE ficha SET v=? WHERE linea=? AND tel=?", JSON.stringify({ ...f, tags: pon(f.tags) }), linea, x.tel); }
     const nom = (v) => { if (Array.isArray(v)) return a && /^(Etiqueta|Poner etiqueta|Quitar etiqueta)$/.test(v[0]) && v.at(-1) === de ? [...v.slice(0, -1), a] : v.map(nom); if (v && typeof v === "object") { const o = Object.fromEntries(Object.entries(v).map(([q, x]) => [q, nom(x)])); if (a) { if (/^tagq?$/.test(o.t) && o.tx === de) o.tx = a; if (o.pal === de && (/etiqueta/.test(o.tx || "") || o.tr === "etiqueta")) o.pal = a; if (o.tag === de) o.tag = a; } return o; } return v; };
-    cfg.tags = pon(cfg.tags || []); for (const q of ["rules", "segs", "saved", "lks"]) if (cfg[q]) cfg[q] = nom(cfg[q]); const v = JSON.stringify(cfg); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v);
+    cfg.tags = pon(cfg.tags || []); if (!de && !cfg.tags.includes(a)) cfg.tags.push(a); for (const q of ["rules", "segs", "saved", "lks"]) if (cfg[q]) cfg[q] = nom(cfg[q]); const v = JSON.stringify(cfg); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v);
     if (a) for (const x of this.q("SELECT k, id, v FROM cosa WHERE linea=? AND k IN ('bot','sec')", linea)) { const n = JSON.stringify(nom(js(x.v, {}))); if (n !== x.v) this.q("UPDATE cosa SET v=?, ts=? WHERE linea=? AND k=? AND id=?", n, Date.now(), linea, x.k, x.id); }
     this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + linea, crypto.randomUUID()); return { ok: 1, ajustes: v };
   },
@@ -288,6 +288,7 @@ export const conBots = {
 
   /* ---- Secuencias: plantillas por goteo que se frenan cuando la persona responde ---- */
   async entraSec(linea, tel, s, desde = Date.now()) {
+    if (/^\D/.test(tel)) return false;  // las secuencias usan plantillas: solo WhatsApp
     if (!s.on || !s.p?.length || this.ficha(linea, tel).opt === false || this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=? AND v LIKE ?", linea, tel, `%"s":"${s.id}"%`).length || !this.cada(`sq:${s.id}:${tel}`, 30 * DIA)) return false;
     this.usa(linea, "sec", s.id, tel); this.nota(linea, tel, "Entró en la secuencia " + s.n); await this.cita(desde + this.demora(s.p[0]), "seq", linea, tel, { s: s.id, i: 0 }); return true;
   },

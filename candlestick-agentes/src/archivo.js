@@ -3,6 +3,7 @@ const PARTE = 1.8e6;
 export const TOPE_ARCHIVO = 25e6;
 export class Archivo {
   constructor(st) { this.st = st; this.sql = st.storage.sql; }
+  async alarm() { await this.st.storage.deleteAll(); }
   async fetch(req) {
     if (req.method === "PUT") {
       const b = new Uint8Array(await req.arrayBuffer());
@@ -12,6 +13,7 @@ export class Archivo {
         for (let i = 0; i * PARTE < b.length; i++) this.sql.exec("INSERT INTO parte VALUES (?,?)", i, b.slice(i * PARTE, (i + 1) * PARTE));
         this.sql.exec("INSERT INTO info VALUES (?,?,?)", req.headers.get("x-mime") || "", decodeURIComponent(req.headers.get("x-nombre") || ""), b.length);
       });
+      if (+req.headers.get("x-horas")) await this.st.storage.setAlarm(Date.now() + req.headers.get("x-horas") * 36e5);
       return new Response("ok");
     }
     if (req.method === "DELETE") { await this.st.storage.deleteAll(); return new Response("ok"); }
@@ -22,7 +24,8 @@ export class Archivo {
   }
 }
 const casa = (env, id) => env.ARCHIVO.get(env.ARCHIVO.idFromName(id));
-export const guardaArchivo = (env, id, bytes, mime, nombre = "") => casa(env, id).fetch("https://a/", { method: "PUT", body: bytes, headers: { "x-mime": mime, "x-nombre": encodeURIComponent(nombre) } });
+// horas: si se pasa, la copia se borra sola.
+export const guardaArchivo = (env, id, bytes, mime, nombre = "", horas = 0) => casa(env, id).fetch("https://a/", { method: "PUT", body: bytes, headers: { "x-mime": mime, "x-nombre": encodeURIComponent(nombre), ...(horas ? { "x-horas": String(horas) } : {}) } });
 export const borraArchivo = (env, id) => casa(env, id).fetch("https://a/", { method: "DELETE" });
 export async function leeArchivo(env, id) { const r = await casa(env, id).fetch("https://a/"); if (!r.ok) { await r.arrayBuffer(); return null; } return { bytes: new Uint8Array(await r.arrayBuffer()), mime: r.headers.get("x-mime") || "application/octet-stream", nombre: decodeURIComponent(r.headers.get("x-nombre") || "") }; }
 

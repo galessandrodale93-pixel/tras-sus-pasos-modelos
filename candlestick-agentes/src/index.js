@@ -1,5 +1,6 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
 import { webhook, panel, caja, huella } from "./whatsapp.js";
+import { archivoRed } from "./redes.js";
 import { hx } from "./paso.js";
 export { Archivo } from "./archivo.js";
 import { NIVELES, costo } from "./precio.js";
@@ -213,6 +214,7 @@ export default {
     try {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
+      if (ruta === "/meta/archivo") return await archivoRed(req, env);
       if (ruta === "/meta") return await webhook(req, env, ctx);
       if (/^\/(api|mcp)(\/|$)/.test(ruta)) return await api(req, env);
       if (!bien) throw new Mal("sin_acceso", 403);

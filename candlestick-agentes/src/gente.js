@@ -3,7 +3,7 @@ import { js } from "./comun.js";
 export const DIRECTORES = ["Guido", "Adri"];
 // Cada rol abre partes de la plataforma. Una persona puede tener varios.
 export const ROLES = {
-  Administrador: ["bandeja", "contactos", "difusiones", "plantillas", "automatizaciones", "comercio", "anuncios", "reportes", "canales", "integraciones", "ajustes", "personas", "consumo"],
+  Administrador: ["bandeja", "contactos", "difusiones", "plantillas", "automatizaciones", "comercio", "anuncios", "reportes", "canales", "integraciones", "ajustes", "personas", "consumo", "campos"],
   Atención: ["bandeja"],
   Contactos: ["bandeja", "contactos"],
   Difusiones: ["contactos", "difusiones"],
@@ -11,20 +11,22 @@ export const ROLES = {
   Automatizaciones: ["automatizaciones"],
   Comercio: ["bandeja", "comercio"],
   Reportes: ["reportes"],
+  // Crear y editar las solapas, etiquetas y datos del contacto. Quien no lo tiene, elige entre lo que ya existe.
+  "Datos del contacto": ["bandeja", "campos"],
   Desarrollo: ["integraciones"],
   Facturación: ["consumo"],
 };
 export const areasDe = (roles) => [...new Set((roles || []).flatMap((r) => ROLES[r] || []))];
 // Qué parte de la plataforma pide cada ruta. "" = cualquiera que haya entrado; "director" = solo Guido y Adri.
-const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: ["automatizaciones", "difusiones"], form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "ajustes" };
+const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: ["automatizaciones", "difusiones"], form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "campos" };
 const PIDE = {
   yo: "", mio: "", bandeja: "", visto: "", plantillas: "", cosas: "", estado: "", tickets: "", ticket: "",
-  chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "material-enviar": "bandeja", material: "automatizaciones", "bot-registros": "automatizaciones", etapas: "ajustes", etiqueta: "ajustes", recorridos: ["reportes", "difusiones", "automatizaciones"], recorrido: ["reportes", "difusiones", "automatizaciones"], "ia-segmento": "contactos", "ia-plantilla": "plantillas", "form-enviar": "bandeja",
+  chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "material-enviar": "bandeja", material: "automatizaciones", "bot-registros": "automatizaciones", etapas: "campos", etiqueta: "campos", recorridos: ["reportes", "difusiones", "automatizaciones"], recorrido: ["reportes", "difusiones", "automatizaciones"], "ia-segmento": "contactos", "ia-plantilla": "plantillas", "form-enviar": "bandeja",
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
-  fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "ajustes",
+  fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "campos",
   preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", entregas: "integraciones", reenviar: "integraciones", "reporte-auto": "reportes", ventas: "reportes", "persona-paso": "personas", claves: "integraciones", clave: "integraciones",
-  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director",
+  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director", redes: "canales",
 };
 export function puede(P, ruta, cuerpo) {
   if (P.dir) return true;
