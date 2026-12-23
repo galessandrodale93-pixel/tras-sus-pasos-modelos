@@ -103,6 +103,24 @@
 .kr-b.ok{background:#2f6b4f;color:#fff;border-color:#2f6b4f}
 .kr-big{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:99;cursor:zoom-out;padding:20px}.kr-big img{max-width:100%;max-height:100%;border-radius:10px}
 
+/* mapa de calor de los pasos */
+.kc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#kcOut{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.kc .kr-hd{margin:0}
+.kc-res{margin:0;font-size:1rem;line-height:1.45}.kc-res b{font-weight:600}
+.kc-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.kc-g{display:grid;gap:3px;min-width:100%;width:max-content}
+.kc-g > span{font-size:.8rem;color:var(--muted);align-self:center}
+.kc-g .kc-c{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 4px;align-self:end}
+.kc-g .kc-c small{display:block;font-size:.72rem}
+.kc-g .kc-p{position:sticky;left:0;background:var(--card);padding-right:10px;color:var(--ink);font-size:.86rem;z-index:1}
+.kc-x{border:0;border-radius:8px;min-height:38px;font:600 .9rem var(--sans);font-variant-numeric:lining-nums tabular-nums;cursor:pointer;padding:0 6px}
+.kc-x:focus-visible,.kc-x.on{outline:2px solid var(--ink);outline-offset:-2px}
+.kc-ley{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted)}
+.kc-ley i{flex:0 0 120px;height:10px;border-radius:99px;background:linear-gradient(90deg,#b3392f,#e0a04a,#f1e3b5,#8fb79c,#2f6b4f)}
+.kc-det{margin:0;background:var(--soft);border-radius:12px;padding:10px 14px;font-size:.9rem;line-height:1.5}
+@media (max-width:640px){.kc{padding:14px}.kc .kr-hd h2{flex:1 0 100%}.kc-g .kc-p{font-size:.8rem;max-width:8.6em}.kc .kj-seg{max-width:100%;overflow-x:auto}.kc .kj-seg button{padding:7px 11px;white-space:nowrap}}
+
 /* moderación del multijugador */
 .km .km-n{font-weight:800;color:#b3261e}
 .km-tip{margin:4px 0 14px;color:#5b5b66;font-size:14px;line-height:1.5}
@@ -147,6 +165,8 @@
     <label class="kj-ck"><input type="checkbox" id="kTester"> Incluir a los testers</label>
     <span class="kj-upd" id="kUpd"></span>
   </div>
+  <section class="kc" id="pasos"><div class="kr-hd"><h2>Dónde se va la gente</h2><div class="kj-seg" id="kcF" role="group" aria-label="Ver por"><button data-f="a" class="on">Aparato</button><button data-f="f">Día</button><button data-f="h">Hora</button><button data-f="o">De dónde vienen</button></div></div>
+    <div id="kcOut"><p class="tt-empty">Cargando…</p></div></section>
   <div id="kOut"><p class="tt-empty">Cargando…</p></div>
   <section class="kp" id="jugadores"><div class="kr-hd"><h2>Cada jugador</h2><span class="kp-n" id="kpN"></span><input class="kp-q" id="kpQ" type="search" placeholder="Buscar por nombre" aria-label="Buscar jugador"></div>
     <div class="kj-seg kp-f" id="kpF" role="group" aria-label="Filtro"><button data-f="" class="on">Todos</button><button data-f="hero">Hero</button><button data-f="kids">Kids</button><button data-f="cuenta">Con cuenta</button><button data-f="mundo">Multijugador</button></div>

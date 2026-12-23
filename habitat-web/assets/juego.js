@@ -102,8 +102,51 @@
     ME = j.me; render(j); return j;
   }
 
-  $$('#kDias button').forEach(function (b) { b.onclick = function () { $$('#kDias button').forEach(function (x) { x.classList.toggle('on', x === b); }); F.dias = +b.dataset.d; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); }; });
-  $('#kTester').onchange = function () { F.tester = this.checked; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); };
+  $$('#kDias button').forEach(function (b) { b.onclick = function () { $$('#kDias button').forEach(function (x) { x.classList.toggle('on', x === b); }); F.dias = +b.dataset.d; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); loadPasos(); }; });
+  $('#kTester').onchange = function () { F.tester = this.checked; load().catch(function (e) { $('#kOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }); loadJug(); loadPasos(); };
+
+  /* Dónde se va la gente: mapa de calor de los pasos, del contador anónimo (assets/pasos.js) */
+  var PASOS = ['Abrió la página', 'Tocó «Jugar»', 'Abrió el juego', 'Eligió Kids o Hero', 'Terminó de bajar el mundo', 'Tocó «Entrar»', 'Mitad del armado', 'Entró al mundo', 'Jugó 1 minuto', 'Jugó 5 minutos'];
+  var VIS = [], VF = 'a', ORI = { directo: 'Directo o app de mail', mail: 'Mail en la compu', habitat: 'Web de Habitat', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', buscador: 'Buscador' };
+  function tono(x) { // de rojo (se van casi todos) a verde (siguen casi todos)
+    var P = [[179, 57, 47], [224, 160, 74], [241, 227, 181], [143, 183, 156], [47, 107, 79]], i = Math.min(3.999, Math.max(0, x) * 4), a = P[Math.floor(i)], b = P[Math.floor(i) + 1], t = i % 1, c = a.map(function (v, k) { return Math.round(v + (b[k] - v) * t); });
+    return 'background:rgb(' + c + ');color:' + ((c[0] * 3 + c[1] * 6 + c[2]) / 10 > 140 ? '#1d2a24' : '#fff');
+  }
+  function renderPasos() {
+    var soloBaja = VIS.filter(function (v) { return v.b && v.m < 3; }), L = VIS.filter(function (v) { return !(v.b && v.m < 3); }), out = $('#kcOut');
+    if (!VIS.length) { out.innerHTML = '<p class="kj-none">Todavía no hay visitas anotadas en este período. El contador empezó el 23 de diciembre de 2026.</p>'; return; }
+    var dm = function (k) { return k.slice(8, 10) + '/' + k.slice(5, 7); }, C = {}, nom = function (k) { return VF === 'f' ? dm(k) : VF === 'h' ? (+k) + ' h' : VF === 'o' ? ORI[k] || k : k; };
+    L.forEach(function (v) { var k = VF === 'h' ? ('0' + v.h).slice(-2) : v[VF] || '?'; (C[k] = C[k] || []).push(v); });
+    var K = Object.keys(C).sort(VF === 'f' || VF === 'h' ? undefined : function (a, b) { return C[b].length - C[a].length; }); if (VF === 'f') K = K.slice(-14);
+    var cols = [['Todos', L]].concat(K.map(function (k) { return [nom(k), C[k]]; }));
+    var llega = function (G, i) { return G.filter(function (v) { return v.m >= i; }).length; };
+    var peor = 0, cae = 0; for (var i = 2; i <= 10; i++) { var d = llega(L, i - 1) - llega(L, i); if (d > cae) { cae = d; peor = i; } }
+    var h = '<p class="kc-res">' + (L.length ? '<b>' + num(L.length) + (L.length === 1 ? ' visita' : ' visitas') + '</b>, ' + num(llega(L, 8)) + (llega(L, 8) === 1 ? ' entró' : ' entraron') + ' al mundo.' + (cae ? ' Donde más gente se va: después de <b>«' + esc(PASOS[peor - 2]) + '»</b>, ' + num(cae) + ' de ' + num(llega(L, peor - 1)) + '.' : '') : '') + (soloBaja.length ? ' Además, <b>' + num(soloBaja.length) + '</b> ' + (soloBaja.length === 1 ? 'bajó' : 'bajaron') + ' el juego para Windows (se cuentan aparte).' : '') + '</p>';
+    h += '<div class="kc-sc"><div class="kc-g" style="grid-template-columns:minmax(8em,auto) repeat(' + cols.length + ',minmax(58px,1fr))"><span class="kc-p"></span>' + cols.map(function (c) { return '<span class="kc-c">' + esc(c[0]) + '<small>' + num(c[1].length) + '</small></span>'; }).join('');
+    PASOS.forEach(function (p, j) {
+      h += '<span class="kc-p">' + esc(p) + '</span>' + cols.map(function (c, k) {
+        var n = llega(c[1], j + 1), a = j ? llega(c[1], j) : c[1].length;
+        if (!a) return '<span class="kc-c">·</span>';
+        return '<button type="button" class="kc-x" style="' + tono(Math.pow(n / a, 1.7)) + '" data-j="' + j + '" data-k="' + k + '" aria-label="' + esc(p + ', ' + c[0] + ': ' + n + ' de ' + a) + '">' + num(n) + '</button>';
+      }).join('');
+    });
+    h += '</div></div><div class="kc-ley"><span>Se van</span><i></i><span>Siguen</span></div><p class="kc-det" aria-live="polite">El número es cuántas visitas llegaron a ese paso, y el color, cuántas siguieron desde el anterior. Tocá un cuadro para ver el detalle.</p>';
+    out.innerHTML = h;
+    $$('#kcOut .kc-x').forEach(function (b) { b.onclick = function () {
+      $$('#kcOut .kc-x.on').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
+      var j = +b.dataset.j, c = cols[+b.dataset.k], G = c[1], n = llega(G, j + 1), a = j ? llega(G, j) : G.length, seg = [], F = {}, t = '<b>' + esc(PASOS[j]) + ' · ' + esc(c[0]) + '</b><br>' + num(n) + ' de ' + num(a) + ' llegaron (' + pct(n, a) + ').';
+      if (j) { G.forEach(function (v) { if (v.p[j + 1] != null && v.p[j] != null) seg.push(v.p[j + 1] - v.p[j]); }); seg.sort(function (x, y) { return x - y; }); if (seg.length) { var md = seg[Math.floor(seg.length / 2)]; t += ' Tardaron unos ' + (md < 90 ? md + ' s' : mins(md / 60)) + ' desde el paso anterior.'; } }
+      var fue = G.filter(function (v) { return v.m === j; });
+      if (j === 4 && fue.length) { var pc = fue.map(function (v) { return v.pct; }).sort(function (x, y) { return x - y; }); t += ' Los que se fueron iban por el ' + pc[Math.floor(pc.length / 2)] + '% de la bajada.'; }
+      fue.forEach(function (v) { if (v.e) F[v.e] = (F[v.e] || 0) + 1; }); var fk = Object.keys(F); if (fk.length) t += '<br>Avisos que vieron: ' + fk.map(function (k) { return esc(k) + ' (' + F[k] + ')'; }).join(' · ');
+      $('#kcOut .kc-det').innerHTML = t;
+    }; });
+  }
+  async function loadPasos() {
+    try { var r = await fetch('/api/kh-stats?vista=pasos&dias=' + F.dias + (F.tester ? '&tester=1' : ''), { headers: { 'x-habitat-auth': await token() } }); var j = await r.json(); if (!r.ok) throw new Error(j.error || 'No se pudo cargar.'); VIS = j.visitas || []; renderPasos(); }
+    catch (e) { $('#kcOut').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; }
+  }
+  $$('#kcF button').forEach(function (b) { b.onclick = function () { $$('#kcF button').forEach(function (x) { x.classList.toggle('on', x === b); }); VF = b.dataset.f; renderPasos(); }; });
 
   /* G212: cada jugador (seguimiento para análisis): qué hizo, sesión por sesión */
   var JUG = [], JF = '', JQ = '';
@@ -220,7 +263,7 @@
   }
   (async function init() {
     if (!A.loggedIn()) { try { sessionStorage.setItem('habitat:ret', '/juego.html'); } catch (e) {} location.replace('/ingresar.html'); return; }
-    try { await load(); loadJug(); loadRep(); loadMod(); if (location.hash === '#reportes') setTimeout(function () { $('#reportes').scrollIntoView({ behavior: 'smooth' }); }, 300); }
+    try { await load(); loadPasos(); loadJug(); loadRep(); loadMod(); if (location.hash === '#reportes') setTimeout(function () { $('#reportes').scrollIntoView({ behavior: 'smooth' }); }, 300); }
     catch (e) { $('#ttHola').textContent = e.status === 403 ? 'Este panel es de la dirección' : 'No se pudo cargar el panel'; $('#ttWho').textContent = e.status === 403 ? 'Las estadísticas del juego las ven los directores de Habitat.' : 'Revisá tu conexión y recargá la página.'; $('.tt-main').innerHTML = ''; return; }
     var h = new Date().getHours();
     $('#ttHola').textContent = (h < 12 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + ', ' + String((ME && ME.title) || '').split(' ')[0];

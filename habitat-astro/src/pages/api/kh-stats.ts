@@ -170,6 +170,12 @@ export const GET: APIRoute = async ({ request, url }) => {
     const dias = Math.max(0, Math.min(3650, Number(url.searchParams.get("dias") || 30) || 0)), conTester = url.searchParams.get("tester") === "1";
     const desde = dias ? new Date(Date.now() - 3 * 3600e3 - dias * 864e5).toISOString().slice(0, 10) : "";
     const F = (await todos<Fila>(COL)).filter((f) => (conTester || !f.tester) && (!desde || String(f.fecha || "") >= desde));
+    // mapa de calor de los pasos (página → carga → mundo), del contador anónimo de kh-pasos.ts
+    if (url.searchParams.get("vista") === "pasos") {
+      type V = { fecha?: string; hora?: number; max?: number; pasos?: string; pct?: number; rama?: string; baja?: boolean; falla?: string; aparato?: string; origen?: string; vuelve?: boolean; tester?: boolean };
+      const V = (await todos<V>("KhPasos")).filter((v) => (conTester || !v.tester) && (!desde || String(v.fecha || "") >= desde));
+      return json({ periodo: dias, actualizado: new Date().toISOString(), visitas: V.map((v) => ({ f: v.fecha || "", h: v.hora || 0, m: v.max || 0, p: J<Record<string, number>>(v.pasos, {}), pct: v.pct || 0, r: v.rama || "", b: !!v.baja, e: v.falla || "", a: v.aparato || "", o: v.origen || "", v: !!v.vuelve })) });
+    }
     const uno = s(url.searchParams.get("jugador"), 60);
     if (uno) return json({ jugador: uno, sesiones: sesiones(F.filter((f) => f.title === uno && (f.minutos || 0) >= .3)) });
     if (url.searchParams.get("vista") === "jugadores") return json({ periodo: dias, conTester, actualizado: new Date().toISOString(), jugadores: jugadores(F, await nombres()) });
