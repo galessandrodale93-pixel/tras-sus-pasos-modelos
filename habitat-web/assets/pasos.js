@@ -45,7 +45,7 @@
     var visible = 0, antes = ahora(), reloj = setInterval(function () {
       try {
         var b = document.body.classList, ya = ahora(), d = Math.min(3000, ya - antes), nuevo = false; antes = ya;
-        if (b.contains('v3boot') || b.contains('v3on')) {
+        if (b.contains('v3boot') || b.contains('v3on') || document.getElementById('v3fail')) {
           var h = /#jugar-(kids|hero)/.exec(location.hash); if (h) v.rama = h[1];
           nuevo = paso(4) || nuevo;
         }
