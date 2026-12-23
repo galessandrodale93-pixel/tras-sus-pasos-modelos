@@ -10,6 +10,8 @@ export { Archivo } from "./archivo.js";
 import { NIVELES, costo } from "./precio.js";
 import { api } from "./api.js";
 import { pedido, limpia } from "./elabora.js";
+import { panelDatos, solicitud } from "./datos.js";
+export { Panel } from "./datos.js";
 export { Mensajes } from "./whatsapp.js";
 class Mal extends Error { constructor(m, c = 400) { super(m); this.c = c; } }
 
@@ -48,14 +50,14 @@ De quién depende cada cosa:
 
 Candlestick ofrece siete soluciones, cada una con sus elementos:
 - Flint, agentes de IA: para clientes y contactos, para el equipo, y un supervisor que los controla.
-- Pathlight, procesos: mapa del proceso, responsables y tiempos, roles y perfiles del equipo, puesta en marcha.
+- Pathlight, procesos: mapa del proceso, responsables y tiempos, roles y perfiles del equipo, playbooks e inducción (los manuales de cada rol y la puesta en marcha). Un cliente puede tener esto sin tener nuestro CRM.
 - Ember, WhatsApp API: bandeja compartida, flujos de bot, difusiones y recordatorios, su propio agente que aprende del equipo, Instagram, Messenger, correo y chat web, llamadas. Ese agente vive dentro de Ember y es de cada cliente: es distinto de ustedes, que trabajan para Candlestick.
-- Lantern, CRM: fichas y etapas, tableros de trabajo, playbooks y capacitación, agenda y campañas, reportes.
+- Lantern, CRM: fichas y etapas, tableros de trabajo, agenda y campañas, reportes.
 - Prism, webs y apps: páginas, formularios y apps.
 - Glow, marketing: identidad de marca, contenido y redes, publicidad.
 - Beam, integraciones: su CRM actual, otras herramientas, avisos y claves de API.
 Los nombres son públicos. La primera vez que aparezca uno en un texto para un cliente, decí también qué es.
-Cada cliente tiene marcadas las que contrató. Cuando hables de un proyecto, ordenalo por solución: qué está contestado, qué falta preguntar y qué propuesta espera aprobación. Nunca des por contratada una que no figura.
+Cada cliente tiene marcadas las que contrató. Cuando hables de un proyecto, ordenalo por solución: qué está contestado, qué falta preguntar y qué propuesta espera aprobación. Las que están en propuesta todavía no se contrataron: sirven para preparar la oferta. Nunca des por contratada una que no figura. Si el cliente resuelve algo con otra herramienta suya, respetalo y trabajá con esa.
 
 La plataforma propia (la sección "WhatsApp API" del sitio de Candlestick) hoy hace esto, y podés recomendarla y decir en qué parte está:
 - Bandeja con WhatsApp, llamadas, Instagram, Messenger, chat para la web y correo. Contactos con solapas, etiquetas y datos propios, y embudo.
@@ -147,11 +149,10 @@ const corta = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, 
 const js = (v, d) => { try { return JSON.parse(v || "") ?? d; } catch { return d; } };
 const fecha = (v) => String((v && v.$date) || v || "").slice(0, 10);
 const HOY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
-async function datos(env, tok) {
-  const q = (c, x = {}) => consulta(env, tok, c, { paging: { limit: 100 }, ...x });
-  const suave = (p) => p.catch(() => []);
-  const [cl, ta, ma, so, re, me, tr] = await Promise.all([q("CrmClientes"), q("CrmTareas", { paging: { limit: 500 } }), q("CrmMapas", { paging: { limit: 50 }, fields: ["nombre", "cliente", "resumen", "borrado", "_updatedDate"] }), suave(q("Solicitudes")),
-    suave(q("AgRegistro", { paging: { limit: 30 }, filter: { tipo: { $ne: "memoria" } }, sort: [{ fieldName: "cuando", order: "DESC" }] })), suave(q("AgRegistro", { filter: { tipo: "memoria" }, sort: [{ fieldName: "cuando", order: "DESC" }] })), suave(q("CrmSoluciones"))]);
+async function datos(env) {
+  const B = panelDatos(env), q = async (col, x = {}) => { const r = await B({ op: "lista", col, limit: 100, ...x }); if (r.error) throw new Mal("datos", 502); return r.items; };
+  const [cl, ta, ma, so, re, me, tr] = await Promise.all([q("CrmClientes"), q("CrmTareas", { limit: 500 }), q("CrmMapas"), q("Solicitudes"),
+    q("AgRegistro", { limit: 30, filtros: [{ field: "tipo", op: "ne", value: "memoria" }], orden: [{ field: "cuando", direction: "desc" }] }), q("AgRegistro", { filtros: [{ field: "tipo", op: "eq", value: "memoria" }], orden: [{ field: "cuando", direction: "desc" }] }), q("CrmSoluciones", { limit: 500 })]);
   const E = ["Definición del proceso", "Propuesta y contratación", "Puesta en marcha", "Capital humano", "Armado, prueba e inducción"];
   const nom = Object.fromEntries(cl.map((c) => [c._id, c.nombre]));
   const L = [];
@@ -159,8 +160,9 @@ async function datos(env, tok) {
     L.push(`<cliente id="${c._id}" nombre="${c.nombre}">`, corta(c.resumen, 1200), "Contactos: " + (c.contactos || "sin cargar"), "Herramientas: " + ((c.herramientas || []).join(", ") || "sin cargar"), "Fechas clave: " + (js(c.hitos, []).map((h) => h.fecha + " " + h.texto + (h.propuesta ? " (fecha propuesta por Candlestick; el cliente no la confirmó)" : "")).join("; ") || "sin cargar"));
     js(c.etapas, []).forEach((e, i) => L.push(`Etapa ${i + 1} (${E[i]}): ${{ sin: "sin datos", pendiente: "pendiente", curso: "en curso", hecho: "hecha" }[e.estado] || "sin datos"}. Hay: ${(e.hay || []).join("; ") || "-"}. Falta: ${(e.falta || []).join("; ") || "-"}`));
     const co = js(c.soluciones, []), NS = { flint: "Flint", pathlight: "Pathlight", ember: "Ember", lantern: "Lantern", prism: "Prism", glow: "Glow", beam: "Beam" };
-    L.push("Soluciones contratadas: " + (co.filter((z) => NS[z.n]).map((z) => NS[z.n] + (z.e === "lista" ? " (lista para usar)" : " (en armado)")).join(", ") || "ninguna marcada todavía"));
-    for (const z of tr.filter((z) => z.cliente === c._id && NS[z.sol])) L.push(`<solucion nombre="${NS[z.sol]}"${co.some((y) => y.n === z.sol) ? "" : ' contratada="no"'}>`, corta(z.resumen, 6000), "</solucion>");
+    const de = (f) => co.filter((z) => NS[z.n] && f(z)).map((z) => NS[z.n] + (z.e === "lista" ? " (lista para usar)" : z.e === "propuesta" ? "" : " (en armado)") + (z.nota ? ": " + corta(z.nota, 300) : "")).join("; ");
+    L.push("Soluciones contratadas: " + (de((z) => z.e !== "propuesta") || "ninguna marcada todavía"), "Soluciones en propuesta, todavía sin contratar: " + (de((z) => z.e === "propuesta") || "ninguna"));
+    for (const z of tr.filter((z) => z.cliente === c._id && NS[z.sol])) L.push(`<solucion nombre="${NS[z.sol]}"${co.some((y) => y.n === z.sol && y.e !== "propuesta") ? "" : ' contratada="no"'}>`, corta(z.resumen, 6000), "</solucion>");
     const ens = me.filter((r) => r.cliente === c._id);
     if (ens.length) L.push("Lo que enseñaron los directores sobre este cliente (manda sobre todo lo demás; la más nueva primero):", ...ens.map((r) => `- [${r._id}] ${fecha(r.cuando)}: ${corta(r.texto, 400)}`));
     const mias = ta.filter((t) => t.cliente === c._id), linea = (t) => `- ${t.titulo} | ${t.quien === "cliente" ? "lo responde el cliente" + (t.resp ? " (" + t.resp + ")" : "") : "la tiene " + t.quien}${t.etapa ? " | etapa " + t.etapa : ""} | ${t.fecha ? "para el " + t.fecha : "sin fecha"}${t.nota ? " | nota: " + corta(t.nota, 300) : ""}`;
@@ -190,7 +192,7 @@ async function claude(env, nivel, system, messages, tools = HERR[nivel]) {
   return j;
 }
 async function responder(env, { agente, quien, mensajes, tok, anota }) {
-  const D = await datos(env, tok);
+  const D = await datos(env);
   const ultimo = mensajes[mensajes.length - 1].content.toLowerCase();
   let nivel = mensajes.length > 1 && /(est[aá] mal|no es as[ií]|te equivoc|no entendiste|sigue igual|no se resolvi|no me sirve)/.test(ultimo) ? "sonnet" : "haiku";
   // Saber de quién depende cada cosa o cómo viene un proyecto pide criterio: arranca un nivel más arriba.
@@ -236,7 +238,7 @@ async function responder(env, { agente, quien, mensajes, tok, anota }) {
 }
 
 async function elaborar(env, b, quien, tok, anota) {
-  const D = await datos(env, tok); if (!D.ids.has(b.cliente)) throw new Mal("cliente");
+  const D = await datos(env); if (!D.ids.has(b.cliente)) throw new Mal("cliente");
   const p = pedido(b, D.nom[b.cliente]), bl = D.txt.match(new RegExp(`<cliente id="${String(b.cliente).replace(/[^\w-]/g, "")}"[\\s\\S]*?</cliente>`))?.[0] || "";
   const system = [{ type: "text", text: ROLES[b.agente] + "\nTrabajás en Candlestick, que ordena procesos y arma soluciones para organizaciones. Hoy es " + HOY() + ".\n\n<datos_del_cliente>\n" + corta(bl, 60000) + "\n</datos_del_cliente>" }], ms = [{ role: "user", content: p.texto }];
   for (let v = 0; v < 2; v++) {
@@ -300,7 +302,18 @@ export default {
         if (r?.crudo) return new Response(r.crudo.bytes, { headers: { ...H, "Content-Type": r.crudo.mime, "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment" } });
         return J(r);
       }
+      // El formulario de contacto es público; el portal de un cliente se abre con un identificador secreto y llega cifrado.
+      if (ruta === "/solicitud" && req.method === "POST") {
+        const t = await req.text(), d = t.length < 12000 && solicitud(js(t, {})); if (!d) throw new Mal("vacio");
+        const B = panelDatos(env); if ((await B({ op: "deja", k: await huella("ip|" + (req.headers.get("CF-Connecting-IP") || "")) })).error) throw new Mal("ocupado", 429);
+        if ((await B({ op: "crea", col: "Solicitudes", item: d })).error) throw new Mal("datos", 502); return J({ ok: 1 });
+      }
+      if (ruta === "/portal" && req.method === "GET") { const id = new URL(req.url).searchParams.get("id") || ""; if (!/^[0-9a-f]{32}$/.test(id)) throw new Mal("no_existe", 404); const { item } = await panelDatos(env)({ op: "uno", col: "Portales", id }); if (!item) throw new Mal("no_existe", 404); return J({ datos: item.datos }); }
       const tok = await director(env, req);
+      if (ruta === "/datos" && req.method === "POST") {
+        const t = await req.text(); if (t.length > 1900000) throw new Mal("muy_largo", 413);
+        const r = await panelDatos(env)(js(t, {})); if (r.error) throw new Mal(r.error, r.error === "no_existe" ? 404 : r.error === "ya_existe" ? 409 : 400); return J(r);
+      }
       const G = libreta(env), tope = +env.TOPE_USD || 100;
       const gasto = async () => { const { hora, ...g } = await G({ op: "ver" }); return { ...g, tope, conectado: !!env.ANTHROPIC_API_KEY, hora }; };
       if (ruta === "/gasto" && req.method === "GET") { const { hora, ...g } = await gasto(); return J(g); }

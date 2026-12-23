@@ -55,6 +55,14 @@ class_name = "Archivo"
 tag = "v3"
 new_sqlite_classes = ["Archivo"]
 
+[[durable_objects.bindings]]
+name = "PANEL"
+class_name = "Panel"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Panel"]
+
 # Pasa los audios a texto. Usa la cuota diaria incluida en la cuenta de Cloudflare.
 [ai]
 binding = "AI"
