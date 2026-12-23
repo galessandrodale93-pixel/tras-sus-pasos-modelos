@@ -4,6 +4,8 @@ const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
 const DIA = 864e5;
 
+// Un espacio o un salto de línea al pegar no rompe nada.
+const limpio = (env) => ({ ...env, META_APP_SECRET: (env.META_APP_SECRET || "").trim(), META_TOKEN: (env.META_TOKEN || "").trim() });
 export async function firmaBuena(secreto, crudo, firma) {
   const hex = /^sha256=([0-9a-f]{64})$/.exec(firma || "");
   if (!hex) return false;
@@ -65,6 +67,7 @@ async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
 
 /* Lo llama Meta: sin sesión, pero con firma */
 export async function webhook(req, env) {
+  env = limpio(env);
   const u = new URL(req.url), M = caja(env);
   if (req.method === "GET") {
     const { v } = await M({ op: "lee", k: "palabra" });
@@ -90,10 +93,13 @@ export async function webhook(req, env) {
 
 /* Lo llaman los directores: index.js ya revisó la sesión */
 export async function panel(ruta, req, env, cuerpo) {
+  env = limpio(env);
   const M = caja(env), linea = env.WA_NUMERO, metodo = req.method, u = new URL(req.url);
   const tel = (v) => { const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
   if (ruta === "/wa/estado" && metodo === "GET") {
-    const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN, conectado: (await M({ op: "lee", k: "conectado" })).v };
+    const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN,
+      // Solo si tienen la forma que usa Meta, nunca el valor: sirve para saber cuál se pegó mal.
+      forma: { secreto: /^[0-9a-f]{32}$/.test(env.META_APP_SECRET), token: /^EAA[0-9A-Za-z]{40,}$/.test(env.META_TOKEN), cruzadas: /^EAA/.test(env.META_APP_SECRET) }, conectado: (await M({ op: "lee", k: "conectado" })).v };
     if (o.token) try { const n = await meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating`); o.numero = n.display_phone_number; o.nombre = n.verified_name; } catch (e) { o.falla = e.message; }
     return o;
   }
