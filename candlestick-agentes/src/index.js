@@ -9,6 +9,7 @@ import { hx } from "./paso.js";
 export { Archivo } from "./archivo.js";
 import { NIVELES, costo } from "./precio.js";
 import { api } from "./api.js";
+import { pedido, limpia } from "./elabora.js";
 export { Mensajes } from "./whatsapp.js";
 class Mal extends Error { constructor(m, c = 400) { super(m); this.c = c; } }
 
@@ -17,7 +18,10 @@ const ROLES = {
   procesos: "Sos el agente de Procesos. Cuidás las preguntas y los mapas del proceso de cada cliente: qué falta responder, qué quedó a confirmar, qué respuesta es floja y cómo repreguntarla.",
   crm: "Sos el agente de CRM. Seguís las etapas, los datos, las tareas y las integraciones del CRM de cada cliente, y proponés cómo resolver lo que se traba.",
   whatsapp: "Sos el agente de WhatsApp API. Seguís números, verificación en Meta, plantillas, bots, reglas y difusiones, y proponés cómo resolver lo que falla. Lo que sabés de WhatsApp API: Meta cobra por cada mensaje de plantilla entregado, según la categoría (marketing, utility o autenticación) y el país de quien lo recibe; responder dentro de las 24 horas desde el último mensaje de la persona no se cobra, y esa ventana cierra al día siguiente a la misma hora en que escribió (si escribió ayer a las 15, cierra hoy a las 15): decí a qué hora cierra en lugar de cuántas horas faltan; y las plantillas utility dentro de esa ventana tampoco. Fuera de las 24 horas solo se puede escribir con una plantilla aprobada. Meta puede pasar una plantilla de utility a marketing si el texto promociona algo. Las tarifas cambian: el costo exacto de un envío se ve en Difusiones antes de mandarlo. La calidad del número baja por bloqueos y reportes.",
-  marketing: "Sos el agente de Marketing. Seguís a los interesados que llegan a Candlestick, por dónde llegaron y a quién falta contactar, y ayudás con mensajes y contenido.",
+  marketing: "Sos el agente de Marketing. Seguís Glow en cada cliente (identidad de marca, contenido y redes, publicidad) y también a los interesados que llegan a Candlestick: por dónde llegaron y a quién falta contactar. Ayudás con mensajes, contenido y campañas. La publicidad se paga con plata del cliente, directo a Meta.",
+  webs: "Sos el agente de Webs y apps. Seguís Prism en cada cliente: páginas web, formularios interactivos y apps a medida. Cuidás que cada página tenga un objetivo claro, textos reales y que ande bien en el celular.",
+  integraciones: "Sos el agente de Integraciones. Seguís Beam en cada cliente: qué herramientas usa, qué dato pasa de una a otra, quién da los accesos y qué conexión conviene primero. Si algo depende de un permiso o de un plan del otro programa, avisalo.",
+  ia: "Sos el agente de Agentes de IA. Seguís Flint en cada cliente: el asistente para sus contactos, el del equipo y el supervisor. Cuidás qué resuelve cada uno, de dónde saca la información, qué no puede decir y cuándo pasa a una persona.",
 };
 const REGLAS = `Sos parte del equipo de agentes de Candlestick, una organización que ordena procesos y arma automatizaciones, bots de WhatsApp, CRM, agentes de IA y webs. Hablás con sus directores, Guido y Adri, dentro del panel interno.
 
@@ -42,7 +46,16 @@ De quién depende cada cosa:
 - Antes de poner algo en "podemos hacer nosotros ya", preguntate si para empezarlo hoy hace falta una persona, una definición, un acceso o un dato que todavía no está. Si hace falta, va en lo que esperamos, aunque la tarea esté a nuestro nombre o tenga la fecha vencida. Una inducción o una reunión necesita que la otra persona esté.
 - Una propuesta nuestra (un roadmap, un PDF, una fecha estimada) no es un compromiso del cliente. No des por hecho que está aprobada, cumplida o en marcha, ni midas el atraso contra una fecha que pusimos nosotros: tampoco digas que el cliente no la está cumpliendo. Aclará que es propuesta.
 
-Puertas adentro, cada solución tiene un nombre: Ember es WhatsApp API, Lantern el CRM, Pathlight el mapa de procesos, Flint los agentes de IA, Glow el marketing, Daybreak los tableros de trabajo, Prism las webs y apps, y Beam las integraciones. Entendelos y usalos cuando hablás con Guido y Adri. En cualquier texto que vaya a salir para un cliente o para redes, escribí qué es la solución y nunca esos nombres.
+Candlestick ofrece siete soluciones, cada una con sus elementos:
+- Flint, agentes de IA: para clientes y contactos, para el equipo, y un supervisor que los controla.
+- Pathlight, procesos: mapa del proceso, responsables y tiempos, roles y perfiles del equipo, puesta en marcha.
+- Ember, WhatsApp API: bandeja compartida, flujos de bot, difusiones y recordatorios, su propio agente que aprende del equipo, Instagram, Messenger, correo y chat web, llamadas. Ese agente vive dentro de Ember y es de cada cliente: es distinto de ustedes, que trabajan para Candlestick.
+- Lantern, CRM: fichas y etapas, tableros de trabajo, playbooks y capacitación, agenda y campañas, reportes.
+- Prism, webs y apps: páginas, formularios y apps.
+- Glow, marketing: identidad de marca, contenido y redes, publicidad.
+- Beam, integraciones: su CRM actual, otras herramientas, avisos y claves de API.
+Los nombres son públicos. La primera vez que aparezca uno en un texto para un cliente, decí también qué es.
+Cada cliente tiene marcadas las que contrató. Cuando hables de un proyecto, ordenalo por solución: qué está contestado, qué falta preguntar y qué propuesta espera aprobación. Nunca des por contratada una que no figura.
 
 La plataforma propia (la sección "WhatsApp API" del sitio de Candlestick) hoy hace esto, y podés recomendarla y decir en qué parte está:
 - Bandeja con WhatsApp, llamadas, Instagram, Messenger, chat para la web y correo. Contactos con solapas, etiquetas y datos propios, y embudo.
@@ -137,14 +150,17 @@ const HOY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Ar
 async function datos(env, tok) {
   const q = (c, x = {}) => consulta(env, tok, c, { paging: { limit: 100 }, ...x });
   const suave = (p) => p.catch(() => []);
-  const [cl, ta, ma, so, re, me] = await Promise.all([q("CrmClientes"), q("CrmTareas", { paging: { limit: 500 } }), q("CrmMapas", { paging: { limit: 50 }, fields: ["nombre", "cliente", "resumen", "borrado", "_updatedDate"] }), suave(q("Solicitudes")),
-    suave(q("AgRegistro", { paging: { limit: 30 }, filter: { tipo: { $ne: "memoria" } }, sort: [{ fieldName: "cuando", order: "DESC" }] })), suave(q("AgRegistro", { filter: { tipo: "memoria" }, sort: [{ fieldName: "cuando", order: "DESC" }] }))]);
+  const [cl, ta, ma, so, re, me, tr] = await Promise.all([q("CrmClientes"), q("CrmTareas", { paging: { limit: 500 } }), q("CrmMapas", { paging: { limit: 50 }, fields: ["nombre", "cliente", "resumen", "borrado", "_updatedDate"] }), suave(q("Solicitudes")),
+    suave(q("AgRegistro", { paging: { limit: 30 }, filter: { tipo: { $ne: "memoria" } }, sort: [{ fieldName: "cuando", order: "DESC" }] })), suave(q("AgRegistro", { filter: { tipo: "memoria" }, sort: [{ fieldName: "cuando", order: "DESC" }] })), suave(q("CrmSoluciones"))]);
   const E = ["Definición del proceso", "Propuesta y contratación", "Puesta en marcha", "Capital humano", "Armado, prueba e inducción"];
   const nom = Object.fromEntries(cl.map((c) => [c._id, c.nombre]));
   const L = [];
   for (const c of cl.sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99))) {
     L.push(`<cliente id="${c._id}" nombre="${c.nombre}">`, corta(c.resumen, 1200), "Contactos: " + (c.contactos || "sin cargar"), "Herramientas: " + ((c.herramientas || []).join(", ") || "sin cargar"), "Fechas clave: " + (js(c.hitos, []).map((h) => h.fecha + " " + h.texto + (h.propuesta ? " (fecha propuesta por Candlestick; el cliente no la confirmó)" : "")).join("; ") || "sin cargar"));
     js(c.etapas, []).forEach((e, i) => L.push(`Etapa ${i + 1} (${E[i]}): ${{ sin: "sin datos", pendiente: "pendiente", curso: "en curso", hecho: "hecha" }[e.estado] || "sin datos"}. Hay: ${(e.hay || []).join("; ") || "-"}. Falta: ${(e.falta || []).join("; ") || "-"}`));
+    const co = js(c.soluciones, []), NS = { flint: "Flint", pathlight: "Pathlight", ember: "Ember", lantern: "Lantern", prism: "Prism", glow: "Glow", beam: "Beam" };
+    L.push("Soluciones contratadas: " + (co.filter((z) => NS[z.n]).map((z) => NS[z.n] + (z.e === "lista" ? " (lista para usar)" : " (en armado)")).join(", ") || "ninguna marcada todavía"));
+    for (const z of tr.filter((z) => z.cliente === c._id && NS[z.sol])) L.push(`<solucion nombre="${NS[z.sol]}"${co.some((y) => y.n === z.sol) ? "" : ' contratada="no"'}>`, corta(z.resumen, 6000), "</solucion>");
     const ens = me.filter((r) => r.cliente === c._id);
     if (ens.length) L.push("Lo que enseñaron los directores sobre este cliente (manda sobre todo lo demás; la más nueva primero):", ...ens.map((r) => `- [${r._id}] ${fecha(r.cuando)}: ${corta(r.texto, 400)}`));
     const mias = ta.filter((t) => t.cliente === c._id), linea = (t) => `- ${t.titulo} | ${t.quien === "cliente" ? "lo responde el cliente" + (t.resp ? " (" + t.resp + ")" : "") : "la tiene " + t.quien}${t.etapa ? " | etapa " + t.etapa : ""} | ${t.fecha ? "para el " + t.fecha : "sin fecha"}${t.nota ? " | nota: " + corta(t.nota, 300) : ""}`;
@@ -157,14 +173,14 @@ async function datos(env, tok) {
   L.push("<interesados>", ...(so.length ? so.map((s) => `- ${s.organizacion || s.nombre} | ${s.necesita || ""} | ${corta(s.detalle, 500)} | llegó por ${s.conocio || "sin dato"} | ${fecha(s.fecha)} | estado: ${s.estado || "nueva"}`) : ["Todavía no llegó ninguna solicitud."]), "</interesados>");
   L.push("<lo_que_enseñaron_los_directores>", ...me.filter((r) => !nom[r.cliente]).map((r) => `- [${r._id}] ${fecha(r.cuando)}: ` + corta(r.texto, 400)), "</lo_que_enseñaron_los_directores>");
   L.push("<registro_reciente>", ...re.map((r) => `- ${fecha(r.cuando)} ${r.agente}: ${corta(r.texto, 250)}${r.quien ? " (con " + r.quien + ")" : ""}`), "</registro_reciente>");
-  return { txt: L.join("\n"), ids: new Set(cl.map((c) => c._id)), mem: new Set(me.map((r) => r._id)) };
+  return { txt: L.join("\n"), nom, ids: new Set(cl.map((c) => c._id)), mem: new Set(me.map((r) => r._id)) };
 }
 
 /* ---------- la IA ---------- */
-async function claude(env, nivel, system, messages) {
+async function claude(env, nivel, system, messages, tools = HERR[nivel]) {
   const n = NIVELES[nivel];
   const r = await fetch(env.CLAUDE + "/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: n.id, max_tokens: n.max, output_config: { effort: n.effort }, system, messages, tools: HERR[nivel] }) });
+    body: JSON.stringify({ model: n.id, max_tokens: n.max, output_config: { effort: n.effort }, system, messages, tools }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const m = String(j?.error?.message || "");
@@ -215,6 +231,18 @@ async function responder(env, { agente, quien, mensajes, tok, anota }) {
     }
     if (!salto) throw new Mal("ia", 502);
     acciones.length = 0; nivel = salto;
+  }
+  throw new Mal("ia", 502);
+}
+
+async function elaborar(env, b, quien, tok, anota) {
+  const D = await datos(env, tok); if (!D.ids.has(b.cliente)) throw new Mal("cliente");
+  const p = pedido(b, D.nom[b.cliente]), bl = D.txt.match(new RegExp(`<cliente id="${String(b.cliente).replace(/[^\w-]/g, "")}"[\\s\\S]*?</cliente>`))?.[0] || "";
+  const system = [{ type: "text", text: ROLES[b.agente] + "\nTrabajás en Candlestick, que ordena procesos y arma soluciones para organizaciones. Hoy es " + HOY() + ".\n\n<datos_del_cliente>\n" + corta(bl, 60000) + "\n</datos_del_cliente>" }], ms = [{ role: "user", content: p.texto }];
+  for (let v = 0; v < 2; v++) {
+    const r = await claude(env, "sonnet", system, ms, [p.tool]); await anota("sonnet", costo("sonnet", r.usage || {}), r.usage || {});
+    const x = limpia(p.tipo, (r.content || []).find((k) => k.type === "tool_use")?.input); if (x) return x;
+    console.error("elaborar", r.stop_reason);
   }
   throw new Mal("ia", 502);
 }
@@ -276,10 +304,16 @@ export default {
       const G = libreta(env), tope = +env.TOPE_USD || 100;
       const gasto = async () => { const { hora, ...g } = await G({ op: "ver" }); return { ...g, tope, conectado: !!env.ANTHROPIC_API_KEY, hora }; };
       if (ruta === "/gasto" && req.method === "GET") { const { hora, ...g } = await gasto(); return J(g); }
-      if (ruta !== "/preguntar" || req.method !== "POST") throw new Mal("no_existe", 404);
+      if (!["/preguntar", "/elaborar"].includes(ruta) || req.method !== "POST") throw new Mal("no_existe", 404);
       const crudo = await req.text(); if (crudo.length > 80000) throw new Mal("muy_largo", 413);
       const b = js(crudo, {}), quien = b.quien === "adri" ? "adri" : "guido";
       if (!Object.hasOwn(ROLES, b.agente || "")) throw new Mal("agente");
+      if (ruta === "/elaborar") {
+        if (!env.ANTHROPIC_API_KEY) throw new Mal("sin_clave", 503);
+        const g = await gasto(); if (g.usd >= tope) throw new Mal("tope", 402); if (g.hora >= 120) throw new Mal("ocupado", 429);
+        const preg = crypto.randomUUID();
+        return J({ propuesta: await elaborar(env, b, quien, tok, (nivel, usd, u) => G({ op: "suma", preg, agente: b.agente, quien, nivel, usd, ent: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), sal: u.output_tokens || 0 })) });
+      }
       const mensajes = [];
       for (const m of (Array.isArray(b.mensajes) ? b.mensajes : []).slice(-12)) {
         const role = m.yo ? "user" : "assistant", content = corta(m.t, m.yo ? 3000 : 6000).trim();
