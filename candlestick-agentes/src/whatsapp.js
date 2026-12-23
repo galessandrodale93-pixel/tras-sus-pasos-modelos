@@ -1,10 +1,11 @@
 // WhatsApp de Candlestick: Meta entrega acá los mensajes (firmados) y los directores los leen y contestan desde el panel.
 // Secretos en Cloudflare, nunca en este repo: META_APP_SECRET (clave secreta de la app) y META_TOKEN (token del usuario del sistema).
 import { Motor, tablas, armar } from "./motor.js";
-import { js, llano, HUMANO } from "./comun.js";
+import { js, llano, HUMANO, corre } from "./comun.js";
 import { urlBuena } from "./bots.js";
 import { atiende, sugiere, pregunta, traduce, armaSegmento, mejora } from "./ia.js";
 import { puede, ve, ROLES } from "./gente.js";
+import { paso, tablasPaso } from "./paso.js";
 import { guardaArchivo, leeArchivo, borraArchivo, tipoDe, transcribe, TOPE_ARCHIVO } from "./archivo.js";
 const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
@@ -53,7 +54,7 @@ export class Mensajes {
     this.sql.exec("CREATE INDEX IF NOT EXISTS i_nota ON nota (linea, tel, ts)");
     tablas(this.sql);
     const M = (b) => this.op(b);
-    this.motor = new Motor({ sql: this.sql, env: this.env, espera: (p) => st.waitUntil(p.catch((e) => console.error("fondo", e.message))), plantillas: () => plantillas(this.env, M), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
+    tablasPaso(this.sql); this.motor = new Motor({ sql: this.sql, env: this.env, espera: (p) => st.waitUntil(p.catch((e) => console.error("fondo", e.message))), plantillas: () => plantillas(this.env, M), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
       despierta: async (ts) => { const a = await st.storage.getAlarm(); if (!a || ts < a) await st.storage.setAlarm(Math.max(ts, Date.now() + 200)); } });
   }
   async alarm() { await this.motor.pasa(); }
@@ -129,6 +130,12 @@ export class Mensajes {
     }
     if (b.op === "visto") { q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", `visto:${b.linea}:${b.quien}`, String(Date.now())); return R({ ok: 1 }); }
     if (b.op === "usos") return R(X.usos(b.linea, b.dias));
+    if (b.op === "paso") { try { return R(await paso(this.sql, b)); } catch (e) { if (e.paso) return R({ error: e.paso }); throw e; } }
+    if (b.op === "persona-paso") { const p = q("SELECT mid FROM persona WHERE id=? AND linea=?", b.id, b.linea)[0]; if (!p?.mid) return R({ error: "no_existe" }); return R(await paso(this.sql, { que: "limpia", mid: p.mid })); }
+    if (b.op === "entregas") return R({ entregas: q("SELECT id, url, ev, ok, st, cuerpo, ts FROM entrega WHERE linea=? ORDER BY id DESC LIMIT 100", b.linea) });
+    if (b.op === "reenviar") { const e = q("SELECT * FROM entrega WHERE id=? AND linea=?", b.id, b.linea)[0], g = e && q("SELECT * FROM gancho WHERE id=? AND linea=?", e.gid, b.linea)[0]; if (!g) return R({ error: "no_existe" }); return R(await X.entrega(b.linea, g, e.ev, e.cuerpo)); }
+    if (b.op === "reporte-auto") { const of = corre(Date.now(), X.zona(b.linea)), hoy = Math.floor((Date.now() + of) / DIA), d0 = hoy - b.dias + 1; q("DELETE FROM pordia WHERE d<?", hoy - 100); return R({ desde: d0 * DIA - of, filas: q("SELECT d, k, n FROM pordia WHERE linea=? AND d>=?", b.linea, d0).map((x) => [x.d - d0, x.k, x.n]), usos: q("SELECT ts, k, cual, fin FROM uso WHERE linea=? AND ts>=? LIMIT 20000", b.linea, d0 * DIA - of).map((x) => [Math.floor((x.ts + of) / DIA) - d0, x.k, x.cual, x.fin]) }); }
+    if (b.op === "ventas") return R({ pasos: q("SELECT e.tel, e.quien AS etapa, e.ts, (SELECT MIN(ts) FROM msj m WHERE m.linea=e.linea AND m.tel=e.tel) AS desde FROM evento e WHERE e.linea=? AND e.k='etapa' AND e.ts>=? ORDER BY e.ts DESC LIMIT 3000", b.linea, Date.now() - b.dias * DIA) });
     if (b.op === "ganchos") return R({ ganchos: q("SELECT id, url, ev, prendido, fallas, ultimo FROM gancho WHERE linea=? ORDER BY rowid", b.linea).map((g) => ({ ...g, ev: js(g.ev, []) })) });
     if (b.op === "gancho") {
       if (b.a === "crea") { if (q("SELECT COUNT(*) AS n FROM gancho WHERE linea=?", b.linea)[0].n >= 20) return R({ error: "muchos" }); const secreto = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ""); q("INSERT INTO gancho (id, linea, url, ev, prendido, secreto) VALUES (?,?,?,?,1,?)", nuevoId(), b.linea, b.url, JSON.stringify(b.ev), secreto); return R({ secreto }); }
@@ -180,6 +187,7 @@ export class Mensajes {
   }
   ultima(b) { return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
 }
+const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr"];
 export const caja = (env) => { const s = env.MENSAJES.get(env.MENSAJES.idFromName("candlestick")); return async (b) => { const j = await (await s.fetch("https://m/", { method: "POST", body: JSON.stringify(b) })).json(); if (j?.falla) throw falla(j.falla, j.codigo, j.extra); return j; }; };
 
@@ -222,11 +230,10 @@ async function registrar(env, M) {
 // Manda y resuelve dos cosas de Meta: un número recién agregado que falta registrar, y los celulares argentinos de la lista de prueba.
 async function despacha(env, M, linea, para, envio) {
   // Plantilla con foto, video o documento: Meta guarda el archivo 30 días, así que se vuelve a subir cuando hace falta.
-  const h = envio.template?.components?.find((c) => c.type === "header")?.parameters?.[0], x = h && h[h.type];
-  if (x?.id?.startsWith("@tpl:")) {
-    const n = x.id.slice(5), k = `tplid:${linea}:${n}`, a = js((await M({ op: "lee", k })).v, {}); let id = a.id;
+  for (const r of envio.template ? [...new Set(JSON.stringify(envio).match(/"@tpl:[^"]+"/g) || [])] : []) {
+    const n = JSON.parse(r).slice(5), k = `tplid:${linea}:${n}`, a = js((await M({ op: "lee", k })).v, {}); let id = a.id;
     if (!id || Date.now() - a.ts > 20 * DIA) { const f = await leeArchivo(env, "tpl:" + n); if (!f) throw falla("sin_plantilla", 404); id = await subeMeta(env, linea, f); await M({ op: "pone", k, v: JSON.stringify({ id, ts: Date.now() }) }); }
-    envio = JSON.parse(JSON.stringify(envio).replace(JSON.stringify(x.id), JSON.stringify(id)));
+    envio = JSON.parse(JSON.stringify(envio).replaceAll(r, JSON.stringify(id)));
   }
   // Archivos de los bots y de las respuestas guardadas: igual que las plantillas, se vuelven a subir cada tanto.
   const y = envio[envio.type];
@@ -257,8 +264,8 @@ async function plantillas(env, M) {
     const c = Object.fromEntries((t.components || []).map((x) => [x.type, x])), h = c.HEADER, texto = c.BODY?.text || "";
     const cab = { IMAGE: "image", VIDEO: "video", DOCUMENT: "document" }[h?.format] || "", botones = (c.BUTTONS?.buttons || []).map((x) => ({ t: BOT[x.type] || x.type, x: x.text || "", u: String(x.url || x.phone_number || (Array.isArray(x.example) ? x.example[0] : x.example) || "") }));
     // Se pueden mandar las que arman todo solas: si llevan archivo, tiene que estar cargado acá.
-    const simple = !!texto && (!h || (h.format === "TEXT" && !datosDe(h.text).length) || (cab && !!arch[t.name])) && !c.CAROUSEL && !c.LIMITED_TIME_OFFER && !(c.BUTTONS?.buttons || []).some((x) => /\{\{/.test(x.url || "") || !BOT[x.type]);
-    return { nombre: t.name, idioma: t.language, estado: t.status, tipo: t.category, motivo: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "", titulo: h?.format === "TEXT" ? h.text : "", texto, pie: c.FOOTER?.text || "", datos: datosDe(texto), simple, cab, falta: !!cab && !arch[t.name], botones };
+    const simple = !!texto && (!h || (h.format === "TEXT" && !datosDe(h.text).length) || (cab && !!arch[t.name])) && (!c.CAROUSEL || !!arch[t.name]) && !c.LIMITED_TIME_OFFER && !(c.BUTTONS?.buttons || []).some((x) => /\{\{/.test(x.url || "") || !BOT[x.type]);
+    return { nombre: t.name, idioma: t.language, estado: t.status, tipo: t.category, motivo: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "", titulo: h?.format === "TEXT" ? h.text : "", texto, pie: c.FOOTER?.text || "", datos: datosDe(texto), simple, cab, falta: (!!cab || !!c.CAROUSEL) && !arch[t.name], botones, ...(c.CAROUSEL ? { tarjetas: (c.CAROUSEL.cards || []).map((k) => { const z = Object.fromEntries((k.components || []).map((x) => [x.type, x])); return { texto: z.BODY?.text || "", botones: (z.BUTTONS?.buttons || []).map((x) => ({ t: BOT[x.type] || x.type, x: x.text || "" })) }; }) } : {}) };
   });
 }
 async function creaPlantilla(env, M, b) {
@@ -277,13 +284,25 @@ async function creaPlantilla(env, M, b) {
     comp.push({ type: "HEADER", format: F, example: { header_handle: [await subeRef(env, f)] } });
     await guardaArchivo(env, "tpl:" + nombre, f.bytes, f.mime, f.nombre); await borraArchivo(env, "sub:" + b.archivo); await M({ op: "pone", k: "tplm:" + nombre, v: JSON.stringify({ mime: f.mime }) });
   } else if (tit) { if (tit.length > 60 || /\{\{/.test(tit)) throw falla("titulo_plantilla"); comp.push({ type: "HEADER", format: "TEXT", text: tit }); }
+  // Carrusel: entre 2 y 10 tarjetas iguales en forma, cada una con su foto, un texto corto y sus botones.
+  const T = (Array.isArray(b.tarjetas) ? b.tarjetas : []).slice(0, 10), carr = [];
+  if (T.length) {
+    if (T.length < 2 || b.cab || tit || pie || b.tipo !== "MARKETING") throw falla("carrusel_mal");
+    const forma = (t) => (t.botones || []).map((x) => x.t).join(); if (T.some((t) => forma(t) !== forma(T[0]) || !/^(web|rapida|tel)(,(web|rapida|tel))?$/.test(forma(t)))) throw falla("carrusel_mal");
+    for (const [i, t] of T.entries()) {
+      const tx = corta(t.texto, 160), f = /^[\w-]{36}$/.test(t.archivo || "") && (await leeArchivo(env, "sub:" + t.archivo)); if (!f || !/^image\/(jpeg|png)$/.test(f.mime)) throw falla("falta_archivo"); if (!tx || /\{\{/.test(tx)) throw falla("carrusel_mal");
+      const bs = t.botones.map((x) => { const n = corta(x.x, 25); if (!n) throw falla("botones_plantilla"); if (x.t === "rapida") return { type: "QUICK_REPLY", text: n }; if (x.t === "tel") return { type: "PHONE_NUMBER", text: n, phone_number: "+" + String(x.u || "").replace(/\D/g, "") }; let u; try { u = urlBuena(x.u); } catch { throw falla("url"); } return { type: "URL", text: n, url: u }; });
+      carr.push({ components: [{ type: "HEADER", format: "IMAGE", example: { header_handle: [await subeRef(env, f)] } }, { type: "BODY", text: tx }, { type: "BUTTONS", buttons: bs }] }); await guardaArchivo(env, `tpl:${nombre}:${i}`, f.bytes, f.mime, f.nombre);
+    }
+    await M({ op: "pone", k: "tplm:" + nombre, v: JSON.stringify({ n: T.length }) });
+  }
   // Meta pide las respuestas rápidas juntas, antes que los demás botones.
   const B = (Array.isArray(b.botones) ? b.botones : []).slice(0, 10).map((x) => ({ t: x.t, x: String(x.x || "").trim().slice(0, 25), u: String(x.u || "").trim().slice(0, 500) })), cu = (t) => B.filter((x) => x.t === t);
   if (cu("web").length > 2 || cu("tel").length > 1 || cu("codigo").length > 1) throw falla("botones_plantilla");
   const bot = [...cu("rapida").map((x) => ({ type: "QUICK_REPLY", text: x.x })), ...cu("web").map((x) => { let u; try { u = urlBuena(x.u); } catch { throw falla("url"); } return { type: "URL", text: x.x, url: u }; }), ...cu("tel").map((x) => ({ type: "PHONE_NUMBER", text: x.x, phone_number: "+" + x.u.replace(/\D/g, "") })), ...cu("codigo").map((x) => ({ type: "COPY_CODE", example: x.u.slice(0, 15) }))];
   if (bot.some((x) => (x.type !== "COPY_CODE" && !x.text) || (x.type === "PHONE_NUMBER" && x.phone_number.length < 9) || (x.type === "COPY_CODE" && !x.example))) throw falla("botones_plantilla");
   const j = await meta(env, `/${env.WA_CUENTA}/message_templates`, { metodo: "POST", cuerpo: { name: nombre, language: "es_AR", category: b.tipo === "MARKETING" ? "MARKETING" : "UTILITY", ...(datos.length ? { parameter_format: "named" } : {}),
-    components: [...comp, { type: "BODY", text: texto, ...(datos.length ? { example: { body_text_named_params: ej } } : {}) }, ...(pie ? [{ type: "FOOTER", text: pie }] : []), ...(bot.length ? [{ type: "BUTTONS", buttons: bot }] : [])] } });
+    components: [...comp, { type: "BODY", text: texto, ...(datos.length ? { example: { body_text_named_params: ej } } : {}) }, ...(pie ? [{ type: "FOOTER", text: pie }] : []), ...(bot.length && !carr.length ? [{ type: "BUTTONS", buttons: bot }] : []), ...(carr.length ? [{ type: "CAROUSEL", cards: carr }] : [])] } });
   return { nombre, estado: j.status || "PENDING", tipo: j.category || "" };
 }
 
@@ -368,7 +387,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   }
   if (ruta === "/wa/borrar" && metodo === "POST") return M({ op: "borra", linea, tel: tel(cuerpo.tel) });
   /* La bandeja de la plataforma: lo mismo, más lo que anota el equipo */
-  const quien = cuerpo?.api ? "api" : P.dir ? yo.toLowerCase() : P.id, corta = (v, n) => String(v ?? "").trim().slice(0, n);
+  const quien = cuerpo?.api ? "api" : P.dir ? yo.toLowerCase() : P.id;
   if (ruta === "/wa/bandeja" && metodo === "GET") {
     await M({ op: "vivo", quien }); const j = await M({ op: "bandeja", linea, quien, solo: P.solo ? P : null });
     if (!P.dir) { const mios = new Set(j.chats.map((c) => c.tel)); if (P.solo) j.avisos = j.avisos.filter((a) => a.tel && mios.has(a.tel)); if (!P.areas.includes("bandeja") && !P.areas.includes("contactos") && !P.areas.includes("difusiones")) { j.chats = []; j.avisos = []; } }
@@ -546,6 +565,12 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (!P.dir && (P.solo || !P.areas.includes("bandeja"))) { r.analisis = r.analisis.map((a) => ({ puntaje: a.puntaje, ts: a.ts })); r.anuncios = r.anuncios.map((a) => ({ ...a, tels: "" })); }
     return r;
   }
+  const nd = [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 30;
+  if (ruta === "/wa/entregas" && metodo === "GET") return M({ op: "entregas", linea });
+  if (ruta === "/wa/reenviar" && metodo === "POST") return bien(await M({ op: "reenviar", linea, id: +cuerpo.id || 0 }));
+  if (ruta === "/wa/reporte-auto" && metodo === "GET") return M({ op: "reporte-auto", linea, dias: nd });
+  if (ruta === "/wa/ventas" && metodo === "GET") return M({ op: "ventas", linea, dias: nd });
+  if (ruta === "/wa/persona-paso" && metodo === "POST") return bien(await M({ op: "persona-paso", linea, id: id(cuerpo.id) }));
   if (ruta === "/wa/ganchos" && metodo === "GET") return M({ op: "ganchos", linea });
   if (ruta === "/wa/gancho" && metodo === "POST") {
     if (cuerpo.a !== "crea") return M({ op: "gancho", linea, a: cuerpo.a, id: id(cuerpo.id) });

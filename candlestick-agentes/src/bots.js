@@ -103,6 +103,10 @@ export const conBots = {
         else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }, g); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
         else if (n.t === "est") await pone({ st: n.tx }, "Estado: " + n.tx);
         else if (n.t === "crm") { const e = n.tx.replace(/^Mover a /, ""), i = (this.cfg(linea).stg || []).indexOf(e); if (i >= 0) await pone({ et: i }, "Etapa: " + e); }
+        else if (n.t === "hoja") {
+          const fila = Object.fromEntries((n.col || []).filter((c) => c[0]).slice(0, 30).map((c) => [corta(c[0], 60), this.llena(linea, tel, c[1], v).slice(0, 1000)])); fila.Fecha ??= AR(Date.now(), this.zona(linea)).toISOString().slice(0, 16).replace("T", " "); fila.Teléfono ??= "+" + tel;
+          const ur = urlBuena(n.tx), r = await fetch(ur, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fila }) }); if (!bienWeb(ur, r)) throw new Error("la planilla respondió " + r.status);
+        }
         else if (n.t === "web") { const r = await fetch(urlBuena(n.tx), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento: "bot", bot: bot.n, contacto: this.para(linea, tel), respuesta: v.r || "" }) }).catch((e) => { if ((n.o || []).length > 1) return { ok: false, status: 0 }; throw e; });
           if (!r.ok) { if ((n.o || []).length > 1) sale = 1; else throw new Error("el otro sistema respondió " + r.status); }
           else if (n.mp?.length) { const j = js((await r.text()).slice(0, 200000), {}), at = { ...(this.ficha(linea, tel).at || {}) }; for (const [de, a] of n.mp.slice(0, 10)) { const x = String(de || "").split(".").reduce((o, k) => o?.[k], j); if (a && x != null) at[a] = corta(typeof x === "object" ? JSON.stringify(x) : x, 200); } await this.cambia(linea, tel, { at }, "", false); } }
@@ -245,7 +249,7 @@ export const conBots = {
     if (n && sale) { fin(1); const o = n.o.find((x) => x[0] === sale); await this.cambia(linea, tel, { w: null }, "", false); return o?.[1] ? this.anda(linea, tel, bot, o[1]) : this.finBot(linea, tel, true); }
   },
   ultimo(linea, tel) { return this.q("SELECT id FROM msj WHERE linea=? AND tel=? AND yo=0 ORDER BY ts DESC, rowid DESC LIMIT 1", linea, tel)[0]?.id; },
-  async analizar(linea, tel, quien) { const h = this.charla(linea, tel); if (!h) return { error: "vacio" }; const a = await analiza(this.env, { historia: h, quien }); this.q("INSERT INTO analisis VALUES (?,?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v, ts=excluded.ts", linea, tel, JSON.stringify(a), a.ts); return a; },
+  async analizar(linea, tel, quien) { const h = this.charla(linea, tel); if (!h) return { error: "vacio" }; const a = await analiza(this.env, { historia: h, quien, temas: [...new Set(this.q("SELECT v FROM analisis WHERE linea=? ORDER BY ts DESC LIMIT 200", linea).map((x) => js(x.v, {}).tema).filter(Boolean))].slice(0, 25) }); this.q("INSERT INTO analisis VALUES (?,?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v, ts=excluded.ts", linea, tel, JSON.stringify(a), a.ts); return a; },
 
   /* ---- Secuencias: plantillas por goteo que se frenan cuando la persona responde ---- */
   async entraSec(linea, tel, s, desde = Date.now()) {
@@ -289,12 +293,16 @@ export const conBots = {
   gancho(linea, ev, tel, mas = {}) {
     const L = this.q("SELECT * FROM gancho WHERE linea=? AND prendido=1", linea).filter((g) => js(g.ev, []).includes(ev)); if (!L.length) return;
     const cuerpo = JSON.stringify({ evento: ev, fecha: new Date().toISOString(), ...(tel ? { contacto: this.para(linea, tel) } : {}), ...mas });
-    this.espera(Promise.all(L.map(async (g) => {
-      let ok = false, que = "";
-      try { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(g.secreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), s = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join(""); const r = await fetch(urlBuena(g.url), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "X-Candlestick-Firma": "sha256=" + s }, body: cuerpo }); ok = r.ok; que = ok ? "Funcionó" : "Respondió " + r.status; } catch { que = "No respondió"; }
-      this.q("UPDATE gancho SET fallas=?, ultimo=? WHERE id=?", ok ? 0 : g.fallas + 1, que + " · " + new Date().toISOString(), g.id);
-      if (!ok && g.fallas + 1 >= 20) { this.q("UPDATE gancho SET prendido=0 WHERE id=?", g.id); this.aviso(linea, "Se apagó un webhook porque falló 20 veces seguidas: " + g.url.slice(0, 80)); }
-    })));
+    this.espera(Promise.all(L.map((g) => this.entrega(linea, g, ev, cuerpo))));
+  },
+  // Cada entrega queda anotada con lo que se mandó, para revisarla o mandarla de nuevo.
+  async entrega(linea, g, ev, cuerpo) {
+    let ok = false, que = "", st = "";
+    try { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(g.secreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), s = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join(""); const r = await fetch(urlBuena(g.url), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "X-Candlestick-Firma": "sha256=" + s }, body: cuerpo }); ok = bienWeb(g.url, r); st = String(r.status); que = ok ? "Funcionó" : "Respondió " + r.status; } catch { que = "No respondió"; }
+    this.q("UPDATE gancho SET fallas=?, ultimo=? WHERE id=?", ok ? 0 : g.fallas + 1, que + " · " + new Date().toISOString(), g.id);
+    this.q("INSERT INTO entrega (linea, gid, url, ev, ok, st, cuerpo, ts) VALUES (?,?,?,?,?,?,?,?)", linea, g.id, g.url, ev, ok ? 1 : 0, st || que, cuerpo.slice(0, 8000), Date.now()); this.q("DELETE FROM entrega WHERE linea=? AND id<=(SELECT MAX(id) FROM entrega)-500", linea);
+    if (!ok && g.fallas + 1 >= 20) { this.q("UPDATE gancho SET prendido=0 WHERE id=?", g.id); this.aviso(linea, "Se apagó un webhook porque falló 20 veces seguidas: " + g.url.slice(0, 80)); }
+    return { ok: ok ? 1 : 0, que };
   },
 
   /* ---- Lo que pasa a su hora ---- */
@@ -342,6 +350,8 @@ export const conBots = {
   },
 };
 
+// Una planilla de Google contesta con una redirección cuando ya guardó la fila.
+export const bienWeb = (u, r) => r.ok || (r.status === 302 && /^https:\/\/script\.google\.com\//.test(u));
 export function urlBuena(u) {
   const x = new URL(String(u).trim());
   if (x.protocol !== "https:" || !/\.[a-z]{2,}$/i.test(x.hostname) || /(^|\.)(localhost|local|internal)$/i.test(x.hostname) || x.username) throw Object.assign(new Error("url"), { wa: 400 });

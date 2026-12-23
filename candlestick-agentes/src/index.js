@@ -1,5 +1,6 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
 import { webhook, panel, caja, huella } from "./whatsapp.js";
+import { hx } from "./paso.js";
 export { Archivo } from "./archivo.js";
 import { NIVELES, costo } from "./precio.js";
 import { api } from "./api.js";
@@ -87,6 +88,9 @@ async function entra(env, req, ruta, codigo) {
     q = { ts: Date.now(), dir: m.length > 0, s: m.length ? null : await socio(env, tok) };
     if (quienes.size > 300) quienes.clear(); quienes.set(tok, q);
   }
+  // Si esa persona activó el ingreso con cara, huella o PIN, sin ese paso no se abre nada.
+  if (/^\/wa\/paso(-|$)/.test(ruta)) { q.s ??= await socio(env, tok); if (!q.s) throw new Mal("sin_acceso", 403); if (!q.dir && !(await caja(env)({ op: "persona-de", mid: q.s.mid })).P) throw new Mal("sin_acceso", 403); return { mid: q.s.mid }; }
+  if (!(ruta === "/wa/plataforma" && req.method === "GET") && ruta !== "/wa/entrar" && ruta !== "/wa/yo") { q.s ??= await socio(env, tok); const t = req.headers.get("X-Paso") || ""; if ((await caja(env)({ op: "paso", que: "ve", mid: q.s?.mid || "", h: t ? await hx(t) : "" })).falta) throw new Mal("falta_paso", 403); }
   if (q.dir) return { dir: true };
   if (!q.s) throw new Mal("sin_acceso", 403);
   const M = caja(env);
@@ -205,7 +209,7 @@ export default {
     const o = req.headers.get("Origin") || "", bien = env.ORIGENES.split(",").includes(o);
     const H = { "Access-Control-Allow-Origin": bien ? o : "null", Vary: "Origin", "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" };
     const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: H });
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...H, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Max-Age": "86400" } });
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...H, "Access-Control-Allow-Headers": "authorization, content-type, x-paso", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Max-Age": "86400" } });
     try {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
@@ -217,6 +221,11 @@ export default {
         if (form && +req.headers.get("Content-Length") > 27e6) throw new Mal("archivo_pesado", 413);
         const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 80) : "");
         if (ruta === "/wa/entrar") return J({ ok: 1 });
+        if (/^\/wa\/paso(-|$)/.test(ruta)) {
+          const b = req.method === "POST" ? js((await req.text()).slice(0, 12000), {}) : {}, t = req.headers.get("X-Paso") || "", s = (v, n) => String(v || "").slice(0, n);
+          const que = { "/wa/paso": "estado", "/wa/paso-reto": "reto", "/wa/paso-alta": "alta", "/wa/paso-entra": "entra", "/wa/paso-codigo": "codigo", "/wa/paso-borra": "borra", "/wa/paso-codigos": "codigos", "/wa/paso-sale": "sale" }[ruta]; if (!que || (que === "estado") !== (req.method === "GET")) throw new Mal("no_existe", 404);
+          const r = await caja(env)({ op: "paso", que, mid: P.mid, h: t ? await hx(t) : "", origen: o, rp: new URL(o).hostname.replace(/^www\./, ""), id: s(b.id, 1400), cd: s(b.cd, 3000), ad: s(b.ad, 4000), sig: s(b.sig, 1000), spki: s(b.spki, 1000), alg: +b.alg, nombre: s(b.nombre, 60), codigo: s(b.codigo, 40) }); if (r.error) throw new Mal(r.error, 403); return J(r);
+        }
         // La pantalla se entrega solo a quien ya entró.
         if (ruta === "/wa/plataforma" && req.method === "GET") { const v = (await caja(env)({ op: "plataforma" })).v || {}; return J(new URL(req.url).searchParams.get("h") ? { h: v.h || "" } : v); }
         let b = {};

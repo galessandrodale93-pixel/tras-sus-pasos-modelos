@@ -32,12 +32,13 @@ const partes = (p, v) => [
   // El archivo de arriba se sube a Meta justo antes de mandar: ver despacha en whatsapp.js.
   ...(p.cab ? [{ type: "header", parameters: [{ type: p.cab, [p.cab]: { id: "@tpl:" + p.nombre, ...(p.cab === "document" ? { filename: "archivo.pdf" } : {}) } }] }] : []),
   ...(p.datos.length ? [{ type: "body", parameters: p.datos.map((k) => ({ type: "text", ...(/^\d+$/.test(k) ? {} : { parameter_name: k }), text: v[k] })) }] : []),
+  ...(p.tarjetas?.length ? [{ type: "carousel", cards: p.tarjetas.map((_, i) => ({ card_index: i, components: [{ type: "header", parameters: [{ type: "image", image: { id: `@tpl:${p.nombre}:${i}` } }] }] })) }] : []),
   ...(p.botones || []).flatMap((b, i) => (b.t === "codigo" ? [{ type: "button", sub_type: "copy_code", index: String(i), parameters: [{ type: "coupon_code", coupon_code: b.u }] }] : [])),
 ];
 /* Arma una plantilla para mandarla: los datos de cada persona y el texto que queda en la conversación */
 export function armar(p, v) {
   return {
     envio: { type: "template", template: { name: p.nombre, language: { code: p.idioma }, ...(partes(p, v).length ? { components: partes(p, v) } : {}) } },
-    texto: [p.cab ? { image: "[Foto]", video: "[Video]", document: "[Archivo]" }[p.cab] : "", p.titulo, p.texto.replace(CLAVE, (_, k) => v[k.toLowerCase()] ?? ""), p.pie].filter(Boolean).join("\n\n"),
+    texto: [p.cab ? { image: "[Foto]", video: "[Video]", document: "[Archivo]" }[p.cab] : "", p.titulo, p.texto.replace(CLAVE, (_, k) => v[k.toLowerCase()] ?? ""), ...(p.tarjetas || []).map((t, i) => `[Tarjeta ${i + 1}] ${t.texto}`), p.pie].filter(Boolean).join("\n\n"),
   };
 }

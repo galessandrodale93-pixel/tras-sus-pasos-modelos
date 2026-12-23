@@ -23,7 +23,7 @@ const PIDE = {
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
   fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "ajustes",
-  preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", claves: "integraciones", clave: "integraciones",
+  preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", entregas: "integraciones", reenviar: "integraciones", "reporte-auto": "reportes", ventas: "reportes", "persona-paso": "personas", claves: "integraciones", clave: "integraciones",
   ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director",
 };
 export function puede(P, ruta, cuerpo) {
@@ -41,6 +41,8 @@ export function tablasGente(sql) {
     "CREATE TABLE IF NOT EXISTS persona (id TEXT PRIMARY KEY, linea TEXT, mid TEXT, inv TEXT, v TEXT, visto INTEGER DEFAULT 0, ts INTEGER)",
     "CREATE INDEX IF NOT EXISTS i_mid ON persona (mid)",
     "CREATE TABLE IF NOT EXISTS registro (id INTEGER PRIMARY KEY, linea TEXT, quien TEXT, que TEXT, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS entrega (id INTEGER PRIMARY KEY, linea TEXT, gid TEXT, url TEXT, ev TEXT, ok INTEGER, st TEXT, cuerpo TEXT, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS pordia (linea TEXT, d INTEGER, k TEXT, n INTEGER, PRIMARY KEY (linea, d, k))",
     "CREATE TABLE IF NOT EXISTS ticket (id INTEGER PRIMARY KEY, linea TEXT, quien TEXT, asunto TEXT, st TEXT, v TEXT, ts INTEGER)",
   ]) sql.exec(t);
   // Columnas que se sumaron después: si ya están, no pasa nada.

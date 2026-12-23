@@ -31,7 +31,7 @@ export class Motor {
   ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
   nombre(linea, tel) { return this.q("SELECT nombre FROM gente WHERE linea=? AND tel=?", linea, tel)[0]?.nombre || ""; }
   nota(linea, tel, texto) { this.q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", linea, tel, "e", texto, "", Date.now()); }
-  suma(linea, k) { this.q("INSERT INTO veces VALUES (?,?,1) ON CONFLICT(linea, k) DO UPDATE SET n=n+1", linea, k); }
+  suma(linea, k) { this.q("INSERT INTO veces VALUES (?,?,1) ON CONFLICT(linea, k) DO UPDATE SET n=n+1", linea, k); if (/^(r|k|f|s|lk):/.test(k)) this.q("INSERT INTO pordia VALUES (?,?,?,1) ON CONFLICT(linea, d, k) DO UPDATE SET n=n+1", linea, Math.floor((Date.now() + corre(Date.now(), this.zona(linea))) / DIA), k); }
   // Una vez cada tanto: devuelve true si ya pasó el tiempo.
   cada(k, ms) { const a = this.q("SELECT ts FROM ya WHERE k=?", k)[0]; if (a && Date.now() - a.ts < ms) return false; this.q("INSERT INTO ya VALUES (?,?) ON CONFLICT(k) DO UPDATE SET ts=excluded.ts", k, Date.now()); return true; }
 
@@ -42,6 +42,7 @@ export class Motor {
     if (d.st === "Resuelto" && a.st !== "Resuelto") this.q("INSERT INTO evento (linea, tel, k, quien, ts) VALUES (?,?,?,?,?)", linea, tel, "resuelto", quien || "", Date.now());
     const nt = d.tags.filter((x) => !a.tags.includes(x)), etapa = d.et !== a.et ? (this.cfg(linea).stg || [])[d.et] : "";
     if (nt.length || etapa) for (const s of this.cosas(linea, "sec")) if (s.on && s.tr !== "mano" && (s.tr === "etapa" ? etapa && s.pal === etapa : nt.includes(s.pal))) await this.entraSec(linea, tel, s);
+    if (etapa) this.q("INSERT INTO evento (linea, tel, k, quien, ts) VALUES (?,?,?,?,?)", linea, tel, "etapa", etapa, Date.now());
     if (etapa) this.gancho(linea, "Etapa cambiada", tel, { etapa, antes: (this.cfg(linea).stg || [])[a.et] || "" });
     for (const x of nt) this.gancho(linea, "Etiqueta agregada", tel, { etiqueta: x }); for (const x of a.tags.filter((x) => !d.tags.includes(x))) this.gancho(linea, "Etiqueta quitada", tel, { etiqueta: x });
     if (d.st !== a.st) { this.gancho(linea, "Estado cambiado", tel, { estado: d.st, antes: a.st }); if (d.st === "Resuelto") this.gancho(linea, "Chat resuelto", tel); }
@@ -123,6 +124,8 @@ export class Motor {
     const { linea, tel, texto, ts } = m;
     this.gancho(linea, "Mensaje recibido", tel, { mensaje: texto });
     if (m.primera) this.gancho(linea, "Contacto creado", tel);
+    // Escribió desde un link con origen: el texto que trae cargado dice de cuál.
+    const lk = (this.cfg(linea).lks || []).find((x) => x.t && llano(texto).trim().startsWith(llano(x.t).trim())); if (lk) { this.suma(linea, "lk:" + lk.id); const f = this.ficha(linea, tel); if (m.primera || lk.tag) await this.cambia(linea, tel, { ...(m.primera ? { src: lk.n } : {}), ...(lk.tag && !f.tags.includes(lk.tag) ? { tags: [...f.tags, lk.tag] } : {}) }, ""); if (m.primera) this.nota(linea, tel, "Llegó desde el link " + lk.n); }
     if (m.anuncio) this.gancho(linea, "Llegó desde un anuncio", tel, { anuncio: m.anuncio });
     if (m.anuncio) { this.q("INSERT OR IGNORE INTO anuncio VALUES (?,?,?,?,?,?)", linea, tel, m.anuncio.id, m.anuncio.titulo, m.anuncio.url, ts); this.nota(linea, tel, "Llegó desde un anuncio: " + (m.anuncio.titulo || m.anuncio.id)); if (m.primera) await this.cambia(linea, tel, { src: "Anuncio de Meta" }, "", false); }
     if (m.form) await this.llegaForm(linea, tel, m.id, m.form);
@@ -241,8 +244,9 @@ export class Motor {
       else { env[i]++; if (HUMANO.test(m.quien)) { const p = per(m.quien); p.env++; p.tel.add(m.tel); if (abre) { prim.push(m.ts - abre); p.resp.push(m.ts - abre); } abre = 0; } }
     }
     for (const e of this.q("SELECT quien, ts FROM evento WHERE linea=? AND k='resuelto' AND ts>=? AND ts<?", linea, desde, hasta)) { res[dia(e.ts)]++; if (e.quien) per(e.quien).res++; }
+    const tr = []; for (const e of this.q("SELECT tel, quien, ts FROM evento WHERE linea=? AND k='resuelto' AND ts>=? AND ts<? ORDER BY ts DESC LIMIT 800", linea, desde, hasta)) { const p = this.q("SELECT MAX(ts) AS t FROM evento WHERE linea=? AND tel=? AND k='resuelto' AND ts<?", linea, e.tel, e.ts)[0]?.t || 0, m = this.q("SELECT MIN(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0 AND ts>? AND ts<=?", linea, e.tel, p, e.ts)[0]?.t; if (m) { tr.push(e.ts - m); if (e.quien) (per(e.quien).tr ??= []).push(e.ts - m); } }
     const med = (a) => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null, mes = new Date(Date.now() + of).toISOString().slice(0, 7), m0 = Date.parse(mes + "-01T00:00:00Z") - of;
-    return { dias, desde, rec, env, res, mapa, primera: med(prim), equipo: Object.entries(P).map(([k, p]) => ({ quien: k, env: p.env, chats: p.tel.size, res: p.res, primera: med(p.resp) })), auto: M.filter((m) => m.yo && !HUMANO.test(m.quien)).length, mes, consumo: this.q("SELECT cat, paga, COUNT(*) AS n FROM cobro WHERE linea=? AND ts>=? GROUP BY cat, paga", linea, m0) };
+    return { dias, desde, rec, env, res, mapa, primera: med(prim), resol: med(tr), equipo: Object.entries(P).map(([k, p]) => ({ quien: k, env: p.env, chats: p.tel.size, res: p.res, primera: med(p.resp), resol: med(p.tr || []) })), auto: M.filter((m) => m.yo && !HUMANO.test(m.quien)).length, mes, consumo: this.q("SELECT cat, paga, COUNT(*) AS n FROM cobro WHERE linea=? AND ts>=? GROUP BY cat, paga", linea, m0) };
   }
 }
 Object.assign(Motor.prototype, conBots, conGente);
