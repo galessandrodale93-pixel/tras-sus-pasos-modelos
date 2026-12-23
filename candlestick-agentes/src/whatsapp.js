@@ -50,6 +50,7 @@ export class Mensajes {
     if (b.op === "chat") return R({ msjs: q("SELECT * FROM (SELECT id, yo, quien, texto, ts, estado, error, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 200) ORDER BY ts, r", b.linea, b.tel), ultima: this.ultima(b), nombre: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
     if (b.op === "ultima") return R({ ultima: this.ultima(b) });
     if (b.op === "leido") { q("UPDATE gente SET leido=MAX(leido,?) WHERE linea=? AND tel=?", b.ts, b.linea, b.tel); return R({ ok: 1 }); }
+    if (b.op === "borra") { q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM gente WHERE linea=? AND tel=?", b.linea, b.tel); return R({ ok: 1 }); }
     return R({});
   }
   ultima(b) { return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
@@ -71,6 +72,32 @@ async function registrar(env, M) {
   let { v } = await M({ op: "lee", k });
   if (!v) { v = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); await M({ op: "pone", k, v }); }
   await meta(env, `/${env.WA_NUMERO}/register`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", pin: v } });
+}
+
+/* Plantillas: mensajes que Meta aprueba antes de usarse */
+const CLAVE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi;
+const datosDe = (t) => [...new Set([...String(t).matchAll(CLAVE)].map((m) => m[1].toLowerCase()))];
+async function plantillas(env) {
+  const d = (await meta(env, `/${env.WA_CUENTA}/message_templates?fields=name,language,status,category,rejected_reason,components&limit=200`)).data || [];
+  return d.map((t) => {
+    const c = Object.fromEntries((t.components || []).map((x) => [x.type, x])), h = c.HEADER, texto = c.BODY?.text || "";
+    // Por ahora se mandan las de texto: sin foto ni video arriba, y sin botones que pidan un dato.
+    const simple = !!texto && (!h || (h.format === "TEXT" && !datosDe(h.text).length)) && !c.CAROUSEL && !(c.BUTTONS?.buttons || []).some((x) => /\{\{/.test(x.url || "") || ["COPY_CODE", "FLOW", "CATALOG", "MPM", "OTP", "SPM"].includes(x.type));
+    return { nombre: t.name, idioma: t.language, estado: t.status, tipo: t.category, motivo: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "", titulo: h?.format === "TEXT" ? h.text : "", texto, pie: c.FOOTER?.text || "", datos: datosDe(texto), simple };
+  });
+}
+async function creaPlantilla(env, b) {
+  const nombre = String(b.nombre || "").trim(), texto = String(b.texto || "").trim().replace(CLAVE, (_, k) => "{{" + k.toLowerCase() + "}}"), pie = String(b.pie || "").trim(), datos = datosDe(texto);
+  if (!/^[a-z][a-z0-9_]{2,60}$/.test(nombre)) throw falla("nombre_plantilla");
+  if (texto.length < 10 || texto.length > 1024) throw falla("largo_plantilla");
+  if (pie.length > 60 || /\{\{/.test(pie)) throw falla("pie_plantilla");
+  if (/^\{\{|\}\}[\s.!?]*$/.test(texto)) throw falla("borde_plantilla");
+  if (datos.some((k) => !/^[a-z][a-z_]*$/.test(k))) throw falla("dato_plantilla");
+  const ej = datos.map((k) => ({ param_name: k, example: String(b.ejemplos?.[k] || "").trim().slice(0, 100) }));
+  if (ej.some((e) => !e.example)) throw falla("faltan_datos");
+  const j = await meta(env, `/${env.WA_CUENTA}/message_templates`, { metodo: "POST", cuerpo: { name: nombre, language: "es_AR", category: b.tipo === "MARKETING" ? "MARKETING" : "UTILITY", ...(datos.length ? { parameter_format: "named" } : {}),
+    components: [{ type: "BODY", text: texto, ...(datos.length ? { example: { body_text_named_params: ej } } : {}) }, ...(pie ? [{ type: "FOOTER", text: pie }] : [])] } });
+  return { nombre, estado: j.status || "PENDING", tipo: j.category || "" };
 }
 
 /* Lo llama Meta: sin sesión, pero con firma */
@@ -120,17 +147,34 @@ export async function panel(ruta, req, env, cuerpo) {
     const v = new Date().toISOString(); await M({ op: "pone", k: "conectado", v });
     return { conectado: v };
   }
-  if (ruta === "/wa/plantillas" && metodo === "GET") return { plantillas: (await meta(env, `/${env.WA_CUENTA}/message_templates?fields=name,language,status,category,components&limit=100`)).data || [] };
+  if (ruta === "/wa/plantillas" && metodo === "GET") return { plantillas: await plantillas(env) };
+  if (ruta === "/wa/plantilla" && metodo === "POST") return creaPlantilla(env, cuerpo);
+  if (ruta === "/wa/plantilla-borrar" && metodo === "POST") {
+    if (!/^[a-z0-9_]{1,512}$/.test(cuerpo.nombre || "")) throw falla("nombre_plantilla");
+    await meta(env, `/${env.WA_CUENTA}/message_templates?name=${cuerpo.nombre}`, { metodo: "DELETE" });
+    return { ok: 1 };
+  }
+  if (ruta === "/wa/borrar" && metodo === "POST") return M({ op: "borra", linea, tel: tel(cuerpo.tel) });
   if (ruta === "/wa/chats" && metodo === "GET") return M({ op: "chats", linea });
   if (ruta === "/wa/chat" && metodo === "GET") return M({ op: "chat", linea, tel: tel(u.searchParams.get("tel")) });
   if (ruta === "/wa/leido" && metodo === "POST") return M({ op: "leido", linea, tel: tel(cuerpo.tel), ts: Math.min(+cuerpo.ts || 0, Date.now() + 3e5) });
   if (ruta === "/wa/enviar" && metodo === "POST") {
     if (!env.META_TOKEN) throw falla("faltan_claves", 503);
-    const para = tel(cuerpo.tel), texto = String(cuerpo.texto || "").trim().slice(0, 4000), prueba = cuerpo.prueba === true;
-    if (!prueba && !texto) throw falla("vacio");
-    // Regla de WhatsApp: texto libre solo dentro de las 24 h desde el último mensaje de la persona.
-    if (!prueba && Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
-    const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...(prueba ? { type: "template", template: { name: "hello_world", language: { code: "en_US" } } } : { type: "text", text: { body: texto } }) } });
+    const para = tel(cuerpo.tel);
+    let texto = String(cuerpo.texto || "").trim().slice(0, 4000), envio = { type: "text", text: { body: texto } };
+    if (cuerpo.plantilla) {
+      const p = (await plantillas(env)).find((x) => x.nombre === cuerpo.plantilla && x.idioma === cuerpo.idioma && x.estado === "APPROVED" && x.simple);
+      if (!p) throw falla("sin_plantilla", 404);
+      const v = Object.fromEntries(p.datos.map((k) => [k, String(cuerpo.valores?.[k] || "").replace(/\s+/g, " ").trim().slice(0, 300)]));
+      if (p.datos.some((k) => !v[k])) throw falla("faltan_datos");
+      envio = { type: "template", template: { name: p.nombre, language: { code: p.idioma }, ...(p.datos.length ? { components: [{ type: "body", parameters: p.datos.map((k) => ({ type: "text", ...(/^\d+$/.test(k) ? {} : { parameter_name: k }), text: v[k] })) }] } : {}) } };
+      texto = [p.titulo, p.texto.replace(CLAVE, (_, k) => v[k.toLowerCase()]), p.pie].filter(Boolean).join("\n\n");
+    } else {
+      if (!texto) throw falla("vacio");
+      // Regla de WhatsApp: texto libre solo dentro de las 24 h desde el último mensaje de la persona.
+      if (Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
+    }
+    const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...envio } });
     const manda = async (to) => { try { return await pide(to); } catch (e) { if (e.message !== "sin_registrar") throw e; await registrar(env, M); return pide(to); } };
     let r;
     try { r = await manda(para); } catch (e) {
@@ -139,7 +183,7 @@ export async function panel(ruta, req, env, cuerpo) {
       r = await manda("541115" + para.slice(5));
     }
     const id = r.messages?.[0]?.id, quien = cuerpo.quien === "adri" ? "adri" : "guido", ts = Date.now();
-    await M({ op: "guarda", msjs: [{ id, linea, tel: r.contacts?.[0]?.wa_id || para, yo: 1, quien, texto: prueba ? "Mensaje de prueba de Meta (Hello World)" : texto, ts, estado: "" }] });
+    await M({ op: "guarda", msjs: [{ id, linea, tel: r.contacts?.[0]?.wa_id || para, yo: 1, quien, texto, ts, estado: "" }] });
     return { id, tel: r.contacts?.[0]?.wa_id || para, ts };
   }
   throw falla("no_existe", 404);
