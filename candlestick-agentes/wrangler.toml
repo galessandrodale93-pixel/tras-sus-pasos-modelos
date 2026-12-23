@@ -19,6 +19,9 @@ TOPE_ESPACIO_DIA = "1"
 # WhatsApp: app "Candlestick Mensajes" y número de prueba de Meta. Al pasar al número propio se cambian WA_CUENTA y WA_NUMERO.
 CASA = "https://candlestick-agentes.galessandrodale-93.workers.dev"
 META = "https://graph.facebook.com/v24.0"
+# Ventanas de Meta con las que cada cliente conecta sus cuentas.
+CFG_WA = "1657257392812019"
+CFG_RED = "1647818299940239"
 WA_APP = "1943102673521703"
 WA_CUENTA = "2981121005586769"
 WA_NUMERO = "1558512064005241"
