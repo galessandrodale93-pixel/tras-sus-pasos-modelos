@@ -3,6 +3,8 @@
 import type { APIRoute } from "astro";
 import { ETAPAS, PASOS, PROGRAMAS, MODALIDADES, ix, nombrePaso, q, todos, uno, limpio, s, guardar, insertar, quitar, nuevoId, esMail, ahora, anotar, mover, bloques, reservar, cuando, type Persona, type Reunion, type Horario, type Tutor } from "../../lib/ins";
 
+import { clave as claveWsp } from "../../lib/wsp";
+
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const NO = "Este panel es solo para los tutores de Habitat.";
 const CAMPOS: [keyof Persona, number][] = [["telefono", 40], ["pais", 60], ["provincia", 80], ["ciudad", 80], ["edad", 3], ["iglesia", 120], ["pastor", 120], ["autorizacion", 20], ["sirve", 20], ["area", 120], ["motivo", 1500], ["conocio", 120], ["programa", 60], ["modalidad", 30]];
@@ -31,9 +33,9 @@ export const GET: APIRoute = async ({ request, url }) => {
     const me = await who(request); if (!me) return json({ error: NO }, 403);
     const pid = url.searchParams.get("p");
     if (pid) return json({ actividad: ((await q("InsActividad").eq("personaId", pid).descending("fecha").limit(200).find()).items).map(limpio) });
-    const [ps, rs, hs, ts, ab] = await Promise.all([todos<Persona>("InsPersonas"), todos<Reunion>("InsReuniones"), todos<Horario>("InsHorarios"), todos<Tutor>("TutTutores"), uno<{ valor?: string }>("TutConfig", "insAbierta")]);
+    const [ps, rs, hs, ts, ab, wsp] = await Promise.all([todos<Persona>("InsPersonas"), todos<Reunion>("InsReuniones"), todos<Horario>("InsHorarios"), todos<Tutor>("TutTutores"), uno<{ valor?: string }>("TutConfig", "insAbierta"), claveWsp()]);
     return json({
-      me: { _id: me._id, title: me.title, pagos: !!me.pagos, director: me.rol === "director" }, etapas: ETAPAS, programas: PROGRAMAS, modalidades: MODALIDADES, abierta: ab?.valor === "si",
+      me: { _id: me._id, title: me.title, pagos: !!me.pagos, director: me.rol === "director" }, etapas: ETAPAS, programas: PROGRAMAS, modalidades: MODALIDADES, abierta: ab?.valor === "si", whatsapp: !!wsp,
       personas: ps.map(sinClave), reuniones: rs.map(limpio), horarios: hs.map((h) => ({ _id: h._id, link: h.link || "", bloques: bloques(h) })), tutores: ts.map((t) => ({ _id: t._id, title: t.title })),
     });
   } catch (e) { console.error("inscripciones GET", e); return json({ error: "No pudimos cargar el panel." }, 500); }

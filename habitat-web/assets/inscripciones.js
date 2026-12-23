@@ -199,6 +199,7 @@
   (async function () {
     if (!A.loggedIn()) { try { sessionStorage.setItem('habitat:ret', '/inscripciones.html' + location.hash); } catch (e) {} location.replace('/ingresar.html'); return; }
     try { D = await api('GET'); } catch (e) { $('#ttHola').textContent = e.status === 403 ? 'Este panel es de los tutores' : 'No se pudo cargar'; $('#ttWho').textContent = e.status === 403 ? 'Las inscripciones las ven solo los tutores y la dirección.' : 'Revisá tu conexión y recargá la página.'; $('#ttTabs').hidden = true; $('#inV').innerHTML = ''; return; }
+    if (D.whatsapp || D.me.director) $('#inWsp').hidden = false;
     var n = activas().length; $('#ttHola').textContent = 'Hola, ' + String(D.me.title).split(' ')[0]; $('#ttWho').textContent = n + (n === 1 ? ' inscripción en camino' : ' inscripciones en camino');
     addEventListener('popstate', deHash); deHash();
   })();

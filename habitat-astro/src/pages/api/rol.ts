@@ -3,6 +3,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { lista as edLista } from "../../lib/edicion";
+import { clave as claveWsp } from "../../lib/wsp";
 
 const q = auth.elevate(items.query);
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -26,7 +27,7 @@ export const GET: APIRoute = async ({ request }) => {
       // Un dato en vivo para cada tarjeta del Campus («Mi servicio en Habitat»). Cada uno falla por separado sin romper el resto.
       const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), vid = v.items[0] ? String((v.items[0] as { _id: string })._id) : "";
       const cnt = (c: string, f: string, val: string) => q(c).eq(f, val).count().catch(() => -1);
-      const [ora, fi, fs, sem, ed, dev, ins] = await Promise.all([
+      const [ora, fi, fs, sem, ed, dev, ins, wsp] = await Promise.all([
         vid ? q("IntTurnos").eq("responsableId", vid).ge("fecha", hoy).ascending("fecha").limit(1).find().then((r) => (r.items[0] as { fecha?: string } | undefined)?.fecha || "").catch(() => "") : Promise.resolve(""),
         R.finanzas ? cnt("FinIngresos", "tipo", "Por clasificar") : Promise.resolve(-1),
         R.finanzas ? cnt("FinSalidas", "tipo", "Por clasificar") : Promise.resolve(-1),
@@ -34,8 +35,9 @@ export const GET: APIRoute = async ({ request }) => {
         R.edicion ? edLista().then((L) => { const n = (e: string) => (L as { estado: string }[]).filter((x) => x.estado === e).length; return { entregar: n("Para entregar"), edicion: n("En edición"), editadas: n("Editada") }; }).catch(() => null) : Promise.resolve(null),
         R.org || R.tutor === "director" ? cnt("AppDevocionales", "estado", "revisar") : Promise.resolve(-1),
         tu ? q("InsPersonas").eq("paso", "nuevo").eq("estado", "activo").count().catch(() => -1) : Promise.resolve(-1),
+        tu ? claveWsp().then((k) => !!k) : Promise.resolve(false),
       ]);
-      return json({ ...R, datos: { oracion: ora, porClasificar: fi >= 0 ? fi + Math.max(0, fs) : -1, sembradores: sem, edicion: ed, devocionales: dev, inscripciones: ins } });
+      return json({ ...R, datos: { oracion: ora, porClasificar: fi >= 0 ? fi + Math.max(0, fs) : -1, sembradores: sem, edicion: ed, devocionales: dev, inscripciones: ins, whatsapp: wsp } });
     }
     return json({ musico: (mu.items as { activo?: string }[]).some((x) => x.activo !== "no"), alumno: al.items.length > 0, tutor: tu ? tu.rol || "tutor" : null, org: !!tu && !!tu.org, finanzas: !!tu && !!tu.gastos, libro: !!tu && (tu.rol === "director" || !!tu.libro), sembradores: !!tu && tu.rol === "director", edicion: !!tu && (tu.rol === "director" || editores.includes(String(tu._id))), profe, voluntario: !!v.items[0], intercesion: !!v.items[0] || (!!tu && (tu.rol === "director" || !!tu.org)), juego });
   } catch (e) {
