@@ -105,7 +105,7 @@ export async function panel(ruta, req, env, cuerpo) {
   }
   if (ruta === "/wa/conectar" && metodo === "POST") {
     if (!env.META_APP_SECRET || !env.META_TOKEN) throw falla("faltan_claves", 503);
-    const palabra = crypto.randomUUID() + crypto.randomUUID();
+    const palabra = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "");  // 64 letras: el máximo de Meta
     await M({ op: "pone", k: "palabra", v: palabra });
     await meta(env, `/${env.WA_APP}/subscriptions`, { metodo: "POST", form: { object: "whatsapp_business_account", callback_url: u.origin + "/meta", verify_token: palabra, fields: "messages", access_token: env.WA_APP + "|" + env.META_APP_SECRET } });
     await meta(env, `/${env.WA_CUENTA}/subscribed_apps`, { metodo: "POST" });
