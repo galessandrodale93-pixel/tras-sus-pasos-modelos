@@ -41,7 +41,7 @@ export class Motor {
     this.q("INSERT INTO ficha VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v", linea, tel, JSON.stringify({ ...crudo, ...cambios }));
     if (d.st === "Resuelto" && a.st !== "Resuelto") this.q("INSERT INTO evento (linea, tel, k, quien, ts) VALUES (?,?,?,?,?)", linea, tel, "resuelto", quien || "", Date.now());
     const nt = d.tags.filter((x) => !a.tags.includes(x)), etapa = d.et !== a.et ? (this.cfg(linea).stg || [])[d.et] : "";
-    if (nt.length || etapa) for (const s of this.cosas(linea, "sec")) if (s.on && (s.tr === "etapa" ? etapa && s.pal === etapa : nt.includes(s.pal))) await this.entraSec(linea, tel, s);
+    if (nt.length || etapa) for (const s of this.cosas(linea, "sec")) if (s.on && s.tr !== "mano" && (s.tr === "etapa" ? etapa && s.pal === etapa : nt.includes(s.pal))) await this.entraSec(linea, tel, s);
     if (etapa) this.gancho(linea, "Etapa cambiada", tel, { etapa, antes: (this.cfg(linea).stg || [])[a.et] || "" });
     for (const x of nt) this.gancho(linea, "Etiqueta agregada", tel, { etiqueta: x }); for (const x of a.tags.filter((x) => !d.tags.includes(x))) this.gancho(linea, "Etiqueta quitada", tel, { etiqueta: x });
     if (d.st !== a.st) { this.gancho(linea, "Estado cambiado", tel, { estado: d.st, antes: a.st }); if (d.st === "Resuelto") this.gancho(linea, "Chat resuelto", tel); }
@@ -102,7 +102,7 @@ export class Motor {
       else if (a === "Asignar a persona" && h.w !== v) await pone({ w: v }, "Chat asignado a " + v);
       else if (a === "Poner etiqueta" && !h.tags.includes(v)) await pone({ tags: [...h.tags, v] }, "Etiqueta " + v);
       else if (a === "Quitar etiqueta" && h.tags.includes(v)) await pone({ tags: h.tags.filter((x) => x !== v) }, "Sin la etiqueta " + v);
-      else if (a === "Guardar atributo" && /=/.test(v)) { const [k, ...z] = v.split("="); await pone({ at: { ...(h.at || {}), [k.trim()]: this.llena(linea, tel, z.join("=").trim()).slice(0, 200) } }, "Guardó " + k.trim()); }
+      else if ((a === "Guardar atributo" || a === "Elegir en un campo") && /=/.test(v)) { const [k, ...z] = v.split("="); await pone({ at: { ...(h.at || {}), [k.trim()]: this.llena(linea, tel, z.join("=").trim()).slice(0, 200) } }, "Guardó " + k.trim()); }
       else if (a === "Empezar secuencia") { const s = this.cosas(linea, "sec").find((x) => x.n === v && x.on); if (s) await this.entraSec(linea, tel, s); }
       else if (a === "Enviar respuesta guardada") { const m = (cfg.qr || []).find((x) => x[0] === v); if (m && this.abierta(linea, tel)) { if (m[2]) await this.mandaArchivo(linea, tel, m[2], this.llena(linea, tel, m[1]), "auto"); else await this.escribe(linea, tel, m[1]); contesto = true; } }
       else if (a === "Cambiar estado" && h.st !== v) await pone({ st: v }, "Estado: " + v);

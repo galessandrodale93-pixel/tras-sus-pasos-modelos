@@ -99,7 +99,7 @@ export const conBots = {
         else if (n.t === "opt") { const si = /^Suscribir/.test(n.tx); if ((this.ficha(linea, tel).opt !== false) !== si) await pone({ opt: si }, si ? "Acepta difusiones" : "No recibe más difusiones"); }
         else if (n.t === "per") { const w = n.tx; if (!this.equipo(linea).includes(w)) throw new Error(w + " ya no está en el equipo"); await pone({ w }, "Chat asignado a " + w); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w}`, tel); }
         else if (n.t === "sec") { const s = this.cosas(linea, "sec").find((x) => x.n === n.tx); if (s) await this.entraSec(linea, tel, s); }
-        else if (n.t === "attr") { const [k, ...r] = n.tx.split("="), nk = llano(k).trim().replace(/\W+/g, "_"), val = this.llena(linea, tel, r.join("=").trim().replace(/^respuesta$/i, "{{respuesta}}"), v).slice(0, 200); if (nk) await pone(nk === "ciudad" ? { city: val } : nk === "correo" ? { mail: val } : { at: { ...(this.ficha(linea, tel).at || {}), [nk]: val } }, "Guardó " + nk); }
+        else if (n.t === "attr" || n.t === "campo") { const [k, ...r] = n.tx.split("="), nk = llano(k).trim().replace(/\W+/g, "_"), val = this.llena(linea, tel, r.join("=").trim().replace(/^respuesta$/i, "{{respuesta}}"), v).slice(0, 200); if (nk) await pone(nk === "ciudad" ? { city: val } : nk === "correo" ? { mail: val } : { at: { ...(this.ficha(linea, tel).at || {}), [nk]: val } }, "Guardó " + nk); }
         else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }, g); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
         else if (n.t === "est") await pone({ st: n.tx }, "Estado: " + n.tx);
         else if (n.t === "crm") { const e = n.tx.replace(/^Mover a /, ""), i = (this.cfg(linea).stg || []).indexOf(e); if (i >= 0) await pone({ et: i }, "Etapa: " + e); }
@@ -160,6 +160,21 @@ export const conBots = {
     this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + linea, crypto.randomUUID());
     return { ok: 1, mapa, ajustes: v };
   },
+  // Un campo con opciones: si una cambia de nombre o se borra, los contactos, los filtros, las reglas y los bots la siguen.
+  opciones(linea, id, at, l, a) {
+    const n = at.n, x0 = this.cosas(linea, "atr").find((x) => x.id === id); if (!x0 || x0.n !== n) return { error: "no_existe" };
+    const N = new Map((x0.op || []).map((o) => [o, l.find((x) => x.de === o)?.n ?? a])), pr = new RegExp("^\\s*" + n + "\\s*=\\s*(.*)$"), igual = (t) => { const m = pr.exec(String(t ?? "")); return m && N.has(m[1].trim()) ? `${n} = ${N.get(m[1].trim())}` : t; };
+    const nom = (v) => {
+      if (Array.isArray(v)) { if (v[0] === "at:" + n && v.length === 3 && N.has(v[2])) return [v[0], v[1], N.get(v[2])]; if (/^(Guardar atributo|Elegir en un campo)$/.test(v[0])) return [v[0], igual(v[1])]; return v.map(nom); }
+      if (v && typeof v === "object") { const o = Object.fromEntries(Object.entries(v).map(([q, x]) => [q, nom(x)])); if (/^(attr|campo)$/.test(o.t)) o.tx = igual(o.tx); return o; }
+      return v;
+    };
+    for (const x of this.q("SELECT tel, v FROM ficha WHERE linea=?", linea)) { const f = js(x.v, {}), o = f.at?.[n]; if (o && N.has(o) && N.get(o) !== o) { f.at[n] = N.get(o); this.q("UPDATE ficha SET v=? WHERE linea=? AND tel=?", JSON.stringify(f), linea, x.tel); } }
+    const k = "bandeja:" + linea, cfg = js(this.q("SELECT v FROM dato WHERE k=?", k)[0]?.v, {}); for (const q of ["rules", "segs", "saved"]) if (cfg[q]) cfg[q] = nom(cfg[q]); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, JSON.stringify(cfg));
+    for (const x of this.q("SELECT k, id, v FROM cosa WHERE linea=? AND k='bot'", linea)) { const v = JSON.stringify(nom(js(x.v, {}))); if (v !== x.v) this.q("UPDATE cosa SET v=?, ts=? WHERE linea=? AND k=? AND id=?", v, Date.now(), linea, x.k, x.id); }
+    this.q("UPDATE cosa SET v=?, ts=? WHERE linea=? AND k='atr' AND id=?", JSON.stringify({ ...at, op: l.map((x) => x.n), opc: l.map((x) => x.c) }), Date.now(), linea, id);
+    this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + linea, crypto.randomUUID()); return { ok: 1, cambia: Object.fromEntries(N) };
+  },
   registrosBot(linea, id, dias) { return { sesiones: this.q("SELECT u.id, u.tel, u.ts, u.fin, u.paso, u.n, g.nombre, EXISTS(SELECT 1 FROM corre c WHERE c.uso=u.id) AS viva FROM uso u LEFT JOIN gente g ON g.linea=u.linea AND g.tel=u.tel WHERE u.linea=? AND u.k='bot' AND u.cual=? AND u.ts>? ORDER BY u.ts DESC LIMIT 200", linea, id, Date.now() - dias * DIA) }; },
   // Una nota con @Nombre le avisa a esa persona y suma el chat a sus menciones.
   async menciona(linea, tel, texto, quien) {
@@ -167,9 +182,9 @@ export const conBots = {
     const f = this.ficha(linea, tel); await this.cambia(linea, tel, { men: [...new Set([...(f.men || []), ...L])] }, quien, false);
     for (const n of L) this.aviso(linea, `${n}: te mencionaron en el chat de ${this.nombre(linea, tel) || "+" + tel}`, tel);
   },
-  async mandaPlantilla(linea, tel, nombre, quien) {
+  async mandaPlantilla(linea, tel, nombre, quien, fijos = {}) {
     const p = (await this.plantillas()).find((x) => x.nombre === nombre && x.estado === "APPROVED" && x.simple); if (!p) throw new Error("la plantilla " + nombre + " no está aprobada");
-    const v = {}; for (const k of p.datos) { v[k] = this.llena(linea, tel, "{{" + k + "}}"); if (!v[k]) throw new Error("le falta el dato " + k); }
+    const v = {}; for (const k of p.datos) { v[k] = this.llena(linea, tel, fijos[k] || "{{" + k + "}}").slice(0, 300); if (!v[k]) throw new Error("le falta el dato " + k); }
     const m = armar(p, v), r = await this.manda(linea, tel, m.envio); this.guardaMio(linea, r.tel, r.id, m.texto, quien);
   },
 
@@ -233,21 +248,25 @@ export const conBots = {
   async analizar(linea, tel, quien) { const h = this.charla(linea, tel); if (!h) return { error: "vacio" }; const a = await analiza(this.env, { historia: h, quien }); this.q("INSERT INTO analisis VALUES (?,?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v, ts=excluded.ts", linea, tel, JSON.stringify(a), a.ts); return a; },
 
   /* ---- Secuencias: plantillas por goteo que se frenan cuando la persona responde ---- */
-  async entraSec(linea, tel, s) {
-    if (!s.on || !s.p?.length || this.ficha(linea, tel).opt === false || this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=? AND v LIKE ?", linea, tel, `%"s":"${s.id}"%`).length || !this.cada(`sq:${s.id}:${tel}`, 30 * DIA)) return;
-    this.usa(linea, "sec", s.id, tel); this.nota(linea, tel, "Entró en la secuencia " + s.n); await this.cita(Date.now() + this.demora(s.p[0]), "seq", linea, tel, { s: s.id, i: 0 });
+  async entraSec(linea, tel, s, desde = Date.now()) {
+    if (!s.on || !s.p?.length || this.ficha(linea, tel).opt === false || this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=? AND v LIKE ?", linea, tel, `%"s":"${s.id}"%`).length || !this.cada(`sq:${s.id}:${tel}`, 30 * DIA)) return false;
+    this.usa(linea, "sec", s.id, tel); this.nota(linea, tel, "Entró en la secuencia " + s.n); await this.cita(desde + this.demora(s.p[0]), "seq", linea, tel, { s: s.id, i: 0 }); return true;
   },
   demora(p) { return Math.max(0, Math.min(+p.c || 0, 90)) * (p.u === "días" ? DIA : p.u === "horas" ? HORA : MIN); },
   async pasoSec(linea, tel, v) {
     const s = this.cosas(linea, "sec").find((x) => x.id === v.s), p = s?.p?.[v.i], f = this.ficha(linea, tel); if (!s?.on || !p || f.opt === false || f.st === "Bloqueado") return;
-    try { await this.mandaPlantilla(linea, tel, p.t, "sec"); this.suma(linea, `s:${s.id}:${v.i}`); } catch (e) { this.nota(linea, tel, `La secuencia ${s.n} no pudo escribirle: ${corta(e.extra?.detalle || e.message, 160)}`); this.suma(linea, "f:sec"); return; }
+    // Puede esperar al horario de atención para no escribir de madrugada.
+    if (s.hor) { const cfg = this.cfg(linea); if (!this.atiende(cfg.hrs, cfg.cu?.z) && (v.e || 0) < 336) return this.cita(Date.now() + 30 * MIN, "seq", linea, tel, { ...v, e: (v.e || 0) + 1 }); }
+    try { await this.mandaPlantilla(linea, tel, p.t, "sec", p.v || {}); this.suma(linea, `s:${s.id}:${v.i}`); } catch (e) { this.nota(linea, tel, `La secuencia ${s.n} no pudo escribirle: ${corta(e.extra?.detalle || e.message, 160)}`); this.suma(linea, "f:sec"); return; }
     if (s.p[v.i + 1]) await this.cita(Date.now() + this.demora(s.p[v.i + 1]), "seq", linea, tel, { s: s.id, i: v.i + 1 });
     this.q("INSERT INTO ya VALUES (?,?) ON CONFLICT(k) DO UPDATE SET ts=excluded.ts", `su:${linea}:${tel}`, Date.now()); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", `su:${linea}:${tel}`, `${s.id}:${v.i}`);
   },
   respondeSec(linea, tel) {
     const u = this.q("SELECT ts FROM ya WHERE k=?", `su:${linea}:${tel}`)[0]; if (u && Date.now() - u.ts < 7 * DIA) { const z = this.q("SELECT v FROM dato WHERE k=?", `su:${linea}:${tel}`)[0]?.v; if (z) this.suma(linea, "sr:" + z); }
     if (u) { this.q("DELETE FROM ya WHERE k=?", `su:${linea}:${tel}`); this.q("DELETE FROM dato WHERE k=?", `su:${linea}:${tel}`); }
-    if (this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=?", linea, tel).length) { this.sinCitas(linea, tel, ["seq"]); this.nota(linea, tel, "Respondió: la secuencia se frenó"); }
+    const S = this.cosas(linea, "sec"); let n = 0;
+    for (const c of this.q("SELECT id, v FROM cita WHERE k='seq' AND linea=? AND tel=?", linea, tel)) if (!S.find((s) => s.id === js(c.v, {}).s)?.sig) { this.q("DELETE FROM cita WHERE id=?", c.id); n++; }
+    if (n) this.nota(linea, tel, "Respondió: la secuencia se frenó");
   },
 
   /* ---- Formularios de WhatsApp ---- */

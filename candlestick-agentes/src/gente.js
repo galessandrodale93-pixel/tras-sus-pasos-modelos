@@ -16,13 +16,13 @@ export const ROLES = {
 };
 export const areasDe = (roles) => [...new Set((roles || []).flatMap((r) => ROLES[r] || []))];
 // Qué parte de la plataforma pide cada ruta. "" = cualquiera que haya entrado; "director" = solo Guido y Adri.
-const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: "automatizaciones", form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "ajustes" };
+const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: ["automatizaciones", "difusiones"], form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "ajustes" };
 const PIDE = {
   yo: "", mio: "", bandeja: "", visto: "", plantillas: "", cosas: "", estado: "", tickets: "", ticket: "",
   chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "material-enviar": "bandeja", material: "automatizaciones", "bot-registros": "automatizaciones", etapas: "ajustes", "ia-segmento": "contactos", "ia-plantilla": "plantillas", "form-enviar": "bandeja",
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
-  fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": "automatizaciones",
+  fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "ajustes",
   preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", claves: "integraciones", clave: "integraciones",
   ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director",
 };
@@ -31,7 +31,7 @@ export function puede(P, ruta, cuerpo) {
   const r = ruta.replace("/wa/", ""), a = r === "cosa" ? COSA[cuerpo?.k] : PIDE[r];
   if (a === undefined || a === "director") return false;
   // Los reportes y el consumo salen del mismo lugar.
-  return a === "" || P.areas.includes(a) || (r === "reporte" && P.areas.includes("consumo"));
+  return a === "" || [].concat(a).some((x) => P.areas.includes(x)) || (r === "reporte" && P.areas.includes("consumo"));
 }
 // ¿Esta persona ve este chat? "solo" = únicamente los suyos y los de sus equipos que todavía no tienen responsable.
 export const ve = (P, f) => P.dir || !P.solo || f.w === P.n || (!f.w && (!P.equipos.length || P.equipos.includes(f.g)));
