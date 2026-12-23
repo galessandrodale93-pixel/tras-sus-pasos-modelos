@@ -14,6 +14,8 @@ export async function pide(env, { system, messages, tools, choice, max = 1500, n
   if (g.mes >= (+env.TOPE_USD || 100)) throw falla("tope", 402);
   if (quien === "contacto" && g.dia >= (+env.TOPE_SOLA_DIA || 3)) throw falla("tope_dia", 402);
   const n = NIVELES[nivel];
+  // Los modelos grandes piensan siempre y no aceptan que se les imponga una herramienta: se les pide por escrito.
+  if (choice?.type === "tool" && nivel !== "haiku") { const u = messages.at(-1); messages = [...messages.slice(0, -1), { ...u, content: `${u.content}\n\nRespondé solo llamando a la herramienta ${choice.name}.` }]; choice = null; max = Math.max(max, 9000); }
   const r = await fetch(env.CLAUDE + "/v1/messages", { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: n.id, max_tokens: max, output_config: { effort: n.effort }, system, messages, ...(tools?.length ? { tools } : {}), ...(choice ? { tool_choice: choice } : {}) }) });
   const j = await r.json().catch(() => ({}));
