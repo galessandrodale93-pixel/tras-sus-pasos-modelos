@@ -106,7 +106,7 @@ export const conBots = {
         else if (n.t === "per") { const w = n.tx; if (!this.equipo(linea).includes(w)) throw new Error(w + " ya no está en el equipo"); await pone({ w }, "Chat asignado a " + w); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w}`, tel); }
         else if (n.t === "sec") { const s = this.cosas(linea, "sec").find((x) => x.n === n.tx); if (s) await this.entraSec(linea, tel, s); }
         else if (n.t === "attr" || n.t === "campo") { const [k, ...r] = n.tx.split("="), nk = llano(k).trim().replace(/\W+/g, "_"), val = this.llena(linea, tel, r.join("=").trim().replace(/^respuesta$/i, "{{respuesta}}"), v).slice(0, 200); if (nk) await pone(nk === "ciudad" ? { city: val } : nk === "correo" ? { mail: val } : { at: { ...(this.ficha(linea, tel).at || {}), [nk]: val } }, "Guardó " + nk); }
-        else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }, g); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
+        else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), sp = this.propio(), fw = this.ficha(linea, tel).w, w = (fw && fw !== IA ? fw : "") || (sp.paso === 3 && this.equipo(linea).includes(sp.sup) ? sp.sup : "") || this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }, g); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
         else if (n.t === "est") await pone({ st: n.tx }, "Estado: " + n.tx);
         else if (n.t === "crm") { const e = n.tx.replace(/^Mover a /, ""), i = (this.cfg(linea).stg || []).indexOf(e); if (i >= 0) await pone({ et: i }, "Etapa: " + e); }
         else if (n.t === "hoja") {
@@ -246,8 +246,8 @@ export const conBots = {
   },
   charla(linea, tel, n = 40) { return this.q("SELECT yo, quien, texto FROM (SELECT yo, quien, texto, ts, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT ?) ORDER BY ts, r", linea, tel, n).map((m) => (m.yo ? /^(auto|bot|ia)$/.test(m.quien) ? "Automático: " : "Equipo: " : "Persona: ") + corta(m.texto, 1000)).join("\n"); },
   fuentes(linea, agente) { return this.q("SELECT nombre, texto FROM fuente WHERE linea=? AND agente=? ORDER BY ts", linea, agente).map((f) => `## ${f.nombre}\n${f.texto}`).join("\n\n").slice(0, 120000); },
-  contexto(linea, ag) { const cfg = this.cfg(linea); return { ag, org: cfg.cu?.n || "Candlestick", fuentes: this.fuentes(linea, ag.id), tags: cfg.tags || [], etapas: cfg.stg || ["Nuevo"] }; },
-  agentePuerta(linea) { return this.cosas(linea, "agente").find((a) => a.on); },
+  contexto(linea, ag) { const cfg = this.cfg(linea); return { ag, org: cfg.cu?.n || "Candlestick", fuentes: ag.id === "propio" ? [this.saber(linea), this.fuentes(linea, "propio")].filter(Boolean).join("\n\n") : this.fuentes(linea, ag.id), tags: cfg.tags || [], etapas: cfg.stg || ["Nuevo"] }; },
+  agentePuerta(linea) { const p = this.propio(); if (p.paso === 3 && p.como !== "suplente") return this.agPropio(p); return this.cosas(linea, "agente").find((a) => a.on); },
   async pasaAPersona(linea, tel, motivo) {
     const cfg = this.cfg(linea), w = this.turno(linea, cfg, this.ficha(linea, tel).g) || cfg.equipo?.[0] || null;
     this.nota(linea, tel, "El agente de IA pasó el chat" + (w ? " a " + w : "") + ": " + corta(motivo, 160)); await this.cambia(linea, tel, { w, st: "Abierto" }, "", false);
@@ -258,8 +258,8 @@ export const conBots = {
   async correIA(linea, tel, v) {
     const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0], bot = c && this.cosas(linea, "bot").find((b) => b.id === c.bot), n = bot?.pub?.find((x) => x.id === v.p && x.id === c.paso);
     if (v.p && !n) return;
-    const f = this.ficha(linea, tel); if (f.w && f.w !== IA) return;  // ya lo tomó una persona
-    const L = this.cosas(linea, "agente"), ag = n ? L.find((a) => a.n === n.ag) || L.find((a) => a.on) || L[0] : L.find((a) => a.on);
+    const f = this.ficha(linea, tel); if (f.w && f.w !== IA && !v.sup) return;  // ya lo tomó una persona
+    const L = this.cosas(linea, "agente"), ag = v.sup ? this.agPropio() : n ? L.find((a) => a.n === n.ag) || this.agentePuerta(linea) || L[0] : this.agentePuerta(linea);
     if (!ag) { if (n) await this.pasaAPersona(linea, tel, "no hay ningún agente creado"); this.paraBot(linea, tel); return; }
     const H = this.historia(linea, tel); if (!H.length || H.at(-1).role !== "user") return;
     if (!this.abierta(linea, tel)) return;
@@ -268,15 +268,17 @@ export const conBots = {
     // Tope por persona: si alguien da muchas vueltas, lo sigue una persona.
     if (this.q("SELECT COUNT(*) AS n FROM msj WHERE linea=? AND tel=? AND quien='ia' AND ts>?", linea, tel, Date.now() - DIA)[0].n >= 30) { this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, "ya fueron 30 respuestas en un día"); }
     let r; const X = this.contexto(linea, ag);
-    try { r = await atiende(this.env, { ...X, historia: H, contacto: { ...f, nombre: this.nombre(linea, tel) }, canal: { ig: "Instagram", fb: "Messenger", wb: "el chat de la web", em: "correo electrónico" }[tel.slice(0, 2)] || "", tarea: n?.tx, salidas: n ? (n.o || []).map((o) => o[0]).filter(Boolean) : [] }); }
+    try { r = await atiende(this.env, { ...X, historia: H, contacto: { ...f, nombre: this.nombre(linea, tel) }, canal: { ig: "Instagram", fb: "Messenger", wb: "el chat de la web", em: "correo electrónico" }[tel.slice(0, 2)] || "", tarea: n?.tx, manos: ag.id === "propio" ? this.manos(linea, tel, true) : null, salidas: n ? (n.o || []).map((o) => o[0]).filter(Boolean) : [] }); }
     catch (e) { console.error("agente", e.message); this.suma(linea, "f:ia"); this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, { tope: "se llegó al tope de gasto del mes", tope_dia: "se llegó al tope de gasto del día", sin_saldo: "la cuenta de IA no tiene saldo" }[e.message] || "la IA no pudo responder"); }
     // Mientras pensaba pudo escribir de nuevo, o pudo tomarlo una persona.
-    const g = this.ficha(linea, tel); if (g.w && g.w !== IA) return;
+    const g = this.ficha(linea, tel); if (g.w && g.w !== IA && !v.sup) return; if (v.sup && this.historia(linea, tel).at(-1)?.role !== "user") return;
     if (this.ultimo(linea, tel) !== ultimo) { this.sinCitas(linea, tel, ["ia"]); return this.cita(Date.now() + 1500, "ia", linea, tel, v); }
     if (!this.q("SELECT 1 FROM uso WHERE linea=? AND k='ia' AND tel=? AND cual=? AND fin=0 AND ts>?", linea, tel, ag.id, Date.now() - DIA).length) this.usa(linea, "ia", ag.id, tel);
-    if (r.texto) { const z = await this.manda(linea, tel, { type: "text", text: { body: r.texto } }); this.guardaMio(linea, z.tel, z.id, r.texto, "ia"); }
+    let conv = false; if (r.texto && ag.id === "propio" && this.conVoz(this.propio(), H, r.texto)) try { await this.afuera.voz(linea, tel, r.texto, this.propio().voz, "ia"); conv = true; } catch (e) { console.error("voz", e.message); }
+    if (r.texto && !conv) { const z = await this.manda(linea, tel, { type: "text", text: { body: r.texto } }); this.guardaMio(linea, z.tel, z.id, r.texto, "ia"); }
     const cam = {}, nt = []; let deriva = "", sale = "";
-    for (const [k, x] of r.hizo) {
+    for (const [k, x, i] of r.hizo) {
+      if (k === "derivar" && ag.id === "propio" && i?.falto) this.duda(linea, tel, i.falto);
       if (k === "derivar") deriva = x || "lo pidió la persona"; else if (k === "terminar") sale = x;
       else if (k === "etiquetar" && X.tags.includes(x) && !g.tags.includes(x)) { cam.tags = [...(cam.tags || g.tags), x]; nt.push("Etiqueta " + x); }
       else if (k === "mover_etapa" && X.etapas.includes(x) && X.etapas.indexOf(x) !== g.et) { cam.et = X.etapas.indexOf(x); nt.push("Etapa: " + x); }
@@ -284,7 +286,7 @@ export const conBots = {
       else if (k === "marcar_resuelto") { cam.st = "Resuelto"; nt.push("Estado: Resuelto"); }
     }
     for (const t of nt) this.nota(linea, tel, t + " (agente " + ag.n + ")");
-    if (!deriva) { if (!cam.st) { cam.w = IA; if (g.st === "Nuevo") cam.st = "Abierto"; } else cam.w = null; }
+    if (!deriva) { if (v.sup) { if (!cam.st && g.st === "Nuevo") cam.st = "Abierto"; } else if (!cam.st) { cam.w = IA; if (g.st === "Nuevo") cam.st = "Abierto"; } else cam.w = null; }
     if (Object.keys(cam).length) await this.cambia(linea, tel, cam, "", false);
     const fin = (b) => this.q("UPDATE uso SET fin=? WHERE id=(SELECT MAX(id) FROM uso WHERE linea=? AND k='ia' AND tel=?)", b, linea, tel);
     if (deriva) { fin(2); const o = n && (n.o || []).find((x) => /persona/i.test(x[0])); if (o?.[1]) { await this.cambia(linea, tel, { w: null }, "", false); return this.anda(linea, tel, bot, o[1]); } this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, deriva); }
@@ -355,6 +357,9 @@ export const conBots = {
     const L = this.q("SELECT * FROM cita WHERE ts<=? ORDER BY ts LIMIT 12", Date.now()); for (const c of L) this.q("DELETE FROM cita WHERE id=?", c.id);
     await Promise.all(L.map(async (c) => { const v = js(c.v, {}); try {
       if (c.k === "ia") await this.correIA(c.linea, c.tel, v);
+      else if (c.k === "apr") await this.tandaAp(c.linea);
+      else if (c.k === "sug") await this.propone(c.linea, c.tel);
+      else if (c.k === "exa") await this.examen(c.linea);
       else if (c.k === "cnx") await this.afuera.cnx(c.linea, c.tel, v);
       else if (c.k === "mail") await this.afuera.mail(c.linea);
       else if (c.k === "seq") await this.pasoSec(c.linea, c.tel, v);

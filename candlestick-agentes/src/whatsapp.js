@@ -14,6 +14,7 @@ import { RED, despachaRed, gesto, subeRed, leeRed, bajaRed, quienEs, redes, cone
 import { tablasCorreo, opCorreo, conectaCorreo, revisaCorreo, cuenta, CASAS } from "./correo.js";
 import { tablasPush, opPush, avisaPush, llavePush } from "./push.js";
 import { tablasCnx, opCnx, conectores, cobra, libres, agendaT, importaProductos, pedidosDe, pasaCnx } from "./conectores.js";
+import { habla, voces } from "./voz.js";
 import { guardaArchivo, leeArchivo, borraArchivo, tipoDe, transcribe, TOPE_ARCHIVO } from "./archivo.js";
 const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
@@ -64,7 +65,7 @@ export class Mensajes {
     tablas(this.sql); tablasEspacio(this.sql); tablasLlam(this.sql); tablasWeb(this.sql); tablasInc(this.sql); tablasCorreo(this.sql); tablasPush(this.sql); tablasCnx(this.sql);
     const M = (b) => this.op(b);
     tablasPaso(this.sql); this.motor = new Motor({ sql: this.sql, env: this.env, espera: (p) => st.waitUntil(p.catch((e) => console.error("fondo", e.message))), plantillas: () => plantillas(this.env, M), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
-      opm: M, afuera: { cnx: (linea, tel, v) => pasaCnx(this.env, M, this.motor, linea, tel, v), mail: (linea) => revisaCorreo(this.env, M, this.motor, this.linea()) },
+      opm: M, afuera: { cnx: (linea, tel, v) => pasaCnx(this.env, M, this.motor, linea, tel, v), voz: (linea, tel, texto, voz, quien) => mandaVoz(this.env, M, linea, tel, texto, voz, quien), mail: (linea) => revisaCorreo(this.env, M, this.motor, this.linea()) },
       despierta: async (ts) => { const a = await st.storage.getAlarm(); if (!a || ts < a) await st.storage.setAlarm(Math.max(ts, Date.now() + 200)); } });
     st.blockConcurrencyWhile(() => this.llaves().catch((e) => console.error("llaves", e.message)));
   }
@@ -77,7 +78,7 @@ export class Mensajes {
   async fetch(req) { try { return Response.json(await this.op(await req.json())); } catch (e) { if (!e?.wa) throw e; return Response.json({ falla: e.message, codigo: e.wa, extra: e.extra }); } }
   async op(b) {
     const q = (s, ...a) => [...this.sql.exec(s, ...a)], X = this.motor;
-    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opWeb(q, X, b) || opInc(q, X, b) || opEspacio(q, b) || opCorreo(q, X, { linea: this.linea(), ...b }) || opPush(q, X, b) || opCnx(q, X, b); if (G && b.op === "llam-llega") this.avisa(b.linea, "llam", b.tel); if (G) return G;
+    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opWeb(q, X, b) || opInc(q, X, b) || opEspacio(q, b) || opCorreo(q, X, { linea: this.linea(), ...b }) || opPush(q, X, b) || opCnx(q, X, b) || (/^propio/.test(b.op) && (await X.opAgente(b))); if (G && b.op === "llam-llega") this.avisa(b.linea, "llam", b.tel); if (G) return G;
     if (b.op === "nace") { q("INSERT OR REPLACE INTO dato VALUES ('esp',?)", b.esp); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "conexion") { q("INSERT INTO dato VALUES ('conexion',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.v); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
@@ -88,7 +89,7 @@ export class Mensajes {
       for (const m of b.msjs) {
         if (!m.yo && !q("SELECT 1 FROM msj WHERE id=?", m.id).length) nuevos.push({ ...m, primera: !q("SELECT 1 FROM msj WHERE linea=? AND tel=? AND yo=0 LIMIT 1", m.linea, m.tel).length });
         // Escribió una persona del equipo: el bot y la IA le dejan el chat.
-        if (m.yo && HUMANO.test(m.quien)) X.paraBot(m.linea, m.tel);
+        if (m.yo && HUMANO.test(m.quien)) { X.paraBot(m.linea, m.tel); X.compara9(m.tel, m.texto); }
         if (m.yo) X.gancho(m.linea, "Mensaje enviado", m.tel, { mensaje: m.texto, mensaje_id: m.id, quien: m.quien || "" });
         q("INSERT OR IGNORE INTO msj (id, linea, tel, yo, quien, texto, ts, estado, error, med, ref) VALUES (?,?,?,?,?,?,?,?,'',?,?)", m.id, m.linea, m.tel, m.yo ? 1 : 0, m.quien || "", m.texto, m.ts, m.estado || "", m.med ? JSON.stringify(m.med) : null, m.ref || null);
         q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET nombre=CASE WHEN excluded.nombre='' THEN nombre ELSE excluded.nombre END", m.linea, m.tel, m.nombre || "");
@@ -179,7 +180,7 @@ export class Mensajes {
     if (b.op === "secestado") { const o = {}; for (const x of q("SELECT ts, v FROM cita WHERE k='seq' AND linea=?", b.linea)) { const v = js(x.v, {}), e = (o[v.s] ??= { n: 0, prox: x.ts, paso: {} }); e.n++; e.prox = Math.min(e.prox, x.ts); e.paso[v.i] = (e.paso[v.i] || 0) + 1; } return R({ sec: o }); }
     if (b.op === "opciones") return R(X.opciones(b.linea, b.id, b.at, b.l, b.a));
     if (b.op === "bandeja") await X.proximoTic(b.linea);
-    if (b.op === "bandeja") return R({ llam: suenan(q, b.linea), gente: X.gente(b.linea), pref: js(X.dato("pref:" + b.quien), null), rev: q("SELECT v FROM dato WHERE k=?", "rev:" + b.linea)[0]?.v || "0", avisos: q("SELECT id, texto, tel, ts FROM aviso WHERE linea=? ORDER BY id DESC LIMIT 30", b.linea), visto: +q("SELECT v FROM dato WHERE k=?", `visto:${b.linea}:${b.quien}`)[0]?.v || 0, veces: Object.fromEntries(q("SELECT k, n FROM veces WHERE linea=?", b.linea).map((x) => [x.k, x.n])), ajustes: q("SELECT v FROM dato WHERE k=?", "bandeja:" + b.linea)[0]?.v || "", chats: q("SELECT g.tel, g.nombre, f.v AS ficha, m.texto, m.yo, m.ts, m.estado, (SELECT MAX(ts) FROM msj x WHERE x.linea=g.linea AND x.tel=g.tel AND x.yo=0) AS ultima, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos, (SELECT COUNT(*) FROM nota t WHERE t.linea=g.linea AND t.tel=g.tel) AS notas FROM gente g LEFT JOIN ficha f ON f.linea=g.linea AND f.tel=g.tel LEFT JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY COALESCE(m.ts,0) DESC LIMIT 500", b.linea).filter((c) => !b.solo || ve(b.solo, X.ficha(b.linea, c.tel))) });
+    if (b.op === "bandeja") return R({ llam: suenan(q, b.linea), gente: X.gente(b.linea), pref: js(X.dato("pref:" + b.quien), null), rev: q("SELECT v FROM dato WHERE k=?", "rev:" + b.linea)[0]?.v || "0", avisos: q("SELECT id, texto, tel, ts FROM aviso WHERE linea=? ORDER BY id DESC LIMIT 30", b.linea), visto: +q("SELECT v FROM dato WHERE k=?", `visto:${b.linea}:${b.quien}`)[0]?.v || 0, veces: Object.fromEntries(q("SELECT k, n FROM veces WHERE linea=?", b.linea).map((x) => [x.k, x.n])), ajustes: q("SELECT v FROM dato WHERE k=?", "bandeja:" + b.linea)[0]?.v || "", chats: q("SELECT g.tel, g.nombre, f.v AS ficha, (SELECT ts FROM borrador b WHERE b.tel=g.tel) AS sg, m.texto, m.yo, m.ts, m.estado, (SELECT MAX(ts) FROM msj x WHERE x.linea=g.linea AND x.tel=g.tel AND x.yo=0) AS ultima, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos, (SELECT COUNT(*) FROM nota t WHERE t.linea=g.linea AND t.tel=g.tel) AS notas FROM gente g LEFT JOIN ficha f ON f.linea=g.linea AND f.tel=g.tel LEFT JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY COALESCE(m.ts,0) DESC LIMIT 500", b.linea).filter((c) => !b.solo || ve(b.solo, X.ficha(b.linea, c.tel))) });
     if (b.op === "ve") return R({ ok: ve(b.solo, X.ficha(b.linea, b.tel)) ? 1 : 0 });
     if (b.op === "ficha-ve") return R({ f: X.ficha(b.linea, b.tel), nombre: X.nombre(b.linea, b.tel), z: X.zona(b.linea) || "America/Argentina/Buenos_Aires" });
     if (b.op === "ficha") {
@@ -199,7 +200,7 @@ export class Mensajes {
     }
     if (b.op === "nota") { q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", b.linea, b.tel, b.k, b.texto, b.quien, b.ts); if (b.k === "n") await X.menciona(b.linea, b.tel, b.texto, b.quien); return R({ ok: 1 }); }
     if (b.op === "contacto") { q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET nombre=CASE WHEN excluded.nombre='' THEN nombre ELSE excluded.nombre END", b.linea, b.tel, b.nombre); return R({ ok: 1 }); }
-    if (b.op === "chat") return R({ notas: q("SELECT k, texto, quien, ts FROM (SELECT * FROM nota WHERE linea=? AND tel=? ORDER BY ts DESC LIMIT 200) ORDER BY ts", b.linea, b.tel), msjs: q("SELECT * FROM (SELECT id, yo, quien, texto, ts, estado, error, med, ref, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 200) ORDER BY ts, r", b.linea, b.tel), ultima: this.ultima(b), nombre: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
+    if (b.op === "chat") return R({ notas: q("SELECT k, texto, quien, ts FROM (SELECT * FROM nota WHERE linea=? AND tel=? ORDER BY ts DESC LIMIT 200) ORDER BY ts", b.linea, b.tel), msjs: q("SELECT * FROM (SELECT id, yo, quien, texto, ts, estado, error, med, ref, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 200) ORDER BY ts, r", b.linea, b.tel), ultima: this.ultima(b), nombre: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "", sug: X.sugerido(b.linea, b.tel) });
     if (b.op === "ultima") return R({ ultima: this.ultima(b), id: X.ultimo(b.linea, b.tel) || "", ban: X.cfg(b.linea).ban || {} });
     if (b.op === "msj") return R({ m: q("SELECT id, tel, yo, texto, med FROM msj WHERE linea=? AND id=?", b.linea, b.id)[0] || null });
     if (b.op === "oido") { q("UPDATE msj SET texto=? WHERE id=?", b.texto, b.id); return R({ ok: 1 }); }
@@ -215,12 +216,13 @@ export class Mensajes {
       return R({ contactos: n, mensajes: b.mensajes.length });
     }
     if (b.op === "leido") { q("UPDATE gente SET leido=MAX(leido,?) WHERE linea=? AND tel=?", b.ts, b.linea, b.tel); return R({ ok: 1 }); }
-    if (b.op === "borra") { for (const x of q("SELECT id FROM msj WHERE linea=? AND tel=? AND med IS NOT NULL", b.linea, b.tel)) this.st.waitUntil(borraArchivo(this.env, x.id).catch(() => {})); q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM dato WHERE k=?", `su:${b.linea}:${b.tel}`); q("DELETE FROM envio WHERE tel=?", b.tel); for (const t of ["buzon", "cnxid", "cobro9"]) q(`DELETE FROM ${t} WHERE tel=?`, b.tel); for (const t of ["gente", "ficha", "nota", "corre", "cita", "uso", "aviso", "analisis", "respuesta", "anuncio", "agenda", "evento"]) q(`DELETE FROM ${t} WHERE linea=? AND tel=?`, b.linea, b.tel); return R({ ok: 1 }); }
+    if (b.op === "borra") { for (const x of q("SELECT id FROM msj WHERE linea=? AND tel=? AND med IS NOT NULL", b.linea, b.tel)) this.st.waitUntil(borraArchivo(this.env, x.id).catch(() => {})); q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM dato WHERE k=?", `su:${b.linea}:${b.tel}`); q("DELETE FROM envio WHERE tel=?", b.tel); for (const t of ["leyo", "borrador", "practica", "buzon", "cnxid", "cobro9"]) q(`DELETE FROM ${t} WHERE tel=?`, b.tel); for (const t of ["gente", "ficha", "nota", "corre", "cita", "uso", "aviso", "analisis", "respuesta", "anuncio", "agenda", "evento"]) q(`DELETE FROM ${t} WHERE linea=? AND tel=?`, b.linea, b.tel); return R({ ok: 1 }); }
     return R({});
   }
   ultima(b) { if (/^(wb|em)/.test(b.tel)) return Date.now(); return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
 }
 const bien9 = (r) => { if (r?.error) throw falla(r.error); return r; };
+const charla9 = (l) => { const o = []; for (const m of (Array.isArray(l) ? l : []).slice(-14)) { const role = m.yo ? "user" : "assistant", content = corta(m.t, 3000); if (!content || (!o.length && !m.yo)) continue; const z = o.at(-1); if (z?.role === role) z.content += "\n" + content; else o.push({ role, content }); } if (o.at(-1)?.role !== "user") throw falla("vacio"); return o; };
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr"];
 export const caja = (env) => { const s = env.MENSAJES.get(env.MENSAJES.idFromName(env.ESP ? "esp:" + env.ESP : "candlestick")); return async (b) => { const j = await (await s.fetch("https://m/", { method: "POST", body: JSON.stringify(b) })).json(); if (j?.falla) throw falla(j.falla, j.codigo, j.extra); return j; }; };
@@ -290,6 +292,12 @@ async function despacha(env, M, linea, para, envio) {
   return { id: r.messages?.[0]?.id, tel: r.contacts?.[0]?.wa_id || para };
 }
 
+// Un mensaje de voz: se genera, se manda y queda guardado con lo que dice, para leerlo de un vistazo.
+async function mandaVoz(env, M, linea, tel, texto, voz, quien) {
+  if (/^(ig|fb|em)/.test(tel)) throw falla("solo_whatsapp", 409); const a = await habla(env, M, voz, texto), id = RED.test(tel) ? "@" + (await subeRed(env, a, tel)) : await subeMeta(env, linea, a);
+  const r = await despacha(env, M, linea, tel, { type: "audio", audio: RED.test(tel) ? { id } : { id, voice: true } }); await guardaArchivo(env, r.id, a.bytes, a.mime, a.nombre);
+  await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto: "[Audio] " + texto, ts: Date.now(), med: { k: "audio", mime: a.mime, voz: 1, oido: 1 } }] }); return r;
+}
 /* Plantillas: mensajes que Meta aprueba antes de usarse */
 const CLAVE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi;
 const datosDe = (t) => [...new Set([...String(t).matchAll(CLAVE)].map((m) => m[1].toLowerCase()))];
@@ -418,6 +426,7 @@ const QUEHIZO = (r, c) => { const n = (v) => String(v || "").slice(0, 80); retur
   "/wa/ajustes": () => "Cambió la configuración", "/wa/perfil": () => "Cambió el perfil del negocio", "/wa/conexion": () => (c.a === "corta" ? "Desconectó " : "Conectó ") + ((c.que || c.a) === "wa" ? "WhatsApp" : "Facebook"), "/wa/espacio": () => (c.a === "crea" ? "Abrió el espacio " + n(c.n) : "Cambió un espacio"), "/wa/llamadas-ajuste": () => (c.on ? "Activó" : "Apagó") + " las llamadas", "/wa/redes": () => (c.a === "corta" ? "Desconectó " : "Conectó ") + (c.red === "ig" ? "Instagram" : "Messenger"), "/wa/plantilla": () => "Mandó a aprobar la plantilla " + n(c.nombre), "/wa/plantilla-borrar": () => "Borró la plantilla " + n(c.nombre), "/wa/borrar": () => "Eliminó un contacto y su chat",
   "/wa/difundir": () => "Creó la difusión " + n(c.nombre), "/wa/difusion": () => ({ cancela: "Canceló una difusión", borra: "Borró una difusión", mueve: "Cambió la fecha de una difusión", sigue: "Retomó una difusión" }[c.a]),
   "/wa/cosa": () => c.v === null ? "Eliminó " + COSAN[c.k] : "Cambió " + COSAN[c.k] + (c.v?.n ? " " + n(c.v.n) : ""), "/wa/clave": () => c.borra ? "Revocó una clave de API" : "Creó la clave de API " + n(c.nombre), "/wa/gancho": () => ({ crea: "Sumó un webhook", borra: "Eliminó un webhook", cambia: "Prendió o apagó un webhook" }[c.a]),
+  "/wa/propio": () => c.a === "paso" ? ["Apagó el agente", "Puso al agente a mirar y aprender", "Puso al agente a sugerir respuestas", "Dejó al agente atendiendo solo"][c.paso] : c.a === "sabe" ? { ok: "Confirmó una enseñanza del agente", no: "Descartó una enseñanza del agente", suma: "Le enseñó algo al agente" }[c.que] : undefined,
   "/wa/persona": () => ({ crea: "Invitó a " + n(c.v?.n), cambia: "Cambió los datos de " + n(c.v?.n), link: "Hizo un link de ingreso nuevo", activa: "Cambió el acceso de una persona", borra: "Quitó a una persona" }[c.a]), "/wa/importar": () => "Importó una copia de los chats",
 }[r]?.(); };
 const COSAN = { bot: "el bot", agente: "el agente de IA", sec: "la secuencia", prod: "el producto", ped: "un pedido", form: "el formulario", atr: "el atributo" };
@@ -468,6 +477,16 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (!/^https?:\/\//.test(s.ep || "") || !/^[\w-]{80,100}$/.test(s.p256dh || "") || !/^[\w-]{20,30}$/.test(s.auth || "")) throw falla("faltan_datos");
     await M({ op: "pone", k: "push-llave", v: JSON.stringify(ll) }); return bien9(await M({ op: "push-pone", quien: k, s: { ep: corta(s.ep, 1000), p256dh: s.p256dh, auth: s.auth } }));
   }
+  if (ruta === "/wa/propio" && metodo === "GET") return M({ op: "propio", linea });
+  if (ruta === "/wa/propio" && metodo === "POST") {
+    const a = cuerpo.a, q9 = P.dir ? yo.toLowerCase() : P.id; if (a === "prueba") return M({ op: "propio-prueba", linea, mensajes: charla9(cuerpo.mensajes), quien: q9 });
+    if (!["cfg", "paso", "sabe", "examen"].includes(a)) throw falla("no_existe", 404);
+    if (a === "paso" && ![0, 1, 2, 3].includes(cuerpo.paso)) throw falla("faltan_datos");
+    return bien9(await M({ op: "propio-" + a, linea, quien: q9, paso: cuerpo.paso, v: cuerpo.v, id: corta(cuerpo.id, 20), a: cuerpo.que, tipo: cuerpo.tipo, cuando: cuerpo.cuando, hacer: cuerpo.hacer, borra: !!cuerpo.borra }));
+  }
+  if (ruta === "/wa/voces") return voces(env, M);
+  if (ruta === "/wa/voz-prueba" && metodo === "POST") { const v = cuerpo.voz || {}, a = await habla(env, M, { de: v.de === "eleven" ? "eleven" : "cf", id: corta(v.id, 60) }, corta(cuerpo.texto, 300) || "¡Hola! Gracias por escribirnos. ¿En qué te puedo ayudar?"); return { crudo: { bytes: a.bytes, mime: a.mime } }; }
+  if (ruta === "/wa/voz" && metodo === "POST") { const t = tel(cuerpo.tel), tx = corta(cuerpo.texto, 700), v = js((await M({ op: "lee", k: "propio" })).v, {}).voz; if (!tx) throw falla("vacio"); if (!v?.id) throw falla("voz_falta", 409); if (Date.now() - (await M({ op: "ultima", linea, tel: t })).ultima > DIA) throw falla("ventana", 409); await mandaVoz(env, M, linea, t, tx, v, P.dir ? yo.toLowerCase() : P.id); return { ok: 1 }; }
   if (ruta === "/wa/conectores") return conectores(env, M, "GET");
   if (ruta === "/wa/conector" && metodo === "POST") return conectores(env, M, "POST", cuerpo);
   if (ruta === "/wa/shopify" && metodo === "POST") return importaProductos(env, M, linea);
@@ -661,7 +680,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   if (ruta === "/wa/reporte" && metodo === "GET") return M({ op: "reporte", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 7, antes: u.searchParams.get("antes") === "1" });
   /* Bots, agentes, comercio, secuencias y formularios: cada cosa se guarda por separado */
   const id = (v) => { if (!/^[\w-]{1,40}$/.test(v || "")) throw falla("no_existe", 404); return v; }, bien = (r) => { if (r.error) throw falla(r.error, r.error === "ventana" ? 409 : 400); return r; };
-  const charla = (l) => { const o = []; for (const m of (Array.isArray(l) ? l : []).slice(-14)) { const role = m.yo ? "user" : "assistant", content = corta(m.t, 3000); if (!content || (!o.length && !m.yo)) continue; const z = o.at(-1); if (z?.role === role) z.content += "\n" + content; else o.push({ role, content }); } if (o.at(-1)?.role !== "user") throw falla("vacio"); return o; };
+  const charla = charla9;
   if (ruta === "/wa/cosas" && metodo === "GET") return M({ op: "cosas", linea });
   if (ruta === "/wa/cosa" && metodo === "POST") {
     if (!COSAS.includes(cuerpo.k)) throw falla("no_existe", 404);

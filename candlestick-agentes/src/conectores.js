@@ -2,9 +2,10 @@
 import { js, llano, corre as difZ } from "./comun.js";
 import { cifra, descifra, ESP } from "./espacios.js";
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra }), c = (v, n) => String(v ?? "").trim().slice(0, n), DIA = 864e5;
-export const QUIENES = ["hubspot", "zoho", "shopify", "gcal", "mp"];
+export const QUIENES = ["hubspot", "zoho", "shopify", "gcal", "mp", "eleven"];
 const ZD = { com: "com", eu: "eu", in: "in", "com.au": "com.au", jp: "jp", ca: "ca" }, HS = "https://api.hubapi.com/crm/objects/2026-03", SH = "2026-01", CRM = ["hubspot", "zoho"];
 export function tablasCnx(sql) { sql.exec("CREATE TABLE IF NOT EXISTS cnxid (k TEXT, tel TEXT, id TEXT, PRIMARY KEY (k, tel))"); sql.exec("CREATE TABLE IF NOT EXISTS cobro9 (id TEXT PRIMARY KEY, tel TEXT, ped TEXT, val REAL, st TEXT, url TEXT, ts INTEGER)"); }
+export const pide9 = (...a) => pide(...a);
 async function pide(env, url, { m = "GET", h = {}, b, f } = {}) {
   const u = env.PRUEBA && env.AFUERA ? url.replace("https://", env.AFUERA + "/") : url; let r;
   try { r = await fetch(u, { method: m, redirect: /^https:\/\/script\.google\.com/.test(url) ? "follow" : "manual", signal: AbortSignal.timeout(15000), headers: { Accept: "application/json", ...(b ? { "Content-Type": "application/json" } : {}), ...h }, body: f ? new URLSearchParams(f) : b ? JSON.stringify(b) : undefined }); } catch { throw falla("cnx_red", 502); }
@@ -58,6 +59,7 @@ export async function conectores(env, M, metodo, b) {
   }
   if (k === "shopify") { const t = c(b.tienda, 120).toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""), h = /\./.test(t) ? t : t + ".myshopify.com"; if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(h) || !b.id || !b.secreto) throw falla("faltan_datos"); s = { t: h, id: c(b.id, 200), se: c(b.secreto, 200) }; await M({ op: "pone", k: "conxt:shopify", v: "" }); n = (await (await tienda(env, M, s))("{ shop { name } }")).shop?.name || h; }
   if (k === "gcal") { const u = c(b.url, 300); if (!/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(u)) throw falla("cnx_url"); s = { u, k: await descifra(env, (await M({ op: "lee", k: "gcalk" })).v, marca) }; if (!s.k) throw falla("faltan_datos"); const j = await cal(env, s, { a: "hola" }); n = c(j.n, 80); mas = turnos({}); }
+  if (k === "eleven") { s = { t: c(b.token, 200) }; if (!/^[\w-]{20,}$/.test(s.t)) throw falla("faltan_datos"); await pide(env, "https://api.elevenlabs.io/v1/voices", { h: { "xi-api-key": s.t } }); n = "ElevenLabs"; }
   if (k === "mp") { s = { t: c(b.token, 300) }; if (!/^(APP_USR|TEST)-[\w-]{20,}$/.test(s.t)) throw falla("faltan_datos"); const j = await pide(env, "https://api.mercadopago.com/users/me", { h: { Authorization: "Bearer " + s.t } }); n = c(j.nickname || j.email, 80); mas = { prueba: /^TEST/.test(s.t) || !!j.test_user, mon: { MLA: "ARS", MLB: "BRL", MLM: "MXN", MLC: "CLP", MCO: "COP", MPE: "PEN", MLU: "UYU" }[j.site_id] || "ARS" }; }
   await M({ op: "pone", k: "conx:" + k, v: JSON.stringify({ n, ts: Date.now(), ...mas, tk: await cifra(env, JSON.stringify(s), marca) }) }); return { ok: 1, n };
 }

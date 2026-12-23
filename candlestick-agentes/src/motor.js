@@ -3,6 +3,7 @@
 import { MIN, HORA, DIA, llano, js, AR, CLAVE, armar, HUMANO, corre, compara } from "./comun.js";
 import { conGente, tablasGente } from "./gente.js";
 import { conBots, tablasBots } from "./bots.js";
+import { conAgente, tablasAp } from "./aprende.js";
 export { armar };
 const TANDA = 15, SINR = /sin respuesta$/;
 const BAJA = /^(baja|stop|no recibir mas|darme de baja|quiero la baja)[.! ]*$/;
@@ -20,7 +21,7 @@ export function tablas(sql) {
     "CREATE TABLE IF NOT EXISTS cobro (id TEXT PRIMARY KEY, linea TEXT, cat TEXT, paga INTEGER, ts INTEGER)",
     "CREATE INDEX IF NOT EXISTS i_msj_ts ON msj (linea, ts)",
   ]) sql.exec(t);
-  tablasBots(sql); tablasGente(sql);
+  tablasBots(sql); tablasGente(sql); tablasAp(sql);
 }
 
 export class Motor {
@@ -142,6 +143,10 @@ export class Motor {
     // Respondió una difusión: pasa al equipo que se eligió.
     const d = this.q("SELECT c.id, c.equipo, c.nombre FROM envio e JOIN camp c ON c.id=e.camp WHERE e.tel=? AND c.linea=? AND e.msj!='' AND e.ts>? ORDER BY e.ts DESC LIMIT 1", tel, linea, Date.now() - 7 * DIA)[0];
     if (d && this.cada("dif:" + d.id + ":" + tel, 3650 * DIA)) { this.nota(linea, tel, "Respondió la difusión " + d.nombre); this.gancho(linea, "Respondió una difusión", tel, { difusion: d.nombre, mensaje: texto }); if (d.equipo) await this.cambia(linea, tel, { g: d.equipo }, "", false); }
+    // El agente propio: con el paso "atiende" contesta él; los bots y las respuestas automáticas esperan.
+    const P9 = this.propio(), w9 = this.ficha(linea, tel).w, suyo = !w9 || w9 === "Agente de IA"; if (P9.paso >= 2 && (!m.muda || /^em/.test(tel)) && !m.form && !m.id?.includes("#") && !(P9.paso === 3 && P9.como !== "suplente" && suyo && !m.muda)) { this.sinCitas(linea, tel, ["sug"]); await this.cita(Date.now() + 4000, "sug", linea, tel, {}); }
+    if (P9.paso === 3 && P9.como === "suplente" && !m.muda && !m.form) { if (await this.suple(linea, tel, cfg, P9)) return; }
+    else if (P9.paso === 3 && suyo && !m.muda && !m.form) { this.paraBot(linea, tel); await this.cita(Date.now() + 3000, "ia", linea, tel, {}); return; }
     if (m.muda || m.form) return;  // una reacción o un formulario ya completado no piden respuesta
     if (await this.sigueBot(linea, tel, texto)) return;
     let ya = false; const ord = cfg.ord || {}, porReglas = async () => { for (const k of [...(m.primera ? ["Alguien escribe por primera vez"] : []), "Llega un mensaje nuevo", "El mensaje contiene una palabra"]) { if (ya && ord.uno) return; ya = (await this.reglas(linea, tel, k, texto)) || ya; } };
@@ -251,4 +256,4 @@ export class Motor {
     return { dias, desde, rec, env, res, mapa, primera: med(prim), resol: med(tr), equipo: Object.entries(P).map(([k, p]) => ({ quien: k, env: p.env, chats: p.tel.size, res: p.res, primera: med(p.resp), resol: med(p.tr || []) })), auto: M.filter((m) => m.yo && !HUMANO.test(m.quien)).length, mes, consumo: this.q("SELECT cat, paga, COUNT(*) AS n FROM cobro WHERE linea=? AND ts>=? GROUP BY cat, paga", linea, m0) };
   }
 }
-Object.assign(Motor.prototype, conBots, conGente);
+Object.assign(Motor.prototype, conBots, conGente, conAgente);
