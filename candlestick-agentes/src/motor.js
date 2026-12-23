@@ -28,7 +28,7 @@ export class Motor {
   constructor(x) { Object.assign(this, x); this.q = (s, ...a) => [...this.sql.exec(s, ...a)]; }
   cfg(linea) { return { ...js(this.q("SELECT v FROM dato WHERE k=?", "bandeja:" + linea)[0]?.v, {}), equipo: this.equipo(linea) }; }
   zona(linea) { return this.cfg(linea).cu?.z || undefined; }
-  ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: { ig: "Instagram", fb: "Messenger" }[tel.slice(0, 2)] || "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
+  ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: { ig: "Instagram", fb: "Messenger", wb: "Chat web" }[tel.slice(0, 2)] || "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
   nombre(linea, tel) { return this.q("SELECT nombre FROM gente WHERE linea=? AND tel=?", linea, tel)[0]?.nombre || ""; }
   nota(linea, tel, texto) { this.q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", linea, tel, "e", texto, "", Date.now()); }
   suma(linea, k) { this.q("INSERT INTO veces VALUES (?,?,1) ON CONFLICT(linea, k) DO UPDATE SET n=n+1", linea, k); if (/^(r|k|f|s|lk):/.test(k)) this.q("INSERT INTO pordia VALUES (?,?,?,1) ON CONFLICT(linea, d, k) DO UPDATE SET n=n+1", linea, Math.floor((Date.now() + corre(Date.now(), this.zona(linea))) / DIA), k); }
@@ -67,7 +67,7 @@ export class Motor {
   cumple(f, c, cfg, x = {}) {
     const g = (c?.g || []).filter((l) => l.length), r = c?.r || []; if (!g.length && !r.length) return true;
     const u = () => (x.tel && this.q("SELECT yo, ts FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 1", x.linea, x.tel)[0]) || null, si = (v) => [v ? "Sí" : "No"];
-    const V = { Estado: () => [f.st], Etiqueta: () => f.tags, Responsable: () => [f.w || "Sin asignar"], Equipo: () => [f.g], Etapa: () => [(cfg.stg || [])[f.et]], Origen: () => [f.src], Canal: () => [{ ig: "Instagram", fb: "Messenger" }[x.tel?.slice(0, 2)] || "WhatsApp"], Ciudad: () => [f.city], Correo: () => [f.mail], Valor: () => [f.val || 0], Favorito: () => si(f.fav), "Acepta difusiones": () => si(f.opt !== false), "Respuesta al bot": () => [x.resp],
+    const V = { Estado: () => [f.st], Etiqueta: () => f.tags, Responsable: () => [f.w || "Sin asignar"], Equipo: () => [f.g], Etapa: () => [(cfg.stg || [])[f.et]], Origen: () => [f.src], Canal: () => [{ ig: "Instagram", fb: "Messenger", wb: "Chat web" }[x.tel?.slice(0, 2)] || "WhatsApp"], Ciudad: () => [f.city], Correo: () => [f.mail], Valor: () => [f.val || 0], Favorito: () => si(f.fav), "Acepta difusiones": () => si(f.opt !== false), "Respuesta al bot": () => [x.resp],
       "Estado de respuesta": () => { const m = u(); return [m ? (m.yo ? "Respondido" : "Espera respuesta") : "Sin mensajes"]; }, "Días sin mensajes": () => { const m = u(); return [m ? Math.floor((Date.now() - m.ts) / DIA) : ""]; }, "Ventana de 24 h": () => [x.tel && this.abierta(x.linea, x.tel) ? "Abierta" : "Cerrada"] };
     const uno = ([k, o, v]) => compara(k.startsWith("at:") ? [f.at?.[k.slice(3)]] : V[k]?.() || [], o, v);
     return (r.length > 0 && r[c.m === "O" ? "some" : "every"](uno)) || g.some((l) => l.every(uno));

@@ -1,6 +1,8 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
 import { webhook, panel, caja, huella } from "./whatsapp.js";
 import { envDe, base, ESP } from "./espacios.js";
+import { web } from "./web.js";
+import { app, sesionInc, SES, LLAVE } from "./incrusta.js";
 import { archivoRed } from "./redes.js";
 import { hx } from "./paso.js";
 export { Archivo } from "./archivo.js";
@@ -85,6 +87,10 @@ async function personaDe(env, mid) {
   const r = await caja(env)({ op: "persona-de", mid }); if (r.P || r.baja) return r;
   const { e } = await caja(env)({ op: "esp-de", k: "mid:" + mid }); if (!e) return r; if (!e.activo) return { baja: 1 };
   const x = await caja(base(env, e.id))({ op: "persona-de", mid }); return x.P ? { P: { ...x.P, esp: e.id, espN: e.n } } : x;
+}
+async function entraInc(env, req, ruta) {
+  if (/^\/wa\/(paso|entrar)/.test(ruta) || (ruta === "/wa/plataforma" && req.method !== "GET")) throw new Mal("no_existe", 404);
+  const P = await sesionInc(env, req.headers.get("Authorization")); if (!P) throw new Mal("sin_acceso", 403); return P;
 }
 async function entra(env, req, ruta, codigo) {
   const tok = req.headers.get("Authorization") || "";
@@ -227,12 +233,16 @@ export default {
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
       if (ruta === "/meta/archivo") return await archivoRed(req, env);
       if (ruta === "/meta") return await webhook(req, env, ctx);
+      if (ruta.startsWith("/web/")) return await web(req, env);
+      if (ruta.startsWith("/app/")) return await app(req, env);
+      if (ruta === "/js/wix/client.js") return new Response(LLAVE, { headers: { "Content-Type": "text/javascript", "Cache-Control": "public, max-age=3600" } });
       if (/^\/(api|mcp)(\/|$)/.test(ruta)) return await api(req, env);
-      if (!bien) throw new Mal("sin_acceso", 403);
+      const inc = SES.test(req.headers.get("Authorization") || "") && ruta.startsWith("/wa/") && (!o || o === new URL(env.CASA).origin);
+      if (!bien && !inc) throw new Mal("sin_acceso", 403);
       if (ruta.startsWith("/wa/")) {
         const form = req.method === "POST" && /^multipart\/form-data/.test(req.headers.get("Content-Type") || "") && /^\/wa\/(archivo|plantilla-archivo|material)$/.test(ruta);
         if (form && +req.headers.get("Content-Length") > 27e6) throw new Mal("archivo_pesado", 413);
-        const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 90) : "");
+        const P = inc ? await entraInc(env, req, ruta) : await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 90) : "");
         if (ruta === "/wa/entrar") return J({ ok: 1 });
         if (/^\/wa\/paso(-|$)/.test(ruta)) {
           const b = req.method === "POST" ? js((await req.text()).slice(0, 12000), {}) : {}, t = req.headers.get("X-Paso") || "", s = (v, n) => String(v || "").slice(0, n);

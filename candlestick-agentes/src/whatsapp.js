@@ -6,6 +6,8 @@ import { urlBuena } from "./bots.js";
 import { atiende, sugiere, pregunta, traduce, armaSegmento, mejora } from "./ia.js";
 import { puede, ve, ROLES } from "./gente.js";
 import { paso, tablasPaso } from "./paso.js";
+import { tablasWeb, opWeb, dominios } from "./web.js";
+import { tablasInc, opInc } from "./incrusta.js";
 import { tablasEspacio, opEspacio, conLlaves, envDe, conexion, base } from "./espacios.js";
 import { tablasLlam, opLlam, suenan, llegaLlam, llamada, permisoLlam, PEDIDO, respondePermiso } from "./llamadas.js";
 import { RED, despachaRed, gesto, subeRed, leeRed, bajaRed, quienEs, redes, conectaRed, conectadas } from "./redes.js";
@@ -56,7 +58,7 @@ export class Mensajes {
     this.sql.exec("CREATE TABLE IF NOT EXISTS ficha (linea TEXT, tel TEXT, v TEXT, PRIMARY KEY (linea, tel))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS nota (id INTEGER PRIMARY KEY, linea TEXT, tel TEXT, k TEXT, texto TEXT, quien TEXT, ts INTEGER)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS i_nota ON nota (linea, tel, ts)");
-    tablas(this.sql); tablasEspacio(this.sql); tablasLlam(this.sql);
+    tablas(this.sql); tablasEspacio(this.sql); tablasLlam(this.sql); tablasWeb(this.sql); tablasInc(this.sql);
     const M = (b) => this.op(b);
     tablasPaso(this.sql); this.motor = new Motor({ sql: this.sql, env: this.env, espera: (p) => st.waitUntil(p.catch((e) => console.error("fondo", e.message))), plantillas: () => plantillas(this.env, M), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
       despierta: async (ts) => { const a = await st.storage.getAlarm(); if (!a || ts < a) await st.storage.setAlarm(Math.max(ts, Date.now() + 200)); } });
@@ -68,7 +70,7 @@ export class Mensajes {
   async fetch(req) { try { return Response.json(await this.op(await req.json())); } catch (e) { if (!e?.wa) throw e; return Response.json({ falla: e.message, codigo: e.wa, extra: e.extra }); } }
   async op(b) {
     const q = (s, ...a) => [...this.sql.exec(s, ...a)], X = this.motor;
-    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opEspacio(q, b); if (G) return G;
+    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opWeb(q, X, b) || opInc(q, X, b) || opEspacio(q, b); if (G) return G;
     if (b.op === "nace") { q("INSERT OR REPLACE INTO dato VALUES ('esp',?)", b.esp); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "conexion") { q("INSERT INTO dato VALUES ('conexion',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.v); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
@@ -207,7 +209,7 @@ export class Mensajes {
     if (b.op === "borra") { for (const x of q("SELECT id FROM msj WHERE linea=? AND tel=? AND med IS NOT NULL", b.linea, b.tel)) this.st.waitUntil(borraArchivo(this.env, x.id).catch(() => {})); q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM dato WHERE k=?", `su:${b.linea}:${b.tel}`); q("DELETE FROM envio WHERE tel=?", b.tel); for (const t of ["gente", "ficha", "nota", "corre", "cita", "uso", "aviso", "analisis", "respuesta", "anuncio", "agenda", "evento"]) q(`DELETE FROM ${t} WHERE linea=? AND tel=?`, b.linea, b.tel); return R({ ok: 1 }); }
     return R({});
   }
-  ultima(b) { return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
+  ultima(b) { if (/^wb/.test(b.tel)) return Date.now(); return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
 }
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr"];
@@ -443,6 +445,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (cuerpo.a === "cambia") { if (!(await T({ op: "esp-ve", id: corta(cuerpo.id, 20) })).e) throw falla("no_existe", 404); return T({ op: "esp-cambia", id: cuerpo.id, n: n.length > 1 ? n : "", activo: typeof cuerpo.activo === "boolean" ? cuerpo.activo : undefined }); }
     throw falla("no_existe", 404);
   }
+  if (ruta === "/wa/incrustar") { if (!env.ESP) throw falla("solo_cliente", 409); if (metodo === "POST") await M({ op: "pone", k: "inc", v: JSON.stringify({ dom: dominios(cuerpo.dom) }) }); return { dom: js((await M({ op: "lee", k: "inc" })).v, {}).dom || [] }; }
   /* Llamadas */
   if (ruta === "/wa/llamadas" && metodo === "GET") return M({ op: "llam-lista", linea });
   if (ruta === "/wa/llamadas-ajuste") {
@@ -544,7 +547,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const f = cuerpo.archivo; if (!(f instanceof File) || !f.size) throw falla("falta_archivo");
     const para = tel(cuerpo.tel), a = await deForm(f), t = tipoDe(a.mime, a.bytes.length); if (t.raro) throw falla("tipo_archivo"); if (t.pesado) throw falla("archivo_pesado", 413);
     if (Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
-    const cap = /audio|sticker/.test(t.k) ? "" : corta(cuerpo.texto, 1000), id = RED.test(para) ? "@" + (await subeRed(env, a)) : await subeMeta(env, linea, a);
+    const cap = /audio|sticker/.test(t.k) ? "" : corta(cuerpo.texto, 1000), id = RED.test(para) ? "@" + (await subeRed(env, a, para)) : await subeMeta(env, linea, a);
     const r = await despacha(env, M, linea, para, { type: t.k, [t.k]: { id, ...(cap ? { caption: cap } : {}), ...(t.k === "document" ? { filename: a.nombre } : {}) } }), ts = Date.now();
     await guardaArchivo(env, r.id, a.bytes, a.mime, a.nombre);
     await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto: "[" + QUE[t.k] + "]" + (cap || t.k === "document" ? " " + (cap || a.nombre) : ""), ts, med: { k: t.k, mime: a.mime, nom: t.k === "document" ? a.nombre : "", cap } }] }); return { ...r, ts };
@@ -566,7 +569,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     return M({ op: "importa", linea, contactos: l(cuerpo.contactos, 3000).map((c) => ({ tel: T(c.tel), nombre: corta(c.nombre, 120), ficha: c.ficha && js(c.ficha, null) && String(c.ficha).length < 5000 ? String(c.ficha) : "" })).filter((c) => c.tel.length >= 8), mensajes: l(cuerpo.mensajes, 3000).map((m) => ({ id: corta(m.id, 200), tel: T(m.tel), yo: !!m.yo, quien: corta(m.quien, 40), texto: corta(m.texto, 5000), ts: +m.ts || 0, estado: corta(m.estado, 12) })).filter((m) => m.id && m.tel.length >= 8 && m.ts > 0 && m.ts <= Date.now()) });
   }
   if (ruta === "/wa/plataforma" && metodo === "POST") { const v = Object.fromEntries(["codigo", "estilo", "vista", "h"].map((k) => [k, String(cuerpo[k] || "")])); if (!v.codigo || !v.vista) throw falla("faltan_datos"); return M({ op: "plataforma", v }); }
-  if (ruta === "/wa/ajustes" && metodo === "POST") { const v = JSON.stringify(cuerpo.v || {}); if (v.length > 90000) throw falla("muy_largo", 413); return M({ op: "pone", k: "bandeja:" + linea, v }); }
+  if (ruta === "/wa/ajustes" && metodo === "POST") { if (cuerpo.v?.cw) cuerpo.v.cw.dom = dominios(cuerpo.v.cw.dom); const v = JSON.stringify(cuerpo.v || {}); if (v.length > 90000) throw falla("muy_largo", 413); return M({ op: "pone", k: "bandeja:" + linea, v }); }
   if (ruta === "/wa/ficha" && metodo === "POST") {
     const FI = { w: 40, st: 20, g: 40, et: 0, val: 0, tags: [], fav: 1, opt: 1, mail: 120, city: 80, src: 40 }, cambios = {};
     if (cuerpo.cambios?.at && typeof cuerpo.cambios.at === "object") cambios.at = Object.fromEntries(Object.entries(cuerpo.cambios.at).slice(0, 40).filter(([k]) => /^[a-z0-9_]{1,40}$/.test(k)).map(([k, v]) => [k, corta(v, 200)]));
@@ -665,7 +668,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   }
   if (ruta === "/wa/claves" && metodo === "GET") return M({ op: "claves", linea });
   if (ruta === "/wa/clave" && metodo === "POST") {
-    if (cuerpo.borra) { const h = String(cuerpo.borra).slice(0, 64); if (M0) await M0({ op: "esp-saca", k: "k:" + h, esp: env.ESP }); return M({ op: "clave", linea, borra: h }); }
+    if (cuerpo.borra) { const h = String(cuerpo.borra).slice(0, 64); if (M0) await M0({ op: "esp-saca", k: "k:" + h, esp: env.ESP }); await M({ op: "inc-limpia" }); return M({ op: "clave", linea, borra: h }); }
     const nombre = corta(cuerpo.nombre, 60), permiso = (Array.isArray(cuerpo.permiso) ? cuerpo.permiso : []).filter((x) => PERMISOS.includes(x)).join(","); if (!nombre) throw falla("vacio"); if (!permiso) throw falla("faltan_datos");
     // Se muestra una sola vez: acá queda solo su huella.
     const clave = "cs_" + (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 44); bien(await M({ op: "clave", linea, h: await huella(clave), nombre, permiso })); if (M0) await M0({ op: "esp-pon", k: "k:" + (await huella(clave)), esp: env.ESP }); return { clave };
@@ -696,7 +699,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   throw falla("no_existe", 404);
 }
 export const EVENTOS = ["Mensaje recibido", "Mensaje enviado", "Mensaje entregado", "Mensaje leído", "Mensaje no entregado", "Contacto creado", "Contacto actualizado", "Etiqueta agregada", "Etiqueta quitada", "Etapa cambiada", "Pidió la baja", "Chat asignado", "Estado cambiado", "Chat resuelto", "Pidió una persona", "Respondió una difusión", "Difusión terminada", "Bot iniciado", "Bot terminado", "Formulario completado", "Llegó desde un anuncio", "Pedido creado", "Pedido actualizado"];
-export const PERMISOS = ["contactos:leer", "contactos:escribir", "mensajes:leer", "mensajes:enviar", "difusiones:leer", "reportes:leer", "comercio:leer", "comercio:escribir"];
+export const PERMISOS = ["contactos:leer", "contactos:escribir", "mensajes:leer", "mensajes:enviar", "difusiones:leer", "reportes:leer", "comercio:leer", "comercio:escribir", "plataforma:abrir"];
 export const huella = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", cod.encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 // Lee una página pública y se queda con el texto.
 async function leeWeb(url) {

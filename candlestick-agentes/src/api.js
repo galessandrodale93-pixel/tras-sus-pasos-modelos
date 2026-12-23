@@ -1,4 +1,5 @@
 // Puerta para otros sistemas (API) y para otras IA (MCP). Se entra con una clave que crea un director; acá se guarda solo su huella.
+import { pideSesion } from "./incrusta.js";
 import { envDe } from "./espacios.js";
 import { caja, huella, panel } from "./whatsapp.js";
 const J = (d, s = 200) => new Response(d === null ? null : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -49,6 +50,7 @@ export async function api(req, env) {
       if (Object.keys(cam).length) await M({ op: "ficha", linea, tel: t, cambios: cam, quien: "" }); return { ok: true };
     }],
     "POST notas": ["contactos:escribir", async () => { const texto = String(b.texto || "").trim().slice(0, 4000); if (!texto || t.length < 8) throw mal400("faltan_datos"); await M({ op: "nota", linea, tel: t, k: "n", texto, quien: "api", ts: Date.now() }); return { ok: true }; }],
+    "POST sesion": ["plataforma:abrir", () => pideSesion(env, M, linea, b)],
     "GET chat": ["mensajes:leer", () => chat(u.searchParams.get("telefono"))],
     "POST mensajes": ["mensajes:enviar", () => pan("/wa/enviar", { tel: t, texto: b.texto, plantilla: b.plantilla, idioma: b.idioma || "es_AR", valores: b.valores })],
     "GET plantillas": ["mensajes:enviar", async () => ({ plantillas: (await pan("/wa/plantillas", null)).plantillas.map((p) => ({ nombre: p.nombre, idioma: p.idioma, estado: p.estado, texto: p.texto, datos: p.datos })) })],

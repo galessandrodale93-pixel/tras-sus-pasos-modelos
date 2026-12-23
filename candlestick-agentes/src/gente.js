@@ -26,7 +26,7 @@ const PIDE = {
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
   fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": ["automatizaciones", "difusiones"], "sec-frenar": ["automatizaciones", "difusiones"], "sec-estado": ["automatizaciones", "difusiones"], opciones: "campos",
   preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", entregas: "integraciones", reenviar: "integraciones", "reporte-auto": "reportes", ventas: "reportes", "persona-paso": "personas", claves: "integraciones", clave: "integraciones",
-  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director", redes: "canales", conexion: "canales", "llamadas-ajuste": ["canales", "bandeja"], llamada: "bandeja", llamadas: ["bandeja", "reportes"], "llamada-permiso": "bandeja", espacios: "director", espacio: "director",
+  ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director", redes: "canales", conexion: "canales", "llamadas-ajuste": ["canales", "bandeja"], llamada: "bandeja", llamadas: ["bandeja", "reportes"], "llamada-permiso": "bandeja", incrustar: "integraciones", espacios: "director", espacio: "director",
 };
 export function puede(P, ruta, cuerpo) {
   if (P.dir) return true;
