@@ -21,6 +21,8 @@ TOPE_SOLA_DIA = "3"
 # Tope de IA de cada espacio de cliente: por mes, y por día contestando sola.
 TOPE_ESPACIO_USD = "10"
 TOPE_ESPACIO_DIA = "1"
+# Puerta para que otras IA se conecten a la plataforma (MCP): cerrada.
+IA_AFUERA = "0"
 # WhatsApp: app "Candlestick Mensajes" y número de prueba de Meta. Al pasar al número propio se cambian WA_CUENTA y WA_NUMERO.
 CASA = "https://candlestick-agentes.galessandrodale-93.workers.dev"
 META = "https://graph.facebook.com/v24.0"

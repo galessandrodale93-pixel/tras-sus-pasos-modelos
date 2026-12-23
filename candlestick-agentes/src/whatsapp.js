@@ -83,6 +83,7 @@ export class Mensajes {
     if (b.op === "conexion") { q("INSERT INTO dato VALUES ('conexion',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.v); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
     if (b.op === "pone") { q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.k, b.v); return R({ ok: 1 }); }
+    if (b.op === "alerta") { this.avisa(this.linea(), b.ev === "solicitud" ? "solicitud" : "alerta", "", b.texto); return R({ ok: 1 }); }
     if (b.op === "nombrede") return R({ n: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
     if (b.op === "guarda") {
       const nuevos = [];

@@ -31,9 +31,9 @@ export async function avisaPush(env, X, linea, ev, tel, cuerpo, { para, sin } = 
   const f = tel ? X.ficha(linea, tel) : {}, G = X.gente(linea).filter((g) => g.activa && g.entro && !g.pausa), P = Object.fromEntries(X.personas(linea).map((p) => [p.id, p])), n = tel ? X.nombre(linea, tel) || "+" + tel : "";
   if (tel && ev !== "llam" && ev !== "mio" && X.q("SELECT 1 FROM corre WHERE linea=? AND tel=?", linea, tel).length) return;
   if (f.w === "Agente de IA" || f.st === "Bloqueado") return;
-  const dest = G.filter((g) => (para ? g.n === para : f.w ? g.n === f.w : g.dir || (P[g.id]?.roles || []).length && X.atienden(linea).some((a) => a.id === g.id) && (!P[g.id].solo || !P[g.id].equipos.length || P[g.id].equipos.includes(f.g)))).map((g) => g.id).filter((i) => i !== sin);
+  const dest = G.filter((g) => (ev === "alerta" || ev === "solicitud" ? g.dir : para ? g.n === para : f.w ? g.n === f.w : g.dir || (P[g.id]?.roles || []).length && X.atienden(linea).some((a) => a.id === g.id) && (!P[g.id].solo || !P[g.id].equipos.length || P[g.id].equipos.includes(f.g)))).map((g) => g.id).filter((i) => i !== sin);
   const clave = ev === "llam" ? "nuevo" : ev === "nuevo" && f.w ? "enmio" : ev, D = { nuevo: [1, 1], chat: [1, 1], mio: [1, 1], equipo: [1, 0], enmio: [1, 1] }, L = E.filter((e) => dest.includes(e.quien) && (js(X.dato("pref:" + e.quien), {}).ev?.[clave] || D[clave] || [1])[0]); if (!L.length) return;
   const v = js(X.dato("push-llave"), null); if (!v) return;
-  const d = { t: { llam: "Llamada de " + n, mio: "Te asignaron un chat", chat: n + " escribió por primera vez" }[ev] || n, b: ev === "mio" ? n : ev === "llam" ? "Tocá para atender" : String(cuerpo || "").slice(0, 160), tel, k: ev, e: env.ESP || "" };
+  const d = { t: { llam: "Llamada de " + n, mio: "Te asignaron un chat", chat: n + " escribió por primera vez", alerta: "Seguridad de Candlestick", solicitud: "Llegó una solicitud nueva" }[ev] || n, b: ev === "mio" ? n : ev === "llam" ? "Tocá para atender" : String(cuerpo || "").slice(0, 160), tel, k: ev, e: env.ESP || "" };
   await Promise.all(L.map((e) => empuja(env, v, js(e.v, {}), d, ev === "llam").then((s) => { if (s === 404 || s === 410) X.q("DELETE FROM empuje WHERE ep=?", e.ep); else if (s >= 400) console.error("push", s); }, (x) => console.error("push", x.message))));
 }

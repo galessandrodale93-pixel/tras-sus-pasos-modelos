@@ -9,6 +9,9 @@ export class Panel {
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosa (col TEXT, id TEXT, v TEXT, crea TEXT, cambia TEXT, PRIMARY KEY (col, id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS vieja (n INTEGER PRIMARY KEY, col TEXT, id TEXT, v TEXT, ts INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS pide (k TEXT, ts INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS mira (k TEXT, que TEXT, ts INTEGER, PRIMARY KEY (k, que))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS freno (k TEXT PRIMARY KEY, hasta INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS aparato (mid TEXT, h TEXT, ts INTEGER, PRIMARY KEY (mid, h))");
   }
   async fetch(req) { return Response.json(this.op(await req.json())); }
   op(b) {
@@ -22,6 +25,24 @@ export class Panel {
       q("DELETE FROM pide WHERE ts<?", Date.now() - 864e5);
       if (q("SELECT COUNT(*) AS n FROM pide WHERE k=? AND ts>?", b.k, Date.now() - 36e5)[0].n >= 5 || q("SELECT COUNT(*) AS n FROM pide")[0].n >= 200) return { error: "ocupado" };
       q("INSERT INTO pide VALUES (?,?)", b.k, Date.now()); return { ok: 1 };
+    }
+    const aviso = (texto) => q("INSERT INTO cosa VALUES ('AgRegistro',?,?,?,?)", "seg" + crypto.randomUUID().slice(0, 12), JSON.stringify({ agente: "supervisor", tipo: "seguridad", texto, cliente: "", quien: "", cuando: ya }), ya, ya);
+    // Nadie atiende tantos chats distintos en tan poco tiempo: eso es un robot o una IA copiando. Se frena y se avisa.
+    if (b.op === "mira") {
+      const t = Date.now(), f = q("SELECT hasta FROM freno WHERE k=?", b.k)[0]; if (f && f.hasta > t) return { freno: 1 };
+      q("DELETE FROM mira WHERE ts<?", t - 36e5); q("INSERT INTO mira VALUES (?,?,?) ON CONFLICT(k, que) DO UPDATE SET ts=excluded.ts", b.k, b.que, t);
+      const n = (d) => q("SELECT COUNT(*) AS n FROM mira WHERE k=? AND ts>?", b.k, t - d)[0].n;
+      if (n(6e5) < b.corto && n(36e5) < b.largo) return { ok: 1 };
+      q("INSERT INTO freno VALUES (?,?) ON CONFLICT(k) DO UPDATE SET hasta=excluded.hasta", b.k, t + 18e5); q("DELETE FROM mira WHERE k=?", b.k);
+      aviso(`Frené por 30 minutos la cuenta de ${b.nombre}: abrió demasiadas conversaciones en muy poco tiempo, como lo haría un robot. Si fue una persona, se libera sola. Si te suena raro, pausá su acceso.`);
+      return { freno: 1, nuevo: 1 };
+    }
+    // Un ingreso desde un aparato que esa persona nunca usó queda anotado.
+    if (b.op === "entro") {
+      const ya9 = q("SELECT COUNT(*) AS n FROM aparato WHERE mid=?", b.mid)[0].n, esta = q("SELECT 1 FROM aparato WHERE mid=? AND h=?", b.mid, b.h).length;
+      q("INSERT INTO aparato VALUES (?,?,?) ON CONFLICT(mid, h) DO UPDATE SET ts=excluded.ts", b.mid, b.h, Date.now());
+      if (ya9 && !esta) { aviso(`Ingreso desde un aparato nuevo: ${b.donde}. Cuenta: ${b.nombre}. Si no fue esa persona, cambiá la contraseña y cerrá las sesiones.`); return { nuevo: 1 }; }
+      return { ok: 1 };
     }
     if (!COLS.has(b.col)) return { error: "coleccion" };
     if (b.op === "lista") {
@@ -47,7 +68,7 @@ export class Panel {
   }
 }
 export const panelDatos = (env) => { const s = env.PANEL.get(env.PANEL.idFromName("candlestick")); return async (b) => (await s.fetch("https://p/", { method: "POST", body: JSON.stringify(b) })).json(); };
-const LARGOS = { nombre: 120, organizacion: 160, mail: 160, whatsapp: 60, necesita: 400, detalle: 4000, conocio: 200, cuando: 200 };
+const LARGOS = { nombre: 120, organizacion: 160, mail: 160, whatsapp: 60, necesita: 900, usa: 300, equipo: 40, sols: 80, detalle: 4000, conocio: 200, cuando: 200 };
 export function solicitud(b) {
   const o = {}; for (const k in LARGOS) o[k] = String(b?.[k] || "").trim().slice(0, LARGOS[k]);
   if (!o.nombre || (!o.mail && !o.whatsapp)) return null;
