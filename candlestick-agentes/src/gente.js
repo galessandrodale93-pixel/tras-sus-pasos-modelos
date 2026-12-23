@@ -19,7 +19,7 @@ export const areasDe = (roles) => [...new Set((roles || []).flatMap((r) => ROLES
 const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: "automatizaciones", form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "ajustes" };
 const PIDE = {
   yo: "", mio: "", bandeja: "", visto: "", plantillas: "", cosas: "", estado: "", tickets: "", ticket: "",
-  chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "form-enviar": "bandeja",
+  chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "material-enviar": "bandeja", material: "automatizaciones", "bot-registros": "automatizaciones", etapas: "ajustes", "ia-segmento": "contactos", "ia-plantilla": "plantillas", "form-enviar": "bandeja",
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
   fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": "automatizaciones",

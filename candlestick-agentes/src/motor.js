@@ -1,6 +1,6 @@
 // Lo que pasa solo: envíos masivos en cola, respuestas automáticas, reglas y números para los reportes.
 // Vive dentro del Durable Object de mensajes, así funciona aunque nadie tenga la web abierta.
-import { MIN, HORA, DIA, llano, js, AR, CLAVE, armar, HUMANO, corre } from "./comun.js";
+import { MIN, HORA, DIA, llano, js, AR, CLAVE, armar, HUMANO, corre, compara } from "./comun.js";
 import { conGente, tablasGente } from "./gente.js";
 import { conBots, tablasBots } from "./bots.js";
 export { armar };
@@ -57,13 +57,19 @@ export class Motor {
     if (d.st === "Resuelto" && a.st !== "Resuelto") t.push("Un chat pasa a Resuelto");
     if (!d.w && a.w) t.push("Un chat queda sin asignar");
     if (d.w && d.w !== a.w) t.push("Cambia el responsable");
-    for (const k of t) await this.reglas(linea, tel, k, "");
+    const ca = Object.keys({ ...(a.at || {}), ...(d.at || {}) }).filter((k) => (a.at?.[k] ?? "") !== (d.at?.[k] ?? "")); if (ca.length) t.push("Cambia un atributo");
+    for (const k of t) await this.reglas(linea, tel, k, k === "Cambia un atributo" ? ca.join(",") : "");
     if (!this.q("SELECT 1 FROM corre WHERE linea=? AND tel=?", linea, tel).length) { const nt = d.tags.filter((x) => !a.tags.includes(x)), b = this.cosas(linea, "bot").find((b) => b.on && b.pub?.length && ((nt.length && /agrega una etiqueta/.test(b.pub[0].tx) && nt.includes(b.pub[0].pal)) || (t.includes("Un chat pasa a Resuelto") && /pasa a Resuelto/.test(b.pub[0].tx)))); if (b) await this.cita(Date.now() + 500, "bot", linea, tel, { b: b.id }); }
   }
 
-  cumple(f, c, cfg) {
-    const V = { Estado: [f.st], Etiqueta: f.tags, Responsable: [f.w || "Sin asignar"], Equipo: [f.g], Etapa: [(cfg.stg || [])[f.et]], Origen: [f.src] };
-    return !c || !c.r?.length || c.r[c.m === "O" ? "some" : "every"](([k, o, v]) => (V[k] || []).includes(v) === (o === "es"));
+  // c = { m: "Y"|"O", r: condiciones, g: otros grupos }. Se cumple si vale el primero o cualquiera de los otros grupos.
+  cumple(f, c, cfg, x = {}) {
+    const g = (c?.g || []).filter((l) => l.length), r = c?.r || []; if (!g.length && !r.length) return true;
+    const u = () => (x.tel && this.q("SELECT yo, ts FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 1", x.linea, x.tel)[0]) || null, si = (v) => [v ? "Sí" : "No"];
+    const V = { Estado: () => [f.st], Etiqueta: () => f.tags, Responsable: () => [f.w || "Sin asignar"], Equipo: () => [f.g], Etapa: () => [(cfg.stg || [])[f.et]], Origen: () => [f.src], Ciudad: () => [f.city], Correo: () => [f.mail], Valor: () => [f.val || 0], Favorito: () => si(f.fav), "Acepta difusiones": () => si(f.opt !== false), "Respuesta al bot": () => [x.resp],
+      "Estado de respuesta": () => { const m = u(); return [m ? (m.yo ? "Respondido" : "Espera respuesta") : "Sin mensajes"]; }, "Días sin mensajes": () => { const m = u(); return [m ? Math.floor((Date.now() - m.ts) / DIA) : ""]; }, "Ventana de 24 h": () => [x.tel && this.abierta(x.linea, x.tel) ? "Abierta" : "Cerrada"] };
+    const uno = ([k, o, v]) => compara(k.startsWith("at:") ? [f.at?.[k.slice(3)]] : V[k]?.() || [], o, v);
+    return (r.length > 0 && r[c.m === "O" ? "some" : "every"](uno)) || g.some((l) => l.every(uno));
   }
   async escribe(linea, tel, texto, quien = "auto") {
     const t = this.llena(linea, tel, texto);
@@ -71,9 +77,9 @@ export class Motor {
     const r = await this.manda(linea, tel, { type: "text", text: { body: t } });
     this.guardaMio(linea, r.tel, r.id, t, quien); return true;
   }
-  guardaMio(linea, tel, id, texto, quien) {
+  guardaMio(linea, tel, id, texto, quien, med = null) {
     this.gancho(linea, "Mensaje enviado", tel, { mensaje: texto, mensaje_id: id, quien });
-    this.q("INSERT OR IGNORE INTO msj (id, linea, tel, yo, quien, texto, ts, estado, error) VALUES (?,?,?,1,?,?,?,'','')", id, linea, tel, quien, texto, Date.now());
+    this.q("INSERT OR IGNORE INTO msj (id, linea, tel, yo, quien, texto, ts, estado, error, med) VALUES (?,?,?,1,?,?,?,'','',?)", id, linea, tel, quien, texto, Date.now(), med ? JSON.stringify(med) : null);
     this.q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,'') ON CONFLICT(linea, tel) DO NOTHING", linea, tel);
   }
   async reglas(linea, tel, cuando, texto) {
@@ -81,8 +87,10 @@ export class Motor {
     for (const r of cfg.rules || []) {
       if (!r.on || r.tr !== cuando) continue;
       if (cuando === "El mensaje contiene una palabra" && !llano(r.pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => t.includes(p))) continue;
-      const f = this.ficha(linea, tel); if (!this.cumple(f, r.f, cfg)) continue;
+      if (cuando === "Cambia un atributo" && r.atr && !texto.split(",").includes(r.atr)) continue;
+      const f = this.ficha(linea, tel); if (!this.cumple(f, r.f, cfg, { linea, tel })) continue;
       contesto = (await this.aplica(linea, tel, r)) || contesto;
+      if (contesto && cfg.ord?.uno) break;  // en Ajustes de reglas: frenar en la primera que contesta
     }
     return contesto;
   }
@@ -93,6 +101,10 @@ export class Motor {
       if (a === "Asignar a equipo" && h.g !== v) await pone({ g: v }, "Pasó al equipo " + v);
       else if (a === "Asignar a persona" && h.w !== v) await pone({ w: v }, "Chat asignado a " + v);
       else if (a === "Poner etiqueta" && !h.tags.includes(v)) await pone({ tags: [...h.tags, v] }, "Etiqueta " + v);
+      else if (a === "Quitar etiqueta" && h.tags.includes(v)) await pone({ tags: h.tags.filter((x) => x !== v) }, "Sin la etiqueta " + v);
+      else if (a === "Guardar atributo" && /=/.test(v)) { const [k, ...z] = v.split("="); await pone({ at: { ...(h.at || {}), [k.trim()]: this.llena(linea, tel, z.join("=").trim()).slice(0, 200) } }, "Guardó " + k.trim()); }
+      else if (a === "Empezar secuencia") { const s = this.cosas(linea, "sec").find((x) => x.n === v && x.on); if (s) await this.entraSec(linea, tel, s); }
+      else if (a === "Enviar respuesta guardada") { const m = (cfg.qr || []).find((x) => x[0] === v); if (m && this.abierta(linea, tel)) { if (m[2]) await this.mandaArchivo(linea, tel, m[2], this.llena(linea, tel, m[1]), "auto"); else await this.escribe(linea, tel, m[1]); contesto = true; } }
       else if (a === "Cambiar estado" && h.st !== v) await pone({ st: v }, "Estado: " + v);
       else if (a === "Mover etapa" && (cfg.stg || []).includes(v) && h.et !== cfg.stg.indexOf(v)) await pone({ et: cfg.stg.indexOf(v) }, "Etapa: " + v);
       else if (a === "Quitar de difusiones" && h.opt) await pone({ opt: false }, "No recibe más difusiones");
@@ -129,15 +141,17 @@ export class Motor {
     if (d && this.cada("dif:" + d.id + ":" + tel, 3650 * DIA)) { this.nota(linea, tel, "Respondió la difusión " + d.nombre); this.gancho(linea, "Respondió una difusión", tel, { difusion: d.nombre, mensaje: texto }); if (d.equipo) await this.cambia(linea, tel, { g: d.equipo }, "", false); }
     if (m.muda || m.form) return;  // una reacción o un formulario ya completado no piden respuesta
     if (await this.sigueBot(linea, tel, texto)) return;
-    let ya = m.primera ? await this.reglas(linea, tel, "Alguien escribe por primera vez", texto) : false;
-    ya = (await this.reglas(linea, tel, "Llega un mensaje nuevo", texto)) || ya;
-    ya = (await this.reglas(linea, tel, "El mensaje contiene una palabra", texto)) || ya;
+    let ya = false; const ord = cfg.ord || {}, porReglas = async () => { for (const k of [...(m.primera ? ["Alguien escribe por primera vez"] : []), "Llega un mensaje nuevo", "El mensaje contiene una palabra"]) { if (ya && ord.uno) return; ya = (await this.reglas(linea, tel, k, texto)) || ya; } };
+    if (!ord.kw) await porReglas();
     if (!ya) for (const [pal, resp, on] of cfg.kw || []) if (on && llano(pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => (" " + t.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + p + " "))) { ya = await this.escribe(linea, tel, resp); this.suma(linea, "k:" + pal); break; }
+    if (ord.kw && !ya) await porReglas();
+    if (!ya && m.primera && cfg.bv?.on && cfg.bv.t) ya = await this.escribe(linea, tel, cfg.bv.t);
     const w = this.ficha(linea, tel).w, solo = !w || w === "Agente de IA";
     if (!ya && solo) { const b = this.botPara(linea, tel, texto, m.primera); if (b && (await this.iniciaBot(linea, tel, b))) return; }
     // Unos segundos de espera: la gente suele mandar varios mensajes seguidos.
     if (!ya && solo && this.agentePuerta(linea)) { this.sinCitas(linea, tel, ["ia"]); await this.cita(Date.now() + 3000, "ia", linea, tel, {}); return; }
     if (!ya && cfg.fh?.on && cfg.fh.t && !this.atiende(cfg.hrs, cfg.cu?.z) && this.cada("fh:" + linea + tel, 12 * HORA)) ya = await this.escribe(linea, tel, cfg.fh.t);
+    if (!ya && cfg.nd?.on && cfg.nd.t && this.atiende(cfg.hrs, cfg.cu?.z) && !this.libres(linea).length && this.cada("nd:" + linea + tel, 12 * HORA)) ya = await this.escribe(linea, tel, cfg.nd.t);
     if (!ya && cfg.df?.on && cfg.df.t && !this.q("SELECT 1 FROM msj WHERE linea=? AND tel=? AND yo=1 AND ts>? LIMIT 1", linea, tel, Date.now() - DIA).length && this.cada("df:" + linea + tel, DIA)) await this.escribe(linea, tel, cfg.df.t);
     if (cfg.rep) { const h = this.ficha(linea, tel); if (!h.w) { const p = this.turno(linea, cfg, h.g); if (p) { await this.cambia(linea, tel, { w: p }, "", false); this.nota(linea, tel, "Chat asignado a " + p); } } }
     this.sinCitas(linea, tel, ["sinr", "vent"]);

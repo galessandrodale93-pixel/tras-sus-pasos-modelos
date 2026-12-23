@@ -213,7 +213,7 @@ export default {
       if (/^\/(api|mcp)(\/|$)/.test(ruta)) return await api(req, env);
       if (!bien) throw new Mal("sin_acceso", 403);
       if (ruta.startsWith("/wa/")) {
-        const form = req.method === "POST" && /^multipart\/form-data/.test(req.headers.get("Content-Type") || "") && /^\/wa\/(archivo|plantilla-archivo)$/.test(ruta);
+        const form = req.method === "POST" && /^multipart\/form-data/.test(req.headers.get("Content-Type") || "") && /^\/wa\/(archivo|plantilla-archivo|material)$/.test(ruta);
         if (form && +req.headers.get("Content-Length") > 27e6) throw new Mal("archivo_pesado", 413);
         const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 80) : "");
         if (ruta === "/wa/entrar") return J({ ok: 1 });

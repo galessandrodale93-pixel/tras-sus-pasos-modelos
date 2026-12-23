@@ -3,7 +3,7 @@
 import { Motor, tablas, armar } from "./motor.js";
 import { js, llano, HUMANO } from "./comun.js";
 import { urlBuena } from "./bots.js";
-import { atiende, sugiere, pregunta, traduce } from "./ia.js";
+import { atiende, sugiere, pregunta, traduce, armaSegmento, mejora } from "./ia.js";
 import { puede, ve, ROLES } from "./gente.js";
 import { guardaArchivo, leeArchivo, borraArchivo, tipoDe, transcribe, TOPE_ARCHIVO } from "./archivo.js";
 const cod = new TextEncoder();
@@ -101,6 +101,9 @@ export class Mensajes {
       else q("INSERT INTO cosa VALUES (?,?,?,?,?) ON CONFLICT(linea, k, id) DO UPDATE SET v=excluded.v, ts=excluded.ts", b.linea, b.k, b.id, b.v, Date.now());
       const rev = nuevoId(); q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + b.linea, rev); return R({ rev });
     }
+    if (b.op === "etapas") return R(X.etapas(b.linea, b.l, b.a, b.tipo));
+    if (b.op === "botregistros") return R(X.registrosBot(b.linea, b.id, b.dias));
+    if (b.op === "material") { if (!X.abierta(b.linea, b.tel)) return R({ error: "ventana" }); await X.mandaArchivo(b.linea, b.tel, b.a, b.texto, b.quien); return R({ ok: 1 }); }
     if (b.op === "botinicia") { const t = X.cosas(b.linea, "bot").find((x) => x.id === b.id); if (!t?.on || !t.pub) return R({ error: "sin_bot" }); await X.iniciaBot(b.linea, b.tel, t); return R({ ok: 1 }); }
     if (b.op === "fuentes") return R({ fuentes: q("SELECT id, nombre, LENGTH(texto) AS largo, ts FROM fuente WHERE linea=? AND agente=? ORDER BY ts", b.linea, b.agente) });
     if (b.op === "fuente") {
@@ -151,7 +154,7 @@ export class Mensajes {
       if (b.cambios.w === "Agente de IA") await X.cita(Date.now() + 500, "ia", b.linea, b.tel, {});
       return R({ ok: 1 });
     }
-    if (b.op === "nota") { q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", b.linea, b.tel, b.k, b.texto, b.quien, b.ts); return R({ ok: 1 }); }
+    if (b.op === "nota") { q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", b.linea, b.tel, b.k, b.texto, b.quien, b.ts); if (b.k === "n") await X.menciona(b.linea, b.tel, b.texto, b.quien); return R({ ok: 1 }); }
     if (b.op === "contacto") { q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET nombre=CASE WHEN excluded.nombre='' THEN nombre ELSE excluded.nombre END", b.linea, b.tel, b.nombre); return R({ ok: 1 }); }
     if (b.op === "chat") return R({ notas: q("SELECT k, texto, quien, ts FROM (SELECT * FROM nota WHERE linea=? AND tel=? ORDER BY ts DESC LIMIT 200) ORDER BY ts", b.linea, b.tel), msjs: q("SELECT * FROM (SELECT id, yo, quien, texto, ts, estado, error, med, ref, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 200) ORDER BY ts, r", b.linea, b.tel), ultima: this.ultima(b), nombre: q("SELECT nombre FROM gente WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.nombre || "" });
     if (b.op === "ultima") return R({ ultima: this.ultima(b), id: X.ultimo(b.linea, b.tel) || "", ban: X.cfg(b.linea).ban || {} });
@@ -221,6 +224,13 @@ async function despacha(env, M, linea, para, envio) {
     const n = x.id.slice(5), k = `tplid:${linea}:${n}`, a = js((await M({ op: "lee", k })).v, {}); let id = a.id;
     if (!id || Date.now() - a.ts > 20 * DIA) { const f = await leeArchivo(env, "tpl:" + n); if (!f) throw falla("sin_plantilla", 404); id = await subeMeta(env, linea, f); await M({ op: "pone", k, v: JSON.stringify({ id, ts: Date.now() }) }); }
     envio = JSON.parse(JSON.stringify(envio).replace(JSON.stringify(x.id), JSON.stringify(id)));
+  }
+  // Archivos de los bots y de las respuestas guardadas: igual que las plantillas, se vuelven a subir cada tanto.
+  const y = envio[envio.type];
+  if (typeof y?.id === "string" && y.id.startsWith("@bib:")) {
+    const n = y.id.slice(5), k = `bibid:${linea}:${n}`, a = js((await M({ op: "lee", k })).v, {}); let id = a.id;
+    if (!id || Date.now() - a.ts > 20 * DIA) { const f = await leeArchivo(env, "bib:" + n); if (!f) throw falla("archivo_vencido", 404); id = await subeMeta(env, linea, f); await M({ op: "pone", k, v: JSON.stringify({ id, ts: Date.now() }) }); }
+    envio = { ...envio, [envio.type]: { ...y, id } };
   }
   const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...envio } });
   const manda = async (to) => { try { return await pide(to); } catch (e) { if (e.message !== "sin_registrar") throw e; await registrar(env, M); return pide(to); } };
@@ -363,7 +373,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   }
   /* Quién soy, mi estado y mis avisos */
   if (ruta === "/wa/yo" && metodo === "GET") return { n: yo, id: quien, dir: !!P.dir, areas: P.areas || null };
-  if (ruta === "/wa/mio" && metodo === "POST") { const p = cuerpo.pref && typeof cuerpo.pref === "object" ? cuerpo.pref : null; if (p && JSON.stringify(p).length > 2000) throw falla("muy_largo", 413); return M({ op: "mio", quien, nombre: yo, pausa: typeof cuerpo.pausa === "boolean" ? cuerpo.pausa : undefined, pref: p }); }
+  if (ruta === "/wa/mio" && metodo === "POST") { const p = cuerpo.pref && typeof cuerpo.pref === "object" ? cuerpo.pref : null; if (p && JSON.stringify(p).length > 20000) throw falla("muy_largo", 413); return M({ op: "mio", quien, nombre: yo, pausa: typeof cuerpo.pausa === "boolean" ? cuerpo.pausa : undefined, pref: p }); }
   // Quien ve solo sus chats no puede abrir ni tocar los de otros, aunque conozca el número.
   if (P.solo) { const t = cuerpo?.tel || u.searchParams.get("tel"); if (t && !(await M({ op: "ve", linea, tel: tel(t), solo: P })).ok) throw falla("sin_permiso", 403); }
   /* Personas */
@@ -401,11 +411,26 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (cuerpo.nombre) { const n = corta(cuerpo.nombre, 512), p = (await plantillas(env, M)).find((x) => x.nombre === n); if (!p?.cab) throw falla("sin_plantilla", 404); if (p.cab !== t.k) throw falla("tipo_archivo"); await guardaArchivo(env, "tpl:" + n, a.bytes, a.mime, a.nombre); await M({ op: "pone", k: "tplm:" + n, v: JSON.stringify({ mime: a.mime }) }); await M({ op: "pone", k: `tplid:${linea}:${n}`, v: "{}" }); return { ok: 1 }; }
     const i = crypto.randomUUID(); await guardaArchivo(env, "sub:" + i, a.bytes, a.mime, a.nombre); return { id: i, k: t.k };
   }
+  // Un archivo para los bots o para las respuestas guardadas: queda en la plataforma.
+  if (ruta === "/wa/material" && metodo === "POST") {
+    if (cuerpo.archivo instanceof File) { if (!cuerpo.archivo.size) throw falla("falta_archivo"); const a = await deForm(cuerpo.archivo), t = tipoDe(a.mime, a.bytes.length); if (t.raro) throw falla("tipo_archivo"); if (t.pesado) throw falla("archivo_pesado", 413); const i = crypto.randomUUID(); await guardaArchivo(env, "bib:" + i, a.bytes, a.mime, a.nombre); return { id: i, k: t.k, nom: a.nombre, mime: a.mime }; }
+    throw falla("falta_archivo");
+  }
+  if (ruta === "/wa/material" && metodo === "GET") { const a = await leeArchivo(env, "bib:" + corta(u.searchParams.get("id"), 40)); if (!a) throw falla("archivo_vencido", 404); return { crudo: a }; }
+  if (ruta === "/wa/material-enviar" && metodo === "POST") {
+    const a = cuerpo.a || {}; if (!/^[\w-]{36}$/.test(a.id || "") || !["image", "video", "audio", "document", "sticker"].includes(a.k)) throw falla("falta_archivo");
+    const r = await M({ op: "material", linea, tel: tel(cuerpo.tel), a: { id: a.id, k: a.k, nom: corta(a.nom, 100), mime: corta(a.mime, 80) }, texto: corta(cuerpo.texto, 1000), quien }); if (r.error) throw falla(r.error, 409); return r;
+  }
+  if (ruta === "/wa/etapas" && metodo === "POST") {
+    const l = (Array.isArray(cuerpo.l) ? cuerpo.l : []).slice(0, 20).map((x) => ({ de: Number.isInteger(x.de) ? x.de : -1, n: corta(x.n, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || "") ? x.c : "#2f6b53" })); if (l.length < 2 || l.some((x) => !x.n) || new Set(l.map((x) => x.n.toLowerCase())).size !== l.length) throw falla("etapas_mal");
+    const z = (n) => Math.max(-1, Math.min(Number.isInteger(n) ? n : -1, l.length - 1)); return M({ op: "etapas", linea, l, a: Math.max(0, z(cuerpo.a)), tipo: { g: z(cuerpo.tipo?.g), p: z(cuerpo.tipo?.p) } });
+  }
+  if (ruta === "/wa/bot-registros" && metodo === "GET") return M({ op: "botregistros", linea, id: corta(u.searchParams.get("bot"), 40), dias: Math.max(1, Math.min(+u.searchParams.get("dias") || 30, 90)) });
   /* Archivos dentro del chat */
   if (ruta === "/wa/archivo" && metodo === "GET") {
     const i = corta(u.searchParams.get("id"), 200), { m } = await M({ op: "msj", linea, id: i }), med = js(m?.med, null); if (!med) throw falla("no_existe", 404);
     if (P.solo && !(await M({ op: "ve", linea, tel: m.tel, solo: P })).ok) throw falla("sin_permiso", 403);
-    let a = await leeArchivo(env, i); if (!a && med.id) a = await bajaMeta(env, i, med).catch(() => null); if (!a) throw falla("archivo_vencido", 404);
+    let a = await leeArchivo(env, med.bib ? "bib:" + med.bib : i); if (!a && med.id) a = await bajaMeta(env, i, med).catch(() => null); if (!a) throw falla("archivo_vencido", 404);
     return { crudo: a };
   }
   if (ruta === "/wa/archivo" && metodo === "POST") {
@@ -424,6 +449,8 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   // Le muestra "escribiendo…" a la persona. WhatsApp marca el mensaje como leído al mismo tiempo.
   if (ruta === "/wa/escribiendo" && metodo === "POST") { const x = await M({ op: "ultima", linea, tel: tel(cuerpo.tel) }); if (x.ban.esc && x.id && Date.now() - x.ultima < DIA) await meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", status: "read", message_id: x.id, typing_indicator: { type: "text" } } }).catch(() => {}); return { ok: 1 }; }
   if (ruta === "/wa/noleido" && metodo === "POST") return M({ op: "noleido", linea, tel: tel(cuerpo.tel) });
+  if (ruta === "/wa/ia-segmento" && metodo === "POST") return armaSegmento(env, { quien, texto: corta(cuerpo.texto, 600), campos: (Array.isArray(cuerpo.campos) ? cuerpo.campos : []).slice(0, 130).map((c) => ({ k: corta(c.k, 60), n: corta(c.n, 60), o: (c.o || []).slice(0, 10).map((x) => corta(x, 30)), v: (c.v || []).slice(0, 60).map((x) => corta(x, 60)) })).filter((c) => c.k) });
+  if (ruta === "/wa/ia-plantilla" && metodo === "POST") return mejora(env, { quien, texto: corta(cuerpo.texto, 1024), modo: corta(cuerpo.modo, 3) });
   if (ruta === "/wa/traducir" && metodo === "POST") return traduce(env, { texto: corta(cuerpo.texto, 3000), a: corta(cuerpo.a, 30) || "español", quien });
   /* Copia de los chats */
   if (ruta === "/wa/exportar" && metodo === "GET") return M({ op: "exporta", linea });

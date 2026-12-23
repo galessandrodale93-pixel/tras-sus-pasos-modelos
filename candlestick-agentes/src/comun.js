@@ -1,5 +1,19 @@
 // Ayudas que usan el motor y los bots.
 export const MIN = 6e4, HORA = 36e5, DIA = 864e5;
+// Compara un valor con lo que pide un filtro. Lo mismo hace la web al mostrar las listas.
+export function compara(L, o, v) {
+  const a = L.map((x) => llano(String(x ?? "")).trim()), b = llano(String(v ?? "")).trim(), F = /^\d{4}-\d\d-\d\d/, n = (x) => (F.test(b) ? x : parseFloat(x.replace(",", ".")));
+  if (o === "es") return a.includes(b);
+  if (o === "no es") return !a.includes(b);
+  if (o === "contiene") return !!b && a.some((x) => x.includes(b));
+  if (o === "no contiene") return !a.some((x) => x.includes(b));
+  if (o === "empieza con") return !!b && a.some((x) => x.startsWith(b));
+  if (o === "tiene valor") return a.some(Boolean);
+  if (o === "está vacío") return !a.some(Boolean);
+  if (o === "mayor que") return a.some((x) => x && n(x) > n(b));
+  if (o === "menor que") return a.some((x) => x && n(x) < n(b));
+  return false;
+}
 export const llano = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const js = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
 export const ZONA = "America/Argentina/Buenos_Aires";
