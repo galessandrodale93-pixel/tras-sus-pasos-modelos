@@ -48,7 +48,7 @@ export const conBots = {
   finBot(linea, tel, bien) { const c = this.q("SELECT uso, bot FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (c && bien) this.q("UPDATE uso SET fin=1 WHERE id=?", c.uso); if (c) this.gancho(linea, "Bot terminado", tel, { bot: this.cosas(linea, "bot").find((b) => b.id === c.bot)?.n || "", completo: !!bien }); this.paraBot(linea, tel); },
   cumpleCond(linea, tel, n) {
     const f = this.ficha(linea, tel), t = n.tx;
-    if (/horario/.test(t)) return this.atiende(this.cfg(linea).hrs);
+    if (/horario/.test(t)) { const c = this.cfg(linea); return this.atiende(c.hrs, c.cu?.z); }
     if (/correo/.test(t)) return !!f.mail;
     if (/etiqueta/.test(t)) return f.tags.includes(n.pal || "");
     if (/responsable/.test(t)) return !!f.w;
@@ -86,7 +86,7 @@ export const conBots = {
         else if (n.t === "ia") { await this.cambia(linea, tel, { w: IA }, "", false); await this.cita(Date.now() + 200, "ia", linea, tel, { p: n.id }); return; }
         else if (n.t === "tag") { const f = this.ficha(linea, tel); if (tx && !f.tags.includes(tx)) await pone({ tags: [...f.tags, tx] }, "Etiqueta " + tx); }
         else if (n.t === "attr") { const [k, ...r] = n.tx.split("="), nk = llano(k).trim().replace(/\W+/g, "_"), val = this.llena(linea, tel, r.join("=").trim().replace(/^respuesta$/i, "{{respuesta}}"), v).slice(0, 200); if (nk) await pone(nk === "ciudad" ? { city: val } : nk === "correo" ? { mail: val } : { at: { ...(this.ficha(linea, tel).at || {}), [nk]: val } }, "Guardó " + nk); }
-        else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
+        else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }, g); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
         else if (n.t === "est") await pone({ st: n.tx }, "Estado: " + n.tx);
         else if (n.t === "crm") { const e = n.tx.replace(/^Mover a /, ""), i = (this.cfg(linea).stg || []).indexOf(e); if (i >= 0) await pone({ et: i }, "Etapa: " + e); }
         else if (n.t === "web") { const r = await fetch(urlBuena(n.tx), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento: "bot", bot: bot.n, contacto: this.para(linea, tel), respuesta: v.r || "" }) }); if (!r.ok) throw new Error("el otro sistema respondió " + r.status); }
@@ -123,7 +123,7 @@ export const conBots = {
   botPara(linea, tel, texto, primera) {
     const t = " " + llano(texto).replace(/[^\p{L}\p{N}]+/gu, " ") + " ", L = this.cosas(linea, "bot").filter((b) => b.on && b.pub?.length), ini = (b) => b.pub[0];
     return L.find((b) => /contiene una palabra/.test(ini(b).tx) && llano(ini(b).pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => t.includes(" " + p + " ")))
-      || (primera && L.find((b) => /primera vez/.test(ini(b).tx))) || (!this.atiende(this.cfg(linea).hrs) && L.find((b) => /fuera del horario/.test(ini(b).tx) && this.cada("bf:" + b.id + tel, 12 * HORA)));
+      || (primera && L.find((b) => /primera vez/.test(ini(b).tx))) || (!this.atiende(this.cfg(linea).hrs, this.zona(linea)) && L.find((b) => /fuera del horario/.test(ini(b).tx) && this.cada("bf:" + b.id + tel, 12 * HORA)));
   },
   async mandaPlantilla(linea, tel, nombre, quien) {
     const p = (await this.plantillas()).find((x) => x.nombre === nombre && x.estado === "APPROVED" && x.simple); if (!p) throw new Error("la plantilla " + nombre + " no está aprobada");
@@ -145,9 +145,11 @@ export const conBots = {
   contexto(linea, ag) { const cfg = this.cfg(linea); return { ag, org: cfg.cu?.n || "Candlestick", fuentes: this.fuentes(linea, ag.id), tags: cfg.tags || [], etapas: cfg.stg || ["Nuevo"] }; },
   agentePuerta(linea) { return this.cosas(linea, "agente").find((a) => a.on); },
   async pasaAPersona(linea, tel, motivo) {
-    const cfg = this.cfg(linea), w = this.turno(linea, cfg) || cfg.equipo?.[0] || null;
+    const cfg = this.cfg(linea), w = this.turno(linea, cfg, this.ficha(linea, tel).g) || cfg.equipo?.[0] || null;
     this.nota(linea, tel, "El agente de IA pasó el chat" + (w ? " a " + w : "") + ": " + corta(motivo, 160)); await this.cambia(linea, tel, { w, st: "Abierto" }, "", false);
     this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} necesita una persona: ${corta(motivo, 120)}`, tel); this.gancho(linea, "Pidió una persona", tel, { motivo: corta(motivo, 160) });
+    // Un resumen para que quien lo toma no tenga que leer todo (se prende en Ajustes).
+    if (cfg.ia?.tras) this.espera(this.analizar(linea, tel, "contacto").then((a) => a.resumen && this.nota(linea, tel, `Resumen para vos: ${a.resumen} Pide: ${a.pide}`)));
   },
   async correIA(linea, tel, v) {
     const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0], bot = c && this.cosas(linea, "bot").find((b) => b.id === c.bot), n = bot?.pub?.find((x) => x.id === v.p && x.id === c.paso);
@@ -241,6 +243,8 @@ export const conBots = {
       if (c.k === "ia") await this.correIA(c.linea, c.tel, v);
       else if (c.k === "seq") await this.pasoSec(c.linea, c.tel, v);
       else if (c.k === "tic") await this.tic(c.linea);
+      else if (c.k === "sinr") { const u = this.q("SELECT yo, ts FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 1", c.linea, c.tel)[0], g = this.cfg(c.linea), r = (g.rules || []).find((x) => x.id === v.r && x.on); if (r && u && !u.yo && u.ts === v.desde && this.cumple(this.ficha(c.linea, c.tel), r.f, g)) await this.aplica(c.linea, c.tel, r); }
+      else if (c.k === "vent") { if (this.abierta(c.linea, c.tel) && !/Resuelto|Bloqueado/.test(this.ficha(c.linea, c.tel).st)) await this.reglas(c.linea, c.tel, "Faltan 2 horas para que cierre la ventana", ""); }
       else if (c.k === "bot") { const b = this.cosas(c.linea, "bot").find((x) => x.id === v.b); if (b) await this.iniciaBot(c.linea, c.tel, b); }
       else {
         const r = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", c.linea, c.tel)[0], bot = r && this.cosas(c.linea, "bot").find((b) => b.id === r.bot), n = bot?.pub?.find((x) => x.id === v.p); if (!r || r.paso !== v.p || !n) return;
@@ -253,7 +257,7 @@ export const conBots = {
     } catch (e) { console.error("cita", c.k, e.message); } }));
   },
   async tic(linea) {
-    const cfg = this.cfg(linea), d = AR(Date.now()), h = d.getUTCHours(), dia = (d.getUTCDay() + 6) % 7, agi = cfg.agi || [1, 1, 1, 0], D = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+    const cfg = this.cfg(linea), d = AR(Date.now(), cfg.cu?.z), h = d.getUTCHours(), dia = (d.getUTCDay() + 6) % 7, agi = cfg.agi || [1, 1, 1, 0], D = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
     await this.proximoTic(linea);
     try {
       const L = await this.plantillas(), a = js(this.q("SELECT v FROM dato WHERE k=?", "pla:" + linea)[0]?.v, null), n = Object.fromEntries(L.map((p) => [p.nombre + "|" + p.idioma, p.estado]));

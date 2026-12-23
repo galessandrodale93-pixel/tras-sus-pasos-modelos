@@ -41,7 +41,7 @@ export async function api(req, env) {
       await M({ op: "contacto", linea, tel: t, nombre: String(b.nombre || "").trim().slice(0, 120) });
       const cam = {}, tx = (k, n, m) => { if (typeof b[k] === "string") cam[n] = b[k].trim().slice(0, m); }; tx("correo", "mail", 120); tx("ciudad", "city", 80); tx("origen", "src", 40); tx("equipo", "g", 40);
       if (Number.isFinite(b.valor)) cam.val = Math.max(0, b.valor); if (Array.isArray(b.etiquetas)) cam.tags = b.etiquetas.slice(0, 30).map((x) => String(x).slice(0, 40)); if (typeof b.acepta_difusiones === "boolean") cam.opt = b.acepta_difusiones;
-      if (["Nuevo", "Abierto", "Pendiente", "Resuelto", "Bloqueado"].includes(b.estado)) cam.st = b.estado; if (b.responsable !== undefined) cam.w = ["Guido", "Adri", "Agente de IA"].includes(b.responsable) ? b.responsable : null;
+      if (["Nuevo", "Abierto", "Pendiente", "Resuelto", "Bloqueado"].includes(b.estado)) cam.st = b.estado; if (b.responsable !== undefined) cam.w = [...(await M({ op: "personas", linea })).gente.filter((g) => g.activa && g.entro).map((g) => g.n), "Agente de IA"].includes(b.responsable) ? b.responsable : null;
       if (b.etapa) { const e = JSON.parse((await M({ op: "lee", k: "bandeja:" + linea })).v || "{}").stg || [], i = e.indexOf(b.etapa); if (i < 0) throw mal400("etapa"); cam.et = i; }
       if (b.atributos && typeof b.atributos === "object") cam.at = Object.fromEntries(Object.entries(b.atributos).slice(0, 40).filter(([k]) => /^[a-z0-9_]{1,40}$/.test(k)).map(([k, v]) => [k, String(v).slice(0, 200)]));
       if (Object.keys(cam).length) await M({ op: "ficha", linea, tel: t, cambios: cam, quien: "" }); return { ok: true };

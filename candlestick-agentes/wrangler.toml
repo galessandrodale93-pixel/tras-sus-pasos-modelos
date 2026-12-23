@@ -34,3 +34,15 @@ class_name = "Mensajes"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Mensajes"]
+
+[[durable_objects.bindings]]
+name = "ARCHIVO"
+class_name = "Archivo"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Archivo"]
+
+# Pasa los audios a texto. Usa la cuota diaria incluida en la cuenta de Cloudflare.
+[ai]
+binding = "AI"

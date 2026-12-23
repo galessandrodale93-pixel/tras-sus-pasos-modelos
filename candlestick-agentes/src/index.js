@@ -1,5 +1,6 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
-import { webhook, panel } from "./whatsapp.js";
+import { webhook, panel, caja, huella } from "./whatsapp.js";
+export { Archivo } from "./archivo.js";
 import { NIVELES, costo } from "./precio.js";
 import { api } from "./api.js";
 export { Mensajes } from "./whatsapp.js";
@@ -70,6 +71,29 @@ async function director(env, req) {
   return tok;
 }
 
+// La plataforma de WhatsApp: entran los directores y las personas que ellos invitaron. Lo demás sigue siendo solo de directores.
+const quienes = new Map();
+async function socio(env, tok) {
+  const r = await fetch(env.WIX + "/members/v1/members/my?fieldsets=FULL", { headers: { Authorization: tok } }); if (!r.ok) return null;
+  const m = (await r.json().catch(() => ({}))).member; return m?.id ? { mid: m.id, mail: String(m.loginEmail || "").toLowerCase() } : null;
+}
+async function entra(env, req, ruta, codigo) {
+  const tok = req.headers.get("Authorization") || "";
+  if (tok.length < 40 || sitioDe(tok) !== env.SITIO) throw new Mal("sin_acceso", 403);
+  // Quién es se recuerda un minuto; qué puede hacer se mira siempre, para que quitar el acceso sea inmediato.
+  let q = quienes.get(tok);
+  if (!q || Date.now() - q.ts > 6e4) {
+    const m = await consulta(env, tok, "MapaPrivado", { paging: { limit: 1 }, fields: ["titulo"] }).catch((e) => { if (e.c === 403) return []; throw e; });
+    q = { ts: Date.now(), dir: m.length > 0, s: m.length ? null : await socio(env, tok) };
+    if (quienes.size > 300) quienes.clear(); quienes.set(tok, q);
+  }
+  if (q.dir) return { dir: true };
+  if (!q.s) throw new Mal("sin_acceso", 403);
+  const M = caja(env);
+  if (codigo) { const r = await M({ op: "entra", h: await huella(codigo), ...q.s }); if (r.error && r.error !== "ya_entro") throw new Mal(r.error, 403); }
+  const r = await M({ op: "persona-de", mid: q.s.mid }); if (!r.P) throw new Mal(r.baja ? "acceso_pausado" : "sin_acceso", 403);
+  return r.P;
+}
 /* ---------- lo que saben los agentes ---------- */
 const corta = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, n) + "…" : t; };
 const js = (v, d) => { try { return JSON.parse(v || "") ?? d; } catch { return d; } };
@@ -177,7 +201,7 @@ export class Gasto {
 const libreta = (env) => { const s = env.GASTO.get(env.GASTO.idFromName("candlestick")); return async (b) => (await s.fetch("https://g/", { method: "POST", body: JSON.stringify(b) })).json(); };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const o = req.headers.get("Origin") || "", bien = env.ORIGENES.split(",").includes(o);
     const H = { "Access-Control-Allow-Origin": bien ? o : "null", Vary: "Origin", "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" };
     const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: H });
@@ -185,14 +209,24 @@ export default {
     try {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
-      if (ruta === "/meta") return await webhook(req, env);
+      if (ruta === "/meta") return await webhook(req, env, ctx);
       if (/^\/(api|mcp)(\/|$)/.test(ruta)) return await api(req, env);
       if (!bien) throw new Mal("sin_acceso", 403);
-      const tok = await director(env, req);
       if (ruta.startsWith("/wa/")) {
-        const t = req.method === "POST" ? await req.text() : ""; if (t.length > (/^\/wa\/(difundir|cosa|fuente)$/.test(ruta) ? 400000 : 20000)) throw new Mal("muy_largo", 413);
-        return J(await panel(ruta, req, env, js(t, {})));
+        const form = req.method === "POST" && /^multipart\/form-data/.test(req.headers.get("Content-Type") || "") && /^\/wa\/(archivo|plantilla-archivo)$/.test(ruta);
+        if (form && +req.headers.get("Content-Length") > 27e6) throw new Mal("archivo_pesado", 413);
+        const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 80) : "");
+        if (ruta === "/wa/entrar") return J({ ok: 1 });
+        // La pantalla se entrega solo a quien ya entró.
+        if (ruta === "/wa/plataforma" && req.method === "GET") return J((await caja(env)({ op: "plataforma" })).v || {});
+        let b = {};
+        if (form) { const f = await req.formData(); b = Object.fromEntries([...f.entries()]); }
+        else if (req.method === "POST") { const t = await req.text(); if (t.length > (ruta === "/wa/plataforma" || ruta === "/wa/importar" ? 1900000 : /^\/wa\/(difundir|cosa|fuente)$/.test(ruta) ? 400000 : ruta === "/wa/ajustes" ? 100000 : 20000)) throw new Mal("muy_largo", 413); b = js(t, {}); }
+        delete b.api; const r = await panel(ruta, req, env, b, P);
+        if (r?.crudo) return new Response(r.crudo.bytes, { headers: { ...H, "Content-Type": r.crudo.mime, "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment" } });
+        return J(r);
       }
+      const tok = await director(env, req);
       const G = libreta(env), tope = +env.TOPE_USD || 100;
       const gasto = async () => { const { hora, ...g } = await G({ op: "ver" }); return { ...g, tope, conectado: !!env.ANTHROPIC_API_KEY, hora }; };
       if (ruta === "/gasto" && req.method === "GET") { const { hora, ...g } = await gasto(); return J(g); }
