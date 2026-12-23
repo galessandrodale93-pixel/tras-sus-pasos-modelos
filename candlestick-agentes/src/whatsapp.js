@@ -102,6 +102,10 @@ export class Mensajes {
       else q("INSERT INTO cosa VALUES (?,?,?,?,?) ON CONFLICT(linea, k, id) DO UPDATE SET v=excluded.v, ts=excluded.ts", b.linea, b.k, b.id, b.v, Date.now());
       const rev = nuevoId(); q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + b.linea, rev); return R({ rev });
     }
+    if (b.op === "anotapl") { X.anotaPl(b.linea, b.tel, b.id, b.tpl, b.via); return R({ ok: 1 }); }
+    if (b.op === "recorridos") return R(X.recorridos(b.linea, b.dias));
+    if (b.op === "viajes") return R({ v: X.viajes(b.linea, b) });
+    if (b.op === "etiqueta") return R(X.etiqueta(b.linea, b.de, b.a));
     if (b.op === "etapas") return R(X.etapas(b.linea, b.l, b.a, b.tipo));
     if (b.op === "botregistros") return R(X.registrosBot(b.linea, b.id, b.dias));
     if (b.op === "material") { if (!X.abierta(b.linea, b.tel)) return R({ error: "ventana" }); await X.mandaArchivo(b.linea, b.tel, b.a, b.texto, b.quien); return R({ ok: 1 }); }
@@ -447,6 +451,9 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const l = (Array.isArray(cuerpo.l) ? cuerpo.l : []).slice(0, 20).map((x) => ({ de: Number.isInteger(x.de) ? x.de : -1, n: corta(x.n, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || "") ? x.c : "#2f6b53" })); if (l.length < 2 || l.some((x) => !x.n) || new Set(l.map((x) => x.n.toLowerCase())).size !== l.length) throw falla("etapas_mal");
     const z = (n) => Math.max(-1, Math.min(Number.isInteger(n) ? n : -1, l.length - 1)); return M({ op: "etapas", linea, l, a: Math.max(0, z(cuerpo.a)), tipo: { g: z(cuerpo.tipo?.g), p: z(cuerpo.tipo?.p) } });
   }
+  if (ruta === "/wa/etiqueta" && metodo === "POST") { const de = corta(cuerpo.de, 40), a = cuerpo.a === null ? null : corta(cuerpo.a, 40); if (!de || a === "") throw falla("vacio"); return M({ op: "etiqueta", linea, de, a }); }
+  if (ruta === "/wa/recorridos" && metodo === "GET") return M({ op: "recorridos", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 30 });
+  if (ruta === "/wa/recorrido" && metodo === "GET") { const g = (k) => corta(u.searchParams.get(k), 512); if (!g("tpl") && !g("camp") && !g("bot")) throw falla("no_existe", 404); return M({ op: "viajes", linea, tpl: g("tpl"), camp: g("camp"), bot: g("bot"), dias: [7, 30, 90].includes(+g("dias")) ? +g("dias") : 30 }); }
   if (ruta === "/wa/bot-registros" && metodo === "GET") return M({ op: "botregistros", linea, id: corta(u.searchParams.get("bot"), 40), dias: Math.max(1, Math.min(+u.searchParams.get("dias") || 30, 90)) });
   /* Archivos dentro del chat */
   if (ruta === "/wa/archivo" && metodo === "GET") {
@@ -519,6 +526,7 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     }
     const r = await despacha(env, M, linea, para, envio), ts = Date.now();
     await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto, ts, estado: "", ref: cuerpo.plantilla ? "" : corta(cuerpo.ref, 200), med: envio.template?.components?.[0]?.type === "header" ? { k: envio.template.components[0].parameters[0].type, tpl: cuerpo.plantilla } : null }] });
+    if (cuerpo.plantilla) await M({ op: "anotapl", linea, tel: r.tel, id: r.id, tpl: cuerpo.plantilla, via: cuerpo.api ? "api" : "chat" });
     return { ...r, ts };
   }
   /* Difusiones y reportes */

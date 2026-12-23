@@ -149,6 +149,8 @@ export class Motor {
     if (!ya) for (const [pal, resp, on] of cfg.kw || []) if (on && llano(pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => (" " + t.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + p + " "))) { ya = await this.escribe(linea, tel, resp); this.suma(linea, "k:" + pal); break; }
     if (ord.kw && !ya) await porReglas();
     if (!ya && m.primera && cfg.bv?.on && cfg.bv.t) ya = await this.escribe(linea, tel, cfg.bv.t);
+    // Contestó una plantilla que tiene su propio bot: arranca aunque el chat ya tenga responsable.
+    if (!ya) { const b = this.botDePlantilla(linea, this.plRespondida(linea, tel, m.id), texto); if (b && (await this.iniciaBot(linea, tel, b))) return; }
     const w = this.ficha(linea, tel).w, solo = !w || w === "Agente de IA";
     if (!ya && solo) { const b = this.botPara(linea, tel, texto, m.primera); if (b && (await this.iniciaBot(linea, tel, b))) return; }
     // Unos segundos de espera: la gente suele mandar varios mensajes seguidos.
@@ -183,7 +185,7 @@ export class Motor {
   }
   lista(linea) {
     return this.q("SELECT * FROM camp WHERE linea=? ORDER BY id DESC LIMIT 100", linea).map((c) => {
-      const [s] = this.q("SELECT COUNT(*) AS total, SUM(e.msj!='') AS salio, SUM(m.estado IN ('delivered','read')) AS llego, SUM(m.estado='read') AS leyo, SUM(EXISTS(SELECT 1 FROM msj r WHERE r.linea=? AND r.tel=e.tel AND r.yo=0 AND r.ts>e.ts AND r.ts<e.ts+604800000) AND e.msj!='') AS resp FROM envio e LEFT JOIN msj m ON m.id=e.msj AND e.msj!='' WHERE e.camp=?", linea, c.id);
+      const [s] = this.q("SELECT COUNT(*) AS total, SUM(msj!='') AS salio, SUM(est IN ('delivered','read') OR r) AS llego, SUM(est='read' OR r) AS leyo, SUM(r) AS resp FROM (SELECT e.msj, m.estado AS est, (e.msj!='' AND EXISTS(SELECT 1 FROM msj r WHERE r.linea=? AND r.tel=e.tel AND r.yo=0 AND r.ts>e.ts AND r.ts<e.ts+604800000)) AS r FROM envio e LEFT JOIN msj m ON m.id=e.msj AND e.msj!='' WHERE e.camp=?)", linea, c.id);
       const err = this.q("SELECT COALESCE(NULLIF(e.error,''), m.error) AS e, COUNT(*) AS n FROM envio e LEFT JOIN msj m ON m.id=e.msj AND e.msj!='' WHERE e.camp=? AND (e.error!='' OR m.estado='failed') GROUP BY 1 ORDER BY 2 DESC LIMIT 8", c.id);
       const p = js(c.plantilla, {});
       return { id: c.id, nombre: c.nombre, plantilla: p.nombre, tipo: p.tipo, audiencia: c.audiencia, estado: c.estado, falla: c.falla, cuando: c.cuando, quien: c.quien, total: s.total, n: [s.salio || 0, s.llego || 0, s.leyo || 0, s.resp || 0], errores: err.map((x) => [x.e || "Meta no pudo entregarlo", x.n]) };
@@ -217,7 +219,7 @@ export class Motor {
         for (const k of p.datos) { const o = val[k] || {}; v[k] = String(o.t === "nombre" ? n || o.v || "" : o.t === "ciudad" ? f.city || o.v || "" : o.v || "").replace(/\s+/g, " ").trim().slice(0, 300); }
         const falta = p.datos.find((k) => !v[k]); if (falta) { fin("", "Le falta el dato " + falta); continue; }
         this.q("UPDATE envio SET estado='va' WHERE camp=? AND tel=?", c.id, e.tel);
-        try { const m = armar(p, v), r = await this.manda(c.linea, e.tel, m.envio); fin(r.id, ""); this.guardaMio(c.linea, r.tel, r.id, m.texto, c.quien); if (val.__tag && !f.tags.includes(val.__tag)) await this.cambia(c.linea, e.tel, { tags: [...f.tags, val.__tag] }, "", false); }
+        try { const m = armar(p, v), r = await this.manda(c.linea, e.tel, m.envio); fin(r.id, ""); this.guardaMio(c.linea, r.tel, r.id, m.texto, c.quien); this.anotaPl(c.linea, r.tel, r.id, p.nombre, "dif", c.id); if (val.__tag && !f.tags.includes(val.__tag)) await this.cambia(c.linea, e.tel, { tags: [...f.tags, val.__tag] }, "", false); }
         catch (x) {
           const m = x.message, vuelve = () => this.q("UPDATE envio SET estado='' WHERE camp=? AND tel=?", c.id, e.tel);
           if (m === "ocupado") { vuelve(); espera = MIN; break; }

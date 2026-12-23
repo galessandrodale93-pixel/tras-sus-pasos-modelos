@@ -21,6 +21,9 @@ export function tablasBots(sql) {
     "CREATE TABLE IF NOT EXISTS gancho (id TEXT PRIMARY KEY, linea TEXT, url TEXT, ev TEXT, prendido INTEGER, secreto TEXT, fallas INTEGER DEFAULT 0, ultimo TEXT DEFAULT '')",
     "CREATE TABLE IF NOT EXISTS clave (h TEXT PRIMARY KEY, linea TEXT, nombre TEXT, permiso TEXT, ts INTEGER, usada INTEGER)",
   ]) sql.exec(t);
+  // Qué plantilla recibió cada persona y por dónde pasó en cada bot: de acá salen los recorridos.
+  for (const t of ["CREATE TABLE IF NOT EXISTS envpl (msj TEXT PRIMARY KEY, linea TEXT, tel TEXT, tpl TEXT, via TEXT, ref TEXT, ts INTEGER)", "CREATE INDEX IF NOT EXISTS i_envpl ON envpl (linea, tel, ts)", "CREATE INDEX IF NOT EXISTS i_envpl_t ON envpl (linea, tpl, ts)", "CREATE TABLE IF NOT EXISTS pisada (uso INTEGER, nodo TEXT, r TEXT DEFAULT '', ts INTEGER)", "CREATE INDEX IF NOT EXISTS i_pisada ON pisada (uso)", "CREATE INDEX IF NOT EXISTS i_msj_tel ON msj (linea, tel, ts)", "CREATE INDEX IF NOT EXISTS i_uso_tel ON uso (linea, tel, ts)"]) sql.exec(t);
+  if (![...sql.exec("SELECT 1 FROM ya WHERE k='envpl0'")].length) { sql.exec("INSERT OR IGNORE INTO envpl SELECT e.msj, c.linea, e.tel, json_extract(c.plantilla, '$.nombre'), 'dif', c.id, e.ts FROM envio e JOIN camp c ON c.id=e.camp WHERE e.msj!=''"); sql.exec("INSERT OR IGNORE INTO ya VALUES ('envpl0', 1)"); }
   for (const c of ["paso TEXT DEFAULT ''", "n INTEGER DEFAULT 0"]) try { sql.exec("ALTER TABLE uso ADD COLUMN " + c); } catch { /* ya existe */ }
 }
 
@@ -68,7 +71,7 @@ export const conBots = {
       const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (!c || c.bot !== bot.id) return;
       const n = N.get(id); if (!n) return this.finBot(linea, tel, true);
       const v = js(c.v, {}), tx = this.llena(linea, tel, n.tx, v), op = (n.o || []).filter((o) => !o[2]).map((o) => corta(o[0], n.t === "list" ? 24 : 20)).filter(Boolean);
-      guardaPaso(n.id, v); this.suma(linea, `p:${bot.id}:${n.id}`); this.q("UPDATE uso SET paso=?, n=n+1 WHERE id=?", n.id, c.uso);
+      guardaPaso(n.id, v); this.suma(linea, `p:${bot.id}:${n.id}`); this.q("UPDATE uso SET paso=?, n=n+1 WHERE id=?", n.id, c.uso); this.q("INSERT INTO pisada (uso, nodo, ts) VALUES (?,?,?)", c.uso, n.id, Date.now());
       let sale = 0;
       try {
         const pone = (cam, t) => { this.nota(linea, tel, t + " (bot: " + bot.n + ")"); return this.cambia(linea, tel, cam, "", false); };
@@ -113,11 +116,13 @@ export const conBots = {
       } catch (e) {
         console.error("bot", e.message); this.nota(linea, tel, `El bot ${bot.n} se frenó: ${corta(e.wa ? e.extra?.detalle || e.message : e.message, 160)}`); this.suma(linea, "f:bot"); this.aviso(linea, `El bot ${bot.n} se frenó con ${this.nombre(linea, tel) || "+" + tel}`, tel); return this.finBot(linea, tel, false);
       }
+      if ((n.o || []).length > 1) this.contesto(c.uso, n.id, n.o[sale]?.[0]);
       id = n.o?.[sale]?.[1]; if (!id) return this.finBot(linea, tel, true);
     }
     this.nota(linea, tel, `El bot ${bot.n} daba vueltas y se frenó`); this.finBot(linea, tel, false);
   },
   // Llegó un mensaje de alguien que está en medio de un bot. Devuelve true si el bot se hizo cargo.
+  contesto(uso, nodo, r) { this.q("UPDATE pisada SET r=? WHERE rowid=(SELECT MAX(rowid) FROM pisada WHERE uso=? AND nodo=?)", corta(r, 60) || "Respondió", uso, nodo); },
   async sigueBot(linea, tel, texto) {
     const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (!c) return false;
     const bot = this.cosas(linea, "bot").find((b) => b.id === c.bot), n = bot?.on && bot.pub?.find((x) => x.id === c.paso); if (!n) { this.paraBot(linea, tel); return false; }
@@ -131,18 +136,38 @@ export const conBots = {
       if (n.gu === "correo") { const m = v.r.match(/[^\s@]+@[^\s@]+\.[a-z]{2,}/i)?.[0]; if (!m && !v.re) { v.re = 1; pone(); await this.escribe(linea, tel, "Ese correo no parece completo. ¿Me lo pasás de nuevo?", "bot"); return true; } if (m) await this.cambia(linea, tel, { mail: m }, "", false); }
       else if (n.gu === "ciudad") await this.cambia(linea, tel, { city: v.r.slice(0, 80) }, "", false);
       else if (n.gu) await this.cambia(linea, tel, { at: { ...(this.ficha(linea, tel).at || {}), [n.gu]: v.r.slice(0, 200) } }, "", false);
-      delete v.re; pone(); return ir(n.o?.[0]?.[1]);
+      delete v.re; pone(); this.contesto(c.uso, n.id, "Respondió"); return ir(n.o?.[0]?.[1]);
     }
     if (n.t === "preg" || n.t === "list") {
       const t = llano(texto).trim(), op = (n.o || []).filter((o) => !o[2]), cor = (x) => llano(x).trim().slice(0, n.t === "list" ? 24 : 20).trim();
       const o = op.find((x) => cor(x[0]) === t) || op[/^\d+$/.test(t) ? +t - 1 : -1] || op.find((x) => cor(x[0]).length > 3 && t.includes(cor(x[0])));
-      v.r = corta(texto, 300); pone(); if (o) return ir(o[1]);
+      v.r = corta(texto, 300); pone(); this.contesto(c.uso, n.id, o ? o[0] : "Otra respuesta"); if (o) return ir(o[1]);
       const d = (n.o || []).find((x) => x[2]); if (d?.[1]) return ir(d[1]);
       this.finBot(linea, tel, false); return false;
     }
     return false;
   },
   // ¿Algún bot arranca con este mensaje?
+  // La última plantilla que recibió, si este mensaje es lo primero que contesta.
+  plRespondida(linea, tel, id) { const p = this.q("SELECT tpl, ts FROM envpl WHERE linea=? AND tel=? AND ts>? ORDER BY ts DESC LIMIT 1", linea, tel, Date.now() - 7 * DIA)[0]; return p && !this.q("SELECT 1 FROM msj WHERE linea=? AND tel=? AND yo=0 AND ts>? AND id!=? LIMIT 1", linea, tel, p.ts, id || "").length ? p.tpl : ""; },
+  botDePlantilla(linea, tpl, texto) { if (!tpl) return null; const L = this.cosas(linea, "bot").filter((b) => b.on && b.pub?.length && /responden una plantilla/.test(b.pub[0].tx) && b.pub[0].pal === tpl), t = llano(texto).trim(); return L.find((b) => b.pub[0].bo && llano(b.pub[0].bo).trim() === t) || L.find((b) => !b.pub[0].bo) || null; },
+  /* Recorridos: de la plantilla a la respuesta y de ahí a cada paso del bot. Una persona cuenta una vez por envío. */
+  viajes(linea, { tpl, camp, bot, dias }) {
+    const d = Date.now() - dias * DIA, fin = (u) => u && { id: u.id, bot: u.cual, fin: u.fin === 1, viva: !!this.q("SELECT 1 FROM corre WHERE uso=?", u.id).length, p: this.q("SELECT nodo, r FROM pisada WHERE uso=? ORDER BY rowid", u.id) };
+    if (bot) return this.q("SELECT * FROM uso WHERE linea=? AND k='bot' AND cual=? AND ts>=? ORDER BY ts DESC LIMIT 4000", linea, bot, d).map((u) => ({ tel: u.tel, s: fin(u) }));
+    const E = camp ? this.q("SELECT p.*, m.estado, m.error FROM envpl p LEFT JOIN msj m ON m.id=p.msj WHERE p.linea=? AND p.via='dif' AND p.ref=? ORDER BY p.ts DESC LIMIT 4000", linea, String(camp)) : this.q("SELECT p.*, m.estado, m.error FROM envpl p LEFT JOIN msj m ON m.id=p.msj WHERE p.linea=? AND p.ts>=?" + (tpl ? " AND p.tpl=?" : "") + " ORDER BY p.ts DESC LIMIT 4000", ...[linea, d, ...(tpl ? [tpl] : [])]);
+    return E.map((e) => {
+      const sig = this.q("SELECT MIN(ts) AS t FROM envpl WHERE linea=? AND tel=? AND ts>?", linea, e.tel, e.ts)[0]?.t || 9e15, lim = Math.min(sig, e.ts + 7 * DIA);
+      const r = this.q("SELECT texto FROM msj WHERE linea=? AND tel=? AND yo=0 AND ts>=? AND ts<? AND texto NOT LIKE 'Reaccionó con %' AND texto NOT LIKE 'Sacó su reacción%' ORDER BY ts, rowid LIMIT 1", linea, e.tel, Math.floor(e.ts / 1000) * 1000, lim)[0];
+      const u = r && (this.q("SELECT * FROM uso WHERE linea=? AND k='bot' AND tel=? AND ts>=? AND ts<? ORDER BY ts LIMIT 1", linea, e.tel, e.ts, lim)[0] || (e.via === "bot" && this.q("SELECT * FROM uso WHERE linea=? AND k='bot' AND tel=? AND ts<=? ORDER BY ts DESC LIMIT 1", linea, e.tel, e.ts)[0]));
+      return { tel: e.tel, tpl: e.tpl, mal: e.estado === "failed", ent: !!r || /delivered|read/.test(e.estado || ""), lei: !!r || e.estado === "read", r: r ? r.texto : null, s: u ? fin(u) : null };
+    });
+  },
+  recorridos(linea, dias) {
+    const T = {}, B = {}; for (const v of this.viajes(linea, { dias })) { const o = (T[v.tpl] ??= { n: 0, mal: 0, ent: 0, lei: 0, r: 0, s: 0, fin: 0 }); o.n++; for (const k of ["mal", "ent", "lei"]) if (v[k]) o[k]++; if (v.r != null) o.r++; if (v.s) { o.s++; if (v.s.fin) o.fin++; } }
+    for (const u of this.q("SELECT cual, COUNT(*) AS n, SUM(fin=1) AS fin FROM uso WHERE linea=? AND k='bot' AND ts>=? GROUP BY cual", linea, Date.now() - dias * DIA)) B[u.cual] = { n: u.n, fin: u.fin || 0 };
+    return { tpl: T, bot: B };
+  },
   botPara(linea, tel, texto, primera) {
     const t = " " + llano(texto).replace(/[^\p{L}\p{N}]+/gu, " ") + " ", L = this.cosas(linea, "bot").filter((b) => b.on && b.pub?.length), ini = (b) => b.pub[0];
     return L.find((b) => /contiene una palabra/.test(ini(b).tx) && llano(ini(b).pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => t.includes(" " + p + " ")))
@@ -179,6 +204,15 @@ export const conBots = {
     this.q("UPDATE cosa SET v=?, ts=? WHERE linea=? AND k='atr' AND id=?", JSON.stringify({ ...at, op: l.map((x) => x.n), opc: l.map((x) => x.c) }), Date.now(), linea, id);
     this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + linea, crypto.randomUUID()); return { ok: 1, cambia: Object.fromEntries(N) };
   },
+  // Una etiqueta cambia de nombre o se borra en todos lados a la vez.
+  etiqueta(linea, de, a) {
+    const k = "bandeja:" + linea, cfg = js(this.q("SELECT v FROM dato WHERE k=?", k)[0]?.v, {}), pon = (l) => [...new Set(l.map((t) => (t === de ? a : t)).filter(Boolean))];
+    for (const x of this.q("SELECT tel, v FROM ficha WHERE linea=?", linea)) { const f = js(x.v, {}); if (f.tags?.includes(de)) this.q("UPDATE ficha SET v=? WHERE linea=? AND tel=?", JSON.stringify({ ...f, tags: pon(f.tags) }), linea, x.tel); }
+    const nom = (v) => { if (Array.isArray(v)) return a && /^(Etiqueta|Poner etiqueta|Quitar etiqueta)$/.test(v[0]) && v.at(-1) === de ? [...v.slice(0, -1), a] : v.map(nom); if (v && typeof v === "object") { const o = Object.fromEntries(Object.entries(v).map(([q, x]) => [q, nom(x)])); if (a) { if (/^tagq?$/.test(o.t) && o.tx === de) o.tx = a; if (o.pal === de && (/etiqueta/.test(o.tx || "") || o.tr === "etiqueta")) o.pal = a; if (o.tag === de) o.tag = a; } return o; } return v; };
+    cfg.tags = pon(cfg.tags || []); for (const q of ["rules", "segs", "saved", "lks"]) if (cfg[q]) cfg[q] = nom(cfg[q]); const v = JSON.stringify(cfg); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v);
+    if (a) for (const x of this.q("SELECT k, id, v FROM cosa WHERE linea=? AND k IN ('bot','sec')", linea)) { const n = JSON.stringify(nom(js(x.v, {}))); if (n !== x.v) this.q("UPDATE cosa SET v=?, ts=? WHERE linea=? AND k=? AND id=?", n, Date.now(), linea, x.k, x.id); }
+    this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "rev:" + linea, crypto.randomUUID()); return { ok: 1, ajustes: v };
+  },
   registrosBot(linea, id, dias) { return { sesiones: this.q("SELECT u.id, u.tel, u.ts, u.fin, u.paso, u.n, g.nombre, EXISTS(SELECT 1 FROM corre c WHERE c.uso=u.id) AS viva FROM uso u LEFT JOIN gente g ON g.linea=u.linea AND g.tel=u.tel WHERE u.linea=? AND u.k='bot' AND u.cual=? AND u.ts>? ORDER BY u.ts DESC LIMIT 200", linea, id, Date.now() - dias * DIA) }; },
   // Una nota con @Nombre le avisa a esa persona y suma el chat a sus menciones.
   async menciona(linea, tel, texto, quien) {
@@ -186,10 +220,11 @@ export const conBots = {
     const f = this.ficha(linea, tel); await this.cambia(linea, tel, { men: [...new Set([...(f.men || []), ...L])] }, quien, false);
     for (const n of L) this.aviso(linea, `${n}: te mencionaron en el chat de ${this.nombre(linea, tel) || "+" + tel}`, tel);
   },
+  anotaPl(linea, tel, msj, tpl, via, ref = "") { this.q("INSERT OR IGNORE INTO envpl VALUES (?,?,?,?,?,?,?)", msj, linea, tel, tpl, via, String(ref), Date.now()); },
   async mandaPlantilla(linea, tel, nombre, quien, fijos = {}) {
     const p = (await this.plantillas()).find((x) => x.nombre === nombre && x.estado === "APPROVED" && x.simple); if (!p) throw new Error("la plantilla " + nombre + " no está aprobada");
     const v = {}; for (const k of p.datos) { v[k] = this.llena(linea, tel, fijos[k] || "{{" + k + "}}").slice(0, 300); if (!v[k]) throw new Error("le falta el dato " + k); }
-    const m = armar(p, v), r = await this.manda(linea, tel, m.envio); this.guardaMio(linea, r.tel, r.id, m.texto, quien);
+    const m = armar(p, v), r = await this.manda(linea, tel, m.envio); this.guardaMio(linea, r.tel, r.id, m.texto, quien); this.anotaPl(linea, r.tel, r.id, nombre, quien);
   },
 
   /* ---- Agentes de IA ---- */
