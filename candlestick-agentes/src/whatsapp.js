@@ -331,7 +331,10 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN,
       // Solo si tienen la forma que usa Meta, nunca el valor: sirve para saber cuál se pegó mal.
       forma: { secreto: /^[0-9a-f]{32}$/.test(env.META_APP_SECRET), token: /^EAA[0-9A-Za-z]{40,}$/.test(env.META_TOKEN), cruzadas: /^EAA/.test(env.META_APP_SECRET) }, conectado: (await M({ op: "lee", k: "conectado" })).v };
-    if (o.token) try { const n = await meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating,name_status,throughput,health_status`).catch(() => meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating`)); o.numero = n.display_phone_number; o.nombre = n.verified_name; o.calidad = n.quality_rating || ""; o.nombreEstado = n.name_status || ""; o.ritmo = n.throughput?.level || ""; o.salud = n.health_status?.can_send_message || ""; o.trabas = (n.health_status?.entities || []).flatMap((e) => (e.errors || []).map((x) => String(x.error_description || "").slice(0, 200))).slice(0, 4); } catch (e) { o.falla = e.message; }
+    if (o.token) try { const n = await meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating,name_status,throughput,health_status`).catch(() => meta(env, `/${linea}?fields=display_phone_number,verified_name,quality_rating`)); o.numero = n.display_phone_number; o.nombre = n.verified_name; o.calidad = n.quality_rating || ""; o.nombreEstado = n.name_status || ""; o.ritmo = n.throughput?.level || ""; o.salud = n.health_status?.can_send_message || ""; o.trabas = (n.health_status?.entities || []).flatMap((e) => (e.errors || []).map((x) => String(x.error_description || "").slice(0, 200)))
+      // Lo de SIP es para centrales telefónicas: no afecta los mensajes.
+      .filter((t) => !/\bSIP\b/.test(t)).map((t) => (/payment method/i.test(t) ? "Falta un medio de pago válido en Meta. Podés responder a quien te escribe, pero no iniciar conversaciones con plantillas." : t)).slice(0, 4);
+      if (o.salud === "BLOCKED" && o.trabas.length && o.trabas.every((t) => t.startsWith("Falta un medio de pago"))) o.salud = "LIMITED"; } catch (e) { o.falla = e.message; }
     return o;
   }
   if (ruta === "/wa/conectar" && metodo === "POST") {
