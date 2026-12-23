@@ -11,6 +11,8 @@ CLAUDE = "https://api.anthropic.com"
 SITIO = "76b239df-a39c-4189-989f-ff7f422b1e24"
 ORIGENES = "https://www.somoscandlestick.com,https://somoscandlestick.com,https://headless-tsxlqxrmnnq-galessandrodale93-1411.wix-site-host.com"
 TOPE_USD = "100"
+# Lo máximo que puede gastar por día la IA contestándoles sola a los contactos de WhatsApp.
+TOPE_SOLA_DIA = "3"
 # WhatsApp: app "Candlestick Mensajes" y número de prueba de Meta. Al pasar al número propio se cambian WA_CUENTA y WA_NUMERO.
 META = "https://graph.facebook.com/v24.0"
 WA_APP = "1943102673521703"

@@ -1,0 +1,284 @@
+// Bots, agentes de IA, secuencias, formularios, avisos y ganchos. Se suma al Motor: corre dentro del mismo Durable Object.
+import { armar, llano, js, AR, MIN, HORA, DIA } from "./comun.js";
+import { atiende, analiza } from "./ia.js";
+const corta = (t, n) => String(t ?? "").trim().slice(0, n);
+const IA = "Agente de IA";
+const CORREO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+
+export function tablasBots(sql) {
+  for (const t of [
+    "CREATE TABLE IF NOT EXISTS cosa (linea TEXT, k TEXT, id TEXT, v TEXT, ts INTEGER, PRIMARY KEY (linea, k, id))",
+    "CREATE TABLE IF NOT EXISTS corre (linea TEXT, tel TEXT, bot TEXT, paso TEXT, v TEXT, uso INTEGER, PRIMARY KEY (linea, tel))",
+    "CREATE TABLE IF NOT EXISTS uso (id INTEGER PRIMARY KEY, linea TEXT, k TEXT, cual TEXT, tel TEXT, ts INTEGER, fin INTEGER DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS i_uso ON uso (linea, k, ts)",
+    "CREATE TABLE IF NOT EXISTS cita (id INTEGER PRIMARY KEY, ts INTEGER, k TEXT, linea TEXT, tel TEXT, v TEXT)",
+    "CREATE INDEX IF NOT EXISTS i_cita ON cita (ts)",
+    "CREATE TABLE IF NOT EXISTS aviso (id INTEGER PRIMARY KEY, linea TEXT, texto TEXT, tel TEXT, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS fuente (id TEXT PRIMARY KEY, linea TEXT, agente TEXT, nombre TEXT, texto TEXT, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS analisis (linea TEXT, tel TEXT, v TEXT, ts INTEGER, PRIMARY KEY (linea, tel))",
+    "CREATE TABLE IF NOT EXISTS respuesta (id TEXT PRIMARY KEY, linea TEXT, form TEXT, tel TEXT, v TEXT, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS anuncio (linea TEXT, tel TEXT, aviso TEXT, titulo TEXT, url TEXT, ts INTEGER, PRIMARY KEY (linea, tel, aviso))",
+    "CREATE TABLE IF NOT EXISTS gancho (id TEXT PRIMARY KEY, linea TEXT, url TEXT, ev TEXT, prendido INTEGER, secreto TEXT, fallas INTEGER DEFAULT 0, ultimo TEXT DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS clave (h TEXT PRIMARY KEY, linea TEXT, nombre TEXT, permiso TEXT, ts INTEGER, usada INTEGER)",
+  ]) sql.exec(t);
+}
+
+export const conBots = {
+  cosas(linea, k) { return this.q("SELECT id, v FROM cosa WHERE linea=? AND k=? ORDER BY rowid", linea, k).map((x) => ({ ...js(x.v, {}), id: x.id })); },
+  aviso(linea, texto, tel = "") { this.q("INSERT INTO aviso (linea, texto, tel, ts) VALUES (?,?,?,?)", linea, corta(texto, 300), tel, Date.now()); this.q("DELETE FROM aviso WHERE linea=? AND id<=(SELECT MAX(id) FROM aviso)-300", linea); },
+  async cita(ts, k, linea, tel, v = {}) { this.q("INSERT INTO cita (ts, k, linea, tel, v) VALUES (?,?,?,?,?)", ts, k, linea, tel, JSON.stringify(v)); await this.despierta(ts); },
+  sinCitas(linea, tel, ks) { for (const k of ks) this.q("DELETE FROM cita WHERE linea=? AND tel=? AND k=?", linea, tel, k); },
+  usa(linea, k, cual, tel) { this.q("INSERT INTO uso (linea, k, cual, tel, ts) VALUES (?,?,?,?,?)", linea, k, cual, tel, Date.now()); return this.q("SELECT last_insert_rowid() AS id")[0].id; },
+
+  /* ---- Bots ---- */
+  llena(linea, tel, t, v = {}) {
+    const n = this.nombre(linea, tel).split(" ")[0], f = this.ficha(linea, tel), D = { nombre: n, ciudad: f.city, correo: f.mail, ...(f.at || {}), respuesta: v.r };
+    return String(t || "").replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => D[k.toLowerCase()] ?? "").replace(/ +([,.!?])/g, "$1").trim();
+  },
+  async dice(linea, tel, envio, texto) { const r = await this.manda(linea, tel, envio); this.guardaMio(linea, r.tel, r.id, texto, "bot"); },
+  async iniciaBot(linea, tel, bot) {
+    if (!bot?.on || !bot.pub?.length) return false;
+    this.paraBot(linea, tel);
+    const uso = this.usa(linea, "bot", bot.id, tel);
+    this.q("INSERT INTO corre VALUES (?,?,?,?,?,?)", linea, tel, bot.id, "", "{}", uso);
+    this.nota(linea, tel, "Empezó el bot " + bot.n); this.gancho(linea, "Bot iniciado", tel, { bot: bot.n });
+    await this.anda(linea, tel, bot, bot.pub[0].id); return true;
+  },
+  paraBot(linea, tel) { this.q("DELETE FROM corre WHERE linea=? AND tel=?", linea, tel); this.sinCitas(linea, tel, ["tmr", "esp", "ia"]); },
+  finBot(linea, tel, bien) { const c = this.q("SELECT uso, bot FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (c && bien) this.q("UPDATE uso SET fin=1 WHERE id=?", c.uso); if (c) this.gancho(linea, "Bot terminado", tel, { bot: this.cosas(linea, "bot").find((b) => b.id === c.bot)?.n || "", completo: !!bien }); this.paraBot(linea, tel); },
+  cumpleCond(linea, tel, n) {
+    const f = this.ficha(linea, tel), t = n.tx;
+    if (/horario/.test(t)) return this.atiende(this.cfg(linea).hrs);
+    if (/correo/.test(t)) return !!f.mail;
+    if (/etiqueta/.test(t)) return f.tags.includes(n.pal || "");
+    if (/responsable/.test(t)) return !!f.w;
+    return false;
+  },
+  async anda(linea, tel, bot, id) {
+    const N = new Map(bot.pub.map((n) => [n.id, n])), guardaPaso = (p, v) => this.q("UPDATE corre SET paso=?, v=? WHERE linea=? AND tel=?", p, JSON.stringify(v), linea, tel);
+    for (let g = 0; g < 40; g++) {
+      const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (!c || c.bot !== bot.id) return;
+      const n = N.get(id); if (!n) return this.finBot(linea, tel, true);
+      const v = js(c.v, {}), tx = this.llena(linea, tel, n.tx, v), op = (n.o || []).filter((o) => !o[2]).map((o) => corta(o[0], n.t === "list" ? 24 : 20)).filter(Boolean);
+      guardaPaso(n.id, v); this.suma(linea, `p:${bot.id}:${n.id}`);
+      let sale = 0;
+      try {
+        const pone = (cam, t) => { this.nota(linea, tel, t + " (bot: " + bot.n + ")"); return this.cambia(linea, tel, cam, "", false); };
+        if (["msg", "med", "preg", "list", "dato"].includes(n.t) && !this.abierta(linea, tel)) throw new Error("pasaron más de 24 h desde su último mensaje");
+        if (n.t === "msg") { if (tx) await this.dice(linea, tel, { type: "text", text: { body: tx.slice(0, 4000), preview_url: /https?:/.test(tx) } }, tx); }
+        else if (n.t === "med") {
+          const u = tx.match(/https:\/\/\S+/)?.[0]; if (!u) throw new Error("el archivo necesita una dirección https");
+          const k = /\.(jpe?g|png)(\?|$)/i.test(u) ? "image" : /\.mp4(\?|$)/i.test(u) ? "video" : "document", cap = tx.replace(u, "").trim();
+          await this.dice(linea, tel, { type: k, [k]: { link: u, ...(cap ? { caption: cap.slice(0, 1000) } : {}), ...(k === "document" ? { filename: decodeURIComponent(u.split("/").pop().split("?")[0]).slice(0, 100) || "archivo" } : {}) } }, "[Archivo] " + tx);
+        } else if (n.t === "tpl") await this.mandaPlantilla(linea, tel, n.tx, "bot");
+        else if (n.t === "form") { const f = this.cosas(linea, "form").find((x) => x.n === n.tx); if (!f) throw new Error("no encontré el formulario"); await this.mandaForm(linea, tel, f, "bot"); }
+        else if (n.t === "preg" || n.t === "list" || n.t === "dato") {
+          const largo = tx.slice(0, 1000) || "Elegí una opción";
+          const envio = n.t === "dato" || !op.length ? { type: "text", text: { body: largo } } : n.t === "preg" && op.length <= 3
+            ? { type: "interactive", interactive: { type: "button", body: { text: largo }, action: { buttons: op.map((t, i) => ({ type: "reply", reply: { id: "o" + i, title: t } })) } } }
+            : { type: "interactive", interactive: { type: "list", body: { text: largo }, action: { button: "Ver opciones", sections: [{ title: "Opciones", rows: op.slice(0, 10).map((t, i) => ({ id: "o" + i, title: t })) }] } } };
+          await this.dice(linea, tel, envio, largo + (n.t !== "dato" && op.length ? "\n" + op.map((t) => "• " + t).join("\n") : ""));
+          const tm = this.cfg(linea).tm || { on: true, m: 15 }; this.sinCitas(linea, tel, ["tmr"]);
+          await this.cita(Date.now() + Math.max(1, +tm.m || 15) * MIN, "tmr", linea, tel, { p: n.id, z: 1 }); return;
+        } else if (n.t === "cond") sale = this.cumpleCond(linea, tel, n) ? 0 : 1;
+        else if (n.t === "esp") { const m = /([\d.,]+)\s*(min|hora|d[ií]a)/i.exec(n.tx), ms = Math.max(MIN, (parseFloat((m?.[1] || "1").replace(",", ".")) || 1) * (/^d/i.test(m?.[2]) ? DIA : /^m/i.test(m?.[2]) ? MIN : HORA)); await this.cita(Date.now() + Math.min(ms, 30 * DIA), "esp", linea, tel, { p: n.id }); return; }
+        else if (n.t === "bot") { const b = this.cosas(linea, "bot").find((x) => x.n === n.tx && x.on); this.finBot(linea, tel, true); if (b && b.id !== bot.id) await this.iniciaBot(linea, tel, b); return; }
+        else if (n.t === "ia") { await this.cambia(linea, tel, { w: IA }, "", false); await this.cita(Date.now() + 200, "ia", linea, tel, { p: n.id }); return; }
+        else if (n.t === "tag") { const f = this.ficha(linea, tel); if (tx && !f.tags.includes(tx)) await pone({ tags: [...f.tags, tx] }, "Etiqueta " + tx); }
+        else if (n.t === "attr") { const [k, ...r] = n.tx.split("="), nk = llano(k).trim().replace(/\W+/g, "_"), val = this.llena(linea, tel, r.join("=").trim().replace(/^respuesta$/i, "{{respuesta}}"), v).slice(0, 200); if (nk) await pone(nk === "ciudad" ? { city: val } : nk === "correo" ? { mail: val } : { at: { ...(this.ficha(linea, tel).at || {}), [nk]: val } }, "Guardó " + nk); }
+        else if (n.t === "asig") { const [g] = n.tx.split(", "); const cfg = this.cfg(linea), w = this.turno(linea, { ...cfg, route: /carga/.test(n.tx) ? "Por carga" : "Por turnos" }); await pone({ g, ...(w ? { w } : {}) }, "Pasó a " + g + (w ? ", con " + w : "")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} espera a ${w || g}`, tel); }
+        else if (n.t === "est") await pone({ st: n.tx }, "Estado: " + n.tx);
+        else if (n.t === "crm") { const e = n.tx.replace(/^Mover a /, ""), i = (this.cfg(linea).stg || []).indexOf(e); if (i >= 0) await pone({ et: i }, "Etapa: " + e); }
+        else if (n.t === "web") { const r = await fetch(urlBuena(n.tx), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento: "bot", bot: bot.n, contacto: this.para(linea, tel), respuesta: v.r || "" }) }); if (!r.ok) throw new Error("el otro sistema respondió " + r.status); }
+      } catch (e) {
+        console.error("bot", e.message); this.nota(linea, tel, `El bot ${bot.n} se frenó: ${corta(e.wa ? e.extra?.detalle || e.message : e.message, 160)}`); this.suma(linea, "f:bot"); this.aviso(linea, `El bot ${bot.n} se frenó con ${this.nombre(linea, tel) || "+" + tel}`, tel); return this.finBot(linea, tel, false);
+      }
+      id = n.o?.[sale]?.[1]; if (!id) return this.finBot(linea, tel, true);
+    }
+    this.nota(linea, tel, `El bot ${bot.n} daba vueltas y se frenó`); this.finBot(linea, tel, false);
+  },
+  // Llegó un mensaje de alguien que está en medio de un bot. Devuelve true si el bot se hizo cargo.
+  async sigueBot(linea, tel, texto) {
+    const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0]; if (!c) return false;
+    const bot = this.cosas(linea, "bot").find((b) => b.id === c.bot), n = bot?.on && bot.pub?.find((x) => x.id === c.paso); if (!n) { this.paraBot(linea, tel); return false; }
+    const v = js(c.v, {}), pone = () => this.q("UPDATE corre SET v=? WHERE linea=? AND tel=?", JSON.stringify(v), linea, tel), ir = async (d) => { this.sinCitas(linea, tel, ["tmr"]); if (!d) { this.finBot(linea, tel, true); return true; } await this.anda(linea, tel, bot, d); return true; };
+    if (n.t === "ia") { this.sinCitas(linea, tel, ["ia"]); await this.cita(Date.now() + 3000, "ia", linea, tel, { p: n.id }); return true; }
+    if (n.t === "dato") {
+      v.r = corta(texto, 300);
+      if (n.gu === "correo") { const m = v.r.match(/[^\s@]+@[^\s@]+\.[a-z]{2,}/i)?.[0]; if (!m && !v.re) { v.re = 1; pone(); await this.escribe(linea, tel, "Ese correo no parece completo. ¿Me lo pasás de nuevo?", "bot"); return true; } if (m) await this.cambia(linea, tel, { mail: m }, "", false); }
+      else if (n.gu === "ciudad") await this.cambia(linea, tel, { city: v.r.slice(0, 80) }, "", false);
+      else if (n.gu) await this.cambia(linea, tel, { at: { ...(this.ficha(linea, tel).at || {}), [n.gu]: v.r.slice(0, 200) } }, "", false);
+      delete v.re; pone(); return ir(n.o?.[0]?.[1]);
+    }
+    if (n.t === "preg" || n.t === "list") {
+      const t = llano(texto).trim(), op = (n.o || []).filter((o) => !o[2]), cor = (x) => llano(x).trim().slice(0, n.t === "list" ? 24 : 20).trim();
+      const o = op.find((x) => cor(x[0]) === t) || op[/^\d+$/.test(t) ? +t - 1 : -1] || op.find((x) => cor(x[0]).length > 3 && t.includes(cor(x[0])));
+      v.r = corta(texto, 300); pone(); if (o) return ir(o[1]);
+      const d = (n.o || []).find((x) => x[2]); if (d?.[1]) return ir(d[1]);
+      this.finBot(linea, tel, false); return false;
+    }
+    return false;
+  },
+  // ¿Algún bot arranca con este mensaje?
+  botPara(linea, tel, texto, primera) {
+    const t = " " + llano(texto).replace(/[^\p{L}\p{N}]+/gu, " ") + " ", L = this.cosas(linea, "bot").filter((b) => b.on && b.pub?.length), ini = (b) => b.pub[0];
+    return L.find((b) => /contiene una palabra/.test(ini(b).tx) && llano(ini(b).pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => t.includes(" " + p + " ")))
+      || (primera && L.find((b) => /primera vez/.test(ini(b).tx))) || (!this.atiende(this.cfg(linea).hrs) && L.find((b) => /fuera del horario/.test(ini(b).tx) && this.cada("bf:" + b.id + tel, 12 * HORA)));
+  },
+  async mandaPlantilla(linea, tel, nombre, quien) {
+    const p = (await this.plantillas()).find((x) => x.nombre === nombre && x.estado === "APPROVED" && x.simple); if (!p) throw new Error("la plantilla " + nombre + " no está aprobada");
+    const v = {}; for (const k of p.datos) { v[k] = this.llena(linea, tel, "{{" + k + "}}"); if (!v[k]) throw new Error("le falta el dato " + k); }
+    const m = armar(p, v), r = await this.manda(linea, tel, m.envio); this.guardaMio(linea, r.tel, r.id, m.texto, quien);
+  },
+
+  /* ---- Agentes de IA ---- */
+  historia(linea, tel, n = 24) {
+    const H = [];
+    for (const m of this.q("SELECT yo, texto FROM (SELECT yo, texto, ts, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT ?) ORDER BY ts, r", linea, tel, n)) {
+      const role = m.yo ? "assistant" : "user", content = corta(m.texto, 2000); if (!content || (!H.length && m.yo)) continue;
+      const u = H.at(-1); if (u?.role === role) u.content += "\n" + content; else H.push({ role, content });
+    }
+    return H;
+  },
+  charla(linea, tel, n = 40) { return this.q("SELECT yo, quien, texto FROM (SELECT yo, quien, texto, ts, rowid AS r FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT ?) ORDER BY ts, r", linea, tel, n).map((m) => (m.yo ? /^(auto|bot|ia)$/.test(m.quien) ? "Automático: " : "Equipo: " : "Persona: ") + corta(m.texto, 1000)).join("\n"); },
+  fuentes(linea, agente) { return this.q("SELECT nombre, texto FROM fuente WHERE linea=? AND agente=? ORDER BY ts", linea, agente).map((f) => `## ${f.nombre}\n${f.texto}`).join("\n\n").slice(0, 120000); },
+  contexto(linea, ag) { const cfg = this.cfg(linea); return { ag, org: cfg.cu?.n || "Candlestick", fuentes: this.fuentes(linea, ag.id), tags: cfg.tags || [], etapas: cfg.stg || ["Nuevo"] }; },
+  agentePuerta(linea) { return this.cosas(linea, "agente").find((a) => a.on); },
+  async pasaAPersona(linea, tel, motivo) {
+    const cfg = this.cfg(linea), w = this.turno(linea, cfg) || cfg.equipo?.[0] || null;
+    this.nota(linea, tel, "El agente de IA pasó el chat" + (w ? " a " + w : "") + ": " + corta(motivo, 160)); await this.cambia(linea, tel, { w, st: "Abierto" }, "", false);
+    this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} necesita una persona: ${corta(motivo, 120)}`, tel); this.gancho(linea, "Pidió una persona", tel, { motivo: corta(motivo, 160) });
+  },
+  async correIA(linea, tel, v) {
+    const c = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", linea, tel)[0], bot = c && this.cosas(linea, "bot").find((b) => b.id === c.bot), n = bot?.pub?.find((x) => x.id === v.p && x.id === c.paso);
+    if (v.p && !n) return;
+    const f = this.ficha(linea, tel); if (f.w && f.w !== IA) return;  // ya lo tomó una persona
+    const L = this.cosas(linea, "agente"), ag = n ? L.find((a) => a.n === n.ag) || L.find((a) => a.on) || L[0] : L.find((a) => a.on);
+    if (!ag) { if (n) await this.pasaAPersona(linea, tel, "no hay ningún agente creado"); this.paraBot(linea, tel); return; }
+    const H = this.historia(linea, tel); if (!H.length || H.at(-1).role !== "user") return;
+    if (!this.abierta(linea, tel)) return;
+    const ultimo = this.ultimo(linea, tel);
+    if ((ag.der || []).includes("El contacto es VIP") && f.tags.includes("VIP")) { this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, "es VIP"); }
+    // Tope por persona: si alguien da muchas vueltas, lo sigue una persona.
+    if (this.q("SELECT COUNT(*) AS n FROM msj WHERE linea=? AND tel=? AND quien='ia' AND ts>?", linea, tel, Date.now() - DIA)[0].n >= 30) { this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, "ya fueron 30 respuestas en un día"); }
+    let r; const X = this.contexto(linea, ag);
+    try { r = await atiende(this.env, { ...X, historia: H, contacto: { ...f, nombre: this.nombre(linea, tel) }, tarea: n?.tx, salidas: n ? (n.o || []).map((o) => o[0]).filter(Boolean) : [] }); }
+    catch (e) { console.error("agente", e.message); this.suma(linea, "f:ia"); this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, { tope: "se llegó al tope de gasto del mes", tope_dia: "se llegó al tope de gasto del día", sin_saldo: "la cuenta de IA no tiene saldo" }[e.message] || "la IA no pudo responder"); }
+    // Mientras pensaba pudo escribir de nuevo, o pudo tomarlo una persona.
+    const g = this.ficha(linea, tel); if (g.w && g.w !== IA) return;
+    if (this.ultimo(linea, tel) !== ultimo) { this.sinCitas(linea, tel, ["ia"]); return this.cita(Date.now() + 1500, "ia", linea, tel, v); }
+    if (!this.q("SELECT 1 FROM uso WHERE linea=? AND k='ia' AND tel=? AND cual=? AND fin=0 AND ts>?", linea, tel, ag.id, Date.now() - DIA).length) this.usa(linea, "ia", ag.id, tel);
+    if (r.texto) { const z = await this.manda(linea, tel, { type: "text", text: { body: r.texto } }); this.guardaMio(linea, z.tel, z.id, r.texto, "ia"); }
+    const cam = {}, nt = []; let deriva = "", sale = "";
+    for (const [k, x] of r.hizo) {
+      if (k === "derivar") deriva = x || "lo pidió la persona"; else if (k === "terminar") sale = x;
+      else if (k === "etiquetar" && X.tags.includes(x) && !g.tags.includes(x)) { cam.tags = [...(cam.tags || g.tags), x]; nt.push("Etiqueta " + x); }
+      else if (k === "mover_etapa" && X.etapas.includes(x) && X.etapas.indexOf(x) !== g.et) { cam.et = X.etapas.indexOf(x); nt.push("Etapa: " + x); }
+      else if (k === "guardar_correo" && CORREO.test(x)) { cam.mail = x.slice(0, 120); nt.push("Guardó el correo"); }
+      else if (k === "marcar_resuelto") { cam.st = "Resuelto"; nt.push("Estado: Resuelto"); }
+    }
+    for (const t of nt) this.nota(linea, tel, t + " (agente " + ag.n + ")");
+    if (!deriva) { if (!cam.st) { cam.w = IA; if (g.st === "Nuevo") cam.st = "Abierto"; } else cam.w = null; }
+    if (Object.keys(cam).length) await this.cambia(linea, tel, cam, "", false);
+    const fin = (b) => this.q("UPDATE uso SET fin=? WHERE id=(SELECT MAX(id) FROM uso WHERE linea=? AND k='ia' AND tel=?)", b, linea, tel);
+    if (deriva) { fin(2); const o = n && (n.o || []).find((x) => /persona/i.test(x[0])); if (o?.[1]) { await this.cambia(linea, tel, { w: null }, "", false); return this.anda(linea, tel, bot, o[1]); } this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, deriva); }
+    if (cam.st === "Resuelto") fin(1);
+    if (n && sale) { fin(1); const o = n.o.find((x) => x[0] === sale); await this.cambia(linea, tel, { w: null }, "", false); return o?.[1] ? this.anda(linea, tel, bot, o[1]) : this.finBot(linea, tel, true); }
+  },
+  ultimo(linea, tel) { return this.q("SELECT id FROM msj WHERE linea=? AND tel=? AND yo=0 ORDER BY ts DESC, rowid DESC LIMIT 1", linea, tel)[0]?.id; },
+  async analizar(linea, tel, quien) { const h = this.charla(linea, tel); if (!h) return { error: "vacio" }; const a = await analiza(this.env, { historia: h, quien }); this.q("INSERT INTO analisis VALUES (?,?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v, ts=excluded.ts", linea, tel, JSON.stringify(a), a.ts); return a; },
+
+  /* ---- Secuencias: plantillas por goteo que se frenan cuando la persona responde ---- */
+  async entraSec(linea, tel, s) {
+    if (!s.on || !s.p?.length || this.ficha(linea, tel).opt === false || this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=? AND v LIKE ?", linea, tel, `%"s":"${s.id}"%`).length || !this.cada(`sq:${s.id}:${tel}`, 30 * DIA)) return;
+    this.usa(linea, "sec", s.id, tel); this.nota(linea, tel, "Entró en la secuencia " + s.n); await this.cita(Date.now() + this.demora(s.p[0]), "seq", linea, tel, { s: s.id, i: 0 });
+  },
+  demora(p) { return Math.max(0, Math.min(+p.c || 0, 90)) * (p.u === "días" ? DIA : p.u === "horas" ? HORA : MIN); },
+  async pasoSec(linea, tel, v) {
+    const s = this.cosas(linea, "sec").find((x) => x.id === v.s), p = s?.p?.[v.i], f = this.ficha(linea, tel); if (!s?.on || !p || f.opt === false || f.st === "Bloqueado") return;
+    try { await this.mandaPlantilla(linea, tel, p.t, "sec"); this.suma(linea, `s:${s.id}:${v.i}`); } catch (e) { this.nota(linea, tel, `La secuencia ${s.n} no pudo escribirle: ${corta(e.extra?.detalle || e.message, 160)}`); this.suma(linea, "f:sec"); return; }
+    if (s.p[v.i + 1]) await this.cita(Date.now() + this.demora(s.p[v.i + 1]), "seq", linea, tel, { s: s.id, i: v.i + 1 });
+    this.q("INSERT INTO ya VALUES (?,?) ON CONFLICT(k) DO UPDATE SET ts=excluded.ts", `su:${linea}:${tel}`, Date.now()); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", `su:${linea}:${tel}`, `${s.id}:${v.i}`);
+  },
+  respondeSec(linea, tel) {
+    const u = this.q("SELECT ts FROM ya WHERE k=?", `su:${linea}:${tel}`)[0]; if (u && Date.now() - u.ts < 7 * DIA) { const z = this.q("SELECT v FROM dato WHERE k=?", `su:${linea}:${tel}`)[0]?.v; if (z) this.suma(linea, "sr:" + z); }
+    if (u) { this.q("DELETE FROM ya WHERE k=?", `su:${linea}:${tel}`); this.q("DELETE FROM dato WHERE k=?", `su:${linea}:${tel}`); }
+    if (this.q("SELECT 1 FROM cita WHERE k='seq' AND linea=? AND tel=?", linea, tel).length) { this.sinCitas(linea, tel, ["seq"]); this.nota(linea, tel, "Respondió: la secuencia se frenó"); }
+  },
+
+  /* ---- Formularios de WhatsApp ---- */
+  async mandaForm(linea, tel, f, quien) {
+    if (!f.meta) throw new Error("el formulario no está publicado");
+    const cuerpo = this.llena(linea, tel, f.tx) || "Completá estos datos", z = await this.manda(linea, tel, { type: "interactive", interactive: { type: "flow", body: { text: cuerpo.slice(0, 1000) }, action: { name: "flow", parameters: { flow_message_version: "3", flow_token: f.id, flow_id: f.meta, flow_cta: corta(f.cta, 20) || "Completar", flow_action: "navigate", flow_action_payload: { screen: "DATOS" } } } } });
+    this.guardaMio(linea, z.tel, z.id, cuerpo + "\n[Formulario: " + f.n + "]", quien); this.suma(linea, "fe:" + f.id);
+  },
+  async llegaForm(linea, tel, id, r) {
+    const f = this.cosas(linea, "form").find((x) => x.id === r.flow_token); if (!f) return;
+    const v = {}; for (const [i, c] of (f.c || []).entries()) v[c.n] = corta(r["c" + i], 500);
+    this.q("INSERT OR IGNORE INTO respuesta VALUES (?,?,?,?,?,?)", id, linea, f.id, tel, JSON.stringify(v), Date.now());
+    const cam = {}; for (const c of f.c || []) if (v[c.n]) { if (c.t === "Correo") cam.mail = v[c.n].slice(0, 120); else if (/^ciudad$/i.test(c.n)) cam.city = v[c.n].slice(0, 80); }
+    if (Object.keys(cam).length) await this.cambia(linea, tel, cam, "", false);
+    this.nota(linea, tel, `Completó ${f.n}: ` + Object.entries(v).map(([k, x]) => k + ": " + x).join(" · ")); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} completó ${f.n}`, tel); this.gancho(linea, "Formulario completado", tel, { formulario: f.n, respuestas: v });
+  },
+
+  /* ---- Ganchos: avisan a otros sistemas ---- */
+  para(linea, tel) { const f = this.ficha(linea, tel), cfg = this.cfg(linea); return { telefono: "+" + tel, nombre: this.nombre(linea, tel), correo: f.mail || "", ciudad: f.city || "", estado: f.st, etapa: (cfg.stg || [])[f.et] || "", etiquetas: f.tags, responsable: f.w || "", equipo: f.g, valor: +f.val || 0, origen: f.src, atributos: f.at || {} }; },
+  gancho(linea, ev, tel, mas = {}) {
+    const L = this.q("SELECT * FROM gancho WHERE linea=? AND prendido=1", linea).filter((g) => js(g.ev, []).includes(ev)); if (!L.length) return;
+    const cuerpo = JSON.stringify({ evento: ev, fecha: new Date().toISOString(), ...(tel ? { contacto: this.para(linea, tel) } : {}), ...mas });
+    this.espera(Promise.all(L.map(async (g) => {
+      let ok = false, que = "";
+      try { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(g.secreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), s = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join(""); const r = await fetch(urlBuena(g.url), { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json", "X-Candlestick-Firma": "sha256=" + s }, body: cuerpo }); ok = r.ok; que = ok ? "Funcionó" : "Respondió " + r.status; } catch { que = "No respondió"; }
+      this.q("UPDATE gancho SET fallas=?, ultimo=? WHERE id=?", ok ? 0 : g.fallas + 1, que + " · " + new Date().toISOString(), g.id);
+      if (!ok && g.fallas + 1 >= 20) { this.q("UPDATE gancho SET prendido=0 WHERE id=?", g.id); this.aviso(linea, "Se apagó un webhook porque falló 20 veces seguidas: " + g.url.slice(0, 80)); }
+    })));
+  },
+
+  /* ---- Lo que pasa a su hora ---- */
+  async citas() {
+    const L = this.q("SELECT * FROM cita WHERE ts<=? ORDER BY ts LIMIT 12", Date.now()); for (const c of L) this.q("DELETE FROM cita WHERE id=?", c.id);
+    await Promise.all(L.map(async (c) => { const v = js(c.v, {}); try {
+      if (c.k === "ia") await this.correIA(c.linea, c.tel, v);
+      else if (c.k === "seq") await this.pasoSec(c.linea, c.tel, v);
+      else if (c.k === "tic") await this.tic(c.linea);
+      else if (c.k === "bot") { const b = this.cosas(c.linea, "bot").find((x) => x.id === v.b); if (b) await this.iniciaBot(c.linea, c.tel, b); }
+      else {
+        const r = this.q("SELECT * FROM corre WHERE linea=? AND tel=?", c.linea, c.tel)[0], bot = r && this.cosas(c.linea, "bot").find((b) => b.id === r.bot), n = bot?.pub?.find((x) => x.id === v.p); if (!r || r.paso !== v.p || !n) return;
+        if (c.k === "esp") { const d = n.o?.[0]?.[1]; return d ? await this.anda(c.linea, c.tel, bot, d) : this.finBot(c.linea, c.tel, true); }
+        const sin = n.t === "dato" && n.o?.[1]?.[1], tm = this.cfg(c.linea).tm || { on: true, t: "" };
+        if (sin) return await this.anda(c.linea, c.tel, bot, sin);
+        if (v.z === 1 && tm.on && tm.t && this.abierta(c.linea, c.tel)) { await this.escribe(c.linea, c.tel, tm.t, "bot"); return await this.cita(Date.now() + 6 * HORA, "tmr", c.linea, c.tel, { p: v.p, z: 2 }); }
+        this.finBot(c.linea, c.tel, false);
+      }
+    } catch (e) { console.error("cita", c.k, e.message); } }));
+  },
+  async tic(linea) {
+    const cfg = this.cfg(linea), d = AR(Date.now()), h = d.getUTCHours(), dia = (d.getUTCDay() + 6) % 7, agi = cfg.agi || [1, 1, 1, 0], D = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+    await this.proximoTic(linea);
+    try {
+      const L = await this.plantillas(), a = js(this.q("SELECT v FROM dato WHERE k=?", "pla:" + linea)[0]?.v, null), n = Object.fromEntries(L.map((p) => [p.nombre + "|" + p.idioma, p.estado]));
+      if (a) for (const [k, e] of Object.entries(n)) if (a[k] && a[k] !== e && ["APPROVED", "REJECTED", "PAUSED", "DISABLED"].includes(e)) this.aviso(linea, `Meta ${{ APPROVED: "aprobó", REJECTED: "rechazó", PAUSED: "pausó", DISABLED: "desactivó" }[e]} la plantilla ${k.split("|")[0]}`);
+      this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "pla:" + linea, JSON.stringify(n));
+    } catch (e) { console.error("tic", e.message); }
+    if (agi[2] && h % 4 === 0 && h >= 8 && h <= 20) {
+      const n = this.q("SELECT g.tel FROM gente g JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? AND m.yo=0 AND m.ts<? AND m.ts>?", linea, Date.now() - DIA, Date.now() - 14 * DIA).filter((x) => !/Resuelto|Bloqueado/.test(this.ficha(linea, x.tel).st));
+      if (n.length && this.cada("olv:" + linea + n.map((x) => x.tel).sort().join(), 3 * DIA)) this.aviso(linea, `${n.length === 1 ? "Hay 1 chat" : `Hay ${n.length} chats`} sin respuesta hace más de un día`, n.length === 1 ? n[0].tel : "");
+    }
+    if (agi[0] && h === 8) { const a = js(this.q("SELECT v FROM dato WHERE k=?", "fal:" + linea)[0]?.v, {}), n = Object.fromEntries(this.q("SELECT k, n FROM veces WHERE linea=? AND k LIKE 'f:%'", linea).map((x) => [x.k, x.n])), t = Object.entries({ "f:bot": "bots", "f:ia": "agentes de IA", "f:sec": "secuencias", "f:regla": "reglas" }).map(([k, q]) => [(n[k] || 0) - (a[k] || 0), q]).filter((x) => x[0] > 0); if (t.length) this.aviso(linea, "Fallas de ayer: " + t.map((x) => `${x[0]} en ${x[1]}`).join(", ")); this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "fal:" + linea, JSON.stringify(n)); }
+    if (agi[3] && dia === 0 && h === 9) { const r = this.reporte(linea, 7), s = (x) => x.reduce((p, q) => p + q, 0); this.aviso(linea, `Resumen de la semana: ${s(r.rec)} charlas recibidas, ${s(r.env)} mensajes enviados y ${s(r.res)} chats resueltos`); }
+    for (const r of cfg.rules || []) if (r.on && (/Todos los días/.test(r.tr) || (/Una vez por semana/.test(r.tr) && D[dia] === (r.dia || "Lunes"))) && +String(r.hora || "09").slice(0, 2) === h) for (const { tel } of this.q("SELECT tel FROM gente WHERE linea=? LIMIT 500", linea)) if (this.cumple(this.ficha(linea, tel), r.f, cfg)) await this.aplica(linea, tel, r);
+  },
+  async proximoTic(linea) { const t = Math.floor(Date.now() / HORA) * HORA + HORA + 5000; if (!this.q("SELECT 1 FROM cita WHERE k='tic' AND linea=?", linea).length) await this.cita(t, "tic", linea, "", {}); },
+
+  /* ---- Números de lo automático ---- */
+  usos(linea, dias) {
+    const d = Date.now() - dias * DIA, L = this.q("SELECT k, cual, COUNT(*) AS n, SUM(fin=1) AS bien, SUM(fin=2) AS der FROM uso WHERE linea=? AND ts>=? GROUP BY k, cual", linea, d);
+    return { usos: L, analisis: this.q("SELECT a.tel, a.v FROM analisis a WHERE a.linea=? AND a.ts>=? ORDER BY a.ts DESC LIMIT 200", linea, d).map((x) => ({ tel: x.tel, ...js(x.v, {}) })), anuncios: this.q("SELECT aviso, MAX(titulo) AS titulo, MAX(url) AS url, COUNT(*) AS n, GROUP_CONCAT(tel) AS tels FROM anuncio WHERE linea=? GROUP BY aviso ORDER BY n DESC LIMIT 50", linea) };
+  },
+};
+
+export function urlBuena(u) {
+  const x = new URL(String(u).trim());
+  if (x.protocol !== "https:" || !/\.[a-z]{2,}$/i.test(x.hostname) || /(^|\.)(localhost|local|internal)$/i.test(x.hostname) || x.username) throw Object.assign(new Error("url"), { wa: 400 });
+  return x.href;
+}

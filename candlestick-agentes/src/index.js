@@ -1,20 +1,9 @@
 // Agentes de Candlestick. Una sola IA con cinco caras y tres niveles: Haiku atiende todo y sube el caso cuando hace falta.
 import { webhook, panel } from "./whatsapp.js";
+import { NIVELES, costo } from "./precio.js";
+import { api } from "./api.js";
 export { Mensajes } from "./whatsapp.js";
 class Mal extends Error { constructor(m, c = 400) { super(m); this.c = c; } }
-
-const NIVELES = {
-  haiku: { id: "claude-haiku-5-5", effort: "low", max: 6000 },
-  sonnet: { id: "claude-sonnet-5-6", effort: "medium", max: 10000 },
-  opus: { id: "claude-opus-5-6", effort: "medium", max: 16000 },
-};
-// USD por millón de tokens: entrada, salida, escritura de caché (5 min), lectura de caché
-const PRECIO = { haiku: [0.1, 0.5, 0.125, 0.01], haikuLargo: [0.5, 2.5, 0.625, 0.05], sonnet: [2, 10, 2.5, 0.1], opus: [4, 20, 5, 0.2] };
-export function costo(nivel, u) {
-  const e = u.input_tokens || 0, w = u.cache_creation_input_tokens || 0, r = u.cache_read_input_tokens || 0, s = u.output_tokens || 0;
-  const p = PRECIO[nivel === "haiku" && e + w + r > 100000 ? "haikuLargo" : nivel];
-  return (e * p[0] + s * p[1] + w * p[2] + r * p[3]) / 1e6;
-}
 
 const ROLES = {
   supervisor: "Sos el Supervisor. Mirás todos los proyectos, revisás lo que registraron los otros agentes y les decís a los directores qué necesita de ellos, en orden de urgencia.",
@@ -179,7 +168,9 @@ export class Gasto {
     if (b.op === "suma") { this.sql.exec("INSERT INTO uso (ts, mes, preg, agente, quien, nivel, ent, sal, usd) VALUES (?,?,?,?,?,?,?,?,?)", Date.now(), mes, b.preg, b.agente, b.quien, b.nivel, b.ent, b.sal, b.usd); return Response.json({ ok: 1 }); }
     const una = (s, ...a) => [...this.sql.exec(s, ...a)];
     const t = una("SELECT COALESCE(SUM(usd),0) AS usd, COUNT(DISTINCT preg) AS n FROM uso WHERE mes=?", mes)[0];
-    const h = una("SELECT COUNT(DISTINCT preg) AS n FROM uso WHERE ts>?", Date.now() - 36e5)[0];
+    const h = una("SELECT COUNT(DISTINCT preg) AS n FROM uso WHERE ts>? AND quien!='contacto'", Date.now() - 36e5)[0];
+    // Lo que gastó la IA contestándoles sola a los contactos en las últimas 24 h: tiene su propio tope.
+    if (b.op === "solo") return Response.json({ mes: t.usd, dia: una("SELECT COALESCE(SUM(usd),0) AS u FROM uso WHERE ts>? AND quien='contacto'", Date.now() - 864e5)[0].u, sola: una("SELECT COALESCE(SUM(usd),0) AS u FROM uso WHERE mes=? AND quien='contacto'", mes)[0].u });
     return Response.json({ mes, usd: t.usd, preguntas: t.n, hora: h.n, niveles: una("SELECT nivel, COUNT(DISTINCT preg) AS n, SUM(usd) AS usd FROM uso WHERE mes=? GROUP BY nivel", mes), agentes: una("SELECT agente, COUNT(DISTINCT preg) AS n, SUM(usd) AS usd FROM uso WHERE mes=? GROUP BY agente", mes) });
   }
 }
@@ -195,10 +186,11 @@ export default {
       const ruta = new URL(req.url).pathname;
       if (ruta === "/") return J({ servicio: "agentes de Candlestick" });
       if (ruta === "/meta") return await webhook(req, env);
+      if (/^\/(api|mcp)(\/|$)/.test(ruta)) return await api(req, env);
       if (!bien) throw new Mal("sin_acceso", 403);
       const tok = await director(env, req);
       if (ruta.startsWith("/wa/")) {
-        const t = req.method === "POST" ? await req.text() : ""; if (t.length > (ruta === "/wa/difundir" ? 400000 : 20000)) throw new Mal("muy_largo", 413);
+        const t = req.method === "POST" ? await req.text() : ""; if (t.length > (/^\/wa\/(difundir|cosa|fuente)$/.test(ruta) ? 400000 : 20000)) throw new Mal("muy_largo", 413);
         return J(await panel(ruta, req, env, js(t, {})));
       }
       const G = libreta(env), tope = +env.TOPE_USD || 100;
