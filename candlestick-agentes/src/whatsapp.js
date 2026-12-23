@@ -62,7 +62,7 @@ async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
   if (r.ok) return j;
   const e = j.error || {}, c = e.code;
   console.error("meta", r.status, c, String(e.message || "").slice(0, 200));
-  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, c);
+  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, { c, sub: e.error_subcode, ruta: ruta.split("/").pop().split("?")[0], detalle: String((e.error_user_msg ? e.error_user_msg + " · " : "") + (e.message || "")).replace(/EAA\w+|[0-9a-f]{32}/g, "…").slice(0, 300) });
 }
 
 /* Lo llama Meta: sin sesión, pero con firma */
