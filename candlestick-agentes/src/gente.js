@@ -23,7 +23,7 @@ const PIDE = {
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
   fuentes: "automatizaciones", fuente: "automatizaciones", "agente-probar": "automatizaciones", formulario: "automatizaciones", respuestas: "automatizaciones", "sec-sumar": "automatizaciones",
-  preguntar: "reportes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", claves: "integraciones", clave: "integraciones",
+  preguntar: "ajustes", reporte: "reportes", usos: "reportes", ganchos: "integraciones", gancho: "integraciones", claves: "integraciones", clave: "integraciones",
   ajustes: "ajustes", perfil: "ajustes", personas: "personas", persona: "personas", registro: "personas", conectar: "director", plataforma: "director",
 };
 export function puede(P, ruta, cuerpo) {

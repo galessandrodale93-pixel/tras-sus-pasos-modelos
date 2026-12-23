@@ -393,7 +393,11 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     await meta(env, `/${linea}/whatsapp_business_profile`, { metodo: "POST", cuerpo: c }); return { ok: 1 };
   }
   // Un archivo para una plantilla o para el perfil: queda guardado hasta que se usa.
-  if (ruta === "/wa/plantilla-archivo" && metodo === "POST") { const f = cuerpo.archivo; if (!(f instanceof File) || !f.size) throw falla("falta_archivo"); const a = await deForm(f), t = tipoDe(a.mime, a.bytes.length); if (t.pesado) throw falla("archivo_pesado", 413); const i = crypto.randomUUID(); await guardaArchivo(env, "sub:" + i, a.bytes, a.mime, a.nombre); return { id: i, k: t.k }; }
+  if (ruta === "/wa/plantilla-archivo" && metodo === "POST") { const f = cuerpo.archivo; if (!(f instanceof File) || !f.size) throw falla("falta_archivo"); const a = await deForm(f), t = tipoDe(a.mime, a.bytes.length); if (t.pesado) throw falla("archivo_pesado", 413); 
+    // Una plantilla que ya existía en Meta y a la que le falta su archivo acá.
+    if (cuerpo.nombre) { const n = corta(cuerpo.nombre, 512), p = (await plantillas(env, M)).find((x) => x.nombre === n); if (!p?.cab) throw falla("sin_plantilla", 404); if (p.cab !== t.k) throw falla("tipo_archivo"); await guardaArchivo(env, "tpl:" + n, a.bytes, a.mime, a.nombre); await M({ op: "pone", k: "tplm:" + n, v: JSON.stringify({ mime: a.mime }) }); await M({ op: "pone", k: `tplid:${linea}:${n}`, v: "{}" }); return { ok: 1 }; }
+    const i = crypto.randomUUID(); await guardaArchivo(env, "sub:" + i, a.bytes, a.mime, a.nombre); return { id: i, k: t.k };
+  }
   /* Archivos dentro del chat */
   if (ruta === "/wa/archivo" && metodo === "GET") {
     const i = corta(u.searchParams.get("id"), 200), { m } = await M({ op: "msj", linea, id: i }), med = js(m?.med, null); if (!med) throw falla("no_existe", 404);
@@ -503,7 +507,12 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   if (ruta === "/wa/analisis" && metodo === "GET") return M({ op: "analisis", linea, tel: tel(u.searchParams.get("tel")) });
   if (ruta === "/wa/preguntar" && metodo === "POST") return M({ op: "preguntar", linea, mensajes: charla(cuerpo.mensajes), quien, nombre: yo });
   if (ruta === "/wa/visto" && metodo === "POST") return M({ op: "visto", linea, quien });
-  if (ruta === "/wa/usos" && metodo === "GET") return M({ op: "usos", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 30 });
+  if (ruta === "/wa/usos" && metodo === "GET") {
+    const r = await M({ op: "usos", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 30 });
+    // Quien no ve todos los chats recibe los números, sin lo que se habló.
+    if (!P.dir && (P.solo || !P.areas.includes("bandeja"))) { r.analisis = r.analisis.map((a) => ({ puntaje: a.puntaje, ts: a.ts })); r.anuncios = r.anuncios.map((a) => ({ ...a, tels: "" })); }
+    return r;
+  }
   if (ruta === "/wa/ganchos" && metodo === "GET") return M({ op: "ganchos", linea });
   if (ruta === "/wa/gancho" && metodo === "POST") {
     if (cuerpo.a !== "crea") return M({ op: "gancho", linea, a: cuerpo.a, id: id(cuerpo.id) });

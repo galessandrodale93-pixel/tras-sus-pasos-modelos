@@ -218,7 +218,7 @@ export default {
         const P = await entra(env, req, ruta, ruta === "/wa/entrar" && req.method === "POST" ? String(js((await req.clone().text()).slice(0, 500), {}).codigo || "").slice(0, 80) : "");
         if (ruta === "/wa/entrar") return J({ ok: 1 });
         // La pantalla se entrega solo a quien ya entró.
-        if (ruta === "/wa/plataforma" && req.method === "GET") return J((await caja(env)({ op: "plataforma" })).v || {});
+        if (ruta === "/wa/plataforma" && req.method === "GET") { const v = (await caja(env)({ op: "plataforma" })).v || {}; return J(new URL(req.url).searchParams.get("h") ? { h: v.h || "" } : v); }
         let b = {};
         if (form) { const f = await req.formData(); b = Object.fromEntries([...f.entries()]); }
         else if (req.method === "POST") { const t = await req.text(); if (t.length > (ruta === "/wa/plataforma" || ruta === "/wa/importar" ? 1900000 : /^\/wa\/(difundir|cosa|fuente)$/.test(ruta) ? 400000 : ruta === "/wa/ajustes" ? 100000 : 20000)) throw new Mal("muy_largo", 413); b = js(t, {}); }
