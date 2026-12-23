@@ -268,7 +268,7 @@ export const conBots = {
     // Tope por persona: si alguien da muchas vueltas, lo sigue una persona.
     if (this.q("SELECT COUNT(*) AS n FROM msj WHERE linea=? AND tel=? AND quien='ia' AND ts>?", linea, tel, Date.now() - DIA)[0].n >= 30) { this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, "ya fueron 30 respuestas en un día"); }
     let r; const X = this.contexto(linea, ag);
-    try { r = await atiende(this.env, { ...X, historia: H, contacto: { ...f, nombre: this.nombre(linea, tel) }, tarea: n?.tx, salidas: n ? (n.o || []).map((o) => o[0]).filter(Boolean) : [] }); }
+    try { r = await atiende(this.env, { ...X, historia: H, contacto: { ...f, nombre: this.nombre(linea, tel) }, canal: { ig: "Instagram", fb: "Messenger", wb: "el chat de la web", em: "correo electrónico" }[tel.slice(0, 2)] || "", tarea: n?.tx, salidas: n ? (n.o || []).map((o) => o[0]).filter(Boolean) : [] }); }
     catch (e) { console.error("agente", e.message); this.suma(linea, "f:ia"); this.paraBot(linea, tel); return this.pasaAPersona(linea, tel, { tope: "se llegó al tope de gasto del mes", tope_dia: "se llegó al tope de gasto del día", sin_saldo: "la cuenta de IA no tiene saldo" }[e.message] || "la IA no pudo responder"); }
     // Mientras pensaba pudo escribir de nuevo, o pudo tomarlo una persona.
     const g = this.ficha(linea, tel); if (g.w && g.w !== IA) return;
