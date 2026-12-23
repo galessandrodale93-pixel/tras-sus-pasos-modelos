@@ -28,7 +28,7 @@ export class Motor {
   constructor(x) { Object.assign(this, x); this.q = (s, ...a) => [...this.sql.exec(s, ...a)]; }
   cfg(linea) { return { ...js(this.q("SELECT v FROM dato WHERE k=?", "bandeja:" + linea)[0]?.v, {}), equipo: this.equipo(linea) }; }
   zona(linea) { return this.cfg(linea).cu?.z || undefined; }
-  ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: { ig: "Instagram", fb: "Messenger", wb: "Chat web" }[tel.slice(0, 2)] || "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
+  ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: { ig: "Instagram", fb: "Messenger", wb: "Chat web", em: "Correo" }[tel.slice(0, 2)] || "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
   nombre(linea, tel) { return this.q("SELECT nombre FROM gente WHERE linea=? AND tel=?", linea, tel)[0]?.nombre || ""; }
   nota(linea, tel, texto) { this.q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", linea, tel, "e", texto, "", Date.now()); }
   suma(linea, k) { this.q("INSERT INTO veces VALUES (?,?,1) ON CONFLICT(linea, k) DO UPDATE SET n=n+1", linea, k); if (/^(r|k|f|s|lk):/.test(k)) this.q("INSERT INTO pordia VALUES (?,?,?,1) ON CONFLICT(linea, d, k) DO UPDATE SET n=n+1", linea, Math.floor((Date.now() + corre(Date.now(), this.zona(linea))) / DIA), k); }
@@ -117,7 +117,7 @@ export class Motor {
     } catch (e) { console.error("regla", e.message); this.suma(linea, "f:regla"); this.nota(linea, tel, "Una acción de la regla " + r.n + " no se pudo hacer"); }
     this.suma(linea, "r:" + r.id); return contesto;
   }
-  abierta(linea, tel) { const u = this.q("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", linea, tel)[0]?.t || 0; return Date.now() - u < DIA; }
+  abierta(linea, tel) { if (/^(wb|em)/.test(tel)) return true; const u = this.q("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", linea, tel)[0]?.t || 0; return Date.now() - u < DIA; }
 
   /* Llegó un mensaje nuevo */
   async llega(m) {

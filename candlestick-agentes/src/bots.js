@@ -1,4 +1,5 @@
 // Bots, agentes de IA, secuencias, formularios, avisos y ganchos. Se suma al Motor: corre dentro del mismo Durable Object.
+import { tocaCnx, nodoCobro, nodoTurno, eligeTurno } from "./conectores.js";
 import { armar, llano, js, AR, MIN, HORA, DIA } from "./comun.js";
 import { atiende, analiza } from "./ia.js";
 const corta = (t, n) => String(t ?? "").trim().slice(0, n);
@@ -75,9 +76,11 @@ export const conBots = {
       let sale = 0;
       try {
         const pone = (cam, t) => { this.nota(linea, tel, t + " (bot: " + bot.n + ")"); return this.cambia(linea, tel, cam, "", false); };
-        if (["msg", "med", "url", "prod", "preg", "list", "dato"].includes(n.t) && !this.abierta(linea, tel)) throw new Error("pasaron más de 24 h desde su último mensaje");
+        if (["msg", "med", "url", "prod", "preg", "list", "dato", "cobro", "turno"].includes(n.t) && !this.abierta(linea, tel)) throw new Error("pasaron más de 24 h desde su último mensaje");
         if (n.t === "msg") { if (tx) await this.dice(linea, tel, { type: "text", text: { body: tx.slice(0, 4000), preview_url: /https?:/.test(tx) } }, tx); for (const x of (n.it || []).slice(0, 6)) if (x.k === "texto") { const t = this.llena(linea, tel, x.v, v); if (t) await this.dice(linea, tel, { type: "text", text: { body: t.slice(0, 4000) } }, t); } else await this.mandaArchivo(linea, tel, x, this.llena(linea, tel, x.cap, v)); }
         else if (n.t === "url") { const ur = this.llena(linea, tel, n.url, v), bt = corta(n.bt, 20) || "Abrir"; if (!/^https:\/\//.test(ur)) throw new Error("el botón necesita una dirección https"); await this.dice(linea, tel, { type: "interactive", interactive: { type: "cta_url", body: { text: tx.slice(0, 1000) || bt }, action: { name: "cta_url", parameters: { display_text: bt, url: ur } } } }, tx + `\n[${bt}: ${ur}]`); }
+        else if (n.t === "cobro") await nodoCobro(this.env, this.opm, this, linea, tel, n);
+        else if (n.t === "turno") { if (!(await nodoTurno(this.env, this.opm, this, linea, tel, n, v))) { this.nota(linea, tel, "No quedaban turnos libres para ofrecer"); sale = 1; } else { guardaPaso(n.id, v); this.sinCitas(linea, tel, ["tmr"]); await this.cita(Date.now() + HORA, "tmr", linea, tel, { p: n.id, z: 1 }); return; } }
         else if (n.t === "prod") { const p = this.cosas(linea, "prod").find((x) => x.n === n.tx); if (!p) throw new Error("no encontré el producto"); const t = `*${p.n}*\n$ ${(+p.v || 0).toLocaleString("es-AR")}${p.d ? "\n" + p.d : ""}`; await this.dice(linea, tel, /^https:\/\/\S+$/.test(p.f || "") ? { type: "image", image: { link: p.f, caption: t.slice(0, 1000) } } : { type: "text", text: { body: t.slice(0, 4000) } }, t); }
         else if (n.t === "med") {
           const u = tx.match(/https:\/\/\S+/)?.[0]; if (!u) throw new Error("el archivo necesita una dirección https");
@@ -137,6 +140,11 @@ export const conBots = {
       else if (n.gu === "ciudad") await this.cambia(linea, tel, { city: v.r.slice(0, 80) }, "", false);
       else if (n.gu) await this.cambia(linea, tel, { at: { ...(this.ficha(linea, tel).at || {}), [n.gu]: v.r.slice(0, 200) } }, "", false);
       delete v.re; pone(); this.contesto(c.uso, n.id, "Respondió"); return ir(n.o?.[0]?.[1]);
+    }
+    if (n.t === "turno") {
+      let r; try { r = await eligeTurno(this.env, this.opm, this, linea, tel, v, texto); } catch (e) { this.nota(linea, tel, "No se pudo agendar: " + corta(e.extra?.detalle || e.message, 120)); this.aviso(linea, `${this.nombre(linea, tel) || "+" + tel} no pudo agendar su turno`, tel); this.finBot(linea, tel, false); return true; }
+      v.r = corta(texto, 300); pone(); if (r === "de nuevo") return ir(n.id); if (r === "si") { this.contesto(c.uso, n.id, "Agendó"); return ir(n.o?.[0]?.[1]); }
+      this.contesto(c.uso, n.id, r === "otro" ? "Otro horario" : "Otra respuesta"); if (n.o?.[1]?.[1]) return ir(n.o[1][1]); this.finBot(linea, tel, false); return false;
     }
     if (n.t === "preg" || n.t === "list") {
       const t = llano(texto).trim(), op = (n.o || []).filter((o) => !o[2]), cor = (x) => llano(x).trim().slice(0, n.t === "list" ? 24 : 20).trim();
@@ -327,6 +335,7 @@ export const conBots = {
   /* ---- Ganchos: avisan a otros sistemas ---- */
   para(linea, tel) { const f = this.ficha(linea, tel), cfg = this.cfg(linea); return { telefono: "+" + tel, nombre: this.nombre(linea, tel), correo: f.mail || "", ciudad: f.city || "", estado: f.st, etapa: (cfg.stg || [])[f.et] || "", etiquetas: f.tags, responsable: f.w || "", equipo: f.g, valor: +f.val || 0, origen: f.src, atributos: f.at || {} }; },
   gancho(linea, ev, tel, mas = {}) {
+    tocaCnx(this, linea, ev, tel);
     const L = this.q("SELECT * FROM gancho WHERE linea=? AND prendido=1", linea).filter((g) => js(g.ev, []).includes(ev)); if (!L.length) return;
     const cuerpo = JSON.stringify({ evento: ev, fecha: new Date().toISOString(), ...(tel ? { contacto: this.para(linea, tel) } : {}), ...mas });
     this.espera(Promise.all(L.map((g) => this.entrega(linea, g, ev, cuerpo))));
@@ -346,6 +355,8 @@ export const conBots = {
     const L = this.q("SELECT * FROM cita WHERE ts<=? ORDER BY ts LIMIT 12", Date.now()); for (const c of L) this.q("DELETE FROM cita WHERE id=?", c.id);
     await Promise.all(L.map(async (c) => { const v = js(c.v, {}); try {
       if (c.k === "ia") await this.correIA(c.linea, c.tel, v);
+      else if (c.k === "cnx") await this.afuera.cnx(c.linea, c.tel, v);
+      else if (c.k === "mail") await this.afuera.mail(c.linea);
       else if (c.k === "seq") await this.pasoSec(c.linea, c.tel, v);
       else if (c.k === "tic") await this.tic(c.linea);
       else if (c.k === "sinr") { const u = this.q("SELECT yo, ts FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 1", c.linea, c.tel)[0], g = this.cfg(c.linea), r = (g.rules || []).find((x) => x.id === v.r && x.on); if (r && u && !u.yo && u.ts === v.desde && this.cumple(this.ficha(c.linea, c.tel), r.f, g, { linea: c.linea, tel: c.tel })) await this.aplica(c.linea, c.tel, r); }

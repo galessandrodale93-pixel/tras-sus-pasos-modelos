@@ -2,8 +2,9 @@
 // Todo sale con el token del usuario del sistema: de ahí se pide el de la página, que nunca se guarda ni se muestra.
 import { js } from "./comun.js";
 import { despachaWeb } from "./web.js";
+import { mandaCorreo } from "./correo.js";
 import { guardaArchivo, leeArchivo, TOPE_ARCHIVO } from "./archivo.js";
-export const RED = /^(ig|fb|wb)\d{5,25}$/;
+export const RED = /^(ig|fb|wb|em)\d{5,25}$/;
 export const NOMBRE = { ig: "Instagram", fb: "Messenger", wb: "Chat web" };
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
 const cod = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -52,6 +53,7 @@ async function traducir(env, envio) {
 export async function despachaRed(env, M, meta, para, envio) {
   if (envio.type === "template") throw falla("solo_whatsapp", 409);
   if (para.startsWith("wb")) return despachaWeb(M, para, envio);
+  if (para.startsWith("em")) return mandaCorreo(env, M, para, envio);
   const { pag, e } = await abre(env, M, meta, para), recipient = { id: para.slice(2) }, va = (cuerpo) => meta(e, `/${pag}/messages`, { metodo: "POST", cuerpo: { recipient, ...cuerpo } });
   if (envio.type === "reaction") { const r = envio.reaction; await va({ sender_action: r.emoji ? "react" : "unreact", payload: { message_id: r.message_id, ...(r.emoji ? { reaction: r.emoji } : {}) } }); return { id: "reac." + crypto.randomUUID(), tel: para }; }
   let id = "";
@@ -62,8 +64,8 @@ export async function despachaRed(env, M, meta, para, envio) {
   }
   return { id: id || "red." + crypto.randomUUID(), tel: para };
 }
-export const gesto = async (env, M, meta, para, sender_action) => { if (para.startsWith("wb")) return; const { pag, e } = await abre(env, M, meta, para); await meta(e, `/${pag}/messages`, { metodo: "POST", cuerpo: { recipient: { id: para.slice(2) }, sender_action } }); };
-export async function subeRed(env, a, para = "") { const id = "red:" + crypto.randomUUID(); await guardaArchivo(env, id, a.bytes, a.mime, a.nombre, para.startsWith("wb") ? 0 : 2); return id; }
+export const gesto = async (env, M, meta, para, sender_action) => { if (/^(wb|em)/.test(para)) return; const { pag, e } = await abre(env, M, meta, para); await meta(e, `/${pag}/messages`, { metodo: "POST", cuerpo: { recipient: { id: para.slice(2) }, sender_action } }); };
+export async function subeRed(env, a, para = "") { const id = "red:" + crypto.randomUUID(); await guardaArchivo(env, id, a.bytes, a.mime, a.nombre, /^(wb|em)/.test(para) ? 0 : 2); return id; }
 
 /* Lo que llega */
 const QUE = { image: "Foto", video: "Video", audio: "Audio", file: "Archivo", ig_reel: "Reel", reel: "Reel", share: "Publicación compartida", story_mention: "Te mencionó en su historia", ig_post: "Publicación compartida", fallback: "Link compartido", template: "Tarjeta" };

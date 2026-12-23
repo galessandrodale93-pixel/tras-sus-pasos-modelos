@@ -11,6 +11,9 @@ import { tablasInc, opInc } from "./incrusta.js";
 import { tablasEspacio, opEspacio, conLlaves, envDe, conexion, base } from "./espacios.js";
 import { tablasLlam, opLlam, suenan, llegaLlam, llamada, permisoLlam, PEDIDO, respondePermiso } from "./llamadas.js";
 import { RED, despachaRed, gesto, subeRed, leeRed, bajaRed, quienEs, redes, conectaRed, conectadas } from "./redes.js";
+import { tablasCorreo, opCorreo, conectaCorreo, revisaCorreo, cuenta, CASAS } from "./correo.js";
+import { tablasPush, opPush, avisaPush, llavePush } from "./push.js";
+import { tablasCnx, opCnx, conectores, cobra, libres, agendaT, importaProductos, pedidosDe, pasaCnx } from "./conectores.js";
 import { guardaArchivo, leeArchivo, borraArchivo, tipoDe, transcribe, TOPE_ARCHIVO } from "./archivo.js";
 const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
@@ -58,19 +61,23 @@ export class Mensajes {
     this.sql.exec("CREATE TABLE IF NOT EXISTS ficha (linea TEXT, tel TEXT, v TEXT, PRIMARY KEY (linea, tel))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS nota (id INTEGER PRIMARY KEY, linea TEXT, tel TEXT, k TEXT, texto TEXT, quien TEXT, ts INTEGER)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS i_nota ON nota (linea, tel, ts)");
-    tablas(this.sql); tablasEspacio(this.sql); tablasLlam(this.sql); tablasWeb(this.sql); tablasInc(this.sql);
+    tablas(this.sql); tablasEspacio(this.sql); tablasLlam(this.sql); tablasWeb(this.sql); tablasInc(this.sql); tablasCorreo(this.sql); tablasPush(this.sql); tablasCnx(this.sql);
     const M = (b) => this.op(b);
     tablasPaso(this.sql); this.motor = new Motor({ sql: this.sql, env: this.env, espera: (p) => st.waitUntil(p.catch((e) => console.error("fondo", e.message))), plantillas: () => plantillas(this.env, M), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
+      opm: M, afuera: { cnx: (linea, tel, v) => pasaCnx(this.env, M, this.motor, linea, tel, v), mail: (linea) => revisaCorreo(this.env, M, this.motor, this.linea()) },
       despierta: async (ts) => { const a = await st.storage.getAlarm(); if (!a || ts < a) await st.storage.setAlarm(Math.max(ts, Date.now() + 200)); } });
     st.blockConcurrencyWhile(() => this.llaves().catch((e) => console.error("llaves", e.message)));
   }
   // Si esta base es la de un cliente, trabaja con las llaves de ese cliente.
   async llaves() { const v = (k) => [...this.sql.exec("SELECT v FROM dato WHERE k=?", k)][0]?.v || "", e = v("esp"); if (e) Object.assign(this.env, await conLlaves(this.env, e, js(v("conexion"), {}))); }
+  linea() { return this.env.LINEA || this.env.WA_NUMERO; }
+  // Avisos en el celular: nunca frenan lo que se está haciendo.
+  avisa(...a) { this.st.waitUntil(avisaPush(this.env, this.motor, ...a).catch((e) => console.error("push", e.message))); }
   async alarm() { await this.motor.pasa(); }
   async fetch(req) { try { return Response.json(await this.op(await req.json())); } catch (e) { if (!e?.wa) throw e; return Response.json({ falla: e.message, codigo: e.wa, extra: e.extra }); } }
   async op(b) {
     const q = (s, ...a) => [...this.sql.exec(s, ...a)], X = this.motor;
-    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opWeb(q, X, b) || opInc(q, X, b) || opEspacio(q, b); if (G) return G;
+    const R = (o) => o, G = X.opGente(b) || opLlam(q, X, b) || opWeb(q, X, b) || opInc(q, X, b) || opEspacio(q, b) || opCorreo(q, X, { linea: this.linea(), ...b }) || opPush(q, X, b) || opCnx(q, X, b); if (G && b.op === "llam-llega") this.avisa(b.linea, "llam", b.tel); if (G) return G;
     if (b.op === "nace") { q("INSERT OR REPLACE INTO dato VALUES ('esp',?)", b.esp); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "conexion") { q("INSERT INTO dato VALUES ('conexion',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.v); await this.llaves(); return R({ ok: 1 }); }
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
@@ -92,7 +99,7 @@ export class Mensajes {
       for (const e of b.leidos || []) q("UPDATE msj SET estado='read' WHERE linea=? AND tel=? AND yo=1 AND ts<=? AND estado!='failed'", e.linea, e.tel, e.ts);
       for (const id of b.borrados || []) q("UPDATE msj SET texto='[Eliminó este mensaje]', med=NULL WHERE id=? OR id LIKE ? ESCAPE '!'", id, id.replace(/[!%_]/g, "!$&") + "#%");
       // Lo automático corre después de guardar: si falla, el mensaje igual quedó.
-      for (const m of nuevos) try { await X.llega(m); } catch (e) { console.error("auto", e.message); }
+      for (const m of nuevos) try { await X.llega(m); if (!m.id.includes("#") && (!m.muda || /^em/.test(m.tel)) && Date.now() - m.ts < 36e5) this.avisa(m.linea, m.primera ? "chat" : "nuevo", m.tel, m.texto); } catch (e) { console.error("auto", e.message); }
       return R({ ok: 1 });
     }
     if (b.op === "chats") return R({ chats: q("SELECT g.tel, g.nombre, m.texto, m.yo, m.ts, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos FROM gente g JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY m.ts DESC LIMIT 200", b.linea) });
@@ -174,6 +181,7 @@ export class Mensajes {
     if (b.op === "bandeja") await X.proximoTic(b.linea);
     if (b.op === "bandeja") return R({ llam: suenan(q, b.linea), gente: X.gente(b.linea), pref: js(X.dato("pref:" + b.quien), null), rev: q("SELECT v FROM dato WHERE k=?", "rev:" + b.linea)[0]?.v || "0", avisos: q("SELECT id, texto, tel, ts FROM aviso WHERE linea=? ORDER BY id DESC LIMIT 30", b.linea), visto: +q("SELECT v FROM dato WHERE k=?", `visto:${b.linea}:${b.quien}`)[0]?.v || 0, veces: Object.fromEntries(q("SELECT k, n FROM veces WHERE linea=?", b.linea).map((x) => [x.k, x.n])), ajustes: q("SELECT v FROM dato WHERE k=?", "bandeja:" + b.linea)[0]?.v || "", chats: q("SELECT g.tel, g.nombre, f.v AS ficha, m.texto, m.yo, m.ts, m.estado, (SELECT MAX(ts) FROM msj x WHERE x.linea=g.linea AND x.tel=g.tel AND x.yo=0) AS ultima, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos, (SELECT COUNT(*) FROM nota t WHERE t.linea=g.linea AND t.tel=g.tel) AS notas FROM gente g LEFT JOIN ficha f ON f.linea=g.linea AND f.tel=g.tel LEFT JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY COALESCE(m.ts,0) DESC LIMIT 500", b.linea).filter((c) => !b.solo || ve(b.solo, X.ficha(b.linea, c.tel))) });
     if (b.op === "ve") return R({ ok: ve(b.solo, X.ficha(b.linea, b.tel)) ? 1 : 0 });
+    if (b.op === "ficha-ve") return R({ f: X.ficha(b.linea, b.tel), nombre: X.nombre(b.linea, b.tel), z: X.zona(b.linea) || "America/Argentina/Buenos_Aires" });
     if (b.op === "ficha") {
       // Se guarda solo lo que cambió, para que dos personas a la vez no se pisen.
       // Sin el permiso para crear, solo se eligen etiquetas, datos y opciones que ya existen (o que el contacto ya tenía).
@@ -183,7 +191,8 @@ export class Mensajes {
         if (b.cambios.at) b.cambios.at = Object.fromEntries(Object.entries(b.cambios.at).map(([k, v]) => [k, A[k] && (!A[k].op || !v || A[k].op.includes(v)) ? v : f.at?.[k]]).filter(([, v]) => v != null));
       }
       if (b.cambios.w && X.equipo(b.linea).includes(b.cambios.w)) X.paraBot(b.linea, b.tel);
-      await X.cambia(b.linea, b.tel, b.cambios, b.quien);
+      const w0 = X.ficha(b.linea, b.tel).w; await X.cambia(b.linea, b.tel, b.cambios, b.quien);
+      if (b.cambios.w && b.cambios.w !== w0) this.avisa(b.linea, "mio", b.tel, "", { para: b.cambios.w, sin: String(b.quien || "").toLowerCase() });
       // Le devolvieron el chat a la IA y la persona espera respuesta: contesta ya.
       if (b.cambios.w === "Agente de IA") await X.cita(Date.now() + 500, "ia", b.linea, b.tel, {});
       return R({ ok: 1 });
@@ -206,11 +215,12 @@ export class Mensajes {
       return R({ contactos: n, mensajes: b.mensajes.length });
     }
     if (b.op === "leido") { q("UPDATE gente SET leido=MAX(leido,?) WHERE linea=? AND tel=?", b.ts, b.linea, b.tel); return R({ ok: 1 }); }
-    if (b.op === "borra") { for (const x of q("SELECT id FROM msj WHERE linea=? AND tel=? AND med IS NOT NULL", b.linea, b.tel)) this.st.waitUntil(borraArchivo(this.env, x.id).catch(() => {})); q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM dato WHERE k=?", `su:${b.linea}:${b.tel}`); q("DELETE FROM envio WHERE tel=?", b.tel); for (const t of ["gente", "ficha", "nota", "corre", "cita", "uso", "aviso", "analisis", "respuesta", "anuncio", "agenda", "evento"]) q(`DELETE FROM ${t} WHERE linea=? AND tel=?`, b.linea, b.tel); return R({ ok: 1 }); }
+    if (b.op === "borra") { for (const x of q("SELECT id FROM msj WHERE linea=? AND tel=? AND med IS NOT NULL", b.linea, b.tel)) this.st.waitUntil(borraArchivo(this.env, x.id).catch(() => {})); q("DELETE FROM msj WHERE linea=? AND tel=?", b.linea, b.tel); q("DELETE FROM dato WHERE k=?", `su:${b.linea}:${b.tel}`); q("DELETE FROM envio WHERE tel=?", b.tel); for (const t of ["buzon", "cnxid", "cobro9"]) q(`DELETE FROM ${t} WHERE tel=?`, b.tel); for (const t of ["gente", "ficha", "nota", "corre", "cita", "uso", "aviso", "analisis", "respuesta", "anuncio", "agenda", "evento"]) q(`DELETE FROM ${t} WHERE linea=? AND tel=?`, b.linea, b.tel); return R({ ok: 1 }); }
     return R({});
   }
-  ultima(b) { if (/^wb/.test(b.tel)) return Date.now(); return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
+  ultima(b) { if (/^(wb|em)/.test(b.tel)) return Date.now(); return [...this.sql.exec("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", b.linea, b.tel)][0]?.t || 0; }
 }
+const bien9 = (r) => { if (r?.error) throw falla(r.error); return r; };
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
 const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr"];
 export const caja = (env) => { const s = env.MENSAJES.get(env.MENSAJES.idFromName(env.ESP ? "esp:" + env.ESP : "candlestick")); return async (b) => { const j = await (await s.fetch("https://m/", { method: "POST", body: JSON.stringify(b) })).json(); if (j?.falla) throw falla(j.falla, j.codigo, j.extra); return j; }; };
@@ -414,6 +424,8 @@ const COSAN = { bot: "el bot", agente: "el agente de IA", sec: "la secuencia", p
 async function rutas(ruta, req, env, cuerpo, P, yo) {
   const M = caja(env), linea = env.LINEA || env.WA_NUMERO, metodo = req.method, u = new URL(req.url);
   const tel = (v) => { if (RED.test(v)) return v; const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
+  // Quien ve solo sus chats no llega a los demás por ninguna puerta.
+  if (P.solo) { const t = cuerpo?.tel || u.searchParams.get("tel"); if (t && !(await M({ op: "ve", linea, tel: tel(t), solo: P })).ok) throw falla("sin_permiso", 403); }
   if (ruta === "/wa/estado" && metodo === "GET") {
     const o = { secreto: !!env.META_APP_SECRET, token: !!env.META_TOKEN,
       // Solo si tienen la forma que usa Meta, nunca el valor: sirve para saber cuál se pegó mal.
@@ -444,6 +456,29 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
     if (cuerpo.a === "crea") { if (n.length < 2) throw falla("vacio"); const e = "e" + crypto.randomUUID().replace(/-/g, "").slice(0, 12); ok(await T({ op: "esp-crea", id: e, n })); const N = caja(base(env, e)); await N({ op: "nace", esp: e }); await N({ op: "pone", k: "bandeja:" + e, v: JSON.stringify({ cu: { n } }) }); return { id: e }; }
     if (cuerpo.a === "cambia") { if (!(await T({ op: "esp-ve", id: corta(cuerpo.id, 20) })).e) throw falla("no_existe", 404); return T({ op: "esp-cambia", id: cuerpo.id, n: n.length > 1 ? n : "", activo: typeof cuerpo.activo === "boolean" ? cuerpo.activo : undefined }); }
     throw falla("no_existe", 404);
+  }
+  /* Correo, avisos en el celular, conexiones y cobros */
+  if (ruta === "/wa/correo") {
+    if (metodo === "POST") return conectaCorreo(env, M, cuerpo);
+    const v = await cuenta(M); return { casas: Object.keys(CASAS), v: v ? { dir: v.dir, n: v.n, auto: !!v.auto, firma: v.firma || "", mal: v.mal || "", rev: v.rev || 0 } : null };
+  }
+  if (ruta === "/wa/push") {
+    const T = M0 || M, ll = await llavePush(env, T); if (metodo === "GET") return { p: ll.p };
+    const s = cuerpo.s || {}, k = P.dir ? yo.toLowerCase() : P.id; if (cuerpo.a === "saca") return M({ op: "push-saca", ep: corta(cuerpo.ep, 1000), quien: k });
+    if (!/^https?:\/\//.test(s.ep || "") || !/^[\w-]{80,100}$/.test(s.p256dh || "") || !/^[\w-]{20,30}$/.test(s.auth || "")) throw falla("faltan_datos");
+    await M({ op: "pone", k: "push-llave", v: JSON.stringify(ll) }); return bien9(await M({ op: "push-pone", quien: k, s: { ep: corta(s.ep, 1000), p256dh: s.p256dh, auth: s.auth } }));
+  }
+  if (ruta === "/wa/conectores") return conectores(env, M, "GET");
+  if (ruta === "/wa/conector" && metodo === "POST") return conectores(env, M, "POST", cuerpo);
+  if (ruta === "/wa/shopify" && metodo === "POST") return importaProductos(env, M, linea);
+  if (ruta === "/wa/shopify-pedidos") { const t = tel(u.searchParams.get("tel")); return pedidosDe(env, M, t, (await M({ op: "ficha-ve", linea, tel: t })).f.mail); }
+  if (ruta === "/wa/turnos" && metodo === "GET") return libres(env, M, js((await M({ op: "lee", k: "bandeja:" + linea })).v, {}).cu?.z);
+  if (ruta === "/wa/cobros" && metodo === "GET") return M({ op: "cobro-lista", linea });
+  if ((ruta === "/wa/turno" || ruta === "/wa/cobro") && metodo === "POST") {
+    const t = tel(cuerpo.tel), F = await M({ op: "ficha-ve", linea, tel: t }), q9 = P.dir ? yo.toLowerCase() : P.id, x = await M({ op: "ultima", linea, tel: t }); if (Date.now() - x.ultima > DIA) throw falla("ventana", 409);
+    const va = async (envio, texto) => { const r = await despacha(env, M, linea, t, envio); await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien: q9, texto, ts: Date.now() }] }); };
+    if (ruta === "/wa/cobro") { const r = await cobra(env, M, { tel: t, desc: cuerpo.desc, val: cuerpo.val, linea, quien: q9 }); await va(r.envio, r.texto); return { ok: 1, url: r.url }; }
+    const r = await agendaT(env, M, { t: cuerpo.t, tel: t, nombre: F.nombre, correo: cuerpo.invita ? F.f.mail : "", z: F.z }); await M({ op: "nota9", linea, tel: t, texto: "Turno agendado: " + r.texto }); if (cuerpo.avisa) await va({ type: "text", text: { body: `Listo, quedó agendado: ${r.texto} h.` } }, `Listo, quedó agendado: ${r.texto} h.`); return { ok: 1, texto: r.texto };
   }
   if (ruta === "/wa/incrustar") { if (!env.ESP) throw falla("solo_cliente", 409); if (metodo === "POST") await M({ op: "pone", k: "inc", v: JSON.stringify({ dom: dominios(cuerpo.dom) }) }); return { dom: js((await M({ op: "lee", k: "inc" })).v, {}).dom || [] }; }
   /* Llamadas */
@@ -481,7 +516,6 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   if (ruta === "/wa/yo" && metodo === "GET") return { n: yo, id: quien, dir: !!P.dir, areas: P.areas || null, ...(P.esp ? { esp: { id: P.esp, n: P.espN } } : {}) };
   if (ruta === "/wa/mio" && metodo === "POST") { const p = cuerpo.pref && typeof cuerpo.pref === "object" ? cuerpo.pref : null; if (p && JSON.stringify(p).length > 20000) throw falla("muy_largo", 413); return M({ op: "mio", quien, nombre: yo, pausa: typeof cuerpo.pausa === "boolean" ? cuerpo.pausa : undefined, pref: p }); }
   // Quien ve solo sus chats no puede abrir ni tocar los de otros, aunque conozca el número.
-  if (P.solo) { const t = cuerpo?.tel || u.searchParams.get("tel"); if (t && !(await M({ op: "ve", linea, tel: tel(t), solo: P })).ok) throw falla("sin_permiso", 403); }
   /* Personas */
   if (ruta === "/wa/personas" && metodo === "GET") return { ...(await M({ op: "personas", linea })), roles: ROLES };
   if (ruta === "/wa/persona" && metodo === "POST") {
