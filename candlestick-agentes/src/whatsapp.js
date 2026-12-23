@@ -62,7 +62,15 @@ async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
   if (r.ok) return j;
   const e = j.error || {}, c = e.code;
   console.error("meta", r.status, c, String(e.message || "").slice(0, 200));
-  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, { c, sub: e.error_subcode, ruta: ruta.split("/").pop().split("?")[0], detalle: String((e.error_user_msg ? e.error_user_msg + " · " : "") + (e.message || "")).replace(/EAA\w+|[0-9a-f]{32}/g, "…").slice(0, 300) });
+  throw falla(c === 190 ? (form ? "secreto_malo" : "token_malo") : c === 131030 ? "no_autorizado" : c === 131047 ? "ventana" : c === 10 || c === 200 ? "sin_permiso" : c === 133010 ? "sin_registrar" : c === 131042 ? "sin_pago" : c === 130429 || c === 131056 ? "ocupado" : "meta", 502, { c, sub: e.error_subcode, ruta: ruta.split("/").pop().split("?")[0], detalle: String((e.error_user_msg ? e.error_user_msg + " · " : "") + (e.message || "")).replace(/EAA\w+|[0-9a-f]{32}/g, "…").slice(0, 300) });
+}
+
+// Un número nuevo se registra una vez en la nube de WhatsApp. El PIN queda guardado: Meta lo pide si hay que registrarlo de nuevo.
+async function registrar(env, M) {
+  const k = "pin:" + env.WA_NUMERO;
+  let { v } = await M({ op: "lee", k });
+  if (!v) { v = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); await M({ op: "pone", k, v }); }
+  await meta(env, `/${env.WA_NUMERO}/register`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", pin: v } });
 }
 
 /* Lo llama Meta: sin sesión, pero con firma */
@@ -112,6 +120,7 @@ export async function panel(ruta, req, env, cuerpo) {
     const v = new Date().toISOString(); await M({ op: "pone", k: "conectado", v });
     return { conectado: v };
   }
+  if (ruta === "/wa/plantillas" && metodo === "GET") return { plantillas: (await meta(env, `/${env.WA_CUENTA}/message_templates?fields=name,language,status,category,components&limit=100`)).data || [] };
   if (ruta === "/wa/chats" && metodo === "GET") return M({ op: "chats", linea });
   if (ruta === "/wa/chat" && metodo === "GET") return M({ op: "chat", linea, tel: tel(u.searchParams.get("tel")) });
   if (ruta === "/wa/leido" && metodo === "POST") return M({ op: "leido", linea, tel: tel(cuerpo.tel), ts: Math.min(+cuerpo.ts || 0, Date.now() + 3e5) });
@@ -121,7 +130,8 @@ export async function panel(ruta, req, env, cuerpo) {
     if (!prueba && !texto) throw falla("vacio");
     // Regla de WhatsApp: texto libre solo dentro de las 24 h desde el último mensaje de la persona.
     if (!prueba && Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
-    const manda = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...(prueba ? { type: "template", template: { name: "hello_world", language: { code: "en_US" } } } : { type: "text", text: { body: texto } }) } });
+    const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...(prueba ? { type: "template", template: { name: "hello_world", language: { code: "en_US" } } } : { type: "text", text: { body: texto } }) } });
+    const manda = async (to) => { try { return await pide(to); } catch (e) { if (e.message !== "sin_registrar") throw e; await registrar(env, M); return pide(to); } };
     let r;
     try { r = await manda(para); } catch (e) {
       // Celulares de Buenos Aires: la lista de prueba de Meta los guarda con 15 en lugar de 9.
