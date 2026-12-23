@@ -447,9 +447,11 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   if (ruta === "/wa/llamadas" && metodo === "GET") return M({ op: "llam-lista", linea });
   if (ruta === "/wa/llamadas-ajuste") {
     if (!env.WA_NUMERO) throw falla("sin_whatsapp", 409);
+    if (metodo === "POST" && !P.dir && !P.areas.includes("canales")) throw falla("sin_permiso", 403);
     if (metodo === "POST") { await meta(env, `/${env.WA_NUMERO}/settings`, { metodo: "POST", cuerpo: { calling: { status: cuerpo.on ? "ENABLED" : "DISABLED", ...(cuerpo.on ? { call_icon_visibility: "DEFAULT", callback_permission_status: "ENABLED" } : {}) } } }); return { on: !!cuerpo.on }; }
     const j = await meta(env, `/${env.WA_NUMERO}/settings`); return { on: j.calling?.status === "ENABLED" };
   }
+  if (ruta === "/wa/llamada" && metodo === "GET" && !u.searchParams.get("id")) { const { l } = await M({ op: "llam-suenan", linea }), v = []; for (const x of l) if (!P.solo || (await M({ op: "ve", linea, tel: x.tel, solo: P })).ok) v.push(x); return { l: v }; }
   if (ruta === "/wa/llamada" && metodo === "GET") { const { l } = await M({ op: "llam-ve", linea, id: corta(u.searchParams.get("id"), 200) }); if (!l) throw falla("no_existe", 404); return { st: l.st, quien: l.quien, dur: l.dur, tel: l.tel, ...(l.quien === (P.dir ? yo.toLowerCase() : P.id) || l.st === "suena" ? { sdp: l.sdp } : {}) }; }
   if (ruta === "/wa/llamada-permiso") {
     const t = tel(metodo === "GET" ? u.searchParams.get("tel") : cuerpo.tel); if (RED.test(t)) throw falla("solo_whatsapp", 409); if (metodo === "GET") return permisoLlam(env, meta, t);

@@ -28,6 +28,7 @@ export function opLlam(q, X, b) {
     if (!l.sale && !hubo && !no) X.aviso(b.linea, `Llamada perdida de ${X.nombre(b.linea, l.tel) || "+" + l.tel}`, l.tel);
     return { ok: 1 };
   }
+  if (b.op === "llam-suenan") return { l: suenan(q, b.linea) };
   if (b.op === "llam-lista") return { l: q("SELECT l.id, l.tel, l.sale, l.st, l.quien, l.ts, l.dur, l.ini, g.nombre FROM llam l LEFT JOIN gente g ON g.linea=l.linea AND g.tel=l.tel WHERE l.linea=? ORDER BY l.ts DESC LIMIT 200", b.linea) };
   return null;
 }
