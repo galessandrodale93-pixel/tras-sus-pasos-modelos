@@ -198,7 +198,7 @@ export default {
       if (!bien) throw new Mal("sin_acceso", 403);
       const tok = await director(env, req);
       if (ruta.startsWith("/wa/")) {
-        const t = req.method === "POST" ? await req.text() : ""; if (t.length > 20000) throw new Mal("muy_largo", 413);
+        const t = req.method === "POST" ? await req.text() : ""; if (t.length > (ruta === "/wa/difundir" ? 400000 : 20000)) throw new Mal("muy_largo", 413);
         return J(await panel(ruta, req, env, js(t, {})));
       }
       const G = libreta(env), tope = +env.TOPE_USD || 100;

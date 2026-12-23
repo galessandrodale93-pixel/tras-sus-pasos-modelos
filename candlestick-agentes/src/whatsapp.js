@@ -1,5 +1,6 @@
 // WhatsApp de Candlestick: Meta entrega acá los mensajes (firmados) y los directores los leen y contestan desde el panel.
 // Secretos en Cloudflare, nunca en este repo: META_APP_SECRET (clave secreta de la app) y META_TOKEN (token del usuario del sistema).
+import { Motor, tablas, armar } from "./motor.js";
 const cod = new TextEncoder();
 const falla = (m, c = 400, extra) => Object.assign(new Error(m), { wa: c, extra });
 const DIA = 864e5;
@@ -24,7 +25,8 @@ export function textoDe(m) {
 }
 
 export class Mensajes {
-  constructor(st) {
+  constructor(st, env) {
+    this.st = st; this.env = limpio(env);
     this.sql = st.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS msj (id TEXT PRIMARY KEY, linea TEXT, tel TEXT, yo INTEGER, quien TEXT, texto TEXT, ts INTEGER, estado TEXT, error TEXT)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS i_tel ON msj (linea, tel, ts)");
@@ -34,28 +36,48 @@ export class Mensajes {
     this.sql.exec("CREATE TABLE IF NOT EXISTS ficha (linea TEXT, tel TEXT, v TEXT, PRIMARY KEY (linea, tel))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS nota (id INTEGER PRIMARY KEY, linea TEXT, tel TEXT, k TEXT, texto TEXT, quien TEXT, ts INTEGER)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS i_nota ON nota (linea, tel, ts)");
+    tablas(this.sql);
+    const M = (b) => this.op(b);
+    this.motor = new Motor({ sql: this.sql, plantillas: () => plantillas(this.env), manda: (linea, tel, envio) => despacha(this.env, M, linea, tel, envio),
+      despierta: async (ts) => { const a = await st.storage.getAlarm(); if (!a || ts < a) await st.storage.setAlarm(Math.max(ts, Date.now() + 200)); } });
   }
-  async fetch(req) {
-    const b = await req.json(), q = (s, ...a) => [...this.sql.exec(s, ...a)];
-    const R = (o) => Response.json(o);
+  async alarm() { await this.motor.pasa(); }
+  async fetch(req) { return Response.json(await this.op(await req.json())); }
+  async op(b) {
+    const q = (s, ...a) => [...this.sql.exec(s, ...a)], X = this.motor;
+    const R = (o) => o;
     if (b.op === "lee") return R({ v: q("SELECT v FROM dato WHERE k=?", b.k)[0]?.v || "" });
     if (b.op === "pone") { q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", b.k, b.v); return R({ ok: 1 }); }
     if (b.op === "guarda") {
+      const nuevos = [];
       for (const m of b.msjs) {
+        if (!m.yo && !q("SELECT 1 FROM msj WHERE id=?", m.id).length) nuevos.push(m);
         q("INSERT OR IGNORE INTO msj VALUES (?,?,?,?,?,?,?,?,?)", m.id, m.linea, m.tel, m.yo ? 1 : 0, m.quien || "", m.texto, m.ts, m.estado || "", "");
         q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET nombre=CASE WHEN excluded.nombre='' THEN nombre ELSE excluded.nombre END", m.linea, m.tel, m.nombre || "");
       }
       // Los avisos de Meta pueden llegar desordenados: "leído" no vuelve a "entregado".
       const o = { sent: 1, delivered: 2, read: 3, failed: 4 };
-      for (const e of b.estados || []) { const a = q("SELECT estado FROM msj WHERE id=?", e.id)[0]; if (a && (o[e.estado] || 0) > (o[a.estado] || 0)) q("UPDATE msj SET estado=?, error=? WHERE id=?", e.estado, e.error || "", e.id); }
+      for (const e of b.estados || []) { const a = q("SELECT estado FROM msj WHERE id=?", e.id)[0]; if (a && (o[e.estado] || 0) > (o[a.estado] || 0)) q("UPDATE msj SET estado=?, error=? WHERE id=?", e.estado, e.error || "", e.id); if (e.cat && (o[e.estado] === 2 || o[e.estado] === 3)) q("INSERT OR IGNORE INTO cobro VALUES (?,?,?,?,?)", e.id, e.linea || "", e.cat, e.paga ? 1 : 0, Date.now()); }
+      // Lo automático corre después de guardar: si falla, el mensaje igual quedó.
+      for (const m of nuevos) try { await X.llega(m.linea, m.tel, m.texto, m.ts); } catch (e) { console.error("auto", e.message); }
       return R({ ok: 1 });
     }
     if (b.op === "chats") return R({ chats: q("SELECT g.tel, g.nombre, m.texto, m.yo, m.ts, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos FROM gente g JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY m.ts DESC LIMIT 200", b.linea) });
-    if (b.op === "bandeja") return R({ ajustes: q("SELECT v FROM dato WHERE k=?", "bandeja:" + b.linea)[0]?.v || "", chats: q("SELECT g.tel, g.nombre, f.v AS ficha, m.texto, m.yo, m.ts, m.estado, (SELECT MAX(ts) FROM msj x WHERE x.linea=g.linea AND x.tel=g.tel AND x.yo=0) AS ultima, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos, (SELECT COUNT(*) FROM nota t WHERE t.linea=g.linea AND t.tel=g.tel) AS notas FROM gente g LEFT JOIN ficha f ON f.linea=g.linea AND f.tel=g.tel LEFT JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY COALESCE(m.ts,0) DESC LIMIT 500", b.linea) });
+    if (b.op === "difunde") return R(await X.crea(b));
+    if (b.op === "difusiones") return R({ difusiones: X.lista(b.linea) });
+    if (b.op === "grupo") return R({ tels: X.grupo(b.linea, b.id, b.cual) });
+    if (b.op === "difcambia") {
+      const c = q("SELECT estado FROM camp WHERE id=? AND linea=?", b.id, b.linea)[0]; if (!c) return R({ error: "no_existe" });
+      if (b.a === "cancela" && /Programada|Enviando|Detenida/.test(c.estado)) q("UPDATE camp SET estado='Cancelada' WHERE id=?", b.id);
+      if (b.a === "sigue" && c.estado === "Detenida") { q("UPDATE camp SET estado='Programada', falla='', cuando=? WHERE id=?", Date.now(), b.id); await X.despierta(Date.now()); }
+      if (b.a === "borra" && !/Enviando/.test(c.estado)) { q("DELETE FROM envio WHERE camp=?", b.id); q("DELETE FROM camp WHERE id=?", b.id); }
+      return R({ ok: 1 });
+    }
+    if (b.op === "reporte") return R(X.reporte(b.linea, b.dias));
+    if (b.op === "bandeja") return R({ veces: Object.fromEntries(q("SELECT k, n FROM veces WHERE linea=?", b.linea).map((x) => [x.k, x.n])), ajustes: q("SELECT v FROM dato WHERE k=?", "bandeja:" + b.linea)[0]?.v || "", chats: q("SELECT g.tel, g.nombre, f.v AS ficha, m.texto, m.yo, m.ts, m.estado, (SELECT MAX(ts) FROM msj x WHERE x.linea=g.linea AND x.tel=g.tel AND x.yo=0) AS ultima, (SELECT COUNT(*) FROM msj n WHERE n.linea=g.linea AND n.tel=g.tel AND n.yo=0 AND n.ts>g.leido) AS nuevos, (SELECT COUNT(*) FROM nota t WHERE t.linea=g.linea AND t.tel=g.tel) AS notas FROM gente g LEFT JOIN ficha f ON f.linea=g.linea AND f.tel=g.tel LEFT JOIN msj m ON m.id=(SELECT id FROM msj z WHERE z.linea=g.linea AND z.tel=g.tel ORDER BY z.ts DESC, z.rowid DESC LIMIT 1) WHERE g.linea=? ORDER BY COALESCE(m.ts,0) DESC LIMIT 500", b.linea) });
     if (b.op === "ficha") {
       // Se guarda solo lo que cambió, para que dos personas a la vez no se pisen.
-      const a = JSON.parse(q("SELECT v FROM ficha WHERE linea=? AND tel=?", b.linea, b.tel)[0]?.v || "{}");
-      q("INSERT INTO ficha VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v", b.linea, b.tel, JSON.stringify({ ...a, ...b.cambios }));
+      await X.cambia(b.linea, b.tel, b.cambios, b.quien);
       return R({ ok: 1 });
     }
     if (b.op === "nota") { q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", b.linea, b.tel, b.k, b.texto, b.quien, b.ts); return R({ ok: 1 }); }
@@ -85,6 +107,19 @@ async function registrar(env, M) {
   let { v } = await M({ op: "lee", k });
   if (!v) { v = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); await M({ op: "pone", k, v }); }
   await meta(env, `/${env.WA_NUMERO}/register`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", pin: v } });
+}
+
+// Manda y resuelve dos cosas de Meta: un número recién agregado que falta registrar, y los celulares argentinos de la lista de prueba.
+async function despacha(env, M, linea, para, envio) {
+  const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...envio } });
+  const manda = async (to) => { try { return await pide(to); } catch (e) { if (e.message !== "sin_registrar") throw e; await registrar(env, M); return pide(to); } };
+  let r;
+  try { r = await manda(para); } catch (e) {
+    // Celulares de Buenos Aires: la lista de prueba de Meta los guarda con 15 en lugar de 9.
+    if (e.message !== "no_autorizado" || !/^54911\d{8}$/.test(para)) throw e;
+    r = await manda("541115" + para.slice(5));
+  }
+  return { id: r.messages?.[0]?.id, tel: r.contacts?.[0]?.wa_id || para };
 }
 
 /* Plantillas: mensajes que Meta aprueba antes de usarse */
@@ -133,7 +168,7 @@ export async function webhook(req, env) {
     const v = c.value || {}, linea = v.metadata?.phone_number_id || "";
     const nom = Object.fromEntries((v.contacts || []).map((k) => [k.wa_id, k.profile?.name || ""]));
     for (const m of v.messages || []) if (m.id && m.from) msjs.push({ id: m.id, linea, tel: m.from, nombre: (nom[m.from] || "").slice(0, 120), texto: textoDe(m).slice(0, 5000), ts: +m.timestamp * 1000 || Date.now() });
-    for (const s of v.statuses || []) estados.push({ id: s.id, estado: s.status, error: s.errors?.[0]?.title || "" });
+    for (const s of v.statuses || []) estados.push({ id: s.id, linea, estado: s.status, error: s.errors?.[0]?.title || "", cat: s.pricing?.category || "", paga: s.pricing?.billable });
   }
   if (msjs.length || estados.length) await M({ op: "guarda", msjs, estados });
   return new Response("ok");
@@ -171,11 +206,11 @@ export async function panel(ruta, req, env, cuerpo) {
   /* La bandeja de la plataforma: lo mismo, más lo que anota el equipo */
   const quien = cuerpo?.quien === "adri" ? "adri" : "guido", corta = (v, n) => String(v ?? "").trim().slice(0, n);
   if (ruta === "/wa/bandeja" && metodo === "GET") return M({ op: "bandeja", linea });
-  if (ruta === "/wa/ajustes" && metodo === "POST") { const v = JSON.stringify(cuerpo.v || {}); if (v.length > 15000) throw falla("muy_largo", 413); return M({ op: "pone", k: "bandeja:" + linea, v }); }
+  if (ruta === "/wa/ajustes" && metodo === "POST") { const v = JSON.stringify(cuerpo.v || {}); if (v.length > 19000) throw falla("muy_largo", 413); return M({ op: "pone", k: "bandeja:" + linea, v }); }
   if (ruta === "/wa/ficha" && metodo === "POST") {
     const FI = { w: 40, st: 20, g: 40, et: 0, val: 0, tags: [], fav: 1, opt: 1, mail: 120, city: 80, src: 40 }, cambios = {};
     for (const [k, f] of Object.entries(FI)) if (Object.hasOwn(cuerpo.cambios || {}, k)) { const v = cuerpo.cambios[k]; cambios[k] = Array.isArray(f) ? (Array.isArray(v) ? v : []).slice(0, 30).map((x) => corta(x, 40)).filter(Boolean) : f === 0 ? Math.max(0, Math.min(+v || 0, 1e12)) : f === 1 ? !!v : v === null ? null : corta(v, f); }
-    return Object.keys(cambios).length ? M({ op: "ficha", linea, tel: tel(cuerpo.tel), cambios }) : { ok: 1 };
+    return Object.keys(cambios).length ? M({ op: "ficha", linea, tel: tel(cuerpo.tel), cambios, quien }) : { ok: 1 };
   }
   if (ruta === "/wa/nota" && metodo === "POST") { const texto = corta(cuerpo.texto, 4000); if (!texto) throw falla("vacio"); return M({ op: "nota", linea, tel: tel(cuerpo.tel), k: cuerpo.k === "e" ? "e" : "n", texto, quien, ts: Date.now() }); }
   if (ruta === "/wa/contacto" && metodo === "POST") { const nombre = corta(cuerpo.nombre, 120); if (!nombre) throw falla("vacio"); return M({ op: "contacto", linea, tel: tel(cuerpo.tel), nombre }); }
@@ -191,24 +226,30 @@ export async function panel(ruta, req, env, cuerpo) {
       if (!p) throw falla("sin_plantilla", 404);
       const v = Object.fromEntries(p.datos.map((k) => [k, String(cuerpo.valores?.[k] || "").replace(/\s+/g, " ").trim().slice(0, 300)]));
       if (p.datos.some((k) => !v[k])) throw falla("faltan_datos");
-      envio = { type: "template", template: { name: p.nombre, language: { code: p.idioma }, ...(p.datos.length ? { components: [{ type: "body", parameters: p.datos.map((k) => ({ type: "text", ...(/^\d+$/.test(k) ? {} : { parameter_name: k }), text: v[k] })) }] } : {}) } };
-      texto = [p.titulo, p.texto.replace(CLAVE, (_, k) => v[k.toLowerCase()]), p.pie].filter(Boolean).join("\n\n");
+      ({ envio, texto } = armar(p, v));
     } else {
       if (!texto) throw falla("vacio");
       // Regla de WhatsApp: texto libre solo dentro de las 24 h desde el último mensaje de la persona.
       if (Date.now() - (await M({ op: "ultima", linea, tel: para })).ultima > DIA) throw falla("ventana", 409);
     }
-    const pide = (to) => meta(env, `/${linea}/messages`, { metodo: "POST", cuerpo: { messaging_product: "whatsapp", to, ...envio } });
-    const manda = async (to) => { try { return await pide(to); } catch (e) { if (e.message !== "sin_registrar") throw e; await registrar(env, M); return pide(to); } };
-    let r;
-    try { r = await manda(para); } catch (e) {
-      // Celulares de Buenos Aires: la lista de prueba de Meta los guarda con 15 en lugar de 9.
-      if (e.message !== "no_autorizado" || !/^54911\d{8}$/.test(para)) throw e;
-      r = await manda("541115" + para.slice(5));
-    }
-    const id = r.messages?.[0]?.id, ts = Date.now();
-    await M({ op: "guarda", msjs: [{ id, linea, tel: r.contacts?.[0]?.wa_id || para, yo: 1, quien, texto, ts, estado: "" }] });
-    return { id, tel: r.contacts?.[0]?.wa_id || para, ts };
+    const r = await despacha(env, M, linea, para, envio), ts = Date.now();
+    await M({ op: "guarda", msjs: [{ ...r, linea, yo: 1, quien, texto, ts, estado: "" }] });
+    return { ...r, ts };
   }
+  /* Difusiones y reportes */
+  if (ruta === "/wa/difusiones" && metodo === "GET") return M({ op: "difusiones", linea });
+  if (ruta === "/wa/difundir" && metodo === "POST") {
+    const nombre = corta(cuerpo.nombre, 80); if (!nombre) throw falla("vacio");
+    const p = (await plantillas(env)).find((x) => x.nombre === cuerpo.plantilla && x.idioma === cuerpo.idioma && x.estado === "APPROVED" && x.simple); if (!p) throw falla("sin_plantilla", 404);
+    const valores = Object.fromEntries(p.datos.map((k) => { const o = cuerpo.valores?.[k] || {}; return [k, { t: ["nombre", "ciudad"].includes(o.t) ? o.t : "fijo", v: corta(o.v, 300) }]; }));
+    if (p.datos.some((k) => valores[k].t === "fijo" && !valores[k].v)) throw falla("faltan_datos");
+    const tels = (Array.isArray(cuerpo.tels) ? cuerpo.tels : []).map((t) => String(t).replace(/\D/g, "")).filter((t) => t.length >= 8 && t.length <= 15), cuando = +cuerpo.cuando || Date.now();
+    if (cuando > Date.now() + 366 * DIA) throw falla("fecha");
+    const r = await M({ op: "difunde", linea, nombre, plantilla: p, valores, tels, audiencia: corta(cuerpo.audiencia, 200), equipo: corta(cuerpo.equipo, 40), cuando: Math.max(cuando, Date.now()), quien });
+    if (r.error) throw falla(r.error); return r;
+  }
+  if (ruta === "/wa/difusion" && metodo === "POST") { const r = await M({ op: "difcambia", linea, id: +cuerpo.id || 0, a: cuerpo.a }); if (r.error) throw falla(r.error, 404); return r; }
+  if (ruta === "/wa/grupo" && metodo === "GET") return M({ op: "grupo", linea, id: +u.searchParams.get("id") || 0, cual: u.searchParams.get("cual") });
+  if (ruta === "/wa/reporte" && metodo === "GET") return M({ op: "reporte", linea, dias: [7, 30, 90].includes(+u.searchParams.get("dias")) ? +u.searchParams.get("dias") : 7 });
   throw falla("no_existe", 404);
 }

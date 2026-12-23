@@ -1,0 +1,202 @@
+// Lo que pasa solo: envíos masivos en cola, respuestas automáticas, reglas y números para los reportes.
+// Vive dentro del Durable Object de mensajes, así funciona aunque nadie tenga la web abierta.
+const MIN = 6e4, HORA = 36e5, DIA = 864e5, TANDA = 15;
+export const llano = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const js = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
+const AR = (ts) => new Date(ts - 3 * HORA);  // Argentina: UTC-3 todo el año
+const CLAVE = /\{\{\s*(\w+)\s*\}\}/g;
+const BAJA = /^(baja|stop|no recibir mas|darme de baja|quiero la baja)[.! ]*$/;
+
+export function tablas(sql) {
+  for (const t of [
+    "CREATE TABLE IF NOT EXISTS camp (id INTEGER PRIMARY KEY, linea TEXT, nombre TEXT, plantilla TEXT, valores TEXT, audiencia TEXT, equipo TEXT, estado TEXT, falla TEXT, cuando INTEGER, creada INTEGER, quien TEXT)",
+    "CREATE TABLE IF NOT EXISTS envio (camp INTEGER, tel TEXT, msj TEXT, estado TEXT DEFAULT '', error TEXT DEFAULT '', ts INTEGER, PRIMARY KEY (camp, tel))",
+    "CREATE INDEX IF NOT EXISTS i_envio ON envio (tel, ts)",
+    "CREATE TABLE IF NOT EXISTS veces (linea TEXT, k TEXT, n INTEGER, PRIMARY KEY (linea, k))",
+    "CREATE TABLE IF NOT EXISTS ya (k TEXT PRIMARY KEY, ts INTEGER)",
+    "CREATE TABLE IF NOT EXISTS agenda (id INTEGER PRIMARY KEY, linea TEXT, tel TEXT, ts INTEGER, desde INTEGER)",
+    "CREATE TABLE IF NOT EXISTS evento (id INTEGER PRIMARY KEY, linea TEXT, tel TEXT, k TEXT, quien TEXT, ts INTEGER)",
+    "CREATE INDEX IF NOT EXISTS i_evento ON evento (linea, ts)",
+    "CREATE TABLE IF NOT EXISTS cobro (id TEXT PRIMARY KEY, linea TEXT, cat TEXT, paga INTEGER, ts INTEGER)",
+    "CREATE INDEX IF NOT EXISTS i_msj_ts ON msj (linea, ts)",
+  ]) sql.exec(t);
+}
+
+/* Arma una plantilla para mandarla: los datos de cada persona y el texto que queda en la conversación */
+export function armar(p, v) {
+  return {
+    envio: { type: "template", template: { name: p.nombre, language: { code: p.idioma }, ...(p.datos.length ? { components: [{ type: "body", parameters: p.datos.map((k) => ({ type: "text", ...(/^\d+$/.test(k) ? {} : { parameter_name: k }), text: v[k] })) }] } : {}) } },
+    texto: [p.titulo, p.texto.replace(CLAVE, (_, k) => v[k.toLowerCase()] ?? ""), p.pie].filter(Boolean).join("\n\n"),
+  };
+}
+
+export class Motor {
+  // x = { sql, manda(linea, tel, envio) → {id, tel}, plantillas() , despierta(ts) }
+  constructor(x) { Object.assign(this, x); this.q = (s, ...a) => [...this.sql.exec(s, ...a)]; }
+  cfg(linea) { return js(this.q("SELECT v FROM dato WHERE k=?", "bandeja:" + linea)[0]?.v, {}); }
+  ficha(linea, tel) { const c = this.cfg(linea); return { st: "Nuevo", w: null, g: (c.grp || ["Comercial"])[0], et: 0, tags: [], opt: true, src: "WhatsApp", city: "", ...js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}) }; }
+  nombre(linea, tel) { return this.q("SELECT nombre FROM gente WHERE linea=? AND tel=?", linea, tel)[0]?.nombre || ""; }
+  nota(linea, tel, texto) { this.q("INSERT INTO nota (linea, tel, k, texto, quien, ts) VALUES (?,?,?,?,?,?)", linea, tel, "e", texto, "", Date.now()); }
+  suma(linea, k) { this.q("INSERT INTO veces VALUES (?,?,1) ON CONFLICT(linea, k) DO UPDATE SET n=n+1", linea, k); }
+  // Una vez cada tanto: devuelve true si ya pasó el tiempo.
+  cada(k, ms) { const a = this.q("SELECT ts FROM ya WHERE k=?", k)[0]; if (a && Date.now() - a.ts < ms) return false; this.q("INSERT INTO ya VALUES (?,?) ON CONFLICT(k) DO UPDATE SET ts=excluded.ts", k, Date.now()); return true; }
+
+  /* La ficha cambia: se guarda solo lo que cambió y se avisa a las reglas */
+  async cambia(linea, tel, cambios, quien, reglas = true) {
+    const a = this.ficha(linea, tel), crudo = js(this.q("SELECT v FROM ficha WHERE linea=? AND tel=?", linea, tel)[0]?.v, {}), d = { ...a, ...cambios };
+    this.q("INSERT INTO ficha VALUES (?,?,?) ON CONFLICT(linea, tel) DO UPDATE SET v=excluded.v", linea, tel, JSON.stringify({ ...crudo, ...cambios }));
+    if (d.st === "Resuelto" && a.st !== "Resuelto") this.q("INSERT INTO evento (linea, tel, k, quien, ts) VALUES (?,?,?,?,?)", linea, tel, "resuelto", quien || "", Date.now());
+    if (!reglas) return;
+    const t = [];
+    if (d.tags.some((x) => !a.tags.includes(x))) t.push("Se agrega una etiqueta");
+    if (d.et !== a.et) t.push("Cambia la etapa");
+    if (["mail", "city", "src", "val"].some((k) => (d[k] ?? "") !== (a[k] ?? ""))) t.push("Cambia un dato del contacto");
+    if (d.st === "Resuelto" && a.st !== "Resuelto") t.push("Un chat pasa a Resuelto");
+    if (!d.w && a.w) t.push("Un chat queda sin asignar");
+    for (const k of t) await this.reglas(linea, tel, k, "");
+  }
+
+  cumple(f, c, cfg) {
+    const V = { Estado: [f.st], Etiqueta: f.tags, Responsable: [f.w || "Sin asignar"], Equipo: [f.g], Etapa: [(cfg.stg || [])[f.et]], Origen: [f.src] };
+    return !c || !c.r?.length || c.r[c.m === "O" ? "some" : "every"](([k, o, v]) => (V[k] || []).includes(v) === (o === "es"));
+  }
+  async escribe(linea, tel, texto) {
+    const n = this.nombre(linea, tel).split(" ")[0], c = this.ficha(linea, tel);
+    const t = texto.replace(CLAVE, (_, k) => (/nombre/i.test(k) ? n : /ciudad/i.test(k) ? c.city : "")).replace(/ +([,.!?])/g, "$1").trim();
+    if (!t) return false;
+    const r = await this.manda(linea, tel, { type: "text", text: { body: t } });
+    this.guardaMio(linea, r.tel, r.id, t, "auto"); return true;
+  }
+  guardaMio(linea, tel, id, texto, quien) {
+    this.q("INSERT OR IGNORE INTO msj VALUES (?,?,?,?,?,?,?,?,?)", id, linea, tel, 1, quien, texto, Date.now(), "", "");
+    this.q("INSERT INTO gente (linea, tel, nombre) VALUES (?,?,'') ON CONFLICT(linea, tel) DO NOTHING", linea, tel);
+  }
+  async reglas(linea, tel, cuando, texto) {
+    const cfg = this.cfg(linea), t = " " + llano(texto) + " "; let contesto = false;
+    for (const r of cfg.rules || []) {
+      if (!r.on || r.tr !== cuando) continue;
+      if (cuando === "El mensaje contiene una palabra" && !llano(r.pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => t.includes(p))) continue;
+      const f = this.ficha(linea, tel); if (!this.cumple(f, r.f, cfg)) continue;
+      for (const [a, v] of r.a || []) try {
+        const pone = (c, n) => { this.nota(linea, tel, n + " (regla: " + r.n + ")"); return this.cambia(linea, tel, c, "", false); }, h = this.ficha(linea, tel);
+        if (a === "Asignar a equipo" && h.g !== v) await pone({ g: v }, "Pasó al equipo " + v);
+        else if (a === "Asignar a persona" && h.w !== v) await pone({ w: v }, "Chat asignado a " + v);
+        else if (a === "Poner etiqueta" && !h.tags.includes(v)) await pone({ tags: [...h.tags, v] }, "Etiqueta " + v);
+        else if (a === "Cambiar estado" && h.st !== v) await pone({ st: v }, "Estado: " + v);
+        else if (a === "Mover etapa" && (cfg.stg || []).includes(v) && h.et !== cfg.stg.indexOf(v)) await pone({ et: cfg.stg.indexOf(v) }, "Etapa: " + v);
+        else if (a === "Quitar de difusiones" && h.opt) await pone({ opt: false }, "No recibe más difusiones");
+        else if (a === "Avisar al coordinador") this.nota(linea, tel, "Aviso para " + v + ": " + r.n);
+        else if (a === "Enviar mensaje" && v) { if (this.abierta(linea, tel)) contesto = (await this.escribe(linea, tel, v)) || contesto; }
+        else if (a === "Enviar plantilla") { const p = (await this.plantillas()).find((x) => x.nombre === v && x.estado === "APPROVED" && x.simple); if (p) { const n = this.nombre(linea, tel).split(" ")[0]; if (p.datos.every((k) => k === "nombre" && n)) { const m = armar(p, { nombre: n }), z = await this.manda(linea, tel, m.envio); this.guardaMio(linea, z.tel, z.id, m.texto, "auto"); contesto = true; } else this.nota(linea, tel, "La plantilla " + v + " no salió: le faltan datos"); } }
+      } catch (e) { console.error("regla", e.message); this.nota(linea, tel, "Una acción de la regla " + r.n + " no se pudo hacer"); }
+      this.suma(linea, "r:" + r.id);
+    }
+    return contesto;
+  }
+  abierta(linea, tel) { const u = this.q("SELECT MAX(ts) AS t FROM msj WHERE linea=? AND tel=? AND yo=0", linea, tel)[0]?.t || 0; return Date.now() - u < DIA; }
+
+  /* Llegó un mensaje nuevo */
+  async llega(linea, tel, texto, ts) {
+    if (Date.now() - ts > HORA) return;  // Meta puede reenviar cosas viejas: no se contestan solas
+    const cfg = this.cfg(linea), f = this.ficha(linea, tel), t = llano(texto).trim();
+    if (BAJA.test(t)) {
+      if (f.opt !== false) { await this.cambia(linea, tel, { opt: false }, "", false); this.nota(linea, tel, "Pidió la baja: no recibe más difusiones"); await this.escribe(linea, tel, "Listo, no vas a recibir más novedades nuestras. Si necesitás algo, escribinos por acá."); }
+      return;
+    }
+    if (f.st === "Bloqueado") return;
+    if (f.st === "Resuelto") await this.cambia(linea, tel, { st: "Abierto" }, "", false);
+    // Respondió una difusión: pasa al equipo que se eligió.
+    const d = this.q("SELECT c.id, c.equipo, c.nombre FROM envio e JOIN camp c ON c.id=e.camp WHERE e.tel=? AND c.linea=? AND e.msj!='' AND e.ts>? ORDER BY e.ts DESC LIMIT 1", tel, linea, Date.now() - 7 * DIA)[0];
+    if (d && this.cada("dif:" + d.id + ":" + tel, 3650 * DIA)) { this.nota(linea, tel, "Respondió la difusión " + d.nombre); if (d.equipo) await this.cambia(linea, tel, { g: d.equipo }, "", false); }
+    let ya = await this.reglas(linea, tel, "Llega un mensaje nuevo", texto);
+    ya = (await this.reglas(linea, tel, "El mensaje contiene una palabra", texto)) || ya;
+    if (!ya) for (const [pal, resp, on] of cfg.kw || []) if (on && llano(pal).split(",").map((x) => x.trim()).filter(Boolean).some((p) => (" " + t.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + p + " "))) { ya = await this.escribe(linea, tel, resp); this.suma(linea, "k:" + pal); break; }
+    if (!ya && cfg.fh?.on && cfg.fh.t && !this.atiende(cfg.hrs) && this.cada("fh:" + linea + tel, 12 * HORA)) ya = await this.escribe(linea, tel, cfg.fh.t);
+    if (!ya && cfg.df?.on && cfg.df.t && !this.q("SELECT 1 FROM msj WHERE linea=? AND tel=? AND yo=1 AND ts>? LIMIT 1", linea, tel, Date.now() - DIA).length && this.cada("df:" + linea + tel, DIA)) await this.escribe(linea, tel, cfg.df.t);
+    if (cfg.rep) { const h = this.ficha(linea, tel); if (!h.w) { const p = this.turno(linea, cfg); if (p) { await this.cambia(linea, tel, { w: p }, "", false); this.nota(linea, tel, "Chat asignado a " + p); } } }
+    if ((cfg.rules || []).some((r) => r.on && r.tr === "Pasan 15 min sin respuesta")) { this.q("INSERT INTO agenda (linea, tel, ts, desde) VALUES (?,?,?,?)", linea, tel, Date.now() + 15 * MIN, ts); await this.despierta(Date.now() + 15 * MIN); }
+  }
+  atiende(hrs) { if (!hrs) return true; const d = AR(Date.now()), h = hrs[(d.getUTCDay() + 6) % 7], m = d.toISOString().slice(11, 16); return !!h[1] && m >= h[2] && m < h[3]; }
+  turno(linea, cfg) {
+    const eq = cfg.equipo || []; if (!eq.length) return null;
+    const n = Object.fromEntries(eq.map((p) => [p, 0])); for (const x of this.q("SELECT v FROM ficha WHERE linea=?", linea)) { const f = js(x.v, {}); if (f.w in n && !/Resuelto|Bloqueado/.test(f.st)) n[f.w]++; }
+    const libres = eq.filter((p) => n[p] < (cfg.max || 12)); if (!libres.length) return null;
+    if (cfg.route === "Por carga") return libres.sort((a, b) => n[a] - n[b])[0];
+    const u = this.q("SELECT v FROM dato WHERE k=?", "turno:" + linea)[0]?.v, i = eq.indexOf(u); let p; for (let j = 1; j <= eq.length; j++) if (libres.includes(p = eq[(i + j) % eq.length])) break;
+    this.q("INSERT INTO dato VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", "turno:" + linea, p); return p;
+  }
+
+  /* Difusiones */
+  async crea(b) {
+    const tels = [...new Set(b.tels)].filter((t) => { const f = this.ficha(b.linea, t); return f.opt !== false && f.st !== "Bloqueado" && this.q("SELECT 1 FROM gente WHERE linea=? AND tel=?", b.linea, t).length; });
+    if (!tels.length) return { error: "sin_gente" };
+    this.q("INSERT INTO camp (linea, nombre, plantilla, valores, audiencia, equipo, estado, falla, cuando, creada, quien) VALUES (?,?,?,?,?,?,'Programada','',?,?,?)", b.linea, b.nombre, JSON.stringify(b.plantilla), JSON.stringify(b.valores), b.audiencia, b.equipo || "", b.cuando, Date.now(), b.quien);
+    const id = this.q("SELECT last_insert_rowid() AS id")[0].id;
+    for (const t of tels) this.q("INSERT INTO envio (camp, tel, ts) VALUES (?,?,0)", id, t);
+    await this.despierta(b.cuando);
+    return { id, n: tels.length };
+  }
+  lista(linea) {
+    return this.q("SELECT * FROM camp WHERE linea=? ORDER BY id DESC LIMIT 100", linea).map((c) => {
+      const [s] = this.q("SELECT COUNT(*) AS total, SUM(e.msj!='') AS salio, SUM(m.estado IN ('delivered','read')) AS llego, SUM(m.estado='read') AS leyo, SUM(EXISTS(SELECT 1 FROM msj r WHERE r.linea=? AND r.tel=e.tel AND r.yo=0 AND r.ts>e.ts AND r.ts<e.ts+604800000) AND e.msj!='') AS resp FROM envio e LEFT JOIN msj m ON m.id=e.msj AND e.msj!='' WHERE e.camp=?", linea, c.id);
+      const err = this.q("SELECT COALESCE(NULLIF(e.error,''), m.error) AS e, COUNT(*) AS n FROM envio e LEFT JOIN msj m ON m.id=e.msj AND e.msj!='' WHERE e.camp=? AND (e.error!='' OR m.estado='failed') GROUP BY 1 ORDER BY 2 DESC LIMIT 8", c.id);
+      const p = js(c.plantilla, {});
+      return { id: c.id, nombre: c.nombre, plantilla: p.nombre, tipo: p.tipo, audiencia: c.audiencia, estado: c.estado, falla: c.falla, cuando: c.cuando, quien: c.quien, total: s.total, n: [s.salio || 0, s.llego || 0, s.leyo || 0, s.resp || 0], errores: err.map((x) => [x.e || "Meta no pudo entregarlo", x.n]) };
+    });
+  }
+  grupo(linea, id, cual) {
+    if (!this.q("SELECT 1 FROM camp WHERE id=? AND linea=?", id, linea).length) return [];
+    return this.q("SELECT e.tel, m.estado, EXISTS(SELECT 1 FROM msj r WHERE r.linea=? AND r.tel=e.tel AND r.yo=0 AND r.ts>e.ts AND r.ts<e.ts+604800000) AS resp FROM envio e JOIN msj m ON m.id=e.msj WHERE e.camp=? AND e.msj!=''", linea, id).filter((x) => cual === "Respondieron" ? x.resp : cual === "Leyeron sin responder" ? x.estado === "read" && !x.resp : x.estado === "delivered" && !x.resp).map((x) => x.tel);
+  }
+  async pasa() {
+    const ahora = Date.now();
+    for (const a of this.q("SELECT * FROM agenda WHERE ts<=? LIMIT 20", ahora)) {
+      this.q("DELETE FROM agenda WHERE id=?", a.id);
+      const u = this.q("SELECT yo, ts FROM msj WHERE linea=? AND tel=? ORDER BY ts DESC, rowid DESC LIMIT 1", a.linea, a.tel)[0];
+      if (u && !u.yo && u.ts === a.desde) await this.reglas(a.linea, a.tel, "Pasan 15 min sin respuesta", "");
+    }
+    let espera = 0;
+    const c = this.q("SELECT * FROM camp WHERE estado IN ('Programada','Enviando') AND cuando<=? ORDER BY cuando LIMIT 1", ahora)[0];
+    if (c) {
+      if (c.estado === "Programada") this.q("UPDATE camp SET estado='Enviando' WHERE id=?", c.id);
+      // Si el servidor se cortó justo al mandar, no se repite: es mejor un mensaje menos que uno doble.
+      this.q("UPDATE envio SET estado='listo', error='No sabemos si salió' WHERE camp=? AND estado='va'", c.id);
+      const p = js(c.plantilla, {}), val = js(c.valores, {});
+      for (const e of this.q("SELECT tel FROM envio WHERE camp=? AND estado='' LIMIT ?", c.id, TANDA)) {
+        if (this.q("SELECT estado FROM camp WHERE id=?", c.id)[0]?.estado !== "Enviando") break;  // la cancelaron en el medio
+        const f = this.ficha(c.linea, e.tel), fin = (msj, error) => this.q("UPDATE envio SET estado='listo', msj=?, error=?, ts=? WHERE camp=? AND tel=?", msj, error, Date.now(), c.id, e.tel);
+        if (f.opt === false || f.st === "Bloqueado") { fin("", "Pidió la baja antes del envío"); continue; }
+        const v = {}, n = this.nombre(c.linea, e.tel).split(" ")[0];
+        for (const k of p.datos) { const o = val[k] || {}; v[k] = String(o.t === "nombre" ? n || o.v || "" : o.t === "ciudad" ? f.city || o.v || "" : o.v || "").replace(/\s+/g, " ").trim().slice(0, 300); }
+        const falta = p.datos.find((k) => !v[k]); if (falta) { fin("", "Le falta el dato " + falta); continue; }
+        this.q("UPDATE envio SET estado='va' WHERE camp=? AND tel=?", c.id, e.tel);
+        try { const m = armar(p, v), r = await this.manda(c.linea, e.tel, m.envio); fin(r.id, ""); this.guardaMio(c.linea, r.tel, r.id, m.texto, c.quien); }
+        catch (x) {
+          const m = x.message, vuelve = () => this.q("UPDATE envio SET estado='' WHERE camp=? AND tel=?", c.id, e.tel);
+          if (m === "ocupado") { vuelve(); espera = MIN; break; }
+          if (["token_malo", "sin_permiso", "sin_pago", "faltan_claves"].includes(m)) { vuelve(); this.q("UPDATE camp SET estado='Detenida', falla=? WHERE id=?", m, c.id); break; }
+          fin("", m === "no_autorizado" ? "El número de prueba no puede escribirle" : (x.extra?.detalle || "Meta no lo aceptó").slice(0, 160));
+        }
+      }
+      if (!this.q("SELECT 1 FROM envio WHERE camp=? AND estado='' LIMIT 1", c.id).length) this.q("UPDATE camp SET estado='Enviada' WHERE id=? AND estado='Enviando'", c.id);
+    }
+    const s = [this.q("SELECT MIN(cuando) AS t FROM camp WHERE estado IN ('Programada','Enviando')")[0]?.t, this.q("SELECT MIN(ts) AS t FROM agenda")[0]?.t].filter(Boolean);
+    if (s.length) await this.despierta(Math.max(Math.min(...s), Date.now() + (espera || 1500)));
+  }
+
+  /* Reportes: salen de los mensajes, no se guardan aparte */
+  reporte(linea, dias) {
+    const hoy = Math.floor((Date.now() - 3 * HORA) / DIA), d0 = hoy - dias + 1, desde = d0 * DIA + 3 * HORA, cero = () => Array(dias).fill(0), dia = (ts) => Math.floor((ts - 3 * HORA) / DIA) - d0;
+    const M = this.q("SELECT tel, yo, CASE WHEN yo=1 AND EXISTS(SELECT 1 FROM envio e WHERE e.tel=msj.tel AND e.msj=msj.id) THEN 'difusion' ELSE quien END AS quien, ts FROM msj WHERE linea=? AND ts>=? ORDER BY tel, ts, rowid LIMIT 60000", linea, desde), rec = cero(), env = cero(), res = cero(), mapa = Array.from({ length: 7 }, () => Array(24).fill(0)), P = {}, per = (k) => (P[k] ??= { env: 0, tel: new Set(), res: 0, resp: [] });
+    const vistos = new Set(), prim = []; let tel = "", abre = 0;
+    for (const m of M) {
+      if (m.tel !== tel) { tel = m.tel; abre = 0; }
+      const i = dia(m.ts); if (i < 0 || i >= dias) continue;
+      if (!m.yo) { const k = i + m.tel; if (!vistos.has(k)) { vistos.add(k); rec[i]++; } const a = AR(m.ts); mapa[(a.getUTCDay() + 6) % 7][a.getUTCHours()]++; if (!abre) abre = m.ts; }
+      else { env[i]++; if (m.quien !== "auto" && m.quien !== "difusion") { const p = per(m.quien); p.env++; p.tel.add(m.tel); if (abre) { prim.push(m.ts - abre); p.resp.push(m.ts - abre); } abre = 0; } }
+    }
+    for (const e of this.q("SELECT quien, ts FROM evento WHERE linea=? AND k='resuelto' AND ts>=?", linea, desde)) { res[dia(e.ts)]++; if (e.quien) per(e.quien).res++; }
+    const med = (a) => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null, mes = new Date(Date.now() - 3 * HORA).toISOString().slice(0, 7), m0 = Date.parse(mes + "-01T03:00:00Z");
+    return { dias, desde, rec, env, res, mapa, primera: med(prim), equipo: Object.entries(P).map(([k, p]) => ({ quien: k, env: p.env, chats: p.tel.size, res: p.res, primera: med(p.resp) })), auto: M.filter((m) => m.yo && m.quien === "auto").length, mes, consumo: this.q("SELECT cat, paga, COUNT(*) AS n FROM cobro WHERE linea=? AND ts>=? GROUP BY cat, paga", linea, m0) };
+  }
+}
