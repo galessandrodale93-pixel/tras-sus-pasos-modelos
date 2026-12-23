@@ -11,11 +11,12 @@ export async function anotaIngreso(env, req, mid, nombre) {
   try { await panelDatos(env)({ op: "entro", mid, h: a.h, donde: a.donde, nombre }); } catch (e) { vistos.delete(k); console.error("ingreso", e.message); }
 }
 // Lo que trae datos de una conversación. Una persona atendiendo no llega nunca a estos números.
-const ABRE = /^\/wa\/(chat|analizar|shopify-pedidos)$/;
+const ABRE = /^\/wa\/(chat|analizar|shopify-pedidos)$/, MIRA = /^\/wa\/(bandeja|chats)$/;
 export async function vigila(env, ruta, req, b, P) {
-  if (!ABRE.test(ruta)) return true;
-  const que = req.method === "GET" ? new URL(req.url).searchParams.get("tel") : b?.tel, nombre = P.dir ? "un director" : P.n + (P.espN ? " (" + P.espN + ")" : "");
-  const r = await panelDatos(env)({ op: "mira", k: P.dir ? "dir:" + (P.mid || "") : (P.esp || "") + ":" + P.id, que: (await huella(String(que || ""))).slice(0, 24), corto: P.dir ? 150 : 60, largo: P.dir ? 500 : 250, nombre }).catch((e) => { console.error("vigila", e.message); return { ok: 1 }; });
-  if (r.nuevo) await caja(env)({ op: "alerta", texto: "Frené la cuenta de " + nombre + ": abría chats como un robot." }).catch((e) => console.error("alerta", e.message));
+  const ya = ruta === "/wa/descargo" && b?.que === "robot" && !P.dir;
+  if (!ya && !ABRE.test(ruta) && (P.dir || !MIRA.test(ruta))) return true;
+  const que = !ABRE.test(ruta) ? "" : req.method === "GET" ? new URL(req.url).searchParams.get("tel") : b?.tel, nombre = P.dir ? "un director" : P.n + (P.espN ? " (" + P.espN + ")" : "");
+  const r = await panelDatos(env)({ op: "mira", ya, k: P.dir ? "dir:" + (P.mid || "") : (P.esp || "") + ":" + P.id, que: que ? (await huella(String(que))).slice(0, 24) : "", corto: P.dir ? 150 : 60, largo: P.dir ? 500 : 250, nombre }).catch((e) => { console.error("vigila", e.message); return { ok: 1 }; });
+  if (r.nuevo) await caja(env)({ op: "alerta", texto: "Frené la cuenta de " + nombre + (ya ? ": una IA o un programa estaba manejando su pantalla." : ": abría chats como un robot.") }).catch((e) => console.error("alerta", e.message));
   return !r.freno;
 }

@@ -225,7 +225,7 @@ export class Mensajes {
 const bien9 = (r) => { if (r?.error) throw falla(r.error); return r; };
 const charla9 = (l) => { const o = []; for (const m of (Array.isArray(l) ? l : []).slice(-14)) { const role = m.yo ? "user" : "assistant", content = corta(m.t, 3000); if (!content || (!o.length && !m.yo)) continue; const z = o.at(-1); if (z?.role === role) z.content += "\n" + content; else o.push({ role, content }); } if (o.at(-1)?.role !== "user") throw falla("vacio"); return o; };
 const corta = (v, n) => String(v ?? "").trim().slice(0, n);
-const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr"];
+const COSAS = ["bot", "agente", "sec", "prod", "ped", "form", "atr", "rep"];
 export const caja = (env) => { const s = env.MENSAJES.get(env.MENSAJES.idFromName(env.ESP ? "esp:" + env.ESP : "candlestick")); return async (b) => { const j = await (await s.fetch("https://m/", { method: "POST", body: JSON.stringify(b) })).json(); if (j?.falla) throw falla(j.falla, j.codigo, j.extra); return j; }; };
 
 async function meta(env, ruta, { metodo = "GET", cuerpo, form } = {}) {
@@ -430,7 +430,7 @@ const QUEHIZO = (r, c) => { const n = (v) => String(v || "").slice(0, 80); retur
   "/wa/propio": () => c.a === "paso" ? ["Apagó el agente", "Puso al agente a mirar y aprender", "Puso al agente a sugerir respuestas", "Dejó al agente atendiendo solo"][c.paso] : c.a === "sabe" ? { ok: "Confirmó una enseñanza del agente", no: "Descartó una enseñanza del agente", suma: "Le enseñó algo al agente" }[c.que] : undefined,
   "/wa/persona": () => ({ crea: "Invitó a " + n(c.v?.n), cambia: "Cambió los datos de " + n(c.v?.n), link: "Hizo un link de ingreso nuevo", activa: "Cambió el acceso de una persona", borra: "Quitó a una persona" }[c.a]), "/wa/importar": () => "Importó una copia de los chats",
 }[r]?.(); };
-const COSAN = { bot: "el bot", agente: "el agente de IA", sec: "la secuencia", prod: "el producto", ped: "un pedido", form: "el formulario", atr: "el atributo" };
+const COSAN = { bot: "el bot", agente: "el agente de IA", sec: "la secuencia", prod: "el producto", ped: "un pedido", form: "el formulario", atr: "el atributo", rep: "el reporte" };
 async function rutas(ruta, req, env, cuerpo, P, yo) {
   const M = caja(env), linea = env.LINEA || env.WA_NUMERO, metodo = req.method, u = new URL(req.url);
   const tel = (v) => { if (RED.test(v)) return v; const t = String(v || "").replace(/\D/g, ""); if (t.length < 8 || t.length > 15) throw falla("telefono"); return t; };
@@ -636,6 +636,8 @@ async function rutas(ruta, req, env, cuerpo, P, yo) {
   }
   if (ruta === "/wa/nota" && metodo === "POST") { const texto = corta(cuerpo.texto, 4000); if (!texto) throw falla("vacio"); return M({ op: "nota", linea, tel: tel(cuerpo.tel), k: cuerpo.k === "e" ? "e" : "n", texto, quien, ts: Date.now() }); }
   if (ruta === "/wa/contacto" && metodo === "POST") { const nombre = corta(cuerpo.nombre, 120); if (!nombre) throw falla("vacio"); return M({ op: "contacto", linea, tel: tel(cuerpo.tel), nombre }); }
+  // Queda anotado quién se lleva algo y quién intenta una captura de pantalla.
+  if (ruta === "/wa/descargo" && metodo === "POST") { const q = corta(cuerpo.que, 120); if (!q) throw falla("vacio"); await M({ op: "anota", linea, quien: yo, que: q === "captura" ? "Intentó sacar una captura de pantalla" : "Descargó " + q }); return { ok: 1 }; }
   if (ruta === "/wa/chats" && metodo === "GET") return M({ op: "chats", linea });
   if (ruta === "/wa/chat" && metodo === "GET") return M({ op: "chat", linea, tel: tel(u.searchParams.get("tel")) });
   if (ruta === "/wa/leido" && metodo === "POST") {

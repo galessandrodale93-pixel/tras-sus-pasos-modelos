@@ -29,12 +29,12 @@ export class Panel {
     const aviso = (texto) => q("INSERT INTO cosa VALUES ('AgRegistro',?,?,?,?)", "seg" + crypto.randomUUID().slice(0, 12), JSON.stringify({ agente: "supervisor", tipo: "seguridad", texto, cliente: "", quien: "", cuando: ya }), ya, ya);
     // Nadie atiende tantos chats distintos en tan poco tiempo: eso es un robot o una IA copiando. Se frena y se avisa.
     if (b.op === "mira") {
-      const t = Date.now(), f = q("SELECT hasta FROM freno WHERE k=?", b.k)[0]; if (f && f.hasta > t) return { freno: 1 };
+      const t = Date.now(), f = q("SELECT hasta FROM freno WHERE k=?", b.k)[0]; if (f && f.hasta > t) return { freno: 1 }; if (!b.que && !b.ya) return { ok: 1 };
       q("DELETE FROM mira WHERE ts<?", t - 36e5); q("INSERT INTO mira VALUES (?,?,?) ON CONFLICT(k, que) DO UPDATE SET ts=excluded.ts", b.k, b.que, t);
       const n = (d) => q("SELECT COUNT(*) AS n FROM mira WHERE k=? AND ts>?", b.k, t - d)[0].n;
-      if (n(6e5) < b.corto && n(36e5) < b.largo) return { ok: 1 };
+      if (!b.ya && n(6e5) < b.corto && n(36e5) < b.largo) return { ok: 1 };
       q("INSERT INTO freno VALUES (?,?) ON CONFLICT(k) DO UPDATE SET hasta=excluded.hasta", b.k, t + 18e5); q("DELETE FROM mira WHERE k=?", b.k);
-      aviso(`Frené por 30 minutos la cuenta de ${b.nombre}: abrió demasiadas conversaciones en muy poco tiempo, como lo haría un robot. Si fue una persona, se libera sola. Si te suena raro, pausá su acceso.`);
+      aviso(`Frené por 30 minutos la cuenta de ${b.nombre}: ${b.ya ? "un programa o una IA estaba manejando la pantalla en lugar de la persona" : "abrió demasiadas conversaciones en muy poco tiempo, como lo haría un robot"}. Si fue una persona, se libera sola. Si te suena raro, pausá su acceso.`);
       return { freno: 1, nuevo: 1 };
     }
     // Un ingreso desde un aparato que esa persona nunca usó queda anotado.

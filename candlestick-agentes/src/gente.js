@@ -18,9 +18,9 @@ export const ROLES = {
 };
 export const areasDe = (roles) => [...new Set((roles || []).flatMap((r) => ROLES[r] || []))];
 // Qué parte de la plataforma pide cada ruta. "" = cualquiera que haya entrado; "director" = solo Guido y Adri.
-const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: ["automatizaciones", "difusiones"], form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "campos" };
+const COSA = { bot: "automatizaciones", agente: "automatizaciones", sec: ["automatizaciones", "difusiones"], form: "automatizaciones", prod: "comercio", ped: "comercio", atr: "campos", rep: "reportes" };
 const PIDE = {
-  yo: "", mio: "", bandeja: "", visto: "", plantillas: "", cosas: "", estado: "", tickets: "", ticket: "",
+  yo: "", mio: "", bandeja: "", visto: "", descargo: "", plantillas: "", cosas: "", estado: "", tickets: "", ticket: "",
   chats: "bandeja", chat: "bandeja", archivo: "bandeja", leido: "bandeja", noleido: "bandeja", escribiendo: "bandeja", reaccionar: "bandeja", enviar: "bandeja", nota: "bandeja", ficha: "bandeja", sugerir: "bandeja", traducir: "bandeja", analizar: "bandeja", analisis: "bandeja", "bot-iniciar": "bandeja", "material-enviar": "bandeja", material: "automatizaciones", "bot-registros": "automatizaciones", etapas: "campos", etiqueta: "campos", recorridos: ["reportes", "difusiones", "automatizaciones"], recorrido: ["reportes", "difusiones", "automatizaciones"], "ia-segmento": "contactos", "ia-plantilla": "plantillas", "form-enviar": "bandeja",
   contacto: "bandeja", borrar: "contactos", importar: "ajustes", exportar: "ajustes",
   difusiones: "difusiones", difundir: "difusiones", difusion: "difusiones", grupo: "difusiones", plantilla: "plantillas", "plantilla-borrar": "plantillas", "plantilla-archivo": "plantillas",
