@@ -5,11 +5,15 @@
 const ORIGIN = 'https://raw.githubusercontent.com/galessandrodale93-pixel/tras-sus-pasos-modelos/main/';
 const OK_DIR = /^(tex|hd|ph|hero|promo|app\/(sky|voice|flora|lobby|icons|tex))\//;
 const R2_SOLO = /^(grass|trees|palms|animals)\//;
-const CT = { json: 'application/json', glb: 'model/gltf-binary', ktx2: 'image/ktx2', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4', wasm: 'application/wasm', bin: 'application/octet-stream' };
+/* El código del juego por versión: /j/<commit>/app/game.js. Lo que es texto (js, css, json…) vive en R2 como j/<commit>/…;
+   lo pesado (modelos, imágenes, audio) es el mismo de siempre, sin repetir por versión. Con esto el juego no necesita que el repo sea público. */
+const J = /^j\/([0-9a-f]{40})\/((?:app|hero|tex|hd|ph)\/[\w\-./]+)$/, J_TEXTO = /\.(m?js|css|json|svg|txt)$/i;
+const CT = { js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', txt: 'text/plain; charset=utf-8', json: 'application/json', glb: 'model/gltf-binary', ktx2: 'image/ktx2', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4', wasm: 'application/wasm', bin: 'application/octet-stream' };
 // Candado por dominio: solo responde a pedidos que vienen desde las páginas del juego (Origin o Referer). Así nadie puede
 // enlazar ni bajar los modelos pagos desde otro sitio. Para sumar un dominio nuevo, agregarlo a DOMINIOS.
 const DOMINIOS = ['headless-tjfrhnexbhw-galessandrodale93-1411.wix-site-host.com', 'habitat-cfm.org', 'www.habitat-cfm.org', 'localhost', '127.0.0.1'];
-const deAca = req => { for (const h of ['Origin', 'Referer']) { const v = req.headers.get(h); if (!v) continue; try { const host = new URL(v).hostname; if (DOMINIOS.includes(host)) return true; } catch (e) {} } return false; };
+const CASA = 'tsp-assets.galessandrodale-93.workers.dev'; // las hojas de estilo que salen de acá piden sus imágenes con esta dirección
+const deAca = req => { for (const h of ['Origin', 'Referer']) { const v = req.headers.get(h); if (!v) continue; try { const host = new URL(v).hostname; if (DOMINIOS.includes(host) || (host === CASA && h === 'Referer' && /^\/j\//.test(new URL(req.url).pathname))) return true; } catch (e) {} } return false; };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': '*', 'Access-Control-Expose-Headers': 'Content-Length, Content-Type, ETag' };
 export default {
   async fetch(req, env, ctx) {
@@ -53,8 +57,17 @@ export default {
     }
     if (!deAca(req)) return new Response('No autorizado', { status: 403, headers: CORS });
     const ext = key.split('.').pop().toLowerCase(), ct = CT[ext];
+    const j = J.exec(key);
+    if (j) {
+      if (!ct || key.includes('..')) return new Response('No encontrado', { status: 404, headers: CORS });
+      const texto = J_TEXTO.test(j[2]), k = texto ? key : j[2];
+      const hj = { ...CORS, 'Content-Type': ct, 'Cache-Control': texto ? 'public, max-age=31536000, immutable' : 'public, max-age=604800' };
+      const o = await env.B.get(k);
+      if (o) { hj['ETag'] = o.httpEtag; hj['Content-Length'] = String(o.size); hj['X-TSP'] = 'r2'; return new Response(req.method === 'HEAD' ? null : o.body, { headers: hj }); }
+      return new Response('No encontrado', { status: 404, headers: CORS });
+    }
     const solo = R2_SOLO.test(key);
-    if (!ct || key.includes('..') || (solo ? !/^[\w\-./ ()]+$/.test(key) : !OK_DIR.test(key) || ext === 'json' || !/^[\w\-./]+$/.test(key))) return new Response('No encontrado', { status: 404, headers: CORS });
+    if (!ct || key.includes('..') || /\.(m?js|css|svg|txt)$/i.test(key) || (solo ? !/^[\w\-./ ()]+$/.test(key) : !OK_DIR.test(key) || ext === 'json' || !/^[\w\-./]+$/.test(key))) return new Response('No encontrado', { status: 404, headers: CORS });
     /* los manifiestos de los packs cambian cuando se suben modelos nuevos: se guardan poco tiempo */
     const hd = { ...CORS, 'Content-Type': ct, 'Cache-Control': ext === 'json' ? 'public, max-age=300' : 'public, max-age=604800' };
     const obj = await env.B.get(key);

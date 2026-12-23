@@ -1,0 +1,81 @@
+name: Copia del juego en Cloudflare (kh-copia)
+# Deja en R2 (bucket tras-sus-pasos) todo lo que el juego web pide, para que ande sin que el repo sea público.
+# 1) El código de la versión (js, css, json, svg) va a j/<commit>/…  2) lo pesado se revisa archivo por archivo: lo que falta, se copia.
+# No pisa nada de lo que ya está publicado: si un archivo pesado difiere, lo informa.
+on:
+  push:
+    branches: [juego-privado]
+    paths: [".github/workflows/kh-copia.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "commit del juego (vacío: el que está publicado)"
+permissions:
+  contents: read
+concurrency: kh-copia
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - id: v
+        env:
+          PEDIDA: ${{ inputs.version }}
+        run: |
+          V="$PEDIDA"; [ -n "$V" ] || V=$(curl -sS --retry 3 https://www.habitat-cfm.org/api/kh-version | jq -r .hash)
+          [[ "$V" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::versión inválida"; exit 1; }
+          echo "v=$V" >> "$GITHUB_OUTPUT"; echo "Versión: $V"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.v.outputs.v }}
+          sparse-checkout: |
+            app
+            hero
+            tex
+            hd
+            ph
+      - name: Copiar el código y revisar lo pesado
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          V: ${{ steps.v.outputs.v }}
+        run: |
+          npm install --silent --no-save --prefix /tmp/wr wrangler@4 >/dev/null
+          cat > /tmp/copia.py <<'P'
+          import os, re, subprocess, urllib.request, urllib.error, time, collections
+          from concurrent.futures import ThreadPoolExecutor
+          V = os.environ['V']; BASE = 'https://tsp-assets.galessandrodale-93.workers.dev/'
+          PES = re.compile(r'^(tex|hd|ph|hero|promo|app/(sky|voice|flora|lobby|icons|tex))/[\w\-./]+\.(glb|ktx2|webp|jpg|jpeg|png|mp3|mp4|wasm|bin)$', re.I)
+          TXT = re.compile(r'\.(m?js|css|json|svg|txt)$', re.I); BIN = re.compile(r'\.(glb|ktx2|webp|jpe?g|png|mp3|mp4|wasm|bin)$', re.I)
+          CT = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css', 'json': 'application/json', 'svg': 'image/svg+xml', 'txt': 'text/plain', 'mp3': 'audio/mpeg', 'webp': 'image/webp', 'png': 'image/png', 'jpg': 'image/jpeg', 'bin': 'application/octet-stream', 'glb': 'model/gltf-binary', 'ktx2': 'image/ktx2', 'wasm': 'application/wasm', 'mp4': 'video/mp4', 'jpeg': 'image/jpeg'}
+          files = subprocess.check_output(['git', 'ls-files', 'app', 'hero', 'tex', 'hd', 'ph'], text=True).split('\n')
+          files = [f for f in files if f and os.path.isfile(f)]
+          pes = [f for f in files if PES.match(f)]
+          otros = [f for f in files if not PES.match(f) and (TXT.search(f) or BIN.search(f))]
+          raros = [f for f in files if not re.match(r'^[\w\-./]+$', f) and (TXT.search(f) or BIN.search(f))]
+          def sube(f):
+              k = f'j/{V}/{f}' if TXT.search(f) else f
+              for i in range(3):
+                  r = subprocess.run(['/tmp/wr/node_modules/.bin/wrangler', 'r2', 'object', 'put', 'tras-sus-pasos/' + k, '--file', f, '--content-type', CT[f.rsplit('.', 1)[1].lower()], '--remote'], capture_output=True, text=True)
+                  if r.returncode == 0: return None
+                  time.sleep(5)
+              return k + ' · ' + (r.stderr or r.stdout)[-300:]
+          with ThreadPoolExecutor(4) as ex: mal = [x for x in ex.map(sube, otros) if x]
+          print('código y sueltos:', len(otros), '· fallaron:', len(mal)); print('\n'.join(mal))
+          def mira(f):
+              for i in range(4):
+                  try:
+                      q = urllib.request.Request(BASE + f, method='HEAD', headers={'Origin': 'https://www.habitat-cfm.org', 'User-Agent': 'kh-copia'})
+                      with urllib.request.urlopen(q, timeout=60) as r: return f, r.headers.get('X-TSP') or '?', int(r.headers.get('Content-Length') or 0)
+                  except urllib.error.HTTPError as e: c = str(e.code)
+                  except Exception as e: c = type(e).__name__
+                  time.sleep(4 * (i + 1))
+              return f, 'mal ' + c, 0
+          t = time.time()
+          with ThreadPoolExecutor(12) as ex: L = list(ex.map(mira, pes))
+          print('pesados:', len(pes), dict(collections.Counter(x[1] for x in L)), int(time.time() - t), 's')
+          falta = [x for x in L if x[1].startswith('mal')]; dif = [x for x in L if not x[1].startswith('mal') and x[2] and x[2] != os.path.getsize(x[0])]
+          print('sin copia:', len(falta), [x[0] for x in falta[:30]]); print('distintos a los de esta versión:', len(dif), [(x[0], x[2], os.path.getsize(x[0])) for x in dif[:40]]); print('nombres raros:', raros[:10])
+          raise SystemExit(1 if mal or falta else 0)
+          P
+          python3 -u /tmp/copia.py
