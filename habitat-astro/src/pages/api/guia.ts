@@ -5,7 +5,7 @@ import { emailDe, json, q } from "../../lib/profe";
 import { bloqueoDe } from "../../lib/bloqueo";
 import { secreto } from "../../lib/pagoCuota";
 import { GUIAS } from "../../lib/guias";
-import { TUTORIALES } from "../../lib/tutoriales";
+import { TUTORIALES, tutorialPdf } from "../../lib/tutoriales";
 
 const PDFS = { ...GUIAS, ...TUTORIALES };
 
@@ -33,6 +33,8 @@ export const POST: APIRoute = async ({ request }) => {
       if (!alumno) return json({ error: "sin acceso" }, 403);
       if ((await bloqueoDe(alumno).catch(() => ({ bloqueado: false }))).bloqueado) return json({ error: "bloqueado" }, 402);
     }
+    // si el servidor no puede leer el archivo cifrado, lo abre el navegador de quien ya demostró ser del equipo
+    if (tutorial && !(await tutorialPdf(f, new URL(request.url).origin))) return json({ bin: "/eq/" + TUTORIALES[f][0] + ".bin", clave: TUTORIALES[f][1] });
     const exp = Date.now() + 6e5;
     return json({ url: "/api/guia?f=" + f + "&t=" + exp + "." + (await firma(f, exp)) });
   } catch (e) {
@@ -45,6 +47,7 @@ export const GET: APIRoute = async ({ url }) => {
   const f = url.searchParams.get("f") || "", [e, s] = (url.searchParams.get("t") || "").split(".");
   if (!Object.hasOwn(PDFS, f)) return new Response("No existe", { status: 404 });
   if (!(+e > Date.now()) || +e > Date.now() + 7e5 || s !== (await firma(f, +e))) return new Response(null, { status: 302, headers: { Location: "/guia.html?" + (Object.hasOwn(TUTORIALES, f) ? "t=1&" : "") + "f=" + f } });
-  const pdf = Uint8Array.from(atob((await PDFS[f]()).default), (c) => c.charCodeAt(0));
+  const pdf = Object.hasOwn(TUTORIALES, f) ? await tutorialPdf(f, url.origin) : Uint8Array.from(atob((await GUIAS[f]()).default), (c) => c.charCodeAt(0));
+  if (!pdf) return new Response("No pudimos abrir el tutorial. Probá de nuevo en un rato.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   return new Response(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="' + f + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
 };

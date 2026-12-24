@@ -49,6 +49,7 @@
   await A.api('GET','/members/v1/members/my');
   var tk=(JSON.parse(localStorage.getItem('habitat:mtok'))||{}).a;
   var r=await fetch('/api/guia',{method:'POST',headers:{'Content-Type':'application/json','x-habitat-auth':tk},body:JSON.stringify({f:f})}),j=await r.json();
+  if(j.bin){var bf=new Uint8Array(await (await fetch(j.bin)).arrayBuffer()),kk=await crypto.subtle.importKey('raw',Uint8Array.from(j.clave.match(/../g),function(x){return parseInt(x,16);}),'AES-GCM',false,['decrypt']);j.url=URL.createObjectURL(new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:bf.slice(0,12)},kk,bf.slice(12))],{type:'application/pdf'}));}
   if(j.url){T.textContent='Listo. Si no se abrió sola, tocá el botón.';B.textContent=E?'Abrir el tutorial':'Abrir la guía';B.href=j.url;location.href=j.url;return;}
   T.textContent=E&&r.status===403?'Este tutorial es para el equipo de Habitat. Si sos parte, ingresá con el mail que usás en tus paneles o escribinos por WhatsApp al +54 9 11 7163-7995.':E&&r.status!==402?'No pudimos abrir el tutorial. Probá de nuevo en un rato.':r.status===402?'Tu acceso está en pausa por cuotas pendientes. Entrá a tu campus para regularizarlo.':r.status===403?'Con esta cuenta no te encontramos como alumno. Si te anotaste con otro mail, ingresá con ese o escribinos por WhatsApp al +54 9 11 7163-7995.':r.status===404?'Esa guía ya no está. Buscala en «Material de tus clases», en tu campus.':'No pudimos abrir la guía. Probá de nuevo en un rato.';
  }catch(e){T.textContent='No pudimos abrir la guía. Revisá la conexión y probá de nuevo.';}
