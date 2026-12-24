@@ -1,0 +1,38 @@
+# Habitat CFM. Los buscadores pueden mostrar la web pública; las IA no pueden usarla ni entrenarse con ella.
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalFetcher
+User-agent: cohere-ai
+User-agent: Diffbot
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+User-agent: Timpibot
+User-agent: ImagesiftBot
+User-agent: PetalBot
+Disallow: /
+
+User-agent: *
+Content-Signal: search=yes, ai-input=no, ai-train=no
+Disallow: /campus.html
+Disallow: /curso.html
+Disallow: /clase.html
+Disallow: /examen.html
+Disallow: /material/
+Disallow: /api/
+Disallow: /*?lightbox=
+Allow: /
+
+Sitemap: https://www.habitat-cfm.org/sitemap.xml
