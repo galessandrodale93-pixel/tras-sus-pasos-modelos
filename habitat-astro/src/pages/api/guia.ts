@@ -1,10 +1,13 @@
-// Guías del alumno con cuenta. POST {f} con la sesión: revisa que sea alumno (sin el acceso en pausa) o del equipo y devuelve un link
+// Guías del alumno y tutoriales del equipo, con cuenta. Los tutoriales piden ser del equipo. POST {f} con la sesión: revisa que sea alumno (sin el acceso en pausa) o del equipo y devuelve un link
 // que vale 10 minutos. GET ?f&t entrega el PDF con ese link.
 import type { APIRoute } from "astro";
 import { emailDe, json, q } from "../../lib/profe";
 import { bloqueoDe } from "../../lib/bloqueo";
 import { secreto } from "../../lib/pagoCuota";
 import { GUIAS } from "../../lib/guias";
+import { TUTORIALES } from "../../lib/tutoriales";
+
+const PDFS = { ...GUIAS, ...TUTORIALES };
 
 const firma = async (f: string, exp: number) => {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(await secreto()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -19,11 +22,13 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const b = (await request.json().catch(() => ({}))) as { f?: unknown };
     const f = typeof b.f === "string" ? b.f : "";
-    if (!Object.hasOwn(GUIAS, f)) return json({ error: "no existe" }, 404);
+    if (!Object.hasOwn(PDFS, f)) return json({ error: "no existe" }, 404);
     const { email } = await emailDe(request);
     if (!email) return json({ error: "ingresar" }, 401);
-    const [al, tu, pr, vo, de] = await Promise.all(["TutAlumnos", "TutTutores", "Profes", "VolVoluntarios", "FinDebi"].map((c) => uno(c, email).catch(() => undefined)));
-    if (!tu && !pr && !vo) {
+    const tutorial = Object.hasOwn(TUTORIALES, f);
+    const [al, tu, pr, vo, de, mu] = await Promise.all(["TutAlumnos", "TutTutores", "Profes", "VolVoluntarios", "FinDebi", "ZarMusicos"].map((c) => uno(c, email).catch(() => undefined)));
+    if (tutorial && !tu && !pr && !vo && !mu) return json({ error: "sin acceso" }, 403);
+    if (!tutorial && !tu && !pr && !vo) {
       const alumno = al || (de && de.alumnoId ? { _id: de.alumnoId, email } : undefined);
       if (!alumno) return json({ error: "sin acceso" }, 403);
       if ((await bloqueoDe(alumno).catch(() => ({ bloqueado: false }))).bloqueado) return json({ error: "bloqueado" }, 402);
@@ -38,8 +43,8 @@ export const POST: APIRoute = async ({ request }) => {
 
 export const GET: APIRoute = async ({ url }) => {
   const f = url.searchParams.get("f") || "", [e, s] = (url.searchParams.get("t") || "").split(".");
-  if (!Object.hasOwn(GUIAS, f)) return new Response("No existe", { status: 404 });
-  if (!(+e > Date.now()) || +e > Date.now() + 7e5 || s !== (await firma(f, +e))) return new Response(null, { status: 302, headers: { Location: "/guia.html?f=" + f } });
-  const pdf = Uint8Array.from(atob((await GUIAS[f]()).default), (c) => c.charCodeAt(0));
+  if (!Object.hasOwn(PDFS, f)) return new Response("No existe", { status: 404 });
+  if (!(+e > Date.now()) || +e > Date.now() + 7e5 || s !== (await firma(f, +e))) return new Response(null, { status: 302, headers: { Location: "/guia.html?" + (Object.hasOwn(TUTORIALES, f) ? "t=1&" : "") + "f=" + f } });
+  const pdf = Uint8Array.from(atob((await PDFS[f]()).default), (c) => c.charCodeAt(0));
   return new Response(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="' + f + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
 };
