@@ -10,7 +10,7 @@ export const WEB = "https://www.habitat-cfm.org";
 const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export type AlumnoPago = { _id: string; title?: string; email?: string; cuota?: number; cuotaCon?: string; cuotaDetalle?: string };
 
-async function secreto() {
+export async function secreto() {
   const r = (await q("TutConfig").eq("_id", "pagoSecret").limit(1).find()).items[0] as { valor?: string } | undefined;
   if (r && r.valor) return r.valor;
   const v = crypto.randomUUID() + crypto.randomUUID();
