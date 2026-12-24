@@ -11,7 +11,6 @@ import { avisarProfes } from "../../lib/profeAviso";
 import { sembradoresDiario } from "../../lib/sem";
 import { testimoniosDiario } from "../../lib/tes";
 import { crudo, finanzasDiario, traer } from "../../lib/mp";
-import { debiDiario } from "../../lib/debi";
 import { edicionDiario } from "../../lib/edicion";
 import { oracionAviso } from "../../lib/oracion";
 import { zarzaDiario } from "../../lib/zarza";
@@ -144,8 +143,6 @@ export const GET: APIRoute = async ({ url }) => {
     try { videos = await testimoniosDiario(hoy, dry, remitente); } catch (e) { videos = String((e as Error).message || e); }
     let finanzas: unknown = {};
     try { finanzas = await finanzasDiario(hoy, dry, remitente); } catch (e) { finanzas = String((e as Error).message || e); }
-    let debi: unknown = {};
-    try { debi = await debiDiario(hoy, dry, remitente); } catch (e) { debi = String((e as Error).message || e); }
     let edicion: unknown = {};
     try { edicion = await edicionDiario(hoy, dry, remitente); } catch (e) { edicion = String((e as Error).message || e); }
     let intercesion: unknown = {};
@@ -160,7 +157,7 @@ export const GET: APIRoute = async ({ url }) => {
     try { equipo = await equipoDiario(hoy, dry, remitente); } catch (e) { equipo = String((e as Error).message || e); }
     let cumples: unknown = {};
     try { cumples = await cumpleDiario(hoy, dry, remitente); } catch (e) { cumples = String((e as Error).message || e); }
-    return json({ ok: true, hoy, enviados: [], profes, sembradores, videos, finanzas, debi, edicion, intercesion, zarza, material, cobranza, equipo, cumples });
+    return json({ ok: true, hoy, enviados: [], profes, sembradores, videos, finanzas, edicion, intercesion, zarza, material, cobranza, equipo, cumples });
   } catch (e) {
     console.error("avisos", e);
     return json({ error: String((e as Error).message || e) }, 500);

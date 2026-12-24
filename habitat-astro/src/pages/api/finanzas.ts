@@ -96,7 +96,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
       case "baja": {
         // Baja de un alumno desde Finanzas (solo el equipo): planes en «Baja» desde ese mes, alumno inactivo
-        // (sale de listas y de los avisos de cobro) y mail a quienes llevan Finanzas para cortar el débito en Debi.
+        // (sale de listas y de los avisos de cobro) y mail a quienes llevan Finanzas.
         const alu = s(x.alumnoId, 80), desde = Math.round(n(x.desde)), motivo = s(x.motivo, 300);
         if (!ID.test(alu)) return json({ error: "Elegí el alumno." }, 400);
         if (!(desde >= 1 && desde <= 12)) return json({ error: "Elegí desde qué mes." }, 400);
@@ -113,19 +113,12 @@ export const POST: APIRoute = async ({ request }) => {
           await save("FinPlanes", it); planes.push(it);
         }
         { const { _createdDate, _updatedDate, _owner, ...al } = a; await save("TutAlumnos", { ...al, activo: false }); }
-        // débitos de Debi de este alumno (directos o por el cliente recordado)
-        const [deb, rec] = await Promise.all([all("FinDebi"), all("FinPagadores")]);
-        const clientes = new Set<string>([...deb.filter((d) => d.alumnoId === alu).map((d) => String(d.cliente || "")), ...rec.filter((r) => r.alumnoId === alu && String(r._id).startsWith("debi|")).map((r) => String(r._id).slice(5))].filter(Boolean));
-        const nombres = [...new Set(deb.filter((d) => clientes.has(String(d.cliente))).map((d) => String(d.title || "")))].filter(Boolean);
         const fin = ((await q("TutTutores").eq("gastos", true).limit(20).find()).items as { email?: string }[]).filter((t) => t.email);
         const C = Object.fromEntries(((await q("TutConfig").limit(50).find()).items as { _id: string; valor?: string }[]).map((c) => [c._id, c.valor || ""]));
         const e = (t: unknown) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]);
-        const debiTxt = clientes.size
-          ? P(`En Debi figura como <b>${e(nombres.join(" / ") || a.title)}</b> (cliente ${e([...clientes].join(", "))}). <b>Hay que cancelar su débito automático en Debi</b> para que no le sigan cobrando.`)
-          : P("No encontramos un débito de Debi asociado a este alumno en la web. Si paga por Debi, buscalo por nombre en Debi y cancelá su débito automático.");
         let avisados = 0;
-        for (const t of fin) { const r = await mandar(t.email as string, "Baja: cortar el débito de " + String(a.title || alu), marco("Habitat · Finanzas", "Un alumno se dio de baja", `${P(`<b>${e(a.title)}</b> quedó dado de baja desde <b>${MS[desde - 1]}</b>${motivo ? " (" + e(motivo) + ")" : ""}. Lo cargó ${e(por)}.`)}${debiTxt}${P("En la web ya no figura como deudor desde ese mes y no le llegan más avisos de cobro.")}`), C.remitente || "info@habitat-cfm.org"); if (r.ok) avisados++; }
-        return json({ ok: true, planes, alumno: { _id: alu, activo: false }, debi: [...clientes], avisados });
+        for (const t of fin) { const r = await mandar(t.email as string, "Baja de " + String(a.title || alu), marco("Habitat · Finanzas", "Un alumno se dio de baja", `${P(`<b>${e(a.title)}</b> quedó dado de baja desde <b>${MS[desde - 1]}</b>${motivo ? " (" + e(motivo) + ")" : ""}. Lo cargó ${e(por)}.`)}${P("En la web ya no figura como deudor desde ese mes y no le llegan más avisos de cobro.")}`), C.remitente || "info@habitat-cfm.org"); if (r.ok) avisados++; }
+        return json({ ok: true, planes, alumno: { _id: alu, activo: false }, avisados });
       }
       case "fijos": {
         const L = Array.isArray(x.fijos) ? (x.fijos as Record<string, unknown>[]).slice(0, 80).map((f) => ({ concepto: s(f.concepto, 120), monto: n(f.monto), moneda: s(f.moneda, 3) === "USD" ? "USD" : "ARS", categoria: s(f.categoria, 60) || "Otros" })).filter((f) => f.concepto) : [];

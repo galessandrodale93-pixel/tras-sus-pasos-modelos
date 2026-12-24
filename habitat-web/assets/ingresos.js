@@ -8,7 +8,7 @@
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], MC = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   var T = new Date(), HOY = T.getFullYear() + '-' + ('0' + (T.getMonth() + 1)).slice(-2) + '-' + ('0' + T.getDate()).slice(-2), MES = HOY.slice(0, 7);
   function addM(m, n) { var y = +m.slice(0, 4), k = +m.slice(5, 7) - 1 + n; y += Math.floor(k / 12); k = ((k % 12) + 12) % 12; return y + '-' + ('0' + (k + 1)).slice(-2); }
-  var COL = { 'Siembra automática': '#2f6b4f', 'Siembra puntual': '#6fa585', 'Libros': '#b8904f', 'Efectivo': '#8a6a2f', 'Cuota de alumno (MP)': '#3e6690', 'Otro': '#9aa3a0', 'Transferencia entre cuentas propias': '#d9d2c3', 'Aporte de la familia': '#a07cc5', 'Devolución (no es ingreso)': '#c9c2b4', 'Por clasificar': '#c96a5a', 'Cuotas (Debi/Payway)': '#cfd8d3' };
+  var COL = { 'Siembra automática': '#2f6b4f', 'Siembra puntual': '#6fa585', 'Libros': '#b8904f', 'Efectivo': '#8a6a2f', 'Cuota de alumno (MP)': '#3e6690', 'Otro': '#9aa3a0', 'Transferencia entre cuentas propias': '#d9d2c3', 'Aporte de la familia': '#a07cc5', 'Devolución (no es ingreso)': '#c9c2b4', 'Por clasificar': '#c96a5a', 'Cuotas (Cobros)': '#cfd8d3' };
   var I = null, cargando = null;
   var NO_SUMA = ['Transferencia entre cuentas propias', 'Aporte de la familia', 'Devolución (no es ingreso)'];
   function suma(x) { return NO_SUMA.indexOf(x.tipo) < 0; }
@@ -17,8 +17,8 @@
     'Siembra puntual': 'Una ofrenda o donación de una vez, por link, transferencia o QR.',
     'Libros': 'Venta de libros (Asombro u otros).',
     'Efectivo': 'Plata en mano: se carga con «Cargar efectivo u otro ingreso».',
-    'Cuota de alumno (MP)': 'Cuotas y suscripciones a clases pagadas por Mercado Pago en lugar de Debi. Si el alumno está en la lista, elegilo; si es una cuota de un curso, registrala también en Cobros.',
-    'Transferencia entre cuentas propias': 'Plata que pasa de la cuenta de Agustina (donde caen Debi y Payway) a esta cuenta. Ya está contada en Cobros, así que acá no suma.',
+    'Cuota de alumno (MP)': 'Cuotas y suscripciones a clases pagadas por Mercado Pago. Si el alumno está en la lista, elegilo; si es una cuota de un curso, registrala también en Cobros.',
+    'Transferencia entre cuentas propias': 'Plata que pasa de la cuenta de Agustina a esta cuenta. Ya está contada en Cobros, así que acá no suma.',
     'Aporte de la familia': 'Lo que la familia siembra para cubrir lo que falta (por ejemplo, el alquiler en efectivo). Se muestra aparte, en el balance del mes.',
     'Devolución (no es ingreso)': 'Plata que vuelve: un préstamo que nos devolvieron, un reintegro o una compra que pagó alguien por nosotros. No suma como ingreso.',
     'Otro': 'Un ingreso de Habitat que no entra en ningún tipo anterior. Anotá en la nota qué fue.',
@@ -43,7 +43,7 @@
     var todo = I.ingresos.filter(function (x) { return x.mes === MES; }), del = todo.filter(suma);
     var por = {}; del.forEach(function (x) { por[x.tipo] = (por[x.tipo] || 0) + (+x.monto || 0); });
     var tot = del.reduce(function (a, x) { return a + (+x.monto || 0); }, 0), cq = cuotas(MES), prop = todo.filter(function (x) { return !suma(x); }).reduce(function (a, x) { return a + (+x.monto || 0); }, 0);
-    $('#iTot').innerHTML = '<div class="fn-kpi g"><b>' + plata(tot) + '</b><span>ingresos del mes (sin cuotas Debi)</span></div>' + I.tipos.filter(function (t) { return por[t]; }).map(function (t) { return '<div class="fn-kpi"><b>' + plata(por[t]) + '</b><span>' + esc(t) + '</span></div>'; }).join('') + '<div class="fn-kpi"><b>' + plata(cq) + '</b><span>cuotas registradas en Cobros (aparte)</span></div>' + (prop ? '<div class="fn-kpi"><b>' + plata(prop) + '</b><span>entre cuentas propias (no suma)</span></div>' : '');
+    $('#iTot').innerHTML = '<div class="fn-kpi g"><b>' + plata(tot) + '</b><span>ingresos del mes (sin las cuotas de Cobros)</span></div>' + I.tipos.filter(function (t) { return por[t]; }).map(function (t) { return '<div class="fn-kpi"><b>' + plata(por[t]) + '</b><span>' + esc(t) + '</span></div>'; }).join('') + '<div class="fn-kpi"><b>' + plata(cq) + '</b><span>cuotas registradas en Cobros (aparte)</span></div>' + (prop ? '<div class="fn-kpi"><b>' + plata(prop) + '</b><span>entre cuentas propias (no suma)</span></div>' : '');
     // por clasificar, agrupado por persona: una decisión por persona clasifica todos sus pagos
     var P = I.ingresos.filter(function (x) { return x.tipo === 'Por clasificar'; });
     var G = {}; P.forEach(function (x) { var k = x.pagador || x._id; (G[k] = G[k] || { k: k, L: [], t: 0 }).L.push(x); G[k].t += +x.monto || 0; });
@@ -64,16 +64,16 @@
         api('POST', { op: 'clasificar', id: g.L[0]._id, tipo: sel.value, alumnoId: '', recordar: true }).then(function () { g.L.forEach(function (y) { y.tipo = sel.value; }); F.toast(g.L.length + ' pago' + (g.L.length === 1 ? '' : 's') + ' clasificado' + (g.L.length === 1 ? '' : 's') + ' como ' + sel.value + '.'); render(); }).catch(function (e) { b.disabled = false; F.toast(e.message); });
       };
     });
-    // gráfico: últimos 12 meses apilado por tipo, y las cuotas Debi en una barra aparte
+    // gráfico: últimos 12 meses apilado por tipo, y las cuotas de Cobros en una barra aparte
     var ms = []; for (var i = 11; i >= 0; i--) ms.push(addM(MES, -i));
     var tipos = I.tipos.filter(function (t) { return NO_SUMA.indexOf(t) < 0 && I.ingresos.some(function (x) { return x.tipo === t; }); });
     var data = ms.map(function (m) { var o = { m: m, c: cuotas(m), t: {} }; I.ingresos.forEach(function (x) { if (x.mes === m) o.t[x.tipo] = (o.t[x.tipo] || 0) + (+x.monto || 0); }); o.s = Object.keys(o.t).reduce(function (a, k) { return a + o.t[k]; }, 0); return o; });
     var mx = Math.max.apply(null, data.map(function (d) { return Math.max(d.s, d.c); }).concat([1]));
-    $('#iLeg').innerHTML = tipos.concat(['Cuotas (Debi/Payway)']).map(function (t) { return '<span style="--c:' + COL[t] + '"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + COL[t] + ';margin-right:6px"></i>' + esc(t) + '</span>'; }).join('');
+    $('#iLeg').innerHTML = tipos.concat(['Cuotas (Cobros)']).map(function (t) { return '<span style="--c:' + COL[t] + '"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + COL[t] + ';margin-right:6px"></i>' + esc(t) + '</span>'; }).join('');
     $('#iBars').style.gridTemplateColumns = 'repeat(12,1fr)';
     $('#iBars').innerHTML = data.map(function (d) {
       var stk = tipos.map(function (t) { return d.t[t] ? '<i style="height:' + (100 * d.t[t] / mx) + '%;background:' + COL[t] + '" title="' + esc(t) + ': ' + plata(d.t[t]) + '"></i>' : ''; }).join('');
-      return '<div class="fn-bar' + (d.m === MES ? ' cur' : '') + '"><div class="fn-bb"><span class="fn-stk">' + stk + '</span><i style="width:30%;height:' + (100 * d.c / mx) + '%;background:' + COL['Cuotas (Debi/Payway)'] + '" title="Cuotas en Cobros: ' + plata(d.c) + '"></i></div><b>' + MC[+d.m.slice(5, 7) - 1] + '</b></div>';
+      return '<div class="fn-bar' + (d.m === MES ? ' cur' : '') + '"><div class="fn-bb"><span class="fn-stk">' + stk + '</span><i style="width:30%;height:' + (100 * d.c / mx) + '%;background:' + COL['Cuotas (Cobros)'] + '" title="Cuotas en Cobros: ' + plata(d.c) + '"></i></div><b>' + MC[+d.m.slice(5, 7) - 1] + '</b></div>';
     }).join('');
     // lista del mes
     var L = todo.slice().sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
@@ -163,51 +163,5 @@
   $('#sPrev').onclick = function () { SM = addM(SM, -1); salidas(); };
   $('#sNext').onclick = function () { SM = addM(SM, 1); salidas(); };
 
-  /* ---------- Debi: pagó (Debi) y llegó (banco) ---------- */
-  function fl(f) { if (!f) return '—'; var d = new Date(f + 'T12:00:00'); return d.getDate() + ' de ' + MESES[d.getMonth()]; }
-  // Teléfono argentino → formato de wa.me (549 + área + número, sin 0 ni 15)
-  function waNum(t) {
-    var d = String(t || '').replace(/\D/g, ''); if (!d) return '';
-    if (d.indexOf('549') === 0) return d;
-    if (d.indexOf('54') === 0) d = d.slice(2);
-    d = d.replace(/^0/, '');
-    if (d.length === 12) { var m = d.match(/^(\d{2,4})15(\d{6,8})$/); if (m && (m[1] + m[2]).length === 10) d = m[1] + m[2]; }
-    return d.length === 10 ? '549' + d : '';
-  }
-  function waLink(x, NM) {
-    var a = (F.data().alumnos || []).find(function (y) { return y._id === x.alumnoId; }), n = a && waNum(a.telefono); if (!n) return '';
-    var nom = String(NM[x.alumnoId] || x.title || '').split(/\s+/)[0], mes = MESES[+String(x.mes || x.fecha).slice(5, 7) - 1] || '';
-    var t = 'Hola ' + nom + '! Te escribimos de Habitat 🙌🏽 El débito automático de tu cuota de ' + mes + ' por ' + plata(x.monto) + ' fue rechazado. Suele pasar cuando la tarjeta venció, se cambió o no tenía saldo ese día. ¿Lo podés revisar? Si cambiaste la tarjeta o la cuenta, avisanos y te ayudamos a actualizarla. Un abrazo';
-    return 'https://wa.me/' + n + '?text=' + encodeURIComponent(t);
-  }
-  function debi() {
-    if (!I) { if (!cargando) cargando = api('GET').then(function (d) { I = d; cargando = null; debi(); }).catch(function (e) { $('#dLotes').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; cargando = null; }); return; }
-    var L = (I.debi || []).filter(function (x) { return x.estado === 'approved'; }), NM = nombres();
-    $('#dOk').innerHTML = I.debiOk ? '✅ Debi conectado.' : '⚠️ Falta cargar la clave <b>DEBI_SECRET_KEY</b> en el gestor de claves de Wix.';
-    var sum = function (A) { return A.reduce(function (a, x) { return a + (+x.monto || 0); }, 0); };
-    var camino = L.filter(function (x) { return !x.llego && !(x.acreditacion && x.acreditacion < HOY); }), dem = L.filter(function (x) { return !x.llego && x.acreditacion && x.acreditacion < HOY; });
-    var mesC = L.filter(function (x) { return x.mes === MES; }), lleg = L.filter(function (x) { return x.llego && x.llego.slice(0, 7) === MES; });
-    var R = (I.debi || []).filter(function (x) { return x.estado === 'rejected' && x.fecha >= addM(MES, -2) + '-01' && !(I.debi || []).some(function (y) { return y.cliente === x.cliente && y.estado === 'approved' && y.fecha >= x.fecha; }); });
-    var RG = {}; R.forEach(function (x) { var k = x.cliente || x._id; if (!RG[k] || RG[k].fecha < x.fecha) RG[k] = x; });
-    var rk = Object.keys(RG);
-    $('#dRech').hidden = !rk.length;
-    $('#dRech').innerHTML = '<h2 class="tt-h">Débitos rechazados sin cobro posterior · ' + rk.length + '</h2><p class="tt-tip">También les aparece como alerta a los tutores de cada alumno.</p>' + rk.map(function (k) { var x = RG[k]; var wa = waLink(x, NM); return '<div class="fn-pr"><div class="w"><b>' + esc(NM[x.alumnoId] || x.title) + '</b><small>' + esc(fl(x.fecha)) + ' · ' + plata(x.monto) + (x.alumnoId ? '' : ' · sin alumno asociado') + (x.alumnoId && !wa ? ' · sin teléfono en Tutores' : '') + '</small></div><div style="display:flex;gap:6px;align-items:center"><span class="fn-st r">Rechazado</span>' + (wa ? '<a class="tt-btn s" href="' + esc(wa) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>' : '') + '</div></div>'; }).join('');
-    $('#dKpi').innerHTML = '<div class="fn-kpi g"><b>' + plata(sum(mesC)) + '</b><span>cobrado por Debi este mes</span></div><div class="fn-kpi"><b>' + plata(sum(camino)) + '</b><span>en camino al banco</span></div><div class="fn-kpi ' + (dem.length ? 'r' : '') + '"><b>' + plata(sum(dem)) + '</b><span>demorado (pasó la fecha estimada)</span></div><div class="fn-kpi"><b>' + plata(sum(lleg)) + '</b><span>llegó al banco este mes</span></div>';
-    // lotes por fecha estimada
-    var G = {}; L.forEach(function (x) { var k = x.acreditacion || 'sin fecha'; (G[k] = G[k] || []).push(x); });
-    var ks = Object.keys(G).sort().reverse().slice(0, 24);
-    $('#dLotes').innerHTML = ks.length ? ks.map(function (k) {
-      var A = G[k], ok = A.every(function (x) { return x.llego; }), late = !ok && k !== 'sin fecha' && k < HOY;
-      return '<div class="fn-pr"><div class="w"><b>' + (k === 'sin fecha' ? 'Sin fecha estimada' : 'Lote del ' + fl(k)) + ' · ' + plata(sum(A)) + '</b><small>' + A.length + ' cobro' + (A.length === 1 ? '' : 's') + ' · ' + esc(A.slice(0, 6).map(function (x) { return NM[x.alumnoId] || x.title; }).join(', ')) + (A.length > 6 ? '…' : '') + '</small></div>' + (ok ? '<span class="fn-st g">Llegó el ' + esc(fl(A[0].llego)) + '</span>' : (late ? '<span class="fn-st r">Demorado</span> ' : '<span class="fn-st">En camino</span> ') + (k === 'sin fecha' ? '' : '<button class="tt-btn s" type="button" data-l="' + esc(k) + '">Llegó al banco</button>')) + '</div>';
-    }).join('') : '<p class="tt-empty">Todavía no hay cobros de Debi. Tocá «Traer cobros de Debi».</p>';
-    $$('#dLotes [data-l]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('POST', { op: 'debi', accion: 'llego', lote: b.dataset.l, fecha: HOY }).then(function (r) { (I.debi || []).forEach(function (x) { if (x.acreditacion === b.dataset.l && x.estado === 'approved') x.llego = HOY; }); F.toast('Lote marcado: ' + r.cambiados + ' cobros llegaron al banco.'); debi(); }).catch(function (e) { b.disabled = false; F.toast(e.message); }); }; });
-    // sin asociar a un alumno
-    var S = {}; L.forEach(function (x) { if (!x.alumnoId) (S[x.cliente || x._id] = S[x.cliente || x._id] || []).push(x); });
-    var sk = Object.keys(S), al = (F.data().alumnos || []).slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); });
-    $('#dSin').hidden = !sk.length;
-    $('#dSin').innerHTML = '<h2 class="tt-h">Clientes de Debi sin alumno · ' + sk.length + '</h2><p class="tt-tip">No encontramos al alumno por nombre o email. Elegilo una vez y queda recordado; sus cuotas pasan a Cobros.</p>' + sk.map(function (k) { var A = S[k], x = A[0]; return '<div class="fn-pr" data-k="' + esc(x._id) + '"><div class="w"><b>' + esc(x.title) + '</b><small>' + esc(x.email || '') + ' · ' + A.length + ' cobro' + (A.length === 1 ? '' : 's') + ' · ' + plata(sum(A)) + '</small></div><div style="display:flex;gap:6px"><select aria-label="Alumno">' + F.opts([['', 'Elegí al alumno']].concat(al.map(function (a) { return [a._id, a.title]; })), '') + '</select><button class="tt-btn s" type="button">Asociar</button></div></div>'; }).join('');
-    $$('#dSin .fn-pr').forEach(function (r) { var sel = $('select', r); $('button', r).onclick = function () { if (!sel.value) { F.toast('Elegí al alumno.'); return; } api('POST', { op: 'debi', accion: 'asociar', id: r.dataset.k, alumnoId: sel.value }).then(function () { return api('GET'); }).then(function (d) { I = d; F.toast('Asociado.'); debi(); }).catch(function (e) { F.toast(e.message); }); }; });
-  }
-  $('#dTraer').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Trayendo…'; api('POST', { op: 'debi', accion: 'traer', dias: 120 }).then(function (r) { F.toast('Revisamos ' + r.vistos + ' cobros de Debi · ' + r.nuevos + ' nuevos · ' + r.aCobros + ' cargados en Cobros.'); return api('GET'); }).then(function (d) { I = d; debi(); }).catch(function (e) { F.toast(e.message); }).finally(function () { b.disabled = false; b.textContent = 'Traer cobros de Debi'; }); };
-  window.HabIngresos = { render: render, salidas: salidas, debi: debi };
+  window.HabIngresos = { render: render, salidas: salidas };
 })();

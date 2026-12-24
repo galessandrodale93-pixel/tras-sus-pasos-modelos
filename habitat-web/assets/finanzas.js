@@ -100,12 +100,12 @@
 
   function bajaModal(a) {
     var mm = MESES.map(function (m, i) { return [i + 1, m]; }).slice(2);
-    modal('<form class="tt-form"><h2 class="w">Dar de baja a ' + esc(a.title) + '</h2><label>Desde<select name="desde">' + opts(mm, TODAY.getMonth() + 1) + '</select></label><label class="w">Motivo (opcional)<input name="motivo" placeholder="Ej.: dejó la carrera"></label><p class="tt-tip w">Desde ese mes deja de figurar como deudor, sale de las listas y no le llegan más avisos de cobro. A quienes llevan Finanzas les llega un mail para cancelar su débito en Debi.</p><div class="w tt-wa"><button class="tt-btn" type="submit" style="background:var(--r)">Dar de baja</button><button class="tt-btn s" type="button" data-close>Cancelar</button></div></form>', function (m, close) {
+    modal('<form class="tt-form"><h2 class="w">Dar de baja a ' + esc(a.title) + '</h2><label>Desde<select name="desde">' + opts(mm, TODAY.getMonth() + 1) + '</select></label><label class="w">Motivo (opcional)<input name="motivo" placeholder="Ej.: dejó la carrera"></label><p class="tt-tip w">Desde ese mes deja de figurar como deudor, sale de las listas y no le llegan más avisos de cobro. A quienes llevan Finanzas les llega un mail con el aviso.</p><div class="w tt-wa"><button class="tt-btn" type="submit" style="background:var(--r)">Dar de baja</button><button class="tt-btn s" type="button" data-close>Cancelar</button></div></form>', function (m, close) {
       var f = $('form', m);
       f.onsubmit = function (e) { e.preventDefault(); var b = $('[type=submit]', f); b.disabled = true; b.textContent = 'Guardando…';
         api('POST', { op: 'baja', alumnoId: a._id, desde: f.desde.value, motivo: f.motivo.value }).then(function (r) {
           (r.planes || []).forEach(function (p) { var at = D.planes.findIndex(function (x) { return x._id === p._id; }); if (at >= 0) D.planes[at] = p; else D.planes.push(p); });
-          a.activo = false; close(); ficha(a._id); toast('Listo, quedó dado de baja.' + (r.avisados ? ' Avisamos para cortar el débito en Debi.' : ''));
+          a.activo = false; close(); ficha(a._id); toast('Listo, quedó dado de baja.' + (r.avisados ? ' Le avisamos a Finanzas.' : ''));
         }).catch(function (x) { b.disabled = false; b.textContent = 'Dar de baja'; toast(x.message || 'No se guardó.'); }); };
     });
   }
@@ -220,7 +220,7 @@
   }
 
   function cur() { var b = $('#ttTabs .on'); return b ? b.dataset.t : 'cobros'; }
-  function refresh() { ({ cobros: renderCobros, registro: renderRegistro, gastos: renderGastos, resumen: renderResumen, ingresos: function () { if (window.HabIngresos) window.HabIngresos.render(); }, salidas: function () { if (window.HabIngresos) window.HabIngresos.salidas(); }, debi: function () { if (window.HabIngresos) window.HabIngresos.debi(); } }[cur()] || renderCobros)(); }
+  function refresh() { ({ cobros: renderCobros, registro: renderRegistro, gastos: renderGastos, resumen: renderResumen, ingresos: function () { if (window.HabIngresos) window.HabIngresos.render(); }, salidas: function () { if (window.HabIngresos) window.HabIngresos.salidas(); } }[cur()] || renderCobros)(); }
   function tab(t) { var b = $('#ttTabs [data-t="' + t + '"]'); if (!b) return; $$('#ttTabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); $$('.tt-v').forEach(function (v) { v.hidden = v.id !== 'v-' + t; }); try { history.replaceState(null, '', '#' + t); } catch (e) {} refresh(); }
   $$('#ttTabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.t); }; });
   $('#cQ').oninput = function () { F.q = this.value.trim(); renderCobros(); };
