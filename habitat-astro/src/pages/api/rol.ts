@@ -22,7 +22,7 @@ export const GET: APIRoute = async ({ request }) => {
     const juego = !!tu && (tu.rol === "director" || jsIds.includes(String(tu._id)));
     const editores = String(((ed.items[0] || {}) as { valor?: string }).valor || "").split(/[,\s]+/);
     const profe = (p.items as { email?: string; activo?: string }[]).some((x) => x.activo !== "no" && String(x.email || "").toLowerCase().split(/[,;\s]+/).includes(email));
-    const R = { musico: (mu.items as { activo?: string }[]).some((x) => x.activo !== "no"), alumno: al.items.length > 0, tutor: tu ? tu.rol || "tutor" : null, org: !!tu && !!tu.org, finanzas: !!tu && !!tu.gastos, libro: !!tu && (tu.rol === "director" || !!tu.libro), sembradores: !!tu && tu.rol === "director", edicion: !!tu && (tu.rol === "director" || editores.includes(String(tu._id))), profe, voluntario: !!v.items[0], intercesion: !!v.items[0] || (!!tu && (tu.rol === "director" || !!tu.org)), juego };
+    const R = { musico: (mu.items as { activo?: string }[]).some((x) => x.activo !== "no"), alumno: al.items.length > 0, tutor: tu ? tu.rol || "tutor" : null, org: !!tu && !!tu.org, finanzas: !!tu && !!tu.gastos, libro: !!tu && (tu.rol === "director" || !!tu.libro), sembradores: !!tu && tu.rol === "director", edicion: !!tu && (tu.rol === "director" || editores.includes(String(tu._id))), agentes: !!tu && tu._id === "gui" && tu.rol === "director", profe, voluntario: !!v.items[0], intercesion: !!v.items[0] || (!!tu && (tu.rol === "director" || !!tu.org)), juego };
     if (new URL(request.url).searchParams.get("resumen")) {
       // Un dato en vivo para cada tarjeta del Campus («Mi servicio en Habitat»). Cada uno falla por separado sin romper el resto.
       const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), vid = v.items[0] ? String((v.items[0] as { _id: string })._id) : "";
@@ -39,7 +39,7 @@ export const GET: APIRoute = async ({ request }) => {
       ]);
       return json({ ...R, datos: { oracion: ora, porClasificar: fi >= 0 ? fi + Math.max(0, fs) : -1, sembradores: sem, edicion: ed, devocionales: dev, inscripciones: ins, whatsapp: wsp } });
     }
-    return json({ musico: (mu.items as { activo?: string }[]).some((x) => x.activo !== "no"), alumno: al.items.length > 0, tutor: tu ? tu.rol || "tutor" : null, org: !!tu && !!tu.org, finanzas: !!tu && !!tu.gastos, libro: !!tu && (tu.rol === "director" || !!tu.libro), sembradores: !!tu && tu.rol === "director", edicion: !!tu && (tu.rol === "director" || editores.includes(String(tu._id))), profe, voluntario: !!v.items[0], intercesion: !!v.items[0] || (!!tu && (tu.rol === "director" || !!tu.org)), juego });
+    return json({ musico: (mu.items as { activo?: string }[]).some((x) => x.activo !== "no"), alumno: al.items.length > 0, tutor: tu ? tu.rol || "tutor" : null, org: !!tu && !!tu.org, finanzas: !!tu && !!tu.gastos, libro: !!tu && (tu.rol === "director" || !!tu.libro), sembradores: !!tu && tu.rol === "director", edicion: !!tu && (tu.rol === "director" || editores.includes(String(tu._id))), agentes: !!tu && tu._id === "gui" && tu.rol === "director", profe, voluntario: !!v.items[0], intercesion: !!v.items[0] || (!!tu && (tu.rol === "director" || !!tu.org)), juego });
   } catch (e) {
     console.error("rol", e);
     return json({});

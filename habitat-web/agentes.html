@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script src="/assets/i18n-web.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="only light">
+<title>Agentes del juego · Habitat</title>
+<meta name="description" content="Panel privado.">
+<meta property="og:title" content="Agentes del juego · Habitat">
+<meta property="og:description" content="Panel privado.">
+<meta property="og:image" content="https://static.wixstatic.com/media/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d~mv2.jpg/v1/fill/w_1200,h_630,al_c,q_82,enc_auto/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d.jpg">
+<meta name="theme-color" content="#10251d">
+<link rel="icon" type="image/png" href="https://static.wixstatic.com/media/43ca3b_2d985f94c5e04a82b1434561cce4cc35~mv2.png"><link rel="apple-touch-icon" href="https://static.wixstatic.com/media/43ca3b_2d985f94c5e04a82b1434561cce4cc35~mv2.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Raleway:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/assets/campus.css">
+<link rel="stylesheet" href="/assets/tutor.css">
+<style>
+.kg-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:30px}
+.kg-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:8px;align-content:start;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .2s,transform .2s var(--ease)}
+.kg-c:hover{transform:translateY(-2px)}.kg-c.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.kg-c h2{margin:0;font-size:1.5rem;display:flex;gap:10px;align-items:center}.kg-c h2 i{font-style:normal;font-size:1.2rem}
+.kg-c p{margin:0;font-size:.9rem;color:var(--muted);line-height:1.45}
+.kg-c div{display:flex;gap:16px;font-size:.84rem;color:var(--muted)}.kg-c div b{font:500 1.45rem/1.1 var(--serif);color:var(--ink);font-variant-numeric:lining-nums tabular-nums;display:block}
+.kg-s{margin-bottom:34px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.kg-s>header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.kg-s>header h2{margin:0 auto 0 0;font-size:1.6rem}
+.kg-seg{display:inline-flex;justify-self:start;background:var(--soft);border-radius:999px;padding:3px;max-width:100%;overflow-x:auto}
+.kg-seg button{font:600 .85rem var(--sans);border:0;background:none;padding:8px 14px;border-radius:999px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.kg-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.kg-l{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.kg-k{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.kg-k>button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:15px 18px;cursor:pointer}
+.kg-k>button b{font-weight:600;font-size:1.02rem;line-height:1.3}.kg-k>button small{grid-column:1/-1;color:var(--muted);font-size:.84rem}
+.kg-e{align-self:start;font:700 .74rem var(--sans);border-radius:999px;padding:4px 10px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.kg-e.ok{background:var(--gb);color:var(--g)}.kg-e.ver{background:var(--yb);color:var(--y)}.kg-e.mal{background:var(--rb);color:var(--r)}
+.kg-d{padding:0 18px 18px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.kg-d dl{margin:0;display:grid;gap:10px}.kg-d dt{font:600 .8rem var(--sans);color:var(--muted)}.kg-d dd{margin:2px 0 0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.kg-f{position:relative;width:100%;max-width:860px;border-radius:12px;overflow:hidden;background:#111;aspect-ratio:16/9;touch-action:pan-y;user-select:none}
+.kg-f img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.kg-f .de{clip-path:inset(0 0 0 var(--x,50%))}
+.kg-f::after{content:"";position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+.kg-f.una::after{display:none}
+.kg-f input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.kg-f input:focus-visible{outline:3px solid var(--gold);opacity:.01}
+.kg-f span{position:absolute;bottom:10px;background:rgba(16,37,29,.82);color:var(--cream);font:600 .78rem var(--sans);border-radius:999px;padding:5px 11px;pointer-events:none}.kg-f .l{left:10px}.kg-f .r{right:10px}
+.kg-q{background:var(--soft);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.kg-q p{margin:0;font-weight:600;line-height:1.45}
+.kg-q textarea,.kg-p textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);min-height:64px;resize:vertical;color:inherit}
+.kg-b{display:flex;flex-wrap:wrap;gap:8px}.kg-b .no{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.kg-p{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
+.kg-r{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 16px;padding:13px 0;border-top:1px solid var(--line);font-size:.95rem;line-height:1.5}.kg-r:first-child{border-top:0}.kg-r b{font-weight:600}.kg-r span{color:var(--muted)}
+.kg-r p{margin:0}
+.kg-ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.kg-m{background:var(--soft);border-radius:14px;padding:13px 15px;display:grid;gap:2px;align-content:start}.kg-m b{font:500 1.7rem/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums}.kg-m span{font-size:.84rem;color:var(--muted);line-height:1.35}.kg-m em{font:600 .84rem var(--sans)}.kg-m .ok{color:var(--g)}.kg-m .mal,.kg-t .mal{color:var(--r);font-weight:600}
+.kg-sc{overflow-x:auto}.kg-t{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:lining-nums tabular-nums}.kg-t th{font:600 .8rem var(--sans);color:var(--muted);text-align:right;padding:6px 10px;white-space:nowrap}.kg-t td{text-align:right;padding:8px 10px;border-top:1px solid var(--line)}.kg-t th:first-child,.kg-t td:first-child{text-align:left;padding-left:0}
+.kg-r .kg-e{justify-self:start}
+@media(max-width:640px){.kg-r{grid-template-columns:minmax(0,1fr)}.kg-s>header h2{flex:1 0 100%}}
+</style>
+</head>
+<body data-solid="1" class="campus tutor">
+<header class="top"><div class="wrap">
+<a class="brand brand-top" href="/index.html" aria-label="Habitat · Centro de Formación Ministerial"><img src="https://static.wixstatic.com/media/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f~mv2.jpg/v1/fill/w_120,h_120,al_c,q_82,enc_auto/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f.jpg" alt="Habitat"></a>
+<button class="burger" aria-label="Menú" aria-expanded="false"><span></span><span></span><span></span></button>
+<nav class="nav" aria-label="Principal">
+<div class="nav-main"><a href="/index.html">Inicio</a><div class="dd"><a class="ddt" href="/institucional.html">Institucional</a><div class="dd-m"><a href="/institucional.html#historia">Nuestra historia</a><a href="/institucional.html#mision">Misión y visión</a><a href="/institucional.html#valores">Nuestros valores</a><a href="/institucional.html#fe">Declaración de fe</a><a href="/institucional.html#equipo">Equipo directivo</a><a href="/voluntarios.html">Sé parte del equipo</a></div></div><div class="dd"><a class="ddt" href="/formacion.html">Formación</a><div class="dd-m"><a href="/formacion.html#carreras">Carreras ministeriales</a><a href="/formacion.html#escuelas">Escuelas ministeriales</a><a href="/formacion.html#cursos">Cursos online</a></div></div><div class="dd"><a class="ddt" href="/intimidad.html">Tiempo con Dios</a><div class="dd-m"><a href="/intimidad.html#tiempo">Mi tiempo</a><a href="/intimidad.html#devocional">Devocional del día</a><a href="/intimidad.html#intercesion">Intercesión por tu barrio</a><a href="/biblia.html">Biblia</a><a href="/comunidad.html" class="lk-com" hidden>Comunidad</a></div></div><a href="/libro.html">Libro</a><a href="/sembradores.html">Sembradores</a><a href="/ubicacion.html">Ubicación</a></div>
+<div class="nav-side"><a class="kh" href="/kids-hero.html">Kids &amp; Hero</a><a class="in" href="/ingresar.html">Ingresar</a></div>
+</nav></div></header>
+<main>
+
+<section class="tt-top"><div class="wrap">
+  <div class="tt-hi"><p class="tt-k">Kids &amp; Hero · Solo para vos</p><h1 id="ttHola">Hola</h1><p id="ttWho">Cargando…</p></div>
+  <div class="tt-act"><a class="tt-ln" href="/juego.html">Estadísticas</a><a class="tt-ln" href="/campus.html">Campus</a></div>
+</div></section>
+<div class="tt-main"><div class="wrap" id="agOut"><p class="tt-empty">Cargando…</p></div></div>
+<div class="tt-toast" id="ttToast" role="status" aria-live="polite"></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div class="g">
+<div><a class="brand" href="/index.html"><img src="https://static.wixstatic.com/media/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f~mv2.jpg/v1/fill/w_120,h_120,al_c,q_82,enc_auto/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f.jpg" alt=""><span><b>HABITAT</b><small>CENTRO DE FORMACIÓN MINISTERIAL</small></span></a>
+<p class="ver">“Yo amo la habitación de tu casa y el lugar dónde habita tu gloria”<span>Salmo 26:8</span></p></div>
+<div><h4>Habitat</h4><a href="/institucional.html#historia">Nuestra historia</a><a href="/institucional.html#valores">Valores</a><a href="/institucional.html#fe">Declaración de fe</a><a href="/institucional.html#equipo">Equipo</a><a href="/voluntarios.html">Voluntarios</a></div>
+<div><h4>Formación</h4><a href="/formacion.html#carreras">Carreras</a><a href="/formacion.html#escuelas">Escuelas</a><a href="/formacion.html#cursos">Cursos online</a><a href="/libro.html">Libro Asombro</a><a href="/kids-hero.html">Kids &amp; Hero</a></div>
+<div><h4>Visitanos</h4><a href="/ubicacion.html">Av. Juan Bautista Justo 8177, CABA</a><a href="https://wa.me/5491171637995">+54 9 11 7163-7995</a><a href="https://www.instagram.com/habitat_cfm" target="_blank" rel="noopener">Instagram @habitat_cfm</a><a href="/ingresar.html">Campus de alumnos</a></div>
+</div>
+<div class="bt"><span>© <span id="yr">2026</span> Habitat · Centro de Formación Ministerial</span><span><a href="/privacidad.html">Política de privacidad</a></span><span>Hecho con amor para Su presencia</span></div>
+</div></footer>
+<script src="/assets/site.js"></script>
+<script src="/assets/auth.js"></script><script src="/assets/escudo.js"></script>
+<script src="/assets/aliento.js"></script>
+<script src="/assets/panel-ui.js"></script>
+<script src="/assets/agentes.js"></script>
+</body>
+</html>
