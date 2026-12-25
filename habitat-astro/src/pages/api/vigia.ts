@@ -20,8 +20,8 @@ export const POST: APIRoute = async ({ request }) => {
     if (+(await cfg("vigiaUltimo")) >= d.t) return json({ ok: true, repetido: true });
     const rem = (await cfg("remitente")) || "info@habitat-cfm.org", para = ((await cfg("vigiaMail")) || rem).split(/[,;\s]+/).filter((x) => /@/.test(x)).slice(0, 5);
     const cuerpo = `<ul style="font:16px/1.6 Arial;padding-left:18px;margin:0 0 14px">${d.l.map((x) => `<li style="margin:0 0 8px">${esc(x)}</li>`).join("")}</ul>`;
-    const vuelve = d.l.every((x) => /volvió a/.test(x)), R = [];
-    for (const m of para) R.push(await mandar(m, vuelve ? "Habitat: volvió a andar" : "Habitat: algo dejó de andar", marco("Habitat · Estado de los sistemas", vuelve ? "Volvió a andar" : "Algo dejó de andar", cuerpo, `<a href="https://www.habitat-cfm.org/estado.html" style="color:#b8904f">Ver el estado de todo</a>`), rem, "Habitat CFM · Sistemas"));
+    const prueba = d.l.every((x) => x.startsWith("Prueba:")), vuelve = d.l.every((x) => /volvió a/.test(x)), T = prueba ? "Control de los sistemas prendido" : vuelve ? "Volvió a andar" : "Algo dejó de andar", R = [];
+    for (const m of para) R.push(await mandar(m, "Habitat: " + T.charAt(0).toLowerCase() + T.slice(1), marco("Habitat · Estado de los sistemas", T, cuerpo, `<a href="https://www.habitat-cfm.org/estado.html" style="color:#b8904f">Ver el estado de todo</a>`), rem, "Habitat CFM · Sistemas"));
     if (!R.some((x) => x.ok)) return json({ error: "mail" }, 502);
     await guardar("TutConfig", { _id: "vigiaUltimo", title: "Último aviso del estado de los sistemas", valor: String(d.t) });
     return json({ ok: true });

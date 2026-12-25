@@ -1,13 +1,17 @@
 name: Pruebas del juego
+# Corre en cada cambio del juego. Si pasan, le avisa a la web que esa versión se puede poner en línea (con un pase firmado por GitHub, sin claves).
+# La web (habitat-astro, api/kh-version) sirve solo versiones que pasaron por acá.
 on:
   push:
     branches: [main, carga-viva]
-    paths: ['app/walk3d.js', 'app/game.js', 'app/pruebas/**', '.github/workflows/juego-pruebas.yml']
+  workflow_dispatch:
 permissions:
   contents: read
+  id-token: write
 jobs:
   pruebas:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,3 +23,8 @@ jobs:
         with:
           node-version: 22
       - run: node --test app/pruebas/*.test.mjs
+      - name: Avisar que esta versión pasó
+        run: |
+          T=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=habitat-juego" | jq -r .value); echo "::add-mask::$T"
+          for i in 1 2 3 4 5 6; do c=$(curl -sS -m 40 -o r.json -w '%{http_code}' -X POST -H 'Content-Type: text/plain' --data-binary "$T" https://www.habitat-cfm.org/api/kh-version || echo 000); [ "$c" = 200 ] && { echo "anotada"; exit 0; }; echo "HTTP $c"; sleep 30; done
+          echo "::error::La web no pudo anotar esta versión"; exit 1

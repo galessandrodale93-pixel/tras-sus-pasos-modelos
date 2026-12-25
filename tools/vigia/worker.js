@@ -44,13 +44,14 @@ export const MIRA = [
   { id: "ingreso", n: "Ingreso de alumnos", cada: 10, f: web("/ingresar.html"), st: 200, tx: /Habitat/ },
   { id: "pago", n: "Botón de pago de cuotas", cada: 60, f: (env) => web("/api/pagar?a=prueba&m=" + new Date(Date.now() + AR).toISOString().slice(0, 7))(env), st: 302, va: /mercadopago/ },
   { id: "juego", n: "Juego Kids & Hero", cada: 10, f: web("/api/kh-version"), st: 200, tx: /"hash":"[0-9a-f]{40}"/ },
+  { id: "version", n: "Versión nueva del juego", cada: 10, f: web("/api/kh-version"), st: 200, tx: /^(?!.*"espera")/, dice: "la versión elegida no pasó sus pruebas y sigue en línea la anterior" },
   { id: "salas", n: "Mundo en línea del juego", cada: 5, f: (env) => env.MUNDO.fetch("https://m/salud", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /ok/ },
   { id: "comunidad", n: "Comunidad de Habitat", cada: 5, f: (env) => env.COMUNIDAD.fetch("https://c/salud", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /ok/ },
   { id: "candlestick", n: "Servidor de Candlestick", cada: 5, f: (env) => env.CANDLESTICK.fetch("https://c/", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /servicio/ },
   { id: "webcand", n: "Web de Candlestick", cada: 10, f: () => fetch("https://www.somoscandlestick.com/", { redirect: "manual", signal: AbortSignal.timeout(25000), headers: { "User-Agent": "HabitatVigia/1" } }), st: 200, tx: /Candlestick/i },
 ];
 async function prueba(M, env) {
-  try { const r = await M.f(env), tx = M.tx ? (await r.text()).slice(0, 4e5) : (await r.body?.cancel(), ""); if (r.status !== M.st) return "contestó con código " + r.status; if (M.tx && !M.tx.test(tx)) return "contestó algo distinto de lo esperado"; if (M.va && !M.va.test(r.headers.get("location") || "")) return "no llega a destino"; return ""; }
+  try { const r = await M.f(env), tx = M.tx ? (await r.text()).slice(0, 4e5) : (await r.body?.cancel(), ""); if (r.status !== M.st) return "contestó con código " + r.status; if (M.tx && !M.tx.test(tx)) return M.dice || "contestó algo distinto de lo esperado"; if (M.va && !M.va.test(r.headers.get("location") || "")) return "no llega a destino"; return ""; }
   catch (e) { return /timeout|abort/i.test(e?.name + e?.message) ? "tardó demasiado" : "no contestó"; }
 }
 
@@ -116,9 +117,11 @@ export class Vigia {
     this.pon("mailprox", ya + (ok ? 9 : 4) * MIN);
     for (const x of L) this.x(ok ? "UPDATE buzon SET sale=1, via=?, inte=inte+1 WHERE k=?" : "UPDATE buzon SET inte=inte+1 WHERE k=?", ...(ok ? [via] : []), x.k);
   }
+  // Una sola vez: prueba el camino completo del aviso, para saber que llega antes de necesitarlo.
+  saluda() { if (this.lee("hola") || this.env.AHORA) return; this.pon("hola", 1); this.avisa("Prueba: el control de los sistemas de Habitat quedó prendido. Si algo deja de andar, el aviso llega a este correo."); }
   async vuelta() {
     if (this.va && Date.now() - this.va < 14 * MIN) return; this.va = Date.now();
-    try { await this.servicios(); await this.tareas(); await this.reparte(); this.pon("vuelta", this.ahora());
+    try { await this.servicios(); await this.tareas(); this.saluda(); await this.reparte(); this.pon("vuelta", this.ahora());
       const v = this.ahora() - 90 * DIA; this.x("DELETE FROM corrida WHERE t<?", v); this.x("DELETE FROM corte WHERE a<?", v); this.x("DELETE FROM buzon WHERE sale=1 AND t<?", v);
     } finally { this.va = 0; }
   }
