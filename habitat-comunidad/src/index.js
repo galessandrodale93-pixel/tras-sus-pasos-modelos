@@ -18,6 +18,8 @@ const TOPE = { foto: 4e6, gif: 8e6, audio: 8e6, video: 45e6 };
 const origenOk = (o, env) => !o || o === env.WEB || o === "https://habitat-cfm.org" || (env.LOCAL && /^http:\/\/localhost:\d+$/.test(o));
 export default {
   async fetch(req, env) {
+    // El vigía pregunta si la base contesta. No dice nada más.
+    if (new URL(req.url).pathname === "/salud") return new Response(await env.SALA.get(env.SALA.idFromName("habitat")).salud());
     const o = req.headers.get("origin"), cors = { "Access-Control-Allow-Origin": o && origenOk(o, env) ? o : env.WEB, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Max-Age": "86400", Vary: "Origin" };
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (o && !origenOk(o, env)) return new Response("no", { status: 403 });
@@ -62,6 +64,7 @@ const MOTIVOS = { ofensa: 0, spam: 0, falso: 0, plata: 1, amenaza: 1, sexual: 1,
 
 export class Sala extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.env = env; this.freno = new Map(); this.llam = new Map(); ctx.blockConcurrencyWhile(async () => { this.sql.exec(ESQUEMA); for (const [k, l] of parse(this.conf("llam"), [])) if (Date.now() - l.t < 6 * HORA) this.llam.set(k, { ...l, en: new Set(l.en) }); }); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "p")); }
+  salud() { this.sql.exec("SELECT 1 FROM per LIMIT 1").toArray(); return "ok"; }
   q(t, ...a) { return this.sql.exec(t, ...a).toArray(); }
   u(t, ...a) { return this.q(t, ...a)[0]; }
   conf(k, v) { if (v !== undefined) this.sql.exec("INSERT OR REPLACE INTO conf VALUES(?,?)", k, v); const r = this.u("SELECT v FROM conf WHERE k=?", k); return r ? r.v : null; }
