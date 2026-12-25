@@ -243,10 +243,12 @@ export async function finanzasDiario(hoy: string, dry: boolean, remitente: strin
   const ayer = new Date(Date.parse(hoy + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
   const nuevos = pend.filter((x) => x.fecha >= ayer);
   let avisados = 0;
+  // Una vez por día y por persona: si la tarea se repite, no vuelve a escribir.
+  const cfg = (await q("TutConfig").eq("_id", "finClasificar").limit(1).find()).items[0] as { valor?: string } | undefined, [dia, ...hechos] = String(cfg?.valor || "").split("|"), ya = new Set(dia === hoy ? hechos : []);
   if (nuevos.length && !dry) {
     const fin = ((await q("TutTutores").eq("gastos", true).limit(20).find()).items as { title?: string; email?: string }[]).filter((t) => t.email);
     const lista = `<ul style="font:16px/1.7 Arial">${nuevos.slice(0, 15).map((x) => `<li>${esc(x.title)} · $ ${Number(x.monto).toLocaleString("es-AR")} · ${esc(x.fecha)}</li>`).join("")}</ul>`;
-    for (const t of fin) { await mandar(t.email as string, `Finanzas: ${pend.length} ingreso${pend.length === 1 ? "" : "s"} de Mercado Pago por clasificar`, marco("Habitat · Finanzas", "Entraron pagos para clasificar", `${p("Estos pagos de Mercado Pago todavía no tienen tipo:")}${lista}<p style="margin:18px 0"><a href="https://www.habitat-cfm.org/finanzas.html#ingresos" style="background:#10251d;color:#fbf8f2;font:700 15px Arial;padding:12px 20px;border-radius:999px;text-decoration:none">Clasificarlos</a></p>${p("Al clasificar podés marcar «recordar a esta persona» y sus próximos pagos se ordenan solos.")}`), remitente); avisados++; }
+    for (const t of fin) { if (ya.has(String(t.email).toLowerCase())) continue; const e = await mandar(t.email as string, `Finanzas: ${pend.length} ingreso${pend.length === 1 ? "" : "s"} de Mercado Pago por clasificar`, marco("Habitat · Finanzas", "Entraron pagos para clasificar", `${p("Estos pagos de Mercado Pago todavía no tienen tipo:")}${lista}<p style="margin:18px 0"><a href="https://www.habitat-cfm.org/finanzas.html#ingresos" style="background:#10251d;color:#fbf8f2;font:700 15px Arial;padding:12px 20px;border-radius:999px;text-decoration:none">Clasificarlos</a></p>${p("Al clasificar podés marcar «recordar a esta persona» y sus próximos pagos se ordenan solos.")}`), remitente); if (!e.ok) continue; ya.add(String(t.email).toLowerCase()); await guardar("TutConfig", { _id: "finClasificar", title: "Último aviso de ingresos por clasificar", valor: [hoy, ...ya].join("|") }); avisados++; }
   }
   return { mp: r, porClasificar: pend.length, avisados, hoy: hoyAR() };
 }

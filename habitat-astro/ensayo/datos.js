@@ -1,0 +1,43 @@
+// Personas, clases y pagos inventados para el ensayo. Las fechas se mueven con el día de hoy, así siempre hay algo pasado y algo próximo.
+const D = 864e5, hoy = new Date(Date.now() - 3 * 36e5), f = (n) => new Date(+hoy + n * D).toISOString().slice(0, 10), mes = f(0).slice(0, 7), anio = +mes.slice(0, 4), m2 = (n) => String(n).padStart(2, "0");
+const NOM = ["Ana Ríos", "Bruno Paz", "Carla Suárez de la Fuente", "Dante Núñez", "Elena Ibáñez", "Facundo Ojeda", "Gabriela Montenegro Aguirre", "Hernán Luz", "Irene Vega", "Joaquín Peña", "Karina Soto", "Lucas Ferro"];
+const slug = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase(), mail = (n) => slug(n) + "@ensayo.test";
+export const CUENTAS = {
+  direccion: { n: "Dina Dirección", email: "direccion@ensayo.test" }, tutor: { n: "Tomás Tutor", email: "tutor@ensayo.test" }, voluntario: { n: "Vera Voluntaria", email: "voluntaria@ensayo.test" }, profe: { n: "Pablo Profe", email: "profe@ensayo.test" }, musico: { n: "Mora Música", email: "musica@ensayo.test" }, alumno: { n: NOM[0], email: mail(NOM[0]) }, nuevo: { n: "Nadia Nueva", email: "nueva@ensayo.test" },
+};
+export function datos() {
+  const al = NOM.map((n, i) => ({ _id: slug(n), title: n, email: mail(n), telefono: "11555500" + m2(i), activo: true, carreras: ["Liderazgo", "Adoración", "Maranata y Liderazgo"][i % 3], modalidad: ["Presencial", "Zoom", "Asincrónico"][i % 3], tutores: i % 2 ? "Dina" : "Tomás", ciudad: ["CABA", "Morón", "Rosario"][i % 3], cumple: `${m2((i % 28) + 1)}/${m2((i % 12) + 1)}`, formaPago: "Mensual" }));
+  const cla = []; for (let k = -42; k <= 42; k += 7) for (const [p, t, d] of [["Liderazgo", "Pablo Profe", 1], ["Adoración", "Mora Música", 2]]) { const x = f(k + d); cla.push({ _id: p.slice(0, 3).toLowerCase() + x, fecha: x, programa: p, bloque: "Bloque " + (Math.abs(k / 7) % 4 + 1), title: ["Vulnerabilidad", "Bajo la superficie", "El corazón del líder", "Adorar en lo secreto"][Math.abs(k / 7) % 4], profe: t, tipo: "Clase", nota: "" }); }
+  cla.push({ _id: "lidpronto", fecha: f(7), programa: "Liderazgo", bloque: "Bloque 2", title: "Pastorear personas", profe: "Pablo Profe", tipo: "Clase", nota: "" });
+  const escId = (a) => (a.carreras.includes("Adoración") ? "Adoración" : "Liderazgo"), M = +mes.slice(5);
+  return {
+    TutTutores: [{ _id: "dina", title: "Dina Dirección", email: CUENTAS.direccion.email, rol: "director", lista: true, pagos: true, org: true, gastos: true, libro: true, grupoUlt: f(-20) }, { _id: "tomas", title: "Tomás Tutor", email: CUENTAS.tutor.email, rol: "tutor", lista: true, grupoUlt: f(-9) }],
+    TutAlumnos: al, TutClases: cla, TutAsistencia: cla.filter((c) => c.fecha < f(0)).flatMap((c) => al.filter((a) => a.carreras.includes(c.programa)).map((a, i) => ({ _id: a._id + "|" + c.fecha, alumnoId: a._id, fecha: c.fecha, estado: "PZVA"[(i + c.fecha.charCodeAt(9)) % 4], por: "Vera" }))),
+    TutEvaluaciones: al.slice(0, 6).map((a) => ({ _id: a._id + "|Liderazgo|Examen 1", alumnoId: a._id, programa: "Liderazgo", item: "Examen 1", ok: true, nota: 8, fecha: f(-15), fuente: "manual" })),
+    TutTally: [{ _id: "t1", nombre: "Lucas F.", nota: 7, fecha: f(-2), programa: "Liderazgo", item: "Examen 1" }], TutGrupo: [], TutSeguimientos: [{ _id: "s1", alumnoId: al[0]._id, fecha: f(-5), nota: "Charla de seguimiento", por: "Tomás", tutor: "tomas" }], TutMesa: [], TutPlan: [], TutPagos: [], TutAgente: [],
+    TutConfig: Object.entries({ cronKey: "ensayo", remitente: "info@ensayo.test", pagoSecret: "ensayo", cobranza: "transferencia", tallyForms: "F1", insAbierta: "si", juegoStats: "dina", edicion: "tomas" }).map(([_id, valor]) => ({ _id, valor })),
+    VolVoluntarios: [{ _id: "vera", title: "Vera Voluntaria", email: CUENTAS.voluntario.email, clave: "k-vera", activo: true, bienvenida: f(-200) }, { _id: "walter", title: "Walter Ayala", email: "walter@ensayo.test", clave: "k-walter", activo: true, bienvenida: f(-90) }],
+    VolTurnos: cla.filter((c) => c.fecha > f(-10) && c.fecha < f(20)).flatMap((c) => [{ _id: c.fecha + "|Asistencia presencial|vera", fecha: c.fecha, tarea: "Asistencia presencial", voluntarioId: "vera" }, { _id: c.fecha + "|Café|walter", fecha: c.fecha, tarea: "Café", voluntarioId: "walter" }]),
+    VolEventos: [{ _id: "zarza|" + f(3), tipo: "zarza", fecha: f(3), title: "Zarza", hora: "20:00", lugar: "Sede", encargado: "Dina", canciones: "[]" }, { _id: "selah|" + f(9), tipo: "selah", fecha: f(9), title: "Selah", hora: "19:00", encargado: "Vera", versiculos: "" }],
+    Profes: [{ _id: "pablo", title: "Pablo Profe", email: CUENTAS.profe.email, clave: "k-pablo" }], ProfMaterial: [], ProfReflexion: [{ _id: "refl-1", profeId: "pablo", claseId: cla[0]._id, fecha: cla[0].fecha, texto: "Buena clase", oracion: "Por los alumnos nuevos" }], ProfAvisos: [],
+    ZarMusicos: [{ _id: "mora", title: "Mora Música", email: CUENTAS.musico.email, clave: "k-mora", instrumento: "Piano", activo: "si" }], ZarEnsayos: [],
+    IntTurnos: [], IntPedidos: [{ _id: "p1", texto: "Por la salud de una familia", nombre: "Vera", fecha: f(-1), estado: "activo" }],
+    FinPlanes: al.map((a, i) => ({ _id: `${a._id}|${escId(a)}` + (anio === 2026 ? "" : "|" + anio), alumnoId: a._id, escuela: escId(a), ciclo: anio, formaPago: i === 5 ? "Becado" : "Mensual", inicio: 3, especial: "", nota: "" })),
+    FinCobros: al.slice(0, 9).flatMap((a, i) => Array.from({ length: Math.max(0, M - 3 - (i % 3)) }, (_, k) => ({ _id: `c-${i}-${k}`, alumnoId: a._id, escuela: escId(a), fecha: `${anio}-${m2(k + 3)}-08`, mes: `${anio}-${m2(k + 3)}`, montoTotal: 50000, monto: 50000, estado: "Aprobado", medio: "Transferencia", concepto: "Cuota" }))),
+    FinIngresos: [{ _id: "mp-1", title: "Ofrenda", fecha: f(-1), mes, monto: 12000, neto: 11300, tipo: "Por clasificar", origen: "Mercado Pago", estado: "Aprobado" }, { _id: "man-1", title: "Venta de libro", fecha: f(-3), mes, monto: 25000, neto: 25000, tipo: "Libros", origen: "Efectivo", estado: "Aprobado" }],
+    FinSalidas: [{ _id: "ms-1", title: "Librería", destino: "Librería", fecha: f(-2), mes, monto: 9000, tipo: "Por clasificar", categoria: "" }], FinGastos: [{ _id: "Alquiler|" + mes, concepto: "Alquiler", title: "Alquiler", mes, monto: 300000, moneda: "ARS", fijo: true, pagado: true }], FinPagadores: [], FinAvisos: [], FinComprobantes: [], FinDebi: [],
+    LibPedidos: [{ _id: "l1", title: "Pedro Lector", email: "pedro@ensayo.test", fecha: f(-4), total: 28000, cantidad: 1, estado: "Pagado", envio: "Andreani", provincia: "Córdoba", localidad: "Villa María", direccion: "Calle 1", cp: "5900" }],
+    SemSembradores: [{ _id: "e-1", title: "Sofía Siembra", email: "sofia@ensayo.test", foco: "Becas", tipo: "Mensual", monto: 10000, activo: true, alta: f(-60) }], SemEnvios: [], SemTestimonios: [], SemVideos: [], Cumples: [{ _id: "c-1", title: "Vera Voluntaria", email: CUENTAS.voluntario.email, dia: f(0).slice(5) }],
+    InsPersonas: [{ _id: "i1", title: "Nadia Nueva", email: CUENTAS.nuevo.email, telefono: "1155550099", programa: "Carrera de Liderazgo", modalidad: "Presencial", paso: "nuevo", estado: "activo", fecha: f(-1), creada: f(-1) }, { _id: "i2", title: "Oscar Viera", email: "oscar@ensayo.test", programa: "Carrera de Adoración", modalidad: "Zoom", paso: "espera", estado: "activo", fecha: f(-8), tutorId: "tomas" }], InsActividad: [], InsReuniones: [], InsHorarios: [],
+    EdVideos: [], Perfiles: [], CampusEventos: [], AluOpina: [], AppDevocionales: [], KhVersion: [{ _id: "live", hash: "a".repeat(40) }], KhJugadores: [], KhPases: [], KhReportes: [], claves: { MP_ACCESS_TOKEN: "ensayo" },
+  };
+}
+// El Campus: un programa con dos secciones y tres clases.
+const P = "aaaaaaaa-0000-4000-8000-000000000001", S = (n) => `bbbbbbbb-0000-4000-8000-00000000000${n}`, C = (n) => `cccccccc-0000-4000-8000-00000000000${n}`;
+export const CAMPUS = {
+  programs: [{ id: P, status: "PUBLISHED", description: { title: "Carrera de Liderazgo", details: "Formación ministerial" }, categories: [], timeline: { selfPaced: true } }],
+  participants: [{ id: "dddddddd-0000-4000-8000-000000000001", programId: P, enrollmentStatus: "JOINED", createdDate: new Date(Date.now() - 100 * D).toISOString(), completionStatus: { percentage: 33 } }],
+  sections: [1, 2].map((n) => ({ id: S(n), programId: P, ordering: n, description: { title: "Bloque " + n } })),
+  steps: [1, 2, 3].map((n) => ({ id: C(n), programId: P, sectionId: S(n > 2 ? 2 : 1), ordering: n, type: "VIDEO", description: { title: "Clase " + n + ": El corazón del líder" }, videoOptions: { durationInMilliseconds: 36e5 } })),
+  resolvedSteps: [{ id: "r1", stepId: C(1), programStepId: C(1), createdDate: new Date().toISOString() }],
+};

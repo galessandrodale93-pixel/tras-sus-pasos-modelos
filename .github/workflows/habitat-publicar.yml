@@ -18,7 +18,7 @@ concurrency: habitat-publicar
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: habitat-astro
@@ -32,6 +32,10 @@ jobs:
       # si una prueba falla, no se publica (datos inventados, sin claves ni conexión)
       - name: Pruebas
         run: node pruebas/corre.mjs
+      # la web entera con datos inventados: recorridos entre personas y cada página en celular y computadora
+      - name: Ensayo
+        env: { CHROME: /usr/bin/google-chrome }
+        run: pip install -q --break-system-packages playwright && bash ensayo/corre.sh
       - name: Iniciar sesión en Wix
         env:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
