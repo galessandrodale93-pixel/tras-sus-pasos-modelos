@@ -15,6 +15,7 @@ body.v3on{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body.v3on .map-hint{display:none}
 /* mientras el mundo 3D está activo, el mapa viejo de abajo queda oculto del todo (antes asomaba por transparencias) */
 body.v3on #mapView .worldbox,body.v3boot #mapView .worldbox,body.v3on #mapView .map-hint{visibility:hidden!important;pointer-events:none}
+#mapView .worldbox{display:none} /* el mapa 2D viejo ya no existe */
 body[data-branch="ados"] .v3b{border-radius:10px;letter-spacing:.06em;text-transform:uppercase;font-size:13.5px;background:linear-gradient(180deg,#FFE3A6,#E2AC55 60%,#B97A2E);color:#1B1206}
 .v3hint{position:fixed;z-index:4;left:50%;bottom:calc(228px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);width:max-content;max-width:calc(100vw - 32px);text-align:center;font:800 12px "Nunito",sans-serif;color:rgba(255,255,255,.9);text-shadow:0 1px 8px rgba(0,0,0,.6);background:rgba(10,14,26,.5);border-radius:99px;padding:6px 14px;opacity:0;pointer-events:none;transition:opacity .6s,transform .6s}
 .v3hint.on{opacity:1;transform:translate(-50%,0)}
