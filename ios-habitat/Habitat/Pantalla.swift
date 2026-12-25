@@ -45,7 +45,11 @@ struct Web: UIViewRepresentable {
 
     static let inicio = URL(string: "https://www.habitat-cfm.org/index.html?app=1")!
     // Páginas que se abren adentro de la app (la web, su inicio de sesión y Comunidad). El resto va a Safari.
-    static let adentro = ["habitat-cfm.org", "wix.com", "wixapis.com", "wixsite.com", "workers.dev", "accounts.google.com", "appleid.apple.com", "facebook.com"]
+    static let adentro = ["habitat-cfm.org", "wix.com", "wixapis.com", "accounts.google.com", "appleid.apple.com", "facebook.com"]
+    // Los servidores de Habitat, con su dirección completa: en workers.dev puede publicar cualquiera.
+    static let servidores = ["habitat-comunidad.galessandrodale-93.workers.dev", "tsp-mundo.galessandrodale-93.workers.dev", "tsp-assets.galessandrodale-93.workers.dev"]
+    // Las únicas páginas que hablan con el teléfono (avisos, compartir) y usan cámara y micrófono sin otro cartel.
+    static func esHabitat(_ host: String) -> Bool { let h = host.lowercased(); return h == "habitat-cfm.org" || h == "www.habitat-cfm.org" }
 
     func makeCoordinator() -> Coordinador { Coordinador(self) }
 
@@ -92,7 +96,8 @@ struct Web: UIViewRepresentable {
 
     static func esAdentro(_ url: URL) -> Bool {
         guard let h = url.host?.lowercased() else { return false }
-        return adentro.contains { h == $0 || h.hasSuffix("." + $0) }
+        guard url.scheme?.lowercased() == "https" else { return false }
+        return servidores.contains(h) || adentro.contains { h == $0 || h.hasSuffix("." + $0) }
     }
 
     final class Coordinador: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
@@ -109,6 +114,8 @@ struct Web: UIViewRepresentable {
         }
 
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+            let o = m.frameInfo.securityOrigin
+            guard m.frameInfo.isMainFrame, o.protocol == "https", Web.esHabitat(o.host) else { return }
             puente.recibir(m.body, desde: web)
         }
 
@@ -117,7 +124,9 @@ struct Web: UIViewRepresentable {
             guard let url = a.request.url, let esq = url.scheme?.lowercased() else { return decisionHandler(.allow) }
             if esq == "about" || esq == "blob" || esq == "data" { return decisionHandler(.allow) }
             if esq != "http" && esq != "https" {
-                UIApplication.shared.open(url); return decisionHandler(.cancel)
+                // Teléfono, mail o WhatsApp se abren cuando los toca la persona en una página de Habitat, nunca un marco ajeno.
+                if a.sourceFrame.isMainFrame, Web.esHabitat(a.sourceFrame.securityOrigin.host) { UIApplication.shared.open(url) }
+                return decisionHandler(.cancel)
             }
             let principal = a.targetFrame?.isMainFrame ?? true
             if principal && !Web.esAdentro(url) {
@@ -156,8 +165,7 @@ struct Web: UIViewRepresentable {
         // Cámara y micrófono para llamadas y audios de Comunidad (el iPhone pregunta la primera vez).
         @available(iOS 15.0, *)
         func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            let h = origin.host.lowercased()
-            decisionHandler(h.hasSuffix("habitat-cfm.org") || h.hasSuffix("workers.dev") ? .grant : .prompt)
+            decisionHandler(origin.protocol == "https" && Web.esHabitat(origin.host) && frame.isMainFrame ? .grant : .prompt)
         }
 
         // alert, confirm y prompt de la web como diálogos del iPhone.
