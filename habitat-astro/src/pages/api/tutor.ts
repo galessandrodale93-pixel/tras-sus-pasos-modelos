@@ -1,6 +1,6 @@
 // Panel del tutor (reemplaza al Excel de seguimiento).
 // Solo entran los miembros cuyo email está en la colección TutTutores.
-// Roles: "director" (todo), "tutor" (todo menos pagos y equipo), "pagos" (además marca pagos).
+// Quién ve y cambia cada dato lo decide lib/permisos.ts, con la tabla que aprobó la dirección. Acá no se inventan permisos.
 import type { APIRoute } from "astro";
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
@@ -9,6 +9,8 @@ import { materialYa } from "../../lib/material";
 import { correoEquipo } from "../../lib/cuenta";
 import { campusDe } from "../../lib/jugador";
 import { idLibre } from "../../lib/ids";
+import { progsDe } from "../../lib/vol";
+import { esAutor, esSuyo, fichaDe, medianas, puede, todo, vistaPanel, type Dato } from "../../lib/permisos";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -65,18 +67,16 @@ export const GET: APIRoute = async ({ request }) => {
       ["TutAlumnos", "TutAsistencia", "TutPagos", "TutEvaluaciones", "TutGrupo", "TutSeguimientos", "TutTutores", "TutMesa", "TutTally", "VolVoluntarios", "VolTurnos", "TutClases", "TutPlan", "FinPlanes", "FinCobros", "VolEventos"].map(all)
         .concat([q("CampusEventos").ge("inicio", new Date(Date.now() - 120 * 864e5)).ascending("inicio").limit(500).find().then((r) => r.items)]),
     );
-    const dir = me.rol === "director";
     // si ya hay cobros en Finanzas, los pagos salen de ahí (mismas reglas del Excel de Raquel)
-    const fin = fcobros.length > 0;
-    const pagos = fin ? pagosTutor(fplanes as never, fcobros as never, new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7)) : pagosV;
+    const fin = fcobros.length > 0, hoyMes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+    const pagos = (fin ? pagosTutor(fplanes as never, fcobros as never, hoyMes) : pagosV) as { alumnoId: string; mes: string; pagado: boolean }[];
+    const sinDueno = (L: unknown[]) => (L as Record<string, unknown>[]).map(({ _createdDate, _updatedDate, _owner, ...x }) => x);
+    // Kids & Hero: el progreso de cada personaje, para acompañarlos y afirmarlos
+    const jugadores = (await all("KhJugadores").catch(() => [])).map((j) => { const { socio, campus, ...r } = j as Record<string, unknown>; return { ...r, campus: campusDe(campus) }; });
+    const materiales = (await all("ProfMaterial")).map((m) => ({ _id: m._id, claseId: m.claseId, title: m.title, url: m.url, mime: m.mime, para: m.para || "alumnos", avisado: m.avisado || "" }));
     return json({
-      me, fin, eventos_servicio: vevent, alumnos, asistencia, pagos, evaluaciones, grupo, seguimientos, mesa, tally,
-      tutores: tutores.map(({ email, ...t }) => (dir ? { email, ...t } : t)),
-      voluntarios: voluntarios.map(({ clave, ...v }) => (dir ? { clave, ...v } : v)),
-      // Kids & Hero: el progreso de cada personaje, para acompañarlos y afirmarlos (el mail de la cuenta solo lo ven quienes organizan)
-      jugadores: (await all("KhJugadores").catch(() => [])).map((j) => { const { socio, email, campus, ...r } = j as Record<string, unknown>; return { ...r, campus: campusDe(campus), ...(dir || me.org ? { email } : {}) }; }),
-      materiales: dir || me.org ? (await all("ProfMaterial")).map((m) => ({ _id: m._id, claseId: m.claseId, title: m.title, url: m.url, mime: m.mime, para: m.para || "alumnos", avisado: m.avisado || "" })) : [],
-      turnos, clases, plan, eventos: (ev as Record<string, unknown>[]).map(({ _createdDate, _updatedDate, _owner, ...x }) => x),
+      me, fin, ...vistaPanel(me, { alumnos, asistencia, pagos, evaluaciones, grupo, seguimientos, mesa, tally, tutores, voluntarios, jugadores, materiales }, hoyMes),
+      med: medianas(alumnos, evaluaciones, progsDe), eventos_servicio: vevent, turnos, clases, plan, eventos: sinDueno(ev),
     });
   } catch (e) {
     console.error("tutor GET", e);
@@ -93,6 +93,11 @@ export const POST: APIRoute = async ({ request }) => {
     const por = me.title || me.email || "";
     const alu = s(x.alumnoId, 80);
     const needAlu = () => { if (!ID.test(alu)) throw new Error("alumno"); };
+    const uno = async (col: string, id: string) => (id ? ((await q(col).eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined) : undefined);
+    // Antes de tocar algo de un alumno: ¿es de los que acompaña?
+    const dejame = async (dato: Dato) => { needAlu(); if (me.rol === "director") return; const a = await uno("TutAlumnos", alu); if (!a) throw new Error("alumno"); if (!puede(me, dato, a)) throw new Error("ajeno"); };
+    // Lo que se borra o se reescribe queda guardado, con quién y cuándo. Si el registro falla, el cambio no se hace.
+    const anota = async (que: string, col: string, antes?: Record<string, unknown>) => { if (antes) await ins("EquipoRegistro", { title: que, quien: por, cuando: new Date().toISOString(), coleccion: col, fichaId: String(antes._id || ""), antes: JSON.stringify(antes).slice(0, 60000) }); };
     switch (x.op) {
       case "asis": {
         if (!me.lista) return json({ error: "La lista la pasa quien tenga ese permiso (por ahora, Raquel). Pedíselo a la dirección." }, 403);
@@ -111,14 +116,14 @@ export const POST: APIRoute = async ({ request }) => {
         await save("TutPagos", it); return json({ ok: true, item: it });
       }
       case "eval": {
-        needAlu(); const pg = s(x.programa, 40), item = s(x.item, 40); if (!pg || !item) return json({ error: "item" }, 400);
+        await dejame("examenes"); const pg = s(x.programa, 40), item = s(x.item, 40); if (!pg || !item) return json({ error: "item" }, 400);
         const _id = alu + "|" + asc(pg) + "|" + asc(item);
         if (!b(x.ok)) { await rem("TutEvaluaciones", _id).catch(() => null); return json({ ok: true }); }
         const it = { _id, alumnoId: alu, programa: pg, item, ok: true, por };
         await save("TutEvaluaciones", it); return json({ ok: true, item: it });
       }
       case "grupo": {
-        needAlu(); const w = s(x.semana, 10); if (!DATE.test(w)) return json({ error: "semana" }, 400);
+        await dejame("pastoral"); const w = s(x.semana, 10); if (!DATE.test(w)) return json({ error: "semana" }, 400);
         const n = s(x.nivel, 10);
         if (!n) { await rem("TutGrupo", alu + "|" + w).catch(() => null); return json({ ok: true }); }
         if (!/^(activo|poco|nada)$/.test(n)) return json({ error: "nivel" }, 400);
@@ -126,18 +131,28 @@ export const POST: APIRoute = async ({ request }) => {
         await save("TutGrupo", it); return json({ ok: true, item: it });
       }
       case "seg": {
-        needAlu(); const f = s(x.fecha, 10) || new Date().toISOString().slice(0, 10); if (!DATE.test(f)) return json({ error: "fecha" }, 400);
+        await dejame("pastoral"); const f = s(x.fecha, 10) || new Date().toISOString().slice(0, 10); if (!DATE.test(f)) return json({ error: "fecha" }, 400);
         const nota = s(x.nota, 2000); if (!nota) return json({ error: "Escribí qué hablaron." }, 400);
         const data = { alumnoId: alu, fecha: f, tutor: por, motivo: s(x.motivo, 60) || "Seguimiento", nota, respondio: b(x.respondio) };
-        if (x.id) { const id = s(x.id, 120); const it = { _id: id, ...data }; await save("TutSeguimientos", it); return json({ ok: true, item: it }); }
+        if (x.id) {
+          const cur = await uno("TutSeguimientos", s(x.id, 120)); if (!cur || cur.alumnoId !== alu) return json({ error: "Esa nota ya no está." }, 404);
+          if (!esAutor(me, cur)) return json({ error: "Cada nota la corrige quien la escribió o la dirección." }, 403);
+          await anota("Corrigió un seguimiento", "TutSeguimientos", cur);
+          const it = { _id: String(cur._id), ...data, tutor: cur.tutor || por }; await save("TutSeguimientos", it); return json({ ok: true, item: it });
+        }
         const r = await ins("TutSeguimientos", data); return json({ ok: true, item: r });
       }
-      case "seg-del": { await rem("TutSeguimientos", s(x.id, 120)); return json({ ok: true }); }
+      case "seg-del": {
+        const cur = await uno("TutSeguimientos", s(x.id, 120)); if (!cur) return json({ ok: true });
+        if (!esAutor(me, cur)) return json({ error: "Cada nota la borra quien la escribió o la dirección." }, 403);
+        await anota("Borró un seguimiento", "TutSeguimientos", cur); await rem("TutSeguimientos", String(cur._id)); return json({ ok: true });
+      }
       case "kh-jug": {
         // datos que carga el equipo sobre un jugador de Kids & Hero: pareja de tutores (quien organiza), WhatsApp de la familia y una nota
         const id = s(x.id, 60); if (!/^[a-zA-Z0-9-]{8,60}$/.test(id)) return json({ error: "jugador" }, 400);
         const cur = (await q("KhJugadores").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined;
         if (!cur) return json({ error: "No encontramos ese jugador." }, 404);
+        if (!puede(me, "familias", cur)) return json({ error: "A ese jugador lo acompaña otra persona." }, 403);
         const it: Record<string, unknown> = { ...cur };
         if ("tutores" in x) { if (!(me.rol === "director" || me.org)) return json({ error: "Los tutores de cada jugador los asigna quien organiza." }, 403); it.tutores = s(x.tutores, 80); }
         if ("whatsapp" in x) it.whatsapp = s(x.whatsapp, 30).replace(/[^\d+]/g, "");
@@ -151,6 +166,7 @@ export const POST: APIRoute = async ({ request }) => {
         const id = s(x.id, 60); if (!/^[a-zA-Z0-9-]{8,60}$/.test(id)) return json({ error: "jugador" }, 400);
         const cur = (await q("KhJugadores").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined;
         if (!cur) return json({ error: "No encontramos ese jugador." }, 404);
+        if (!puede(me, "familias", cur)) return json({ error: "A ese jugador lo acompaña otra persona." }, 403);
         const { _createdDate, _updatedDate, _owner, ...it } = { ...cur, afirmado: new Date().toISOString(), afirmPor: por, afirmLogro: s(x.logro, 80), afirmVeces: (Number(cur.afirmVeces) || 0) + 1 } as Record<string, unknown>;
         await save("KhJugadores", it); const { socio, email, ...pub } = it; return json({ ok: true, item: khPub(pub) });
       }
@@ -162,18 +178,30 @@ export const POST: APIRoute = async ({ request }) => {
         const id = nuevo ? await idLibre("TutAlumnos", title, "alumno") : alu; if (!ID.test(id)) return json({ error: "nombre" }, 400);
         const cur = nuevo ? null : ((await q("TutAlumnos").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined);
         if (!nuevo && !cur) return json({ error: "No existe ese alumno." }, 404);
+        // El correo es la llave de la cuenta y la dupla define quién ve al alumno: no los cambia el tutor.
+        const dir = me.rol === "director", datos = todo(me, "contacto"), tut = s(x.tutores, 60);
+        if (cur && !puede(me, "contacto", cur)) return json({ error: "Los datos de ese alumno los cambia quien lo acompaña o la dirección." }, 403);
+        if (cur && !datos && email !== String(cur.email || "").toLowerCase()) return json({ error: "El email de un alumno lo cambia la dirección o Finanzas." }, 403);
+        if (cur && !dir && tut !== String(cur.tutores || "")) return json({ error: "Los tutores de un alumno los cambia la dirección." }, 403);
+        if (nuevo && !datos && !esSuyo(me, { tutores: tut })) return json({ error: "El alumno nuevo queda con tu dupla. Si es de otra, lo suma la dirección." }, 403);
+        // Quien lleva las cuotas corrige contacto y forma de pago; lo pastoral de un alumno ajeno queda como estaba.
+        const past = nuevo || puede(me, "pastoral", cur);
+        if (cur) await anota("Cambió la ficha de un alumno", "TutAlumnos", cur);
         const it: Record<string, unknown> = {
           ...(cur || {}), _id: id, title,
-          carreras: s(x.carreras, 120), modalidad: s(x.modalidad, 30), tutores: s(x.tutores, 60), ciudad: s(x.ciudad, 80),
-          email, telefono: s(x.telefono, 40), cumple: s(x.cumple, 10), notas: s(x.notas, 2000),
+          carreras: s(x.carreras, 120), modalidad: s(x.modalidad, 30), tutores: tut, ciudad: s(x.ciudad, 80),
+          email, telefono: s(x.telefono, 40), ...(past ? { cumple: s(x.cumple, 10), notas: s(x.notas, 2000) } : {}),
           activo: x.activo === undefined ? true : b(x.activo),
         };
         if (me.pagos) { it.formaPago = s(x.formaPago, 40); it.matricula = b(x.matricula); }
         else if (nuevo) { it.formaPago = ""; it.matricula = false; }
         delete it._createdDate; delete it._updatedDate; delete it._owner;
-        await (nuevo ? ins : save)("TutAlumnos", it); return json({ ok: true, item: it });
+        await (nuevo ? ins : save)("TutAlumnos", it); return json({ ok: true, item: fichaDe(me, it) });
       }
       case "mesa": {
+        const cur = await uno("TutMesa", s(x.id, 120)); if (x.id && !cur) return x.borrar ? json({ ok: true }) : json({ error: "Esa mesa ya no está." }, 404);
+        if (cur && !esAutor(me, cur)) return json({ error: "Cada mesa la corrige quien la cargó o la dirección." }, 403);
+        if (cur) await anota((x.borrar ? "Borró" : "Corrigió") + " un tiempo de mesa", "TutMesa", cur);
         if (x.borrar) { await rem("TutMesa", s(x.id, 120)); return json({ ok: true }); }
         const f = s(x.fecha, 10); if (!DATE.test(f)) return json({ error: "fecha" }, 400);
         const data = { fecha: f, programa: s(x.programa, 60), tutor: s(x.tutor, 80) || por, asistentes: s(x.asistentes, 4000), temas: s(x.temas, 4000), observaciones: s(x.observaciones, 4000), por };
@@ -185,6 +213,7 @@ export const POST: APIRoute = async ({ request }) => {
         const id = s(x.id, 60);
         const p = (await q("TutTally").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined;
         if (!p) return json({ error: "Ya no está pendiente." }, 404);
+        if (me.rol !== "director") { const a = await uno("TutAlumnos", String(p.sugerido || "")); if (!a || !puede(me, "examenes", a) || (!x.descartar && alu !== a._id)) return json({ error: "Este examen lo asigna la dirección." }, 403); }
         if (!x.descartar) {
           needAlu(); const pg = String(p.programa || ""), it = String(p.item || ""), nota = typeof p.nota === "number" ? p.nota : null;
           await save("TutEvaluaciones", { _id: alu + "|" + asc(pg) + "|" + asc(it), alumnoId: alu, programa: pg, item: it, ok: nota == null || nota >= 60, nota, fecha: p.fecha, fuente: "Tally", por, archivo: p.archivo || "" });
@@ -292,6 +321,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
     return json({ error: "op" }, 400);
   } catch (e) {
+    if ((e as Error).message === "ajeno") return json({ error: "A ese alumno lo acompaña otra persona." }, 403);
     if ((e as Error).message === "alumno") return json({ error: "alumno" }, 400);
     console.error("tutor POST", e);
     return json({ error: "No pudimos guardar el cambio." }, 500);

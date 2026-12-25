@@ -6,6 +6,7 @@
 // Sin clave, el asistente aparece igual con las tarjetas y las tareas; el chat se suma cuando está la clave.
 import type { APIRoute } from "astro";
 import Anthropic from "@anthropic-ai/sdk";
+import { puede } from "../../lib/permisos";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { secrets } from "@wix/secrets";
@@ -292,6 +293,7 @@ async function marcar(me: Tutor, input: Record<string, unknown>) {
   if (r.estado === "hecho") return "Ya estaba marcada como hecha.";
   if (DONDE[r.clase]) return `Esta tarea se completa en ${DONDE[r.clase]}; cuando la cargue ahí se marca sola. Decile que toque "Ir" en la tarjeta.`;
   if (!nota) return "Antes de marcarla, preguntale en una frase qué hablaron o qué pasó, y después volvé a llamar con la nota.";
+  if (r.alumnoId) { const a = (await q("TutAlumnos").eq("_id", r.alumnoId).limit(1).find()).items[0] as { tutores?: string } | undefined; if (!puede(me, "pastoral", a)) return "A ese alumno lo acompaña otra persona: la nota la carga quien lo acompaña."; }
   if (r.alumnoId) await ins("TutSeguimientos", { alumnoId: r.alumnoId, fecha: ahora().slice(0, 10), tutor: me.title || me.email || "", motivo: MOTIVO[r.clase] || "Seguimiento", nota, respondio } as never);
   await save(COL, { ...r, estado: "hecho", hechoEl: ahora(), nota } as never);
   return "Listo: quedó marcada como hecha" + (r.alumnoId ? " y guardada como contacto en la ficha del alumno." : ".");

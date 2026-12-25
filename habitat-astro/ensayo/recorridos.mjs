@@ -8,11 +8,22 @@ const mails = async () => (await (await fetch(C + "/ensayo/parte")).json()).mail
 before(async () => { await fetch(C + "/ensayo/cero"); });
 
 // Quién entra a cada panel. Si alguien suma una ruta de panel o cambia un permiso, acá se ve.
-const ROLES = ["", "alumno", "voluntario", "profe", "musico", "tutor", "direccion"];
-const ENTRA = { tutor: ["tutor", "direccion"], inscripciones: ["tutor", "direccion"], finanzas: ["direccion"], ingresos: ["direccion"], sembradores: ["direccion"], "kh-stats": ["direccion"], vigia: ["direccion"], edicion: ["direccion"], oracion: ["voluntario", "direccion"] };
+const ROLES = ["", "alumno", "voluntario", "profe", "musico", "tutor", "raquel", "direccion"];
+const ENTRA = { tutor: ["tutor", "raquel", "direccion"], inscripciones: ["tutor", "raquel", "direccion"], finanzas: ["raquel", "direccion"], ingresos: ["raquel", "direccion"], sembradores: ["direccion"], "kh-stats": ["direccion"], vigia: ["direccion"], edicion: ["direccion"], oracion: ["voluntario", "direccion"] };
 for (const [ruta, L] of Object.entries(ENTRA)) test("quién entra a " + ruta, async () => { const si = []; for (const r of ROLES) { const x = await va(r, ruta); assert.ok(x.s < 500, `${r || "sin cuenta"} → ${x.s}`); if (x.s === 200 && x.j && !x.j.error) si.push(r); } assert.deepEqual(si.sort(), [...L].sort()); });
 test("sin permiso no se puede escribir en ningún panel", async () => {
   for (const ruta of ["tutor", "finanzas", "ingresos", "inscripciones", "sembradores", "lista", "edicion", "oracion"]) for (const r of ["", "alumno"]) for (const op of ["cobro", "alumno", "vol", "tutor", "plan", "borrar"]) { const x = await va(r, ruta, { op, id: "x", alumnoId: "ana-r-os", title: "x", monto: 1 }); assert.ok([400, 401, 403, 404, 405].includes(x.s), `${r || "sin cuenta"} ${ruta} ${op} → ${x.s}`); }
+});
+test("cada tutor recibe y cambia solo lo de sus alumnos", async () => {
+  const T = (await va("tutor", "tutor")).j, t = JSON.stringify(T), P = (await va("direccion", "tutor")).j, mio = P.alumnos.find((a) => a.tutores === "Tomás y Sol"), otro = P.alumnos.find((a) => a.tutores === "Raquel y Leo");
+  assert.ok(T.alumnos.length > 0 && T.alumnos.every((a) => a.tutores === "Tomás y Sol")); for (const x of ["charla-ajena", "tema-ajeno", "observacion-ajena", "familia-ajena", "Lola", otro.email, otro.notas]) assert.ok(!t.includes(x), "se filtró " + x);
+  for (const b of [{ op: "seg", alumnoId: otro._id, nota: "x" }, { op: "eval", alumnoId: otro._id, programa: "Liderazgo", item: "Bloque 1", ok: true }, { op: "grupo", alumnoId: otro._id, semana: hoy(), nivel: "poco" }, { op: "seg-del", id: "s2" }, { op: "mesa", id: "m1", borrar: true }, { op: "alumno", alumnoId: otro._id, title: "x" }, { op: "kh-jug", id: "jugador-02", nota: "x" }, { op: "asis", alumnoId: mio._id, fecha: hoy(), estado: "P" }, { op: "alumno", alumnoId: mio._id, title: mio.title, email: "robo@ensayo.test", tutores: mio.tutores }, { op: "alumno", alumnoId: mio._id, title: mio.title, email: mio.email, tutores: "Raquel y Leo" }]) assert.equal((await va("tutor", "tutor", b)).s, 403, JSON.stringify(b));
+  assert.equal((await va("tutor", "tutor", { op: "seg", alumnoId: mio._id, nota: "Hablamos" })).s, 200); assert.equal((await va("tutor", "tutor", { ...mio, op: "alumno", alumnoId: mio._id, telefono: "1100000000" })).s, 200); assert.equal((await va("tutor", "tutor", { op: "seg-del", id: "s1" })).s, 200);
+  const D = (await va("direccion", "tutor")).j; assert.equal(D.alumnos.find((a) => a._id === mio._id).telefono, "1100000000"); assert.equal(D.alumnos.find((a) => a._id === otro._id).email, otro.email); assert.ok(D.seguimientos.some((x) => x._id === "s2")); assert.ok(!D.seguimientos.some((x) => x._id === "s1"));
+});
+test("quien pasa lista y lleva cuotas sigue pudiendo hacer lo suyo", async () => {
+  const R = (await va("raquel", "tutor")).j, aj = R.alumnos.find((a) => a.ajeno); assert.equal(R.alumnos.length, 12); assert.ok(!JSON.stringify(aj).includes("nota-privada")); assert.equal((await va("raquel", "tutor", { op: "asis", alumnoId: aj._id, fecha: hoy(), estado: "P" })).s, 200);
+  assert.equal((await va("raquel", "tutor", { ...aj, op: "alumno", alumnoId: aj._id, telefono: "1122222222", notas: "" })).s, 200); const a = (await va("direccion", "tutor")).j.alumnos.find((x) => x._id === aj._id); assert.equal(a.telefono, "1122222222"); assert.match(a.notas, /nota-privada/, "no pisa las notas que no ve");
 });
 test("una inscripción llega al tutor, sale el mail y se puede seguir con su clave", async () => {
   const a = (await mails()).length, r = await va("", "inscribirse", { nombre: "Quique", apellido: "Prueba", email: "quique@ensayo.test", telefono: "11 5555-1234", programa: "Carrera de Liderazgo", modalidad: "Zoom", acepto: true }); assert.equal(r.s, 200); assert.ok(r.j.t);

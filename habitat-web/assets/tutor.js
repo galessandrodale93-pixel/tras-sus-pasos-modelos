@@ -63,7 +63,7 @@
     IX.med = {};
     Object.keys(PROG).forEach(function (p) {
       var c = D.alumnos.filter(function (a) { return a.activo !== false && progs(a).indexOf(p) >= 0; }).map(function (a) { return nEv(a, p); }).sort(function (x, y) { return x - y; });
-      IX.med[p] = c.length ? c[Math.floor(c.length / 2)] : 0;
+      IX.med[p] = D.med && ME.rol !== 'director' ? num(D.med[p], 0) : c.length ? c[Math.floor(c.length / 2)] : 0;
     });
   }
   function nEv(a, p) { var e = IX.ev[a._id] || {}; return PROG[p].filter(function (it) { return e[p + '|' + it]; }).length; }
@@ -75,7 +75,9 @@
   /* Semáforo */
   function estado(a) {
     var why = [];
-    if (!becado(a)) {
+    // Quien no lleva las cuotas ve una sola cosa: si está al día o pendiente
+    if (D.cuotas) { if (D.cuotas[a._id] === 'pendiente') why.push(['y', 'Cuota pendiente']); }
+    else if (!becado(a)) {
       var p = IX.pago[a._id] || {}, deb = [];
       var conCuota = mesesDe(a, CUR_M); deb = conCuota.filter(function (m) { return m < CUR_M && !p[m]; });
       if (deb.length >= 2) why.push(['r', 'Debe ' + deb.length + ' meses']);
@@ -89,7 +91,7 @@
       if (L.filter(function (x) { return x.tarde; }).length >= 2) why.push(['y', 'Llega tarde']);
       if (L.filter(function (x) { return x.temprano; }).length >= 2) why.push(['y', 'Se va temprano']);
     }
-    progs(a).forEach(function (p) { var d = IX.med[p] - nEv(a, p); if (d >= 2) why.push(['r', 'Atrasado en exámenes de ' + p]); else if (d === 1) why.push(['y', 'Le falta un examen de ' + p]); });
+    if (!a.ajeno) progs(a).forEach(function (p) { var d = IX.med[p] - nEv(a, p); if (d >= 2) why.push(['r', 'Atrasado en exámenes de ' + p]); else if (d === 1) why.push(['y', 'Le falta un examen de ' + p]); });
     var nn = IX.nota[a._id] || {}; Object.keys(nn).forEach(function (k) { if (nn[k].ok === false) why.push(['y', 'Recupera ' + k.split('|')[1]]); });
     var g = IX.gr[a._id] || {}, w0 = iso(monday(TODAY)), w1 = iso(addD(monday(TODAY), -7)), w2 = iso(addD(monday(TODAY), -14));
     if ((g[w0] || g[w1]) === 'nada' && (g[w1] === 'nada' || g[w2] === 'nada')) why.push(['y', 'No participa en el grupo']);
@@ -120,11 +122,11 @@
     }
     if (!T.length) T.push('<div class="tt-task"><b>🙌🏽</b><h3>Todo en orden</h3><p>No hay nada pendiente para hoy.</p></div>');
     var all = mine.length ? mine : activos(), g = 0, asis = [], pag = 0, pagN = 0;
-    all.forEach(function (a) { var s = estado(a); if (s.lvl === 'g') g++; asis = asis.concat((IX.asis[a._id] || []).filter(function (x) { return x.fecha >= iso(addD(TODAY, -30)); })); if (!becado(a)) { var ult = mesesDe(a, addM(CUR_M, -1)).pop(); if (ult || !D.fin) { pagN++; if (ult && (IX.pago[a._id] || {})[ult]) pag++; } } });
+    all.forEach(function (a) { var s = estado(a); if (s.lvl === 'g') g++; asis = asis.concat((IX.asis[a._id] || []).filter(function (x) { return x.fecha >= iso(addD(TODAY, -30)); })); if (D.cuotas) { if (D.cuotas[a._id]) { pagN++; if (D.cuotas[a._id] === 'dia') pag++; } } else if (!becado(a)) { var ult = mesesDe(a, addM(CUR_M, -1)).pop(); if (ult || !D.fin) { pagN++; if (ult && (IX.pago[a._id] || {})[ult]) pag++; } } });
     var pa = asisPct(asis) || 0, ppag = pagN ? Math.round(100 * pag / pagN) : 0, pg = all.length ? Math.round(100 * g / all.length) : 0;
     var S = D.seguimientos.slice().filter(function (s) { return !/Excel/.test(s.nota || ''); }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).slice(0, 8);
     $('#v-hoy').innerHTML = '<div class="tt-today">' + T.join('') + '</div>' +
-      renderQuincena() + '<div class="tt-card tt-stats"><div class="tt-stat">' + ring(pa, pa + '%') + '<small>de asistencia en el último mes</small></div><div class="tt-stat">' + ring(pg, pg + '%', 'var(--gold)') + '<small>de tus alumnos al día</small></div><div class="tt-stat">' + ring(ppag, ppag + '%', '#4f6d8a') + '<small>pagó ' + mesTxt(addM(CUR_M, -1)) + '</small></div></div>' +
+      renderQuincena() + '<div class="tt-card tt-stats"><div class="tt-stat">' + ring(pa, pa + '%') + '<small>de asistencia en el último mes</small></div><div class="tt-stat">' + ring(pg, pg + '%', 'var(--gold)') + '<small>de tus alumnos al día</small></div><div class="tt-stat">' + ring(ppag, ppag + '%', '#4f6d8a') + '<small>' + (D.cuotas ? 'con la cuota al día' : 'pagó ' + mesTxt(addM(CUR_M, -1))) + '</small></div></div>' +
       '<div id="tallyBox"></div><h2 class="tt-h">Últimos contactos individuales</h2><div class="tt-tl">' + (S.length ? S.map(function (s) { var a = IX.alu[s.alumnoId] || {}; return '<div><b>' + esc(a.title || s.alumnoId) + ' · ' + esc(s.motivo || '') + '</b><span>' + esc(s.nota) + '</span><small>' + fcorta(s.fecha) + ' · ' + esc(s.tutor || '') + (s.respondio ? ' · respondió 🙌🏽' : '') + '</small></div>'; }).join('') : '<div><span>Todavía no hay contactos registrados. Cuando le escribas a alguien, anotalo en su ficha.</span></div>') + '</div>';
     $$('#v-hoy [data-go]').forEach(function (b) { b.onclick = function () { var g = b.dataset.go; if (g === 'contactar') { F.est = 'c'; tab('alumnos'); } else if (g === 'tally') $('#tallyBox').scrollIntoView({ behavior: 'smooth' }); else tab(g); }; });
     bindPairPills('hoy', renderHoy);
@@ -153,7 +155,7 @@
   // datos para la tarjeta del asistente: nombre, motivos con su color, avatar y WhatsApp con el mensaje listo
   function conAlumno(x, a, s) {
     var w = s.why.map(function (z) { return z[1]; }).join(' ');
-    var k = x.motivo || (/Debe|pagar|Debi/.test(w) ? 'Pagos' : /Faltó/.test(w) ? 'Faltas' : /examen/i.test(w) ? 'Exámenes' : /grupo/.test(w) ? 'Grupo' : 'Acompañamiento');
+    var k = x.motivo || (/Debe|pagar|Debi|Cuota/.test(w) ? 'Pagos' : /Faltó/.test(w) ? 'Faltas' : /examen/i.test(w) ? 'Exámenes' : /grupo/.test(w) ? 'Grupo' : 'Acompañamiento');
     x.alumnoId = a._id; x.nombre = a.title; x.lvl = s.lvl; x.why = s.why; x.av = av(a.title, s.lvl); x.wa = waLink(a, k); x.motivo = k;
     return x;
   }
@@ -243,12 +245,12 @@
   function renderMesa() {
     var f = $('#mesaF');
     if (!f.fecha.value) { var ex = (D.eventos || []).filter(function (e) { return e.mesa && iso(evDate(e)) <= iso(TODAY); }).pop(); f.fecha.value = ex ? iso(evDate(ex)) : iso(lastClass()); f.tutor.value = ME.title || ''; }
-    var pg = f.programa.value, L = activos().filter(function (a) { return pg === 'General' || progs(a).indexOf(pg) >= 0; }).sort(function (x, y) { return (x.title || '').localeCompare(y.title || ''); });
+    var pg = f.programa.value, L = (D.nombres || activos()).filter(function (a) { return pg === 'General' || progs(a).indexOf(pg) >= 0; }).sort(function (x, y) { return (x.title || '').localeCompare(y.title || ''); });
     $('#mesaAl').innerHTML = L.map(function (a) { return '<button type="button" class="tt-face' + (MESA_SEL[a._id] ? ' on' : '') + '" data-id="' + esc(a._id) + '" aria-pressed="' + !!MESA_SEL[a._id] + '">' + av(a.title) + '<span>' + esc((a.title || '').split(' ')[0]) + '</span></button>'; }).join('');
     $('#mesaN').textContent = '· ' + Object.keys(MESA_SEL).length;
     $$('#mesaAl .tt-face').forEach(function (b) { b.onclick = function () { var id = b.dataset.id; if (MESA_SEL[id]) delete MESA_SEL[id]; else MESA_SEL[id] = 1; b.classList.toggle('on', !!MESA_SEL[id]); b.setAttribute('aria-pressed', !!MESA_SEL[id]); $('#mesaN').textContent = '· ' + Object.keys(MESA_SEL).length; }; });
     var M = (D.mesa || []).slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
-    $('#mesaLog').innerHTML = M.length ? M.map(function (m) { var as = (m.asistentes || '').split(',').filter(Boolean); return '<div class="tt-li"><b>' + flarga(m.fecha) + ' · ' + esc(m.programa || '') + '</b><small>Coordinó ' + esc(m.tutor || '') + ' · ' + as.length + ' personas</small><div class="tt-faces" style="gap:0">' + as.slice(0, 12).map(function (i) { return av((IX.alu[i] || {}).title || i, '', 'sm'); }).join('') + '</div>' + (m.temas ? '<span><b>Se charló:</b> ' + esc(m.temas) + '</span>' : '') + (m.observaciones ? '<span><b>Notó:</b> ' + esc(m.observaciones) + '</span>' : '') + '</div>'; }).join('') : '<p class="tt-empty">Cuando registres el primer tiempo de mesa, va a aparecer acá.</p>';
+    $('#mesaLog').innerHTML = M.length ? M.map(function (m) { var as = (m.asistentes || '').split(',').filter(Boolean); return '<div class="tt-li"><b>' + flarga(m.fecha) + ' · ' + esc(m.programa || '') + '</b><small>Coordinó ' + esc(m.tutor || '') + (m.ajena ? ' · ya está cargado' : ' · ' + as.length + ' personas') + '</small><div class="tt-faces" style="gap:0">' + as.slice(0, 12).map(function (i) { return av((IX.alu[i] || (D.nombres || []).filter(function (n) { return n._id === i; })[0] || {}).title || i, '', 'sm'); }).join('') + '</div>' + (m.temas ? '<span><b>Se charló:</b> ' + esc(m.temas) + '</span>' : '') + (m.observaciones ? '<span><b>Notó:</b> ' + esc(m.observaciones) + '</span>' : '') + '</div>'; }).join('') : '<p class="tt-empty">Cuando registres el primer tiempo de mesa, va a aparecer acá.</p>';
   }
   $('#mesaF').programa.onchange = renderMesa;
   $('#mesaF').onsubmit = function (e) {
@@ -466,7 +468,7 @@
     'Acompañamiento': 'Hola {n}! ¿Cómo estás? Pasaba a saludarte y a preguntarte cómo venís con la cursada.',
     Pagos: 'Hola {n}! ¿Cómo estás? Te escribo de Habitat porque nos figura pendiente la cuota de {m}. Cualquier cosa avisame y lo vemos juntos.'
   };
-  function waLink(a, k) { var tel = String(a.telefono || '').replace(/\D/g, ''); if (!tel) return ''; if (tel.length === 10) tel = '549' + tel; else if (/^0/.test(tel)) tel = '549' + tel.replace(/^0/, ''); return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(WA[k].replace('{n}', (a.title || '').split(' ')[0]).replace('{m}', mesTxt(CUR_M))); }
+  function waLink(a, k) { var tel = String(a.telefono || '').replace(/\D/g, ''); if (!tel) return ''; if (tel.length === 10) tel = '549' + tel; else if (/^0/.test(tel)) tel = '549' + tel.replace(/^0/, ''); return 'https://wa.me/' + tel + '?text=' + encodeURIComponent((k === 'Pagos' && D.cuotas ? WA[k].replace('la cuota de {m}', 'una cuota') : WA[k]).replace('{n}', (a.title || '').split(' ')[0]).replace('{m}', mesTxt(CUR_M))); }
   var FT = 'seg';
   function ficha(id, keepTab) {
     var a = IX.alu[id]; if (!a) return; if (!keepTab) FT = 'seg';
@@ -475,8 +477,9 @@
     var p = IX.pago[id] || {}, ms = mesesDe(a, CUR_M);
     var paid = ms.filter(function (x) { return p[x]; }).length;
     var h = '<div class="tt-fh">' + av(a.title, st.lvl, 'lg') + '<div><h2 id="drName">' + esc(a.title) + '</h2><p>' + esc([a.carreras, a.modalidad, a.tutores ? 'tutores ' + a.tutores : '', a.ciudad].filter(Boolean).join(' · ')) + '</p></div></div><div class="tt-why">' + chips(st) + '</div>' +
-      '<div class="tt-kpis"><div class="tt-kpi">' + (async_(a) ? ring(0, '—') + 'Cursa asincrónico' : ring(pa || 0, pa == null ? '—' : pa + '%') + 'Asistencia') + '</div><div class="tt-kpi">' + ring(tot ? 100 * done / tot : 0, done + '/' + tot, 'var(--gold)') + 'Exámenes y TP</div><div class="tt-kpi">' + (becado(a) ? ring(100, '🎓', '#4f6d8a') + 'Becado' : ring(ms.length ? 100 * paid / ms.length : 0, paid + '/' + ms.length, '#4f6d8a') + 'Meses pagos') + '</div></div>';
-    var tabs = [['seg', 'Seguimiento'], ['asis', 'Asistencia'], ['ex', 'Exámenes'], ['pag', 'Pagos'], ['gr', 'Grupo'], ['dat', 'Datos']];
+      '<div class="tt-kpis"><div class="tt-kpi">' + (async_(a) ? ring(0, '—') + 'Cursa asincrónico' : ring(pa || 0, pa == null ? '—' : pa + '%') + 'Asistencia') + '</div><div class="tt-kpi">' + ring(tot ? 100 * done / tot : 0, done + '/' + tot, 'var(--gold)') + 'Exámenes y TP</div><div class="tt-kpi">' + (D.cuotas ? ring(D.cuotas[id] === 'pendiente' ? 0 : 100, D.cuotas[id] === 'pendiente' ? '!' : '✓', '#4f6d8a') + (D.cuotas[id] === 'pendiente' ? 'Cuota pendiente' : 'Cuota al día') : becado(a) ? ring(100, '🎓', '#4f6d8a') + 'Becado' : ring(ms.length ? 100 * paid / ms.length : 0, paid + '/' + ms.length, '#4f6d8a') + 'Meses pagos') + '</div></div>';
+    var tabs = [['seg', 'Seguimiento'], ['asis', 'Asistencia'], ['ex', 'Exámenes'], ['pag', 'Pagos'], ['gr', 'Grupo'], ['dat', 'Datos']].filter(function (t) { return !a.ajeno || t[0] === 'asis' || t[0] === 'pag' || (t[0] === 'dat' && 'email' in a); });
+    if (!tabs.some(function (t) { return t[0] === FT; })) FT = tabs[0][0];
     h += '<div class="tt-ftabs">' + tabs.map(function (t) { return '<button data-ft="' + t[0] + '"' + (FT === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div><div class="tt-fp" id="fp"></div>';
     $('#drBody').innerHTML = h; $('#ttDrawer').hidden = false; document.body.style.overflow = 'hidden';
     $$('[data-ft]').forEach(function (b) { b.onclick = function () { FT = b.dataset.ft; $$('[data-ft]').forEach(function (x) { x.classList.toggle('on', x === b); }); pane(a); }; });
@@ -488,7 +491,7 @@
       var motivos = ['Faltas', 'Exámenes', 'Grupo', 'Acompañamiento'].concat(pagos ? ['Pagos'] : []), segs = IX.seg[id] || [];
       box.innerHTML = (a.telefono ? '<div class="tt-wa">' + motivos.map(function (k) { return '<a class="tt-btn wa" target="_blank" rel="noopener" data-m="' + k + '" href="' + esc(waLink(a, k)) + '">WhatsApp · ' + k + '</a>'; }).join('') + '</div><p class="tt-tip">Abre WhatsApp con un mensaje listo para revisar y mandar vos. Después anotalo acá abajo.</p>' : '<p class="tt-tip">Cargá su WhatsApp en «Datos» para escribirle desde acá con un mensaje ya armado.</p>') +
         '<form class="tt-card tt-form" id="segF"><label>Motivo<select name="motivo">' + motivos.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label><label>Fecha<input type="date" name="fecha" value="' + iso(TODAY) + '"></label><label class="w">Qué hablaron<textarea name="nota" placeholder="Ej.: le escribí por las faltas, está con mucho trabajo y vuelve el sábado."></textarea></label><label class="w tt-inl"><input type="checkbox" name="respondio"> Respondió</label><button class="tt-btn w" type="submit">Guardar contacto</button></form>' +
-        '<div class="tt-tl">' + (segs.length ? segs.map(function (s) { return '<div><b>' + esc(s.motivo || 'Seguimiento') + ' · ' + fcorta(s.fecha) + '</b><span>' + esc(s.nota) + '</span><small>' + esc(s.tutor || '') + (s.respondio ? ' · respondió 🙌🏽' : '') + ' · <a href="#" data-sd="' + esc(s._id) + '">borrar</a></small></div>'; }).join('') : '<div><span>Sin contactos individuales todavía.</span></div>') + '</div>';
+        '<div class="tt-tl">' + (segs.length ? segs.map(function (s) { return '<div><b>' + esc(s.motivo || 'Seguimiento') + ' · ' + fcorta(s.fecha) + '</b><span>' + esc(s.nota) + '</span><small>' + esc(s.tutor || '') + (s.respondio ? ' · respondió 🙌🏽' : '') + (ME.rol === 'director' || s.tutor === ME.title || s.tutor === ME.pareja ? ' · <a href="#" data-sd="' + esc(s._id) + '">borrar</a>' : '') + '</small></div>'; }).join('') : '<div><span>Sin contactos individuales todavía.</span></div>') + '</div>';
       var sf = $('#segF');
       $$('.tt-wa a', box).forEach(function (l) { l.addEventListener('click', function () { sf.motivo.value = l.dataset.m; sf.nota.focus(); }); });
       sf.onsubmit = function (e) { e.preventDefault(); send({ op: 'seg', alumnoId: id, motivo: sf.motivo.value, fecha: sf.fecha.value, nota: sf.nota.value, respondio: sf.respondio.checked }, null, 'seguimientos').then(function () { toast('Contacto guardado.'); ficha(id, 1); refresh(); }); };
@@ -503,6 +506,7 @@
       $$('[data-pg]', box).forEach(function (gr) { $$('button', gr).forEach(function (b) { b.onclick = function () { var pg = gr.dataset.pg, it = b.dataset.it; send({ op: 'eval', alumnoId: id, programa: pg, item: it, ok: !(IX.ev[id] || {})[pg + '|' + it] }).then(function (r) { D.evaluaciones = D.evaluaciones.filter(function (x) { return !(x.alumnoId === id && x.programa === pg && x.item === it); }); if (r.item) D.evaluaciones.push(r.item); index(); ficha(id, 1); refresh(); }); }; }); });
     }
     if (FT === 'pag') {
+      if (D.cuotas) { box.innerHTML = '<p class="tt-tip">' + (D.cuotas[id] === 'pendiente' ? 'Tiene una cuota pendiente. El detalle lo lleva Finanzas.' : 'Está al día con la cuota.') + '</p>'; return; }
       if (becado(a)) { box.innerHTML = '<p class="tt-tip">Becado: no paga cuota.</p>'; return; }
       var p = IX.pago[id] || {}, ms = mesesDe(a, D.fin ? CUR_M : addM(CUR_M, 1));
       box.innerHTML = '<p class="tt-tip">' + esc(a.formaPago || 'Forma de pago sin cargar') + (a.matricula ? ' · matrícula paga' : '') + '</p><div class="tt-grid">' + ms.map(function (m) { var v = p[m], late = m < CUR_M || (m === CUR_M && TODAY.getDate() > 10); return '<button type="button" data-m="' + m + '" class="' + (v ? 'ok' : late ? 'no' : '') + '"' + (pagos ? '' : ' disabled') + '>' + MC[+m.slice(5) - 1] + (m.slice(0, 4) === CUR_M.slice(0, 4) ? '' : ' ' + m.slice(2, 4)) + '<small>' + (v ? 'pagó' : late ? 'pendiente' : '—') + '</small></button>'; }).join('') + '</div><p class="tt-tip">' + (pagos ? 'Tocá un mes para marcarlo como pagado o pendiente.' : 'Los pagos los marca Raquel.') + '</p>';
@@ -520,10 +524,11 @@
     }
   }
   function aluFields(a, pagos) {
-    var f = function (k, l, t, w) { return '<label' + (w ? ' class="w"' : '') + '>' + l + '<input name="' + k + '" type="' + (t || 'text') + '" value="' + esc(a[k] || '') + '"></label>'; };
+    var fijo = function (k) { return a._id && ME.rol !== 'director' && (k === 'tutores' || (k === 'email' && D.cuotas)) ? ' readonly title="Lo cambia la dirección"' : ''; };
+    var f = function (k, l, t, w) { return '<label' + (w ? ' class="w"' : '') + '>' + l + '<input name="' + k + '" type="' + (t || 'text') + '" value="' + esc(a[k] || '') + '"' + fijo(k) + '></label>'; };
     return f('title', 'Nombre', 'text', 1) + f('carreras', 'Carreras (ej. Maranata y Liderazgo)') +
       '<label>Modalidad<select name="modalidad">' + ['Presencial', 'Zoom', 'Asincrónico'].map(function (m) { return '<option' + (a.modalidad === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
-      '<label>Tutores<input name="tutores" list="parejasA" value="' + esc(a.tutores || '') + '"><datalist id="parejasA">' + parejas().map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</datalist></label>' +
+      '<label>Tutores<input name="tutores" list="parejasA" value="' + esc(a.tutores || '') + '"' + fijo('tutores') + '><datalist id="parejasA">' + parejas().map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</datalist></label>' +
       f('ciudad', 'Ciudad') + f('telefono', 'WhatsApp', 'tel') + f('email', 'Email', 'email') + f('cumple', 'Cumpleaños', 'date') +
       (pagos ? '<label>Forma de pago<select name="formaPago">' + ['', 'Débito automático', 'Transferencia', 'Efectivo', 'Becado'].map(function (m) { return '<option' + ((a.formaPago || '') === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label><label class="tt-inl"><input type="checkbox" name="matricula"' + (a.matricula ? ' checked' : '') + '> Matrícula paga</label>' : '') +
       '<label class="w">Notas<textarea name="notas">' + esc(a.notas || '') + '</textarea></label>' + (a._id ? '<label class="w tt-inl"><input type="checkbox" name="baja"' + (a.activo === false ? ' checked' : '') + '> Dejó de cursar (no aparece en las listas)</label>' : '');
