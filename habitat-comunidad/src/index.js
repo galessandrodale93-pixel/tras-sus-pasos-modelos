@@ -1,7 +1,8 @@
 // Servidor de la app de Habitat. Todo vive en un solo objeto («Sala») con su base SQLite: avisos, Comunidad, llamadas e intercesión.
 // El navegador entra con el pase de Wix (se confirma con Wix y se controla que sea de ESTE sitio) y recibe un pase propio de 12 horas.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { b64u, deB64u, claves, mandar, esPush } from "./push.js";
+import { conCopia, pide } from "./copia.js";
 
 const te = new TextEncoder(), DIA = 864e5, HORA = 36e5;
 const s = (v, n = 200) => (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, n);
@@ -62,7 +63,7 @@ CREATE INDEX IF NOT EXISTS ayu_f ON ayu(fecha);
 const ORAR = ["Dios te espera. Un rato a solas con Él cambia el día.", "Cerrá la puerta y quedate con el Padre.", "Hoy también te está llamando por tu nombre.", "Tu devocional de hoy ya está listo.", "Una sola cosa es necesaria. Vení a Sus pies.", "Empezá con una canción, seguí con la Palabra."];
 const MOTIVOS = { ofensa: 0, spam: 0, falso: 0, plata: 1, amenaza: 1, sexual: 1, menor: 1, otro: 0 };
 
-export class Sala extends DurableObject {
+class Sala0 extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.env = env; this.freno = new Map(); this.llam = new Map(); ctx.blockConcurrencyWhile(async () => { this.sql.exec(ESQUEMA); for (const [k, l] of parse(this.conf("llam"), [])) if (Date.now() - l.t < 6 * HORA) this.llam.set(k, { ...l, en: new Set(l.en) }); }); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("p", "p")); }
   salud() { this.sql.exec("SELECT 1 FROM per LIMIT 1").toArray(); return "ok"; }
   q(t, ...a) { return this.sql.exec(t, ...a).toArray(); }
@@ -465,4 +466,11 @@ export class Sala extends DurableObject {
   guardarLl() { this.conf("llam", JSON.stringify([...this.llam].map(([k, l]) => [k, { ...l, en: [...l.en] }]))); } // por si el servidor se duerme en el medio
   entrarLl(i, id, l) { if (l.en.has(i) && l.en.size === 1) return; if (l.en.size >= 4 && !l.en.has(i)) throw new Mal("La llamada ya tiene 4 personas, que es el máximo."); const ya = [...l.en].filter((e) => e !== i); l.en.add(i); if (l.en.size > 1) l.hubo = true; this.guardarLl(); const n = (e) => { const p = this.u("SELECT id,nom,foto FROM per WHERE id=?", e); return p; }; this.avisarA([i], { k: "ll", a: "lista", id, chat: l.chat, video: l.video, en: ya.map(n) }); this.avisarA(ya, { k: "ll", a: "entro", id, per: n(i) }); }
   async colgar(i, id, txt) { const l = this.llam.get(id); if (!l) return; l.en.delete(i); this.guardarLl(); this.avisarA([...l.en], { k: "ll", a: "salio", id, per: i }); if (l.en.size > 1 || (l.en.size === 1 && l.hubo && l.chat[0] === "g")) return; this.llam.delete(id); this.guardarLl(); this.avisarA(this.gente(l.chat), { k: "ll", a: "fin", id, txt: txt || "" }); const m = Math.round((Date.now() - l.t) / 6e4); await this.poner(l.chat, l.de, "llamada", l.hubo ? (l.video ? "Videollamada" : "Llamada") + " · " + (m < 1 ? "menos de 1 min" : m + " min") : (l.video ? "Videollamada" : "Llamada") + " sin respuesta", { callado: l.hubo, cid: "ll" + id }); }
+}
+
+// La base entrega su copia de seguridad ya cifrada. «Copia» es una puerta interna: solo la llama otro servidor de la misma cuenta.
+export const Sala = conCopia(Sala0, "Sala");
+export class Copia extends WorkerEntrypoint {
+  async lista() { return ["Sala|habitat"]; }
+  async pieza(p) { return p === "Sala|habitat" ? pide(this.env.SALA, "habitat") : new Response("no", { status: 404 }); }
 }

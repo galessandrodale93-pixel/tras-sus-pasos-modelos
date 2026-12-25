@@ -14,7 +14,7 @@ export const POST: APIRoute = async ({ request }) => {
     const texto = (await request.text()).slice(0, 12000), r = await fetch(VIGIA + "/llave", { signal: AbortSignal.timeout(10000) });
     if (!r.ok) return json({ error: "llave" }, 503);
     const d = await abrir(texto, await r.json());
-    if (!d) return json({ error: "no" }, 403);
+    if (!d || d.l[0] === "@copia") return json({ error: "no" }, 403);
     if (!d.l.length) return json({ ok: true });
     // Cada pedido sirve una sola vez.
     if (+(await cfg("vigiaUltimo")) >= d.t) return json({ ok: true, repetido: true });

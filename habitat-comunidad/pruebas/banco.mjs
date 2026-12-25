@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const f = join(mkdtempSync(join(tmpdir(), "com-")), "sala.mjs");
-writeFileSync(f, readFileSync(new URL("../src/index.js", import.meta.url), "utf8").replace(/^import \{[^}]*\} from "cloudflare:workers";?/m, "class DurableObject { constructor(ctx, env) { this.ctx = ctx; } }").replace("\"./push.js\"", JSON.stringify(new URL("../src/push.js", import.meta.url).href)));
+writeFileSync(f, readFileSync(new URL("../src/index.js", import.meta.url), "utf8").replace(/^import \{[^}]*\} from "cloudflare:workers";?/m, "class DurableObject { constructor(ctx, env) { this.ctx = ctx; } } class WorkerEntrypoint {}").replace("\"./copia.js\"", JSON.stringify(new URL("../src/copia.js", import.meta.url).href)).replace("\"./push.js\"", JSON.stringify(new URL("../src/push.js", import.meta.url).href)));
 globalThis.WebSocketRequestResponsePair = class {};
 const { Sala } = await import(f);
 export const nueva = () => {

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const src = join(dirname(fileURLToPath(import.meta.url)), '..'), d = mkdtempSync(join(tmpdir(), 'mundo-'));
-for (const f of ['worker.js', 'fogata.js', 'teatro.js']) cpSync(join(src, f), join(d, f)); writeFileSync(join(d, 'package.json'), '{"type":"module"}');
+for (const f of ['copia.js', 'fogata.js', 'teatro.js']) cpSync(join(src, f), join(d, f)); writeFileSync(join(d, 'worker.js'), readFileSync(join(src, 'worker.js'), 'utf8').replace("import { WorkerEntrypoint } from 'cloudflare:workers';", 'class WorkerEntrypoint {}')); writeFileSync(join(d, 'package.json'), '{"type":"module"}');
 let ult; const ws = () => ({ m: [], a: null, send(x) { this.m.push(JSON.parse(x)); }, close() {}, serializeAttachment(a) { this.a = structuredClone(a); }, deserializeAttachment() { return this.a; } });
 globalThis.WebSocketPair = function () { ult = ws(); return { 0: ws(), 1: ult }; };
 const R0 = globalThis.Response; globalThis.Response = class extends R0 { constructor(b, i = {}) { super(b, { ...i, status: i.status === 101 ? 200 : i.status }); } };

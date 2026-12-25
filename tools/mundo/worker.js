@@ -8,6 +8,8 @@
 //  · Reportar: con 3 personas distintas que reporten a alguien en 30 minutos, sale del mundo por 30 minutos.
 //  · Suspensiones del equipo: llegan como orden firmada (POST /orden) y sacan a la persona al instante.
 
+import { WorkerEntrypoint } from 'cloudflare:workers';
+import { conCopia, pide } from './copia.js';
 import { FOG_Q } from './fogata.js';
 import { TEA } from './teatro.js';
 
@@ -187,7 +189,7 @@ const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '
 const avatarOk = a => { if (!a || typeof a !== 'object' || Array.isArray(a)) return {}; try { return JSON.stringify(a).length <= 2500 ? a : {}; } catch (e) { return {}; } };
 const nuevoId = () => 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
 
-export class Mundo {
+class Mundo0 {
   constructor(state, env) { this.state = state; this.env_ = env; this.rl = new WeakMap(); }
   socks() { return this.state.getWebSockets(); }
   att(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
@@ -730,7 +732,7 @@ export class Mundo {
 }
 
 /* ---------- las 12 tribus: miembros, puntos, logros y Resplandor (un solo objeto para todos los mundos) ---------- */
-export class Tribus {
+class Tribus0 {
   constructor(state) { this.state = state; }
   async datos() {
     if (this.D) return this.D; let D = await this.state.storage.get('T');
@@ -835,7 +837,7 @@ export class Tribus {
 /* ---------- quién está conectado (para los amigos) y las charlas de voz ----------
    Guarda en memoria qué perfil está en qué mundo y su id de voz. Solo responde sobre los amigos que figuran en el
    pase de quien pregunta. Las charlas: el anfitrión invita a amigos suyos; los que aceptan se escuchan entre todos. */
-export class Amigos {
+class Amigos0 {
   constructor(state, env) { this.state = state; this.env = env; this.on = new Map(); this.conv = new Map(); }
   vivo(p) { const x = this.on.get(p); return x && Date.now() - x.t < 3 * 60e3 ? x : null; }
   async mandar(p, msg) { const x = this.vivo(p); if (!x) return false; try { await this.env.MUNDO.get(this.env.MUNDO.idFromName('hero-' + x.mundo)).fetch('https://m/enviar', { method: 'POST', body: JSON.stringify({ p, msg }) }); return true; } catch (e) { return false; } }
@@ -919,4 +921,12 @@ export class Sala {
   }
   async webSocketClose(ws) { this.salir(ws); }
   async webSocketError(ws) { this.salir(ws); }
+}
+
+/* Copia de seguridad: cada base la entrega ya cifrada. «Copia» es una puerta interna, solo la llama otro servidor de la misma cuenta.
+   Las salas entre amigos duran lo que dura la partida: no se copian. */
+export const Mundo = conCopia(Mundo0, 'Mundo'), Tribus = conCopia(Tribus0, 'Tribus'), Amigos = conCopia(Amigos0, 'Amigos');
+export class Copia extends WorkerEntrypoint {
+  async lista() { return ['Tribus|tribus', 'Amigos|amigos', ...Array.from({ length: MUNDOS }, (_, i) => 'Mundo|hero-' + (i + 1))]; }
+  async pieza(p) { const [c, n] = String(p).split('|'), L = await this.lista(); return L.includes(p) ? pide(this.env[c.toUpperCase()], n) : new Response('no', { status: 404 }); }
 }
