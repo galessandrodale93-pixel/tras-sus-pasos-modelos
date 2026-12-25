@@ -256,7 +256,7 @@ function animAvatar(av, t, moving, dt) {
 
 /* ---------- personaje Hero: proporciones humanas y ropa de la época ---------- */
 function buildHeroAvatar(av) {
-  if (H3.ok) return buildHero3(av);
+  if (H3.ok) return lazyOk(av) ? lazyNpc(av) : buildHero3(av);
   const g = new THREE.Group(), girl = av.g === 'chica', age = av.age || 14, k = .9 + Math.min(18, Math.max(12, age)) / 18 * .1;
   const M = (c, r, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r ?? .9, metalness: 0 }, o || {}));
   const D = gearOn(av), base = new THREE.Color(av.outfit || '#2FAE7C'), tunicC = D.shirt ? new THREE.Color(D.shirt.c) : base.clone().lerp(new THREE.Color('#B8A27A'), .5), mantleC = base.clone().lerp(new THREE.Color('#3E2C20'), .8);
@@ -1760,7 +1760,7 @@ function luzSimple() {
    durante el dibujo */
 const PODA = { c: new WeakMap(), L: [], t: 0, n: 0, on: !/[?&]poda=0/.test(location.search) };
 function podaMed(o) {
-  if (o.userData && o.userData.h3 && o !== S.av) return { r: 1.7, x: 0, y: 1, z: 0, n: o.children.length, at: PODA.n + 1e6 }; /* personas: caja fija (los esqueletos no se recortan solos y se dibujaba también la gente de atrás) */
+  if (o.userData && (o.userData.lz || o.userData.h3) && o !== S.av) return { r: 1.7, x: 0, y: 1, z: 0, n: o.children.length, at: PODA.n + 1e6 }; /* personas: caja fija (los esqueletos no se recortan solos y se dibujaba también la gente de atrás) */
   const P = o.position, v = PODA.v || (PODA.v = new THREE.Vector3()), B = PODA.b || (PODA.b = new THREE.Sphere()), U = new THREE.Sphere(); U.makeEmpty(); let keep = false, n = 0;
   o.updateMatrixWorld(true);
   let luz = false; PODA.pen = 0; o.traverse(m => { if (m.isMesh) try { decMesh(m); } catch (x) { m.userData.decNo = 1; if (!DEC.log) { DEC.log = 1; r2log('simplificar: ' + x.message); } } if (keep) return; if (m.isPointLight) { luz = true; return; } if (m.isLight) { keep = true; return; } if (m.isPoints || m.isLine) { if (m.frustumCulled === false) { keep = true; return; } }
@@ -1812,7 +1812,7 @@ function podaLista(dt) {
   /* casas y muros unidos en un solo bloque: lo mismo con cada pieza de adentro */
   PODA.W = PODA.W || []; PODA.W.length = 0; for (const o of all) if (o.visible && o.userData && o.userData.wm && o.children.length > 12) { const K = []; for (const m of o.children) { const g = m.geometry; if (!m.visible) continue; if (!g || m.isInstancedMesh) { K.push(m); continue; } if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere, d = Math.hypot(b.center.x + m.position.x + o.position.x - c.x, b.center.z + m.position.z + o.position.z - c.z) - b.radius; if (d > 4 && (b.radius < d * thr || (b.radius < 60 && d > far))) continue; K.push(m); } PODA.W.push([o, K, null]); }
   /* escenarios armados con muchas piezas sueltas (vasijas, tablas, ganchos): adentro se sacan las que a esa distancia no se distinguen */
-  if (lv < 2) for (const o of L) { if (o === S.av || o.children.length < 10 || (o.userData && (o.userData.wm || o.userData.h3))) continue; const K = []; for (const m of o.children) { if (!m.visible) continue; if (m.isLight || m.isBone) { K.push(m); continue; }
+  if (lv < 2) for (const o of L) { if (o === S.av || o.children.length < 10 || (o.userData && (o.userData.wm || o.userData.lz || o.userData.h3))) continue; const K = []; for (const m of o.children) { if (!m.visible) continue; if (m.isLight || m.isBone) { K.push(m); continue; }
     let e = PODA.c.get(m); if (!e || PODA.n - e.at > 90) { if (bud <= -60) { if (!e) K.push(m); else if (!e.vacio) K.push(m); continue; } bud--; try { e = podaMed(m); if (!e.keep && !e.vacio) { const q = m.position; e = { wx: e.x + q.x, wy: e.y + q.y, wz: e.z + q.z, r: e.r, at: e.at, luz: e.luz }; } } catch (x) { e = { keep: true, at: PODA.n }; } PODA.c.set(m, e); }
     if (e.vacio) continue; if (e.keep || e.luz || e.r === undefined) { K.push(m); continue; } const d = Math.hypot(e.wx - c.x, e.wy - c.y, e.wz - c.z) - e.r; if (d > 5 && e.r < d * thr * (k ? 1.7 : 1.1)) continue; K.push(m); } if (K.length < o.children.length) PODA.W.push([o, K, null]); }
 }
@@ -1828,7 +1828,7 @@ function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
   for (let i = 0; i < V.length; i++) { const o = V[i]; let va = true; if (!(o === S.av || o.isLight || o.isCamera || PREC.ok.get(o) === o.children.length)) { const u = o.userData || {};
-      if (u.terrain || u.wm || u.h3 || u.hero || u.crowd) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
+      if (u.terrain || u.wm || u.hero || u.h3 || u.crowd) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
         else if (precListo(o)) PREC.ok.set(o, o.children.length); else { va = false; if (pid < 2) { pid++; const q = { t: now, fin: 0 }; PREC.pe.set(o, q); (PREC.L = PREC.L || []).push([o, q]); } } } }
     if (!va && !sal) sal = V.slice(0, i); else if (va && sal) sal.push(o); }
   return sal || V;
@@ -1865,7 +1865,7 @@ function qDetect() { let g = ''; try { const gl = S.renderer.getContext(), e = g
 function qInit() {
   try { QUAL.mode = localStorage.getItem('tsp:q') || 'auto'; } catch (e) {} QUAL.mode = QOLD[QUAL.mode] || QUAL.mode; if (!QN[QUAL.mode]) QUAL.mode = 'auto';
   if (CRASH && QUAL.mode !== 'bajo') { QUAL.mode = 'bajo'; try { localStorage.setItem('tsp:q', 'bajo'); localStorage.setItem('tsp:qcr', '1'); } catch (e) {} r2log('la sesión anterior se cortó: calidad Baja'); setTimeout(() => { try { svToast('La última vez el juego se cortó por falta de memoria. Lo abrimos en calidad Baja para que no vuelva a pasar; la podés cambiar en Calidad.'); } catch (e) {} }, 9000); }
-  const D = qDetect(); QUAL.max = D.max; QUAL.lv = QUAL.mode === 'auto' ? D.lv : Math.min(D.max, { ultra: 3, alto: 2, medio: 1, bajo: 0 }[QUAL.mode]);
+  const D = qDetect(); QUAL.ini = 1; QUAL.max = D.max; QUAL.lv = QUAL.mode === 'auto' ? D.lv : Math.min(D.max, { ultra: 3, alto: 2, medio: 1, bajo: 0 }[QUAL.mode]);
   if (D.liv && (QUAL.mode === 'auto' || QUAL.mode === 'bajo')) livOn('placa ' + QUAL.gpu);
   QUAL.dpr = 0; qApply(); try { if (localStorage.getItem('tsp:fps') === '1') qOverlay(); } catch (e) {}
 }
@@ -2922,7 +2922,7 @@ function worldMerge(scene, frames) {
   const walk = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d > 6) return; seen.add(v); if (v.isObject3D) { if (v !== scene) refs.add(v); return; }
     if (Array.isArray(v)) { if (v.length > 4000) return; for (const x of v) walk(x, d + 1); return; } const pr = Object.getPrototypeOf(v); if (pr !== Object.prototype && pr !== null) return; for (const k in v) if (!SK[k]) walk(v[k], d + 1); };
   walk(S, 0); refs.add(S.av);
-  const bad = o => { for (let p = o; p && p !== scene; p = p.parent) if ((refs.has(p) && !(p !== o && p.userData && p.userData.cont)) || (p.userData && (p.userData.dyn || p.userData.h3 || p.userData.hero || p.userData.crowd)) || p.isSkinnedMesh || p.isLight && p !== o) return true; return false; };
+  const bad = o => { for (let p = o; p && p !== scene; p = p.parent) if ((refs.has(p) && !(p !== o && p.userData && p.userData.cont)) || (p.userData && (p.userData.dyn || p.userData.hero || p.userData.h3 || p.userData.crowd)) || p.isSkinnedMesh || p.isLight && p !== o) return true; return false; };
   const keepRoot = o => { let k = null; for (let p = o; p && p !== scene; p = p.parent) if (p.userData && p.userData.keep) k = p; return k; };
   const SG = new Map(), SHM = new Map(), tu = t => t ? t.uuid : '', hx = c => c ? c.getHex() : '';
   const bakeC = m => !!m.color && !m.vertexColors && !m.isShaderMaterial; const msig = m => { let k = SG.get(m); if (k) return k; k = [m.type, bakeC(m) ? 'vc' : hx(m.color), hx(m.emissive), m.emissiveIntensity, m.roughness, m.metalness, tu(m.map), tu(m.normalMap), tu(m.roughnessMap), tu(m.metalnessMap), tu(m.aoMap), tu(m.emissiveMap), tu(m.envMap), tu(m.alphaMap), m.alphaTest, m.side, m.flatShading, m.vertexColors, m.envMapIntensity, m.opacity, m.fog, m.wireframe, m.depthWrite, m.depthTest, m.polygonOffset, m.normalScale ? m.normalScale.x + ',' + m.normalScale.y : '', m.clearcoat, m.sheen, m.transmission, m.toneMapped, m.colorWrite, m.dithering].join('|'); SG.set(m, k); return k; };
@@ -2932,7 +2932,7 @@ function worldMerge(scene, frames) {
       if (ms.some(m => !m || m.transparent || m.isShaderMaterial || m.isPointsMaterial || m.onBeforeCompile && m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) return; if (o.customDepthMaterial) return; const F = at => !at || (at.array instanceof Float32Array && !at.isInterleavedBufferAttribute && !at.normalized); if (!F(g.attributes.position) || !F(g.attributes.normal) || !F(g.attributes.uv)) return; let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis) return;
       cand.push({ o, e: o.matrixWorld.elements.slice() }); }); });
   let n = 0; const tick = () => { if (!S || S.scene !== scene) return; if (++n < (frames || 40)) return requestAnimationFrame(tick); scene.updateMatrixWorld(true);
-    const why = { sinPadre: 0, oculto: 0, ref: 0, dyn: 0, keep: 0, h3: 0, crowd: 0, skin: 0, movido: 0 }; const whyBad = o => { for (let p = o; p && p !== scene; p = p.parent) { if (refs.has(p) && !(p !== o && p.userData && (p.userData.cont || p.userData.keep))) return 'ref'; const u = p.userData || {}; if (u.dyn) return 'dyn'; if (u.h3 || u.hero) return 'h3'; if (u.crowd) return 'crowd'; if (p.isSkinnedMesh) return 'skin'; } return null; };
+    const why = { sinPadre: 0, oculto: 0, ref: 0, dyn: 0, keep: 0, h3: 0, crowd: 0, skin: 0, movido: 0 }; const whyBad = o => { for (let p = o; p && p !== scene; p = p.parent) { if (refs.has(p) && !(p !== o && p.userData && (p.userData.cont || p.userData.keep))) return 'ref'; const u = p.userData || {}; if (u.dyn) return 'dyn'; if (u.hero || u.h3) return 'h3'; if (u.crowd) return 'crowd'; if (p.isSkinnedMesh) return 'skin'; } return null; };
     const ok = cand.filter(c => { const o = c.o; if (!o.parent) { why.sinPadre++; return false; } const wb = whyBad(o); if (wb) { why[wb]++; return false; } let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis) { why.oculto++; return false; } const e = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(e[i] - c.e[i]) > 1e-5) { why.movido++; return false; } return true; });
     const B = new Map(), V = new THREE.Vector3();
     ok.forEach(({ o }) => { const ms = Array.isArray(o.material) ? o.material : [o.material], g = o.geometry; V.setFromMatrixPosition(o.matrixWorld); const kr = keepRoot(o), cell = kr ? 'K' + kr.id : Math.floor(V.x / 96) + ',' + Math.floor(V.z / 96);
@@ -3366,7 +3366,7 @@ function crowdLiveTick(dt) {
   const near = []; for (const c of CROWD.ppl) { if (!c.ims[0] || !c.ims[0].parent || !c.ims[0].visible) continue; const d = (c.p.x - a.x) ** 2 + (c.p.z - a.z) ** 2; c.d = d; if (d < R2) near.push(c); }
   near.sort((x, y) => x.d - y.d); const want = new Set(near.slice(0, N));
   // soltar los que ya no corresponden (lejos o desplazados por otros más cerca)
-  CROWD.live = CROWD.live.filter(c => { if (want.has(c) && c.d < (CROWD_LR + 4) ** 2) return true; if (c.o) { S.scene.remove(c.o); const k = H3.npcs.indexOf(c.o); if (k >= 0) H3.npcs.splice(k, 1); c.o = null; } if (c.col) { S.cols.push(c.col); c.col = null; } crowdHide(c, false); return false; });
+  CROWD.live = CROWD.live.filter(c => { if (want.has(c) && c.d < (CROWD_LR + 4) ** 2) return true; if (c.o) { S.scene.remove(c.o); lazyLibre(c.o); const k = H3.npcs.indexOf(c.o); if (k >= 0) H3.npcs.splice(k, 1); c.o = null; } if (c.col) { S.cols.push(c.col); c.col = null; } crowdHide(c, false); return false; });
   // sumar uno por vez
   for (const c of want) { if (c.o) continue; try { const p = c.p, look = Object.assign({}, c.look, { anim: c.seat ? [c.anim] : CROWD_IDLES, tintK: c.look.tintK ?? .08 }), o = buildHero3(look);
       if (c.seat) { const { u, cross } = crowdPoseApply(o, c.anim, c.t); let low = 0; if (/Sit/.test(c.anim) && !cross) { const h = u.bones.pelvis; low = h ? h.getWorldPosition(new THREE.Vector3()).y - .14 : 0; } else { const v = new THREE.Vector3(); let mn = 1e9; o.traverse(m => { if (!m.isSkinnedMesh || !m.visible) return; const P = m.geometry.attributes.position; for (let q = 0; q < P.count; q += 9) { v.fromBufferAttribute(P, q); m.applyBoneTransform(q, v); v.applyMatrix4(m.matrixWorld); if (v.y < mn) mn = v.y; } }); low = mn < 1e8 ? mn : 0; }
@@ -9365,7 +9365,7 @@ function wanderReg(o) { for (const L of [VIL.npcs, MAT.npcs]) for (const v of L 
 function wanderTick(dt) {
   if (!S || !H3.npcs.length || CINE.on) return; const a = S.av.position, W = S.W;
   for (const o of H3.npcs) {
-    const u = o.userData.h3; if (!u || !o.parent || o.parent !== S.scene || !o.visible) continue;
+    const u = o.userData.lz ? o.userData.lz.u : o.userData.h3; if (!u || !o.parent || o.parent !== S.scene || !o.visible) continue;
     let w = o.userData.wd;
     if (w === undefined) { w = o.userData.wd = (o.userData.stay || npcWet(o.position.x, o.position.z) || W_STILL.test(u.idleK || '') || !H3.clips.Walk_Loop || Math.random() > .75) ? null : { hx: o.position.x, hz: o.position.z, st: 0, t: 1 + Math.random() * 6, reg: null }; }
     if (!w) { if (u.baseQ) continue; const dq = (o.position.x - a.x) ** 2 + (o.position.z - a.z) ** 2; if (dq > 900) continue; // los que no caminan igual se mueven: miran alrededor, asienten y gesticulan
@@ -9388,9 +9388,40 @@ function wanderTick(dt) {
     }
   }
 }
+/* ---------- gente de a poco: en calidad Baja (todos los celulares) cada persona empieza como un lugar reservado, sin cuerpo. El cuerpo se arma cuando
+   el jugador se acerca (antes de que llegue a verse) y se libera cuando queda lejos. Antes se armaban las ~280 personas del mapa al entrar, aunque se
+   vieran 3: era la mitad de los objetos del juego, y los celulares de 2 a 4 GB se quedaban sin memoria.
+   Si algo del juego pide el cuerpo (userData.h3: charlas, escenas, gestos), se arma en el momento y esa persona ya no se libera. ?gente=0 lo apaga. ---------- */
+const LZ = { on: !/[?&]gente=0/.test(location.search), t: 0, t0: 0, sc: null, n: 0, ms: 0 };
+function lazyOk(av) { return LZ.on && (QUAL.ini ? QUAL.lv : qEarly()) === 0 && !!av && !('gear' in av) && !av.ins && !av.glow; }
+function lazyNpc(av) {
+  const o = new THREE.Group(), lz = { av: Object.assign({}, av), u: null, r: null, fijo: 0, q: null };
+  o.userData = { hero: true, lz }; Object.defineProperty(o.userData, 'h3', { enumerable: false, configurable: true, get() { if (!lz.u) lazyArma(o); lz.fijo = 1; if (lz.q) { lz.r.visible = true; lz.q = null; } return lz.u; } });
+  H3.npcs.push(o); return o;
+}
+function lazyArma(o) {
+  const lz = o.userData.lz; if (lz.u) return; const t0 = performance.now(), r = buildHero3(lz.av), i = H3.npcs.indexOf(r); if (i >= 0) H3.npcs.splice(i, 1);
+  lz.u = r.userData.h3; lz.r = r; r.userData = {}; lz.av.anim = [lz.u.idleK]; /* al volver, la misma manera de estar */
+  r.traverse(m => { if (m.isMesh) m.castShadow = m.geometry.type !== 'CircleGeometry'; if (m.isPointLight) { m.intensity = 0; const k = PLS.L.indexOf(m); if (k >= 0) PLS.L.splice(k, 1); } });
+  lz.u.mwOk = 0; o.add(r); LZ.n++; LZ.ms += performance.now() - t0;
+}
+/* libera la memoria de video de un cuerpo: esqueleto y mallas propias (la túnica y las sandalias); las del modelo son compartidas y quedan */
+function lazyLibre(r) { if (!H3.geos) { H3.geos = new Set(); for (const k in H3.sex) H3.sex[k].T.traverse(m => { if (m.geometry) H3.geos.add(m.geometry); }); } const sk = new Set(); r.traverse(m => { if (m.isPointLight) { const k = PLS.L.indexOf(m); if (k >= 0) PLS.L.splice(k, 1); } if (m.isSkinnedMesh && m.skeleton) sk.add(m.skeleton); if (m.geometry && !m.geometry.userData.comp && !H3.geos.has(m.geometry)) m.geometry.dispose(); }); sk.forEach(k => k.dispose()); }
+function lazySuelta(o) { const lz = o.userData.lz; if (!lz.u || lz.fijo) return; lz.u.mixer.stopAllAction(); lz.u.mixer.uncacheRoot(lz.u.mixer.getRoot()); o.remove(lz.r); lazyLibre(lz.r); lz.u = lz.r = lz.q = null; const w = o.userData.wd; if (w && typeof w === 'object') { w.st = 0; w.t = 3; } }
+function lazyTick(dt, a) {
+  if (LZ.sc !== S.scene) { LZ.sc = S.scene; LZ.t0 = performance.now(); } const now = performance.now(), VR = [40, 50, 70, 90][QUAL.lv]; LZ.t -= dt; let near = null, nd = 1e18, far = null; const ini = now - LZ.t0 < 1500;
+  for (const o of H3.npcs) { const lz = o.userData.lz; if (!lz || !o.parent) continue;
+    if (lz.q && ((lz.q.m && precFin(lz.q)) || now - lz.q.t > 1500)) { lz.r.visible = true; lz.q = null; }
+    let px = o.position.x, pz = o.position.z; if (o.parent !== S.scene) { o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; px = e[12]; pz = e[14]; }
+    const d = (px - a.x) ** 2 + (pz - a.z) ** 2;
+    if (!lz.u) { if (ini && d < VR * VR) { try { lazyArma(o); } catch (e) { console.warn('gente', e); } continue; } if (d < (VR + 18) ** 2 && d < nd) { nd = d; near = o; } }
+    else if (!lz.fijo && d > (VR + 38) ** 2) far = o; }
+  if (far) lazySuelta(far); if (near && (LZ.t <= 0 || nd < VR * VR * .5)) { LZ.t = nd < VR * VR ? .06 : .28; try { lazyArma(near); const lz = near.userData.lz; if (PREC.on) { lz.r.visible = false; lz.q = { t: now, m: S.renderer.compile(lz.r, S.camera, S.scene) }; } } catch (e) { console.warn('gente', e); } }
+}
 function h3npcTick(dt) {
   if (!S || !H3.npcs.length) return; const a = S.av.position;
-  for (const o of H3.npcs) { if (!o.parent) continue; const u = o.userData.h3;
+  lazyTick(dt, a);
+  for (const o of H3.npcs) { if (!o.parent) continue; const lz = o.userData.lz, u = lz ? lz.u : o.userData.h3; if (!u) { if (o.parent === S.scene) o.visible = (o.position.x - a.x) ** 2 + (o.position.z - a.z) ** 2 < [1600, 2500, 4900, 8100][QUAL.lv]; continue; } /* sin cuerpo armado todavía: solo se ve su cartel, si tiene */
     if (u.backT > 0 && (u.backT -= dt) <= 0) { const a = u.act[u.idleK], b = u.act[u.cur]; a.reset(); a.setLoop(THREE.LoopRepeat); a.play(); if (b && b !== a) a.crossFadeFrom(b, .4, false); u.cur = u.idleK; }
     /* la posición se lee del objeto: lo que no se dibuja no actualiza su matriz, y la gente recién puesta quedaba invisible para siempre (el «Saludar» sin nadie) */
     let px, pz; if (o.parent === S.scene) { px = o.position.x; pz = o.position.z; } else { if (!o.visible || !u.mwOk) { o.updateWorldMatrix(true, false); u.mwOk = 1; } const e = o.matrixWorld.elements; px = e[12]; pz = e[14]; } const d = (px - a.x) ** 2 + (pz - a.z) ** 2, vis = d < [1600, 2500, 4900, 8100][QUAL.lv]; if (o.visible !== vis) o.visible = vis; if (vis) { const cer = QUAL.lv > 1 || d < (QUAL.lv ? 200 : 40); if (u.cer !== cer) { u.cer = cer; if (!u.det) { u.det = []; o.traverse(m => { if (m.isMesh && m.visible && /eye|brow|lash|teeth/i.test(m.name + ' ' + (m.parent ? m.parent.name : ''))) u.det.push(m); }); } for (const m of u.det) m.visible = cer; } } /* ojos y cejas solo de cerca */
@@ -13193,7 +13224,7 @@ function cineSpawn(ids) {
     if (ps.every(([x, z]) => ok(x, z))) { best = { ps, y }; break; } }
   if (!best) { const y = S.yaw; best = { y, ps: ids.map((id, i) => [a.x + Math.sin(y) * 2.5 + Math.cos(y) * (i - (n - 1) / 2) * 1.3, a.z + Math.cos(y) * 2.5 - Math.sin(y) * (i - (n - 1) / 2) * 1.3]) }; }
   S.yaw = best.y; S.camYaw = 0; S.av.rotation.y = S.yaw;
-  return ids.map((id, i) => { const [x, z] = best.ps[i], o = buildHeroAvatar(Object.assign({}, CMP_CAST[id].look)); o.position.set(x, Math.max(0, S.W ? S.W.hAt(x, z) : 0), z); o.rotation.y = Math.atan2(a.x - x, a.z - z); S.scene.add(o); return o; });
+  return ids.map((id, i) => { const [x, z] = best.ps[i], o = buildHero3(Object.assign({}, CMP_CAST[id].look)); /* en las escenas, el cuerpo completo desde el primer cuadro */ o.position.set(x, Math.max(0, S.W ? S.W.hAt(x, z) : 0), z); o.rotation.y = Math.atan2(a.x - x, a.z - z); S.scene.add(o); return o; });
 }
 function cineEl() {
   let el = document.querySelector('.cine-ui'); if (el) return el;
