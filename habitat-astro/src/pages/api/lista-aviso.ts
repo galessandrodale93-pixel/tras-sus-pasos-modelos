@@ -8,6 +8,7 @@ import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { alumnosLista, esc, esLista, modoLista } from "../../lib/vol";
 import { enviarTransmision } from "../../lib/correo";
+import { resumen } from "../../lib/vigia";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -88,7 +89,8 @@ export const GET: APIRoute = async ({ url }) => {
       if (r.ok) for (const t of ts) { const { _createdDate, _updatedDate, _owner, ...rest } = t; await save("VolTurnos", { ...rest, avisoLista: marca }); }
       out.push({ vid, status: r.status, resp: r.ok ? "ok" : txt.slice(0, 300) });
     }
-    return json({ ok: true, hoy, clase: ayer, enviados: out });
+    const r = { ok: true, hoy, clase: ayer, enviados: out };
+    return json(prueba ? r : resumen(r));
   } catch (e) {
     console.error("lista-aviso", e);
     return json({ error: String((e as Error).message || e) }, 500);

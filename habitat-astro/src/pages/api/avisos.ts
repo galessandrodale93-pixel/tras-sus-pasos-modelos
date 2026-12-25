@@ -20,6 +20,7 @@ import { cobranzaLinks } from "../../lib/cobranzaLinks";
 import { equipoDiario } from "../../lib/equipoFin";
 import { cumpleDiario } from "../../lib/cumple";
 import { enviarTransmision } from "../../lib/correo";
+import { fallasDe, resumen } from "../../lib/vigia";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -128,12 +129,14 @@ export const GET: APIRoute = async ({ url }) => {
     // solo con TutConfig «cobranzaLinks» = «<modo>-<hoy>»; la respuesta trae solo cantidades
     if (url.searchParams.has("links")) return json({ ok: true, hoy, ...(await cobranzaLinks(String(url.searchParams.get("links")), new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), remitente)) });
     if (url.searchParams.get("semana") === "1") {
-      // el resumen semanal sale el domingo (hora de Argentina) y cubre del lunes siguiente al domingo
-      if (new Date(hoy + "T12:00:00Z").getUTCDay() !== 0) return json({ ok: true, hoy, semana: "solo los domingos", enviados: [] });
-      const lun = mas(hoy, 1);
+      // el resumen semanal sale el domingo (hora de Argentina) y cubre del lunes siguiente al domingo; si el domingo no salió, el lunes todavía sirve
+      const dia = new Date(hoy + "T12:00:00Z").getUTCDay();
+      if (dia > 1) return json({ ok: true, hoy, semana: "solo domingo o lunes", enviados: [] });
+      const lun = dia ? hoy : mas(hoy, 1);
       let alumnos: unknown = {};
       try { alumnos = await especialesSemana(lun, dry, remitente); } catch (e) { alumnos = String((e as Error).message || e); }
-      return json({ ok: true, hoy, semana: lun + " a " + mas(lun, 6), enviados: await semanal(lun, dry, remitente), alumnos });
+      const r = { ok: true, hoy, semana: lun + " a " + mas(lun, 6), enviados: await semanal(lun, dry, remitente), alumnos, fallas: fallasDe({ alumnos }) };
+      return json(prueba ? r : resumen(r));
     }
     let profes: unknown = [];
     try { profes = await avisarProfes(hoy, dry, remitente); } catch (e) { profes = String((e as Error).message || e); }
@@ -157,7 +160,9 @@ export const GET: APIRoute = async ({ url }) => {
     try { equipo = await equipoDiario(hoy, dry, remitente); } catch (e) { equipo = String((e as Error).message || e); }
     let cumples: unknown = {};
     try { cumples = await cumpleDiario(hoy, dry, remitente); } catch (e) { cumples = String((e as Error).message || e); }
-    return json({ ok: true, hoy, enviados: [], profes, sembradores, videos, finanzas, edicion, intercesion, zarza, material, cobranza, equipo, cumples });
+    const partes = { profes, sembradores, videos, finanzas, edicion, intercesion, zarza, material, cobranza, equipo, cumples };
+    const r = { ok: true, hoy, enviados: [], fallas: fallasDe(partes), ...partes };
+    return json(prueba ? r : resumen(r));
   } catch (e) {
     console.error("avisos", e);
     return json({ error: String((e as Error).message || e) }, 500);

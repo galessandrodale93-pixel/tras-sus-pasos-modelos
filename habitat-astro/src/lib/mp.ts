@@ -154,16 +154,17 @@ export async function crudo(id: string) {
 // Trae los pagos de los últimos días (red de seguridad por si un aviso no llegó, y carga inicial).
 export async function traer(dias: number) {
   const tks: Record<number, string> = {};
-  for (const c of CUENTAS) { const t = await token(c); if (t) { tks[c] = t; await yo(t, c); } }
+  for (const c of CUENTAS) { const t = await token(c); if (t) { tks[c] = t; await yo(t, c); } } // sin saber cuáles son las cuentas propias, una transferencia interna entraría como ingreso: ahí se frena todo
   if (!tks[1]) return { error: "Falta MP_ACCESS_TOKEN en el gestor de claves de Wix." };
   const pag = await todos<Pagador>("FinPagadores"), al = await todos<Alumno>("TutAlumnos");
   let vistos = 0, nuevos = 0, salidas = 0;
-  const cuentas: Record<string, unknown> = {};
+  const cuentas: Record<string, unknown> = {}, fallas: string[] = [];
   for (const c of Object.keys(tks).map(Number)) {
-    const r = await traerCuenta(dias, tks[c], { pag, al, me: YO[c].id, c });
+    // Si una cuenta falla (por ejemplo, su clave venció), la otra se revisa igual y la falla queda dicha.
+    let r; try { r = await traerCuenta(dias, tks[c], { pag, al, me: YO[c].id, c }); } catch (e) { console.error("mp cuenta " + c, e); fallas.push("cuenta " + c); continue; }
     vistos += r.vistos; nuevos += r.nuevos; salidas += r.salidas; cuentas[c] = r;
   }
-  return { vistos, nuevos, salidas, cuentas };
+  return { vistos, nuevos, salidas, cuentas, fallas };
 }
 
 async function traerCuenta(dias: number, tk: string, ctx: { pag: Pagador[]; al: Alumno[]; me: string; c: number }) {

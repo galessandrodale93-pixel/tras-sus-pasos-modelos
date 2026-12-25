@@ -7,7 +7,7 @@
 (function () {
   var p = location.pathname.replace(/^\/|\.html$/g, '');
   var ALUMNO = ['campus', 'curso', 'clase', 'examen', 'materiales', 'musicos'];
-  var EQUIPO = ['tutor', 'profesor', 'voluntario', 'organizacion', 'finanzas', 'edicion', 'equipo-fin', 'equipo-voto', 'inscripciones', 'intercesion', 'juego', 'agentes', 'libro-panel', 'musicos-panel', 'sembradores-panel', 'comunidad-panel', 'devocionales-panel', 'whatsapp'];
+  var EQUIPO = ['tutor', 'profesor', 'voluntario', 'organizacion', 'finanzas', 'edicion', 'equipo-fin', 'equipo-voto', 'inscripciones', 'intercesion', 'juego', 'agentes', 'libro-panel', 'musicos-panel', 'sembradores-panel', 'comunidad-panel', 'estado', 'devocionales-panel', 'whatsapp'];
   var alumno = ALUMNO.indexOf(p) >= 0, examen = p === 'examen';
   if (!alumno && EQUIPO.indexOf(p) < 0) return;
   var A = window.HabitatAuth, R = document.documentElement, KP = 'habitat:escp', KR = 'habitat:escr';

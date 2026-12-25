@@ -1,0 +1,39 @@
+# El vigía: reloj de las tareas de Habitat y control de que todo esté en línea. No guarda datos de personas.
+# Se publica solo con .github/workflows/vigia.yml, después de sus pruebas.
+name = "vigia"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+WEB = "https://www.habitat-cfm.org"
+
+[[durable_objects.bindings]]
+name = "VIGIA"
+class_name = "Vigia"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vigia"]
+
+# Los servidores propios se miran por adentro de Cloudflare.
+[[services]]
+binding = "COMUNIDAD"
+service = "habitat-comunidad"
+
+[[services]]
+binding = "MUNDO"
+service = "tsp-mundo"
+
+[[services]]
+binding = "CANDLESTICK"
+service = "candlestick-agentes"
+
+# Puerta interna de Candlestick: solo sirve para mandar un aviso a los directores.
+[[services]]
+binding = "AVISOS"
+service = "candlestick-agentes"
+entrypoint = "Avisos"

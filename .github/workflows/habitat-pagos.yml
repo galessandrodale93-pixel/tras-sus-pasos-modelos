@@ -1,11 +1,13 @@
-# Cada media hora revisa los pagos de Mercado Pago de Habitat (por si el aviso automático de MP no llegó).
-# Así un libro o una cuota pagada por transferencia se registra y avisa sin esperar al resumen del día.
-name: Pagos Habitat CFM
+# Control desde afuera: mira que el vigía (tools/vigia, en Cloudflare) siga dando vueltas y que la web abra.
+# El vigía corre las tareas a horario y avisa por mail. Esto cubre el caso en que el vigía mismo se caiga:
+# si pasa, el job queda en rojo (GitHub avisa por mail) y acá se revisan los pagos, que se puede repetir sin duplicar.
+name: Control desde afuera
 
 on:
   schedule:
     - cron: "11,41 * * * *"
   workflow_dispatch:
+permissions: { contents: read }
 
 jobs:
   revisar:
@@ -13,11 +15,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Revisar pagos
+        with: { sparse-checkout: .github/scripts }
+      - name: El vigía
         run: |
-          code=$(curl -sS --retry 2 --retry-delay 20 --max-time 150 -o resp.json -w '%{http_code}' "https://www.habitat-cfm.org/api/mp?revisar=1")
-          echo "HTTP $code"; cat resp.json
-          [ "$code" = 200 ] || { echo "::error::revisar pagos respondió HTTP $code"; exit 1; }
+          for i in 1 2 3; do
+            curl -s -m 20 https://vigia.galessandrodale-93.workers.dev/estado > e.json || true
+            v=$(jq -r '((.t - .vuelta) / 60000 | floor)' e.json 2>/dev/null || echo ""); if [ -n "$v" ] && [ "$v" != null ] && [ "$v" -lt 20 ]; then echo "El vigía dio su última vuelta hace $v min"; exit 0; fi
+            sleep 60
+          done
+          curl -sS --max-time 150 -o /dev/null -w 'pagos: HTTP %{http_code}\n' "https://www.habitat-cfm.org/api/mp?revisar=1"
+          echo "::error::El vigía no está dando vueltas: las tareas a horario están frenadas"; exit 1
       - name: Controlar la web (páginas y link de pago)
         if: always()
         run: bash .github/scripts/habitat-chequeo.sh

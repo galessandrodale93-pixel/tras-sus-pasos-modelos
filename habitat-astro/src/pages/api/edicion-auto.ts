@@ -9,6 +9,7 @@ import { items } from "@wix/data";
 import { q, todos, guardar, hoyAR, mandar, marco, p } from "../../lib/sem";
 import { esc } from "../../lib/vol";
 import { esClase, type Clase } from "../../lib/profe";
+import { resumen } from "../../lib/vigia";
 import { editores, avisarSubida, type EdVideo } from "../../lib/edicion";
 
 const fetchAuth = auth.elevate(httpClient.fetchWithAuth);
@@ -143,7 +144,8 @@ export const GET: APIRoute = async ({ url }) => {
     if (url.searchParams.get("recordatorio") === "1") {
       const dry = url.searchParams.get("dry") === "1";
       if (dry && url.searchParams.get("k") !== (await cfg("cronKey"))) return json({ error: "no" }, 401);
-      return json(await recordatorio(dry));
+      const r = await recordatorio(dry);
+      return json(dry ? r : resumen(r));
     }
     const id = s(url.searchParams.get("clase"), 80), t = s(url.searchParams.get("t"), 80);
     const c = id ? await claseDe(id) : undefined;

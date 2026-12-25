@@ -3,6 +3,7 @@
 import type { APIRoute } from "astro";
 import { q, hoyAR } from "../../lib/sem";
 import { oracionAviso } from "../../lib/oracion";
+import { resumen } from "../../lib/vigia";
 
 export const GET: APIRoute = async ({ url }) => {
   try {
@@ -12,6 +13,8 @@ export const GET: APIRoute = async ({ url }) => {
     if (dry && url.searchParams.get("k") !== C.cronKey) return new Response(JSON.stringify({ error: "no" }), { status: 401 });
     const cuando = url.searchParams.get("cuando") === "noche" ? "noche" : "manana";
     const r = await oracionAviso(cuando, hoyAR(), dry, C.remitente || "info@habitat-cfm.org");
-    return new Response(JSON.stringify({ ok: true, cuando, ...r }), { headers: { "Content-Type": "application/json" } });
+    const t = r.turno as { ok?: boolean; sinEmail?: boolean } | undefined;
+    const todo = { ok: true, cuando, enviados: t && !dry ? [{ status: t.ok ? 200 : 502, sinEmail: !!t.sinEmail }] : [], ...r };
+    return new Response(JSON.stringify(dry ? todo : resumen(todo)), { headers: { "Content-Type": "application/json" } });
   } catch (e) { return new Response(JSON.stringify({ error: String((e as Error).message || e) }), { status: 500 }); }
 };

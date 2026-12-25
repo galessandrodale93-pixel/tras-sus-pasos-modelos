@@ -24,18 +24,22 @@ async function firmaValida(request: Request, dataId: string, c: number) {
   return h === parts.v1;
 }
 
-// Revisión cada media hora (la dispara GitHub Actions): trae los pagos de los últimos 2 días por si un aviso no llegó.
+// Revisión cada media hora (la dispara el vigía): trae los pagos de los últimos 2 días por si un aviso no llegó.
 // Cualquiera puede llamarla pero corre como mucho una vez cada 10 minutos y no duplica nada.
 const qy = _a.elevate(items.query), sv = _a.elevate(items.save);
 async function revisar() {
   const r = (await qy("TutConfig").eq("_id", "mpRevisado").limit(1).find()).items[0] as { valor?: string } | undefined;
   if (r && r.valor && Date.now() - Date.parse(r.valor) < 10 * 60e3) return ok({ ok: true, salteado: true });
   await sv("TutConfig", { _id: "mpRevisado", title: "Última revisión de pagos de Mercado Pago", valor: new Date().toISOString() });
-  return ok({ ok: true, traer: await traer(2) });
+  // Si algo falla, se libera el turno para que el próximo intento no figure como hecho.
+  const libera = () => sv("TutConfig", { _id: "mpRevisado", title: "Última revisión de pagos de Mercado Pago", valor: "" });
+  let t: { error?: string; fallas?: string[] }; try { t = await traer(2); } catch (e) { await libera(); throw e; }
+  if (t.error || t.fallas?.length) await libera();
+  return t.error ? ok({ error: "revisar" }, 500) : ok({ ok: true, fallas: t.fallas || [] });
 }
 
 async function manejar(request: Request, url: URL) {
-  if (url.searchParams.get("revisar") === "1" && request.method === "GET") { try { return await revisar(); } catch (e) { console.error("mp revisar", e); return ok({ error: String((e as Error).message || e) }, 500); } }
+  if (url.searchParams.get("revisar") === "1" && request.method === "GET") { try { return await revisar(); } catch (e) { console.error("mp revisar", e); return ok({ error: "revisar" }, 500); } }
   let body: Record<string, unknown> = {};
   try { body = await request.json(); } catch { /* aviso por parámetros */ }
   const tipo = String(body.type || body.topic || url.searchParams.get("type") || url.searchParams.get("topic") || "");
