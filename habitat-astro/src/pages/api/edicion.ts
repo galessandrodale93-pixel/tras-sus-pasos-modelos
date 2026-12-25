@@ -4,6 +4,7 @@ import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { q, guardar, hoyAR } from "../../lib/sem";
 import { lista, plan, puedeEditar, avisarEntrega, avisarSubida, ESTADOS, FUENTES, PLAZO, PROGRAMAS, type EdVideo } from "../../lib/edicion";
+import { correoEquipo } from "../../lib/cuenta";
 
 const fetchAuth = auth.elevate(httpClient.fetchWithAuth);
 const save = auth.elevate(items.save);
@@ -17,7 +18,7 @@ async function who(request: Request) {
   if (!tk) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: tk } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   const t = email ? ((await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { _id: string; title?: string; rol?: string } | undefined) : undefined;
   if (!t) return null;
   const dir = t.rol === "director", ed = await puedeEditar(t._id);

@@ -15,6 +15,7 @@ import { q, guardar, todos } from "../../lib/sem";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { compuDe } from "../../lib/khCompu";
+import { correoEquipo } from "../../lib/cuenta";
 
 const rem = auth.elevate(items.remove);
 const MUNDO = "https://tsp-mundo.galessandrodale-93.workers.dev";
@@ -58,7 +59,7 @@ async function socioDe(request: Request) {
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
   const m = ((await mr.json()).member || {}) as Record<string, any>;
-  return m.id ? { id: String(m.id), email: String(m.loginEmail || "").toLowerCase() } : null;
+  return m.id ? { id: String(m.id), email: correoEquipo(m) } : null;
 }
 async function direccion(email: string) {
   if (!email) return null;

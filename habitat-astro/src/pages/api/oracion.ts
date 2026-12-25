@@ -3,6 +3,7 @@ import type { APIRoute } from "astro";
 import { q, todos, guardar, hoyAR, mandar, marco, p } from "../../lib/sem";
 import { esc } from "../../lib/vol";
 import { FOCOS, NTV, delDia, asegurarTurnos, pedidosDeProfes, INICIO, larga, type Turno } from "../../lib/oracion";
+import { correoEquipo, deCorreo } from "../../lib/cuenta";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const s = (v: unknown, max = 300) => (typeof v === "string" ? v : v == null ? "" : String(v)).trim().slice(0, max);
@@ -14,10 +15,10 @@ async function who(request: Request) {
   if (!tk) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: tk } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
-  const [v, t] = await Promise.all([q("VolVoluntarios").contains("email", email).limit(1).find(), q("TutTutores").eq("email", email).limit(1).find()]);
-  const vol = v.items[0] as Vol | undefined, tu = t.items[0] as { title?: string; rol?: string; org?: boolean } | undefined;
+  const [vol, t] = await Promise.all([deCorreo<Vol>("VolVoluntarios", email), q("TutTutores").eq("email", email).limit(1).find()]);
+  const tu = t.items[0] as { title?: string; rol?: string; org?: boolean } | undefined;
   const admin = !!tu && (tu.rol === "director" || !!tu.org);
   return vol || admin ? { vol, admin, nombre: (vol && vol.title) || (tu && tu.title) || "" } : null;
 }

@@ -3,6 +3,7 @@
 // POST {k:'responder', id, respuesta:'si'|'no'|'', nota} → guarda su respuesta.  POST {k:'pedido', agente, texto} → le deja un pedido a un agente.
 import type { APIRoute } from "astro";
 import { q, guardar, todos } from "../../lib/sem";
+import { correoEquipo } from "../../lib/cuenta";
 
 const COL = "KhAgentes";
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -14,7 +15,7 @@ async function esGui(request: Request) {
   if (!token) return false;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return false;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return false;
   const t = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { _id?: string; rol?: string } | undefined;
   return !!t && t._id === "gui" && t.rol === "director";

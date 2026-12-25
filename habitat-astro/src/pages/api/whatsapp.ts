@@ -3,6 +3,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { clave, pase } from "../../lib/wsp";
+import { correoEquipo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -18,7 +19,7 @@ export const POST: APIRoute = async ({ request }) => {
     const token = request.headers.get("x-habitat-auth"); if (!token) return json({ error: "Entrá con tu cuenta de Habitat.", sesion: true }, 401);
     const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
     if (!mr.ok) return json({ error: "Tu sesión venció. Volvé a ingresar.", sesion: true }, 401);
-    const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+    const email = correoEquipo((await mr.json()).member);
     const me = email ? ((await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { title?: string; rol?: string } | undefined) : undefined;
     if (!me) return json({ error: "El WhatsApp de Habitat es solo para los tutores.", no: true }, 403);
     const dir = me.rol === "director", k = await clave();

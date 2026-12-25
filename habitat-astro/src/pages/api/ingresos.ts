@@ -6,6 +6,7 @@ import { items } from "@wix/data";
 import { q, todos, guardar } from "../../lib/sem";
 import { TIPOS_ING, NO_SUMA, reclasificar, traer, token, type Ingreso } from "../../lib/mp";
 import { TIPOS_SAL, CATS, clasificarSalida, type Salida } from "../../lib/salidas";
+import { correoEquipo } from "../../lib/cuenta";
 
 const rem = auth.elevate(items.remove);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -17,7 +18,7 @@ async function who(request: Request) {
   if (!tk) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: tk } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   const t = email ? ((await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { title?: string; gastos?: boolean } | undefined) : undefined;
   return t && t.gastos ? t : null;
 }

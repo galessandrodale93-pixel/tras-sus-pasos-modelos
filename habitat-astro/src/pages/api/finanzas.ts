@@ -4,6 +4,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { mandar, marco, p as P } from "../../lib/sem";
+import { correoEquipo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -33,7 +34,7 @@ async function who(request: Request): Promise<Me | null> {
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
   const m = (await mr.json()).member || {};
-  const email = String(m.loginEmail || (m.contact && m.contact.emails && m.contact.emails[0]) || "").toLowerCase();
+  const email = correoEquipo(m);
   if (!email) return null;
   const t = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as Me | undefined;
   return t && t.gastos ? t : null;

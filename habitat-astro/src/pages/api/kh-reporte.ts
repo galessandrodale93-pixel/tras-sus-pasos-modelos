@@ -5,6 +5,7 @@
 import type { APIRoute } from "astro";
 import { q, guardar, mandar, marco, p } from "../../lib/sem";
 import { esc } from "../../lib/vol";
+import { correoEquipo } from "../../lib/cuenta";
 
 const COL = "KhReportes";
 const DEF_A = ["gui", "cristian-castriota"];
@@ -29,7 +30,7 @@ async function acceso(request: Request) {
   if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
   const t = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { _id: string; title?: string; rol?: string } | undefined;
   if (!t) return null;

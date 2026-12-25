@@ -5,6 +5,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { horario, progsDe } from "../../lib/vol";
 import { emailDe } from "../../lib/profe";
+import { deCorreo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
@@ -58,7 +59,7 @@ export async function personalDe(email: string) {
   const me = { email };
   const [al, vo, tu] = await Promise.all([
     q("TutAlumnos").eq("email", me.email).limit(1).find().then((r) => r.items[0] as { carreras?: string } | undefined),
-    q("VolVoluntarios").contains("email", me.email).limit(1).find().then((r) => r.items[0] as { _id: string } | undefined),
+    deCorreo<{ _id: string }>("VolVoluntarios", me.email),
     q("TutTutores").eq("email", me.email).limit(1).find().then((r) => r.items[0] as { title?: string; rol?: string } | undefined),
   ]);
   const hoy = hoyAR();

@@ -2,10 +2,13 @@
 // Si el nombre escrito no coincide con ningún alumno, queda en TutTally para asignarlo a mano.
 // Si entró desde /examen.html trae los campos ocultos «alumno» y «email» (se usan antes que el nombre).
 // Quien rinde con el acceso en pausa por cuotas vencidas (lib/bloqueo): la nota queda anulada y se avisa a Finanzas.
+// Seguridad: con TALLY_SIGNING_SECRET en el gestor de claves de Wix y TutConfig «tallyFirma» = si, solo entran los avisos que Tally firma con esa misma clave
+// (Tally → Integraciones → Webhooks → Signing secret, en cada examen). El identificador del formulario está a la vista del alumno: solo no alcanza.
 // Configurar en Tally → Integraciones → Webhooks: https://www.habitat-cfm.org/api/tally?k=<clave de TutConfig.cronKey>
 import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
+import { secrets } from "@wix/secrets";
 import { bloqueoDe } from "../../lib/bloqueo";
 import { mandar, marco, p as P } from "../../lib/sem";
 
@@ -25,14 +28,32 @@ function text(f?: F): string {
   return typeof v === "string" ? v : v == null ? "" : String(v);
 }
 
+const getSecret = auth.elevate(secrets.getSecretValue);
+// Tally firma con HMAC-SHA256 en base64 el JSON que manda.
+async function firmaBuena(sec: string, crudo: string, body: unknown, firma: string) {
+  if (!firma) return false;
+  const te = new TextEncoder(), k = await crypto.subtle.importKey("raw", te.encode(sec), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  let f: Uint8Array<ArrayBuffer>;
+  try { f = Uint8Array.from(atob(firma), (c) => c.charCodeAt(0)); } catch { return false; }
+  for (const t of [crudo, JSON.stringify(body)]) if (await crypto.subtle.verify("HMAC", k, f, te.encode(t))) return true;
+  return false;
+}
+
 export const POST: APIRoute = async ({ request, url }) => {
   try {
     const cfg = Object.fromEntries(((await q("TutConfig").limit(50).find()).items as { _id: string; valor?: string }[]).map((c) => [c._id, c.valor || ""]));
-    const body = await request.json();
+    const crudo = await request.text(), body = JSON.parse(crudo);
+    const interna = !!cfg.cronKey && url.searchParams.get("k") === cfg.cronKey;
+    // Con TutConfig «tallyFirma» = si, la firma es obligatoria. Si no se puede leer la clave, se corta y Tally vuelve a intentar.
+    if (cfg.tallyFirma === "si" && !interna) {
+      const sec = String((await getSecret("TALLY_SIGNING_SECRET"))?.value || "").trim();
+      if (!sec) throw new Error("falta TALLY_SIGNING_SECRET");
+      if (!(await firmaBuena(sec, crudo, body, request.headers.get("tally-signature") || ""))) return new Response("firma", { status: 401 });
+    }
     const d = body.data || {};
     // Se aceptan solo los formularios de Habitat registrados (o la clave interna).
     const forms = String(cfg.tallyForms || "").split(/[\s,]+/).filter(Boolean);
-    if (url.searchParams.get("k") !== cfg.cronKey && !forms.includes(String(d.formId || ""))) return new Response("no", { status: 401 });
+    if (!interna && !forms.includes(String(d.formId || ""))) return new Response("no", { status: 401 });
     const fields: F[] = d.fields || [];
     const formName = String(d.formName || "");
     const by = (re: RegExp) => fields.find((f) => re.test(String(f.label || "")));

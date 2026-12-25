@@ -11,6 +11,7 @@ import {
   type Sembrador, type Testimonio, type Envio,
 } from "../../lib/sem";
 import { propuesta, invitar, ESTADOS, TOPE, PLAZO, type Video } from "../../lib/tes";
+import { correoEquipo } from "../../lib/cuenta";
 
 const rem = auth.elevate(items.remove);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -30,7 +31,7 @@ async function who(request: Request): Promise<Me | null> {
   if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
   const t = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as Me | undefined;
   return t && t.rol === "director" ? t : null;

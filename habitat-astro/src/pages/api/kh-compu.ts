@@ -27,6 +27,7 @@ import type { APIRoute } from "astro";
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { compuDe, huella } from "../../lib/khCompu";
+import { figuraEnEquipo, sinVerificar } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -75,7 +76,10 @@ async function socioDe(token: string) {
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
   const m = ((await mr.json()).member || {}) as Record<string, any>;
-  return m.id ? { id: String(m.id), email: String(m.loginEmail || "").toLowerCase() } : null;
+  if (!m.id) return null;
+  // Una cuenta sin verificar juega igual, pero no puede llevar un correo del equipo (con él se modera el mundo).
+  const email = String(m.loginEmail || "").toLowerCase();
+  return { id: String(m.id), email: sinVerificar(m) && (await figuraEnEquipo(email)) ? "" : email };
 }
 
 const CLIENTE = "5aef9a95-3bae-4199-b47d-0ef2db70dc76"; // el cliente público de la web (assets/auth.js)

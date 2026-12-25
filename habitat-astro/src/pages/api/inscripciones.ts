@@ -4,6 +4,7 @@ import type { APIRoute } from "astro";
 import { ETAPAS, PASOS, PROGRAMAS, MODALIDADES, ix, nombrePaso, q, todos, uno, limpio, s, guardar, insertar, quitar, nuevoId, esMail, ahora, anotar, mover, bloques, reservar, cuando, type Persona, type Reunion, type Horario, type Tutor } from "../../lib/ins";
 
 import { clave as claveWsp } from "../../lib/wsp";
+import { correoEquipo } from "../../lib/cuenta";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const NO = "Este panel es solo para los tutores de Habitat.";
@@ -14,7 +15,7 @@ async function who(request: Request): Promise<Tutor | null> {
   const token = request.headers.get("x-habitat-auth"); if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   return email ? ((await q("TutTutores").eq("email", email).limit(1).find()).items[0] as unknown as Tutor) || null : null;
 }
 const sinClave = (p: Persona) => limpio(p);

@@ -5,6 +5,7 @@
 //      (ids de TutTutores separados por coma; si no existe, Cristian Castriota).
 import type { APIRoute } from "astro";
 import { q, guardar, todos } from "../../lib/sem";
+import { correoEquipo } from "../../lib/cuenta";
 
 const COL = "KhStats";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -54,7 +55,7 @@ async function acceso(request: Request) {
   if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
   const t = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as { _id: string; title?: string; rol?: string } | undefined;
   if (!t) return null;

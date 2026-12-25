@@ -5,6 +5,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { alumnosLista, esLista, modoLista } from "../../lib/vol";
+import { correoEquipo, deCorreo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -19,9 +20,9 @@ async function quien(request: Request) {
   if (!token) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
-  return ((await q("VolVoluntarios").contains("email", email).limit(1).find()).items[0] as { _id: string; title?: string } | undefined) || null;
+  return (await deCorreo<{ _id: string; title?: string }>("VolVoluntarios", email)) || null;
 }
 // turnos de lista del voluntario entre desde y hasta
 async function turnosLista(vid: string, desde: string, hasta: string) {

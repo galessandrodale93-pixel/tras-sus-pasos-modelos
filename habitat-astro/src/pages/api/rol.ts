@@ -4,6 +4,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { lista as edLista } from "../../lib/edicion";
 import { clave as claveWsp } from "../../lib/wsp";
+import { correoEquipo, deCorreo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -14,9 +15,11 @@ export const GET: APIRoute = async ({ request }) => {
     if (!token) return json({});
     const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
     if (!mr.ok) return json({});
-    const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+    const m = (await mr.json()).member || {}, email = String(m.loginEmail || "").toLowerCase();
     if (!email) return json({});
-    const [t, v, p, ed, js, al, mu] = await Promise.all([q("TutTutores").eq("email", email).limit(1).find(), q("VolVoluntarios").contains("email", email).limit(1).find(), q("Profes").contains("email", email).limit(5).find(), q("TutConfig").eq("_id", "editores").limit(1).find(), q("TutConfig").eq("_id", "juegoStats").limit(1).find().catch(() => ({ items: [] })), q("TutAlumnos").eq("email", email).limit(1).find().catch(() => ({ items: [] })), q("ZarMusicos").eq("email", email).limit(1).find().catch(() => ({ items: [] }))]);
+    // Los permisos del equipo piden el correo verificado; el de alumno no.
+    const eq = correoEquipo(m), nada = { items: [] as unknown[] };
+    const [t, v, p, ed, js, al, mu] = await Promise.all([eq ? q("TutTutores").eq("email", eq).limit(1).find() : nada, deCorreo<{ _id: string }>("VolVoluntarios", eq).then((x) => ({ items: x ? [x] : [] })), eq ? q("Profes").contains("email", eq).limit(100).find() : nada, q("TutConfig").eq("_id", "editores").limit(1).find(), q("TutConfig").eq("_id", "juegoStats").limit(1).find().catch(() => ({ items: [] })), q("TutAlumnos").eq("email", email).limit(1).find().catch(() => ({ items: [] })), eq ? q("ZarMusicos").eq("email", eq).limit(1).find().catch(() => nada) : nada]);
     const tu = t.items[0] as { _id?: string; rol?: string; org?: boolean; gastos?: boolean; libro?: boolean } | undefined;
     const jsIds = ((js.items[0] || {}) as { valor?: string }).valor ? String((js.items[0] as { valor?: string }).valor).split(/[,\s]+/) : ["cristian-castriota"]; /* estadísticas del juego: directores y los de TutConfig «juegoStats» */
     const juego = !!tu && (tu.rol === "director" || jsIds.includes(String(tu._id)));

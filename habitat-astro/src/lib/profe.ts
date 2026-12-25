@@ -2,6 +2,7 @@
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { horario } from "./vol";
+import { figuraEnEquipo, sinVerificar } from "./cuenta";
 
 export const q = auth.elevate(items.query);
 export const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -26,6 +27,8 @@ export async function emailDe(request: Request) {
   if (!mr.ok) return { email: "", nombre: "" };
   const m = (await mr.json()).member || {};
   const c = m.contact || {};
+  // Una cuenta sin verificar no puede usar un correo del equipo; a un alumno no lo frena.
+  if (sinVerificar(m) && (await figuraEnEquipo(String(m.loginEmail || "").toLowerCase()))) return { email: "", nombre: "" };
   return { email: String(m.loginEmail || "").toLowerCase(), nombre: String([c.firstName, c.lastName].filter(Boolean).join(" ") || (m.profile || {}).nickname || "") };
 }
 

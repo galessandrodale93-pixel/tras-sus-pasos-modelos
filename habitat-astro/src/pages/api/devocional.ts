@@ -7,6 +7,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { q, guardar, hoyAR } from "../../lib/sem";
+import { correoEquipo } from "../../lib/cuenta";
 
 const rem = auth.elevate(items.remove);
 const COL = "AppDevocionales";
@@ -21,7 +22,7 @@ async function quien(request: Request) {
   if (!tk) return null;
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: tk } });
   if (!mr.ok) return null;
-  const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+  const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
   const suyo = (x: { email?: string }) => String(x.email || "").toLowerCase().split(/[,;\s]+/).includes(email);
   const [t, v, p] = await Promise.all([q("TutTutores").eq("email", email).limit(1).find(), q("VolVoluntarios").contains("email", email).limit(10).find(), q("Profes").contains("email", email).limit(10).find()]);

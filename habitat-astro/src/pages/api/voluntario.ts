@@ -4,6 +4,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { animo, grupos, type Ev } from "../../lib/vol";
 import { paraProyectar } from "../../lib/material";
+import { correoEquipo, deCorreo } from "../../lib/cuenta";
 const save = auth.elevate(items.save);
 
 const q = auth.elevate(items.query);
@@ -15,9 +16,9 @@ export const GET: APIRoute = async ({ request }) => {
     if (!token) return json({ voluntario: null });
     const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
     if (!mr.ok) return json({ voluntario: null });
-    const email = String(((await mr.json()).member || {}).loginEmail || "").toLowerCase();
+    const email = correoEquipo((await mr.json()).member);
     if (!email) return json({ voluntario: null });
-    const v = (await q("VolVoluntarios").contains("email", email).limit(1).find()).items[0] as { _id: string; title?: string; clave?: string } | undefined;
+    const v = await deCorreo<{ _id: string; title?: string; clave?: string }>("VolVoluntarios", email);
     if (!v) return json({ voluntario: null });
     const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
     const r = await q("VolTurnos").eq("voluntarioId", v._id).ge("fecha", hoy).ascending("fecha").limit(100).find();
@@ -49,8 +50,8 @@ export const POST: APIRoute = async ({ request }) => {
     const token = request.headers.get("x-habitat-auth");
     if (!token) return json({ error: "Entrá con tu cuenta." }, 401);
     const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
-    const email = mr.ok ? String(((await mr.json()).member || {}).loginEmail || "").toLowerCase() : "";
-    const v = email ? ((await q("VolVoluntarios").contains("email", email).limit(1).find()).items[0] as { _id: string } | undefined) : undefined;
+    const email = mr.ok ? correoEquipo((await mr.json()).member) : "";
+    const v = await deCorreo<{ _id: string }>("VolVoluntarios", email);
     if (!v) return json({ error: "Tu cuenta no está en el equipo de voluntarios." }, 403);
     let x: Record<string, unknown> = {};
     try { x = await request.json(); } catch { /* vacío */ }

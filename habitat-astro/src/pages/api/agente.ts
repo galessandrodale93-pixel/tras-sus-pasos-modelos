@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { secrets } from "@wix/secrets";
+import { correoEquipo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -70,7 +71,7 @@ async function who(request: Request): Promise<Tutor | null> {
   const mr = await fetch("https://www.wixapis.com/members/v1/members/my?fieldsets=FULL", { headers: { authorization: token } });
   if (!mr.ok) return null;
   const m = (await mr.json()).member || {};
-  const email = String(m.loginEmail || (m.contact && m.contact.emails && m.contact.emails[0]) || "").toLowerCase();
+  const email = correoEquipo(m);
   if (!email) return null;
   const r = await q("TutTutores").eq("email", email).limit(1).find();
   const t = r.items[0] as Tutor | undefined;
