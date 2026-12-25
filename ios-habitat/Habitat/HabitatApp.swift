@@ -37,10 +37,13 @@ final class Navegacion: ObservableObject {
             switch host {
             case "devocional": destino = URL(string: "/intimidad.html?app=1#devocional", relativeTo: Navegacion.base)?.absoluteURL
             case "orar": destino = URL(string: "/intimidad.html?app=1#tiempo", relativeTo: Navegacion.base)?.absoluteURL
-            case "ruta": destino = URL(string: url.path + "?app=1", relativeTo: Navegacion.base)?.absoluteURL
+            case "ruta":
+                // Solo páginas de Habitat: una dirección con doble barra llevaría a otro sitio.
+                let camino = "/" + url.path.drop(while: { $0 == "/" || $0 == "\\" })
+                destino = URL(string: camino + "?app=1", relativeTo: Navegacion.base)?.absoluteURL
             default: destino = URL(string: "/index.html?app=1", relativeTo: Navegacion.base)?.absoluteURL
             }
-        } else if url.host?.hasSuffix("habitat-cfm.org") == true {
+        } else if url.scheme == "https", Web.esHabitat(url.host ?? "") {
             destino = url
         }
     }

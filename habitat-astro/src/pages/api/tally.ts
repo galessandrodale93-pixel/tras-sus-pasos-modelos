@@ -1,5 +1,6 @@
 // Webhook de Tally: cada examen enviado se suma a la progresión del alumno en el panel de tutores.
-// Si el nombre escrito no coincide con ningún alumno, queda en TutTally para asignarlo a mano.
+// Sin cuenta, la nota va sola a un alumno solo si el nombre y apellido son iguales a los de uno, y de uno solo.
+// Si apenas se parece, queda en TutTally con una sugerencia y lo asigna una persona.
 // Si entró desde /examen.html trae los campos ocultos «alumno» y «email» (se usan antes que el nombre).
 // Quien rinde con el acceso en pausa por cuotas vencidas (lib/bloqueo): la nota queda anulada y se avisa a Finanzas.
 // Seguridad: con TALLY_SIGNING_SECRET en el gestor de claves de Wix y TutConfig «tallyFirma» = si, solo entran los avisos que Tally firma con esa misma clave
@@ -84,16 +85,21 @@ export const POST: APIRoute = async ({ request, url }) => {
     const al = (await q("TutAlumnos").limit(1000).find()).items as { _id: string; title?: string; email?: string }[];
     const oculto = (k: string) => text(fields.find((f) => f.type === "HIDDEN_FIELDS" && String(f.label || "").toLowerCase() === k)).trim();
     const hId = oculto("alumno"), hMail = oculto("email").toLowerCase();
-    const directo = al.find((a) => hId && a._id === hId) || al.find((a) => hMail && String(a.email || "").toLowerCase() === hMail);
-    let best: { id: string; s: number } | null = directo ? { id: directo._id, s: 9 } : null;
+    const porId = al.find((a) => hId && a._id === hId), porMail = al.find((a) => hMail && String(a.email || "").toLowerCase() === hMail);
+    // Si el alumno y el correo que trae el formulario son de dos personas distintas, no se elige ninguna.
+    const cruzado = !!(porId && porMail && porId._id !== porMail._id), junto = (l: string[]) => [...new Set(l)].sort().join(" ");
+    const iguales = cruzado || tk.length < 2 ? [] : al.filter((a) => junto(norm(a.title)) === junto(tk));
+    const directo = cruzado ? undefined : porId || porMail || (iguales.length === 1 ? iguales[0] : undefined);
+    const best = directo ? { id: directo._id } : null;
+    let parecido: { id: string; s: number } | null = null;
     for (const a of directo ? [] : al) {
       const at = norm(a.title);
       const hit = tk.filter((w) => at.includes(w)).length;
       const sc = hit >= 2 || (hit === 1 && at.length === 1) ? hit / Math.max(at.length, 1) : 0;
-      if (sc > 0 && (!best || sc > best.s)) best = { id: a._id, s: sc };
+      if (sc > 0 && (!parecido || sc > parecido.s)) parecido = { id: a._id, s: sc };
     }
     if (best) {
-      const a = al.find((x) => x._id === best!.id)!;
+      const a = al.find((x) => x._id === best.id)!;
       const bq = await bloqueoDe(a).catch(() => ({ bloqueado: false, meses: [] as string[] }));
       if (bq.bloqueado) {
         const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -108,7 +114,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + asc(item), alumnoId: best.id, programa, item, ok: nota == null || nota >= 60, nota, anulada: "", fecha, fuente: "Tally", por: "Tally", archivo });
       return new Response(JSON.stringify({ ok: true, alumno: best.id }), { status: 200 });
     }
-    await save("TutTally", { _id: String(d.submissionId || d.responseId || crypto.randomUUID()).slice(0, 60), title: nombre || "(sin nombre)", formId: String(d.formId || ""), formName, programa, item, nota, fecha, modalidad, archivo });
+    await save("TutTally", { _id: String(d.submissionId || d.responseId || crypto.randomUUID()).slice(0, 60), title: nombre || "(sin nombre)", formId: String(d.formId || ""), formName, programa, item, nota, fecha, modalidad, archivo, sugerido: (parecido as { id: string } | null)?.id || "" });
     return new Response(JSON.stringify({ ok: true, pendiente: true }), { status: 200 });
   } catch (e) {
     console.error("tally", e);

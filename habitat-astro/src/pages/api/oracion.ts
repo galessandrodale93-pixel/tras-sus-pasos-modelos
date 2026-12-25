@@ -2,7 +2,7 @@
 import type { APIRoute } from "astro";
 import { q, todos, guardar, hoyAR, mandar, marco, p } from "../../lib/sem";
 import { esc } from "../../lib/vol";
-import { FOCOS, NTV, delDia, asegurarTurnos, pedidosDeProfes, INICIO, larga, type Turno } from "../../lib/oracion";
+import { FOCOS, NTV, delDia, asegurarTurnos, pedidosDeProfes, deProfe, INICIO, larga, type Turno } from "../../lib/oracion";
 import { correoEquipo, deCorreo } from "../../lib/cuenta";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -17,7 +17,8 @@ async function who(request: Request) {
   if (!mr.ok) return null;
   const email = correoEquipo((await mr.json()).member);
   if (!email) return null;
-  const [vol, t] = await Promise.all([deCorreo<Vol>("VolVoluntarios", email), q("TutTutores").eq("email", email).limit(1).find()]);
+  const [v0, t] = await Promise.all([deCorreo<Vol>("VolVoluntarios", email), q("TutTutores").eq("email", email).limit(1).find()]);
+  const vol = v0 && v0.activo !== false ? v0 : null; // quien dejó de servir ya no ve los pedidos ni los turnos
   const tu = t.items[0] as { title?: string; rol?: string; org?: boolean } | undefined;
   const admin = !!tu && (tu.rol === "director" || !!tu.org);
   return vol || admin ? { vol, admin, nombre: (vol && vol.title) || (tu && tu.title) || "" } : null;
@@ -30,11 +31,11 @@ export const GET: APIRoute = async ({ request }) => {
     if (!me) return json({ error: "Esta página es del equipo de voluntarios de Habitat." }, 403);
     const hoy = hoyAR();
     await asegurarTurnos(45).catch(() => 0);
-    await pedidosDeProfes().catch(() => 0);
     const [vols, T, P] = await Promise.all([todos<Vol>("VolVoluntarios"), todos<Turno>("IntTurnos"), todos<Record<string, unknown>>("IntPedidos")]);
     const NM = Object.fromEntries(vols.map((v) => [v._id, v.title || ""]));
     const turnos = T.filter((t) => t.fecha >= hoy && t.fecha <= DIA(hoy, 28)).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((t) => ({ fecha: t.fecha, responsableId: t.responsableId, responsable: NM[t.responsableId] || "", oraron: (JSON.parse(t.sumados || "[]") as string[]).map((id) => NM[id] || "").filter(Boolean), yaOre: !!me.vol && (JSON.parse(t.sumados || "[]") as string[]).includes(me.vol._id), foco: delDia(t.fecha).foco }));
-    const pedidos = P.filter((x) => x.estado !== "Respondida" || String(x.respondida || "") >= DIA(hoy, -60)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(({ _createdDate, _updatedDate, _owner, ...x }) => x);
+    const suyos = me.admin ? await pedidosDeProfes(P).catch((e) => { console.error("pedidos de profes", e); return []; }) : [];
+    const pedidos = [...P.filter((x) => !deProfe(x._id)), ...suyos].filter((x: Record<string, unknown>) => x.estado !== "Respondida" || String(x.respondida || "") >= DIA(hoy, -60)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(({ _createdDate, _updatedDate, _owner, ...x }: Record<string, unknown>) => x);
     const v = me.vol;
     return json({
       me: { nombre: me.nombre, id: v ? v._id : "", admin: me.admin, ics: v && v.clave ? "https://www.habitat-cfm.org/api/voluntario.ics?v=" + v._id + "&k=" + v.clave : "" },
@@ -80,7 +81,8 @@ export const POST: APIRoute = async ({ request }) => {
         await guardar("IntPedidos", it); return json({ ok: true, item: it });
       }
       case "respondida": {
-        const it = (await q("IntPedidos").eq("_id", s(x.id, 80)).limit(1).find()).items[0] as Record<string, unknown> | undefined;
+        const id = s(x.id, 80); if (deProfe(id) && !me.admin) return json({ error: "No existe." }, 404);
+        const it = ((await q("IntPedidos").eq("_id", id).limit(1).find()).items[0] || (deProfe(id) ? { _id: id, title: "", texto: "", fecha: hoy, fuente: "Reflexión de un profe", por: "" } : undefined)) as Record<string, unknown> | undefined;
         if (!it) return json({ error: "No existe." }, 404);
         const n = { ...it, estado: x.deshacer ? "Activo" : "Respondida", respondida: x.deshacer ? "" : hoy };
         await guardar("IntPedidos", n); return json({ ok: true });

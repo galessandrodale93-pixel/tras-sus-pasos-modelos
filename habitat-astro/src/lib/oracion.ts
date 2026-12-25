@@ -156,16 +156,14 @@ export async function oracionAviso(cuando: "noche" | "manana", hoy: string, dry:
   return out;
 }
 
-// Pedidos de oración de las reflexiones de los profes (campo "oracion"), una vez cada uno.
-export async function pedidosDeProfes() {
-  const [R, P, ya] = await Promise.all([todos<{ _id: string; profeId?: string; fecha?: string; oracion?: string }>("ProfReflexion"), todos<{ _id: string; title?: string }>("Profes"), todos<{ _id: string }>("IntPedidos")]);
-  const ids = new Set(ya.map((x) => x._id)), NP = Object.fromEntries(P.map((x) => [x._id, x.title]));
-  let n = 0;
-  for (const r of R) {
-    const t = String(r.oracion || "").trim(), id = "refl-" + r._id.replace(/[^a-zA-Z0-9-]+/g, "-");
-    if (t.length < 4 || ids.has(id)) continue;
-    await guardar("IntPedidos", { _id: id, title: "Profe " + String(NP[r.profeId || ""] || "").split(/\s+/)[0], texto: t.slice(0, 1000), fecha: r.fecha || hoyAR(), estado: "Activo", fuente: "Reflexión de un profe", respondida: "", por: "" });
-    n++;
-  }
-  return n;
+// Lo que un profe pide en su reflexión es solo para la dirección: se lee de ahí cada vez, sin copiarlo a la lista del equipo.
+// Así, si el profe lo corrige o lo borra, cambia también acá. En IntPedidos queda, como mucho, si ya fue respondido.
+export const deProfe = (id: unknown) => String(id || "").startsWith("refl-");
+export async function pedidosDeProfes(guardados: Record<string, unknown>[]) {
+  const [R, P] = await Promise.all([todos<{ _id: string; profeId?: string; fecha?: string; oracion?: string }>("ProfReflexion"), todos<{ _id: string; title?: string }>("Profes")]);
+  const NP = Object.fromEntries(P.map((x) => [x._id, x.title])), ya = new Map(guardados.map((x) => [x._id, x]));
+  return R.filter((r) => String(r.oracion || "").trim().length >= 4).map((r) => {
+    const _id = "refl-" + r._id.replace(/[^a-zA-Z0-9-]+/g, "-"), g = ya.get(_id);
+    return { _id, title: "Profe " + String(NP[r.profeId || ""] || "").split(/\s+/)[0], texto: String(r.oracion).trim().slice(0, 1000), fecha: r.fecha || hoyAR(), estado: String((g && g.estado) || "Activo"), fuente: "Reflexión de un profe · solo dirección", respondida: String((g && g.respondida) || ""), por: "" };
+  });
 }
