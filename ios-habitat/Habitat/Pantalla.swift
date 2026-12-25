@@ -48,7 +48,7 @@ struct Web: UIViewRepresentable {
     static let adentro = ["habitat-cfm.org", "wix.com", "wixapis.com", "accounts.google.com", "appleid.apple.com", "facebook.com"]
     // Los servidores de Habitat, con su dirección completa: en workers.dev puede publicar cualquiera.
     static let servidores = ["habitat-comunidad.galessandrodale-93.workers.dev", "tsp-mundo.galessandrodale-93.workers.dev", "tsp-assets.galessandrodale-93.workers.dev"]
-    // Las únicas páginas que hablan con el teléfono (avisos, compartir) y usan cámara y micrófono sin otro cartel.
+    // Las únicas páginas (y nunca un marco ajeno) que hablan con el teléfono (avisos, compartir) y usan cámara y micrófono sin otro cartel.
     static func esHabitat(_ host: String) -> Bool { let h = host.lowercased(); return h == "habitat-cfm.org" || h == "www.habitat-cfm.org" }
 
     func makeCoordinator() -> Coordinador { Coordinador(self) }
