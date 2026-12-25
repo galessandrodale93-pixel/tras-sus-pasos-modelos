@@ -3,6 +3,7 @@
 // · Toda corrida queda anotada con su resultado. Si falla, reintenta; si no hay caso, avisa por mail a la dirección.
 // · Una tarea atrasada se cubre en la próxima vuelta mientras tenga sentido (cada una tiene su plazo). Repetir no duplica: cada aviso queda marcado en Habitat.
 // · No guarda nombres, correos ni respuestas: solo horas, códigos y cantidades.
+import { copia } from "./copia.js";
 const MIN = 6e4, HORA = 36e5, DIA = 864e5, AR = -3 * HORA;
 const hhmm = (t) => new Date(t + AR).toISOString().slice(11, 16);
 
@@ -48,6 +49,7 @@ export const MIRA = [
   { id: "salas", n: "Mundo en línea del juego", cada: 5, f: (env) => env.MUNDO.fetch("https://m/salud", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /ok/ },
   { id: "comunidad", n: "Comunidad de Habitat", cada: 5, f: (env) => env.COMUNIDAD.fetch("https://c/salud", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /ok/ },
   { id: "candlestick", n: "Servidor de Candlestick", cada: 5, f: (env) => env.CANDLESTICK.fetch("https://c/", { signal: AbortSignal.timeout(15000) }), st: 200, tx: /servicio/ },
+  { id: "copia", n: "Copia de seguridad diaria", cada: 60, propia: (V) => { const c = JSON.parse(V.lee("copia") || "null"); return !c ? undefined : V.ahora() - c.t > 40 * HORA ? "la última copia completa es de hace más de un día y medio" : ""; } },
   { id: "webcand", n: "Web de Candlestick", cada: 10, f: () => fetch("https://www.somoscandlestick.com/", { redirect: "manual", signal: AbortSignal.timeout(25000), headers: { "User-Agent": "HabitatVigia/1" } }), st: 200, tx: /Candlestick/i },
 ];
 async function prueba(M, env) {
@@ -97,8 +99,9 @@ export class Vigia {
   }
   async servicios() {
     const ya = this.ahora(), L = MIRA.filter((M) => { const e = this.x("SELECT t, mal FROM servicio WHERE id=?", M.id)[0]; return !e || e.mal || ya - e.t >= (M.cada - 1) * MIN; });
-    const R = await Promise.all(L.map(async (M) => [M, await prueba(M, this.env)]));
+    const R = await Promise.all(L.map(async (M) => [M, M.propia ? M.propia(this) : await prueba(M, this.env)]));
     for (const [M, que] of R) {
+      if (que === undefined) continue; // todavía no empezó
       const e = this.x("SELECT * FROM servicio WHERE id=?", M.id)[0] || { mal: 0, aviso: 0 };
       if (!que) { if (e.aviso) this.avisa(`${M.n} volvió a andar. Estuvo mal desde las ${hhmm(e.desde)}.`); if (e.mal > 1) this.x("INSERT INTO corte (id,de,a,que) VALUES (?,?,?,?)", M.id, e.desde, ya, e.que); this.x("INSERT INTO servicio (id,t,ok) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET t=excluded.t, ok=1, mal=0, desde=NULL, que='', aviso=0", M.id, ya); continue; }
       // Un tropiezo suelto no cuenta: se avisa recién a la tercera falla seguida (unos 10 minutos).
@@ -107,11 +110,13 @@ export class Vigia {
     }
   }
   // Junta lo pendiente en un solo mail. Si no sale, queda para la próxima vuelta.
+  async sella(l) {
+    await this.llave(); const k = await crypto.subtle.importKey("jwk", JSON.parse(this.lee("firma")), ALG, false, ["sign"]), c = b64(te.encode(JSON.stringify({ t: Date.now(), l }))); return c + "." + b64(await crypto.subtle.sign(FIR, k, te.encode(c)));
+  }
   async reparte() {
     const L = this.x("SELECT * FROM buzon WHERE sale=0 ORDER BY k LIMIT 20"); if (!L.length) return; const ya = this.ahora();
-    if (ya < +(this.lee("mailprox") || 0)) return; await this.llave();
-    const k = await crypto.subtle.importKey("jwk", JSON.parse(this.lee("firma")), ALG, false, ["sign"]), c = b64(te.encode(JSON.stringify({ t: Date.now(), l: L.map((x) => x.tx) }))), f = b64(await crypto.subtle.sign(FIR, k, te.encode(c)));
-    let ok = false; try { const r = await fetch(this.env.WEB + "/api/vigia", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "text/plain" }, body: c + "." + f }); ok = r.ok && !!(await r.json()).ok; } catch { /* queda para después */ }
+    if (ya < +(this.lee("mailprox") || 0)) return; const cuerpo = await this.sella(L.map((x) => x.tx));
+    let ok = false; try { const r = await fetch(this.env.WEB + "/api/vigia", { method: "POST", signal: AbortSignal.timeout(30000), headers: { "Content-Type": "text/plain" }, body: cuerpo }); ok = r.ok && !!(await r.json()).ok; } catch { /* queda para después */ }
     // Si el mail no sale después de varios intentos, el aviso va al celular de los directores por Candlestick.
     let via = "mail"; if (!ok && L[0].inte >= 2) try { await this.env.AVISOS.alerta(L.map((x) => x.tx).join(" ").slice(0, 300)); ok = true; via = "celular"; } catch (e) { console.error("aviso", e?.message); }
     this.pon("mailprox", ya + (ok ? 9 : 4) * MIN);
@@ -137,16 +142,20 @@ export class Vigia {
     if (p === "/vuelta") { await this.vuelta(); return new Response("ok"); }
     if (p === "/llave") return Response.json(await this.llave());
     if (p === "/estado") return Response.json(this.estado());
+    // Solo desde adentro (copia.js): firma un pedido para Habitat, cuenta las corridas del día y anota cómo terminó cada copia.
+    if (p === "/firma") return new Response(await this.sella((await req.json()).l));
+    if (p === "/corrida") { const { id } = await req.json(), d = new Date(this.ahora()).toISOString().slice(0, 10), c = JSON.parse(this.lee("corridas") || "{}"), L = c.d === d ? c.l : []; if (!L.includes(id)) L.push(id); this.pon("corridas", JSON.stringify({ d, l: L })); return Response.json({ ok: L.length <= 6 }); }
+    if (p === "/copiada") { const x = await req.json(), F = (Array.isArray(x.fallas) ? x.fallas : []).map((y) => String(y).replace(/[^\w|: áéíóúñ()%.-]/gi, "").slice(0, 80)).slice(0, 10); if (F.length) this.avisa(`La copia de seguridad de hoy quedó incompleta: ${F.join(", ")}.`); else this.pon("copia", JSON.stringify({ t: this.ahora(), n: +x.n || 0, b: +x.b || 0 })); return Response.json({ ok: true }); }
     return new Response("no", { status: 404 });
   }
 }
 
-const casa = (env) => env.VIGIA.get(env.VIGIA.idFromName("vigia"));
+export const casa = (env) => env.VIGIA.get(env.VIGIA.idFromName("vigia"));
 export default {
   async scheduled(ev, env) { await casa(env).fetch("https://v/vuelta"); },
   // De afuera se puede leer el estado y la llave pública. Nada más.
   async fetch(req, env) {
-    const p = new URL(req.url).pathname; if (req.method !== "GET" || !["/estado", "/llave"].includes(p)) return new Response("no", { status: 404 });
+    const p = new URL(req.url).pathname; if (p === "/copia" && req.method === "POST") return copia(req, env, casa(env)); if (req.method !== "GET" || !["/estado", "/llave"].includes(p)) return new Response("no", { status: 404 });
     const r = await casa(env).fetch("https://v" + p); return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   },
 };

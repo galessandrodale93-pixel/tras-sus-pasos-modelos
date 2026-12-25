@@ -37,3 +37,18 @@ service = "candlestick-agentes"
 binding = "AVISOS"
 service = "candlestick-agentes"
 entrypoint = "Avisos"
+
+[[services]]
+binding = "COPIA_CANDLESTICK"
+service = "candlestick-agentes"
+entrypoint = "Copia"
+
+[[services]]
+binding = "COPIA_COMUNIDAD"
+service = "habitat-comunidad"
+entrypoint = "Copia"
+
+[[services]]
+binding = "COPIA_MUNDO"
+service = "tsp-mundo"
+entrypoint = "Copia"

@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "tools/vigia\nhabitat-astro/src/lib" }
+        with: { sparse-checkout: "tools/vigia\nhabitat-astro/src/lib\nhabitat-comunidad/src\ntools/mundo" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       # si una prueba falla, no se publica
