@@ -4,8 +4,9 @@
 /* el curso, como una entrada con tu nombre */
 .pg-t{position:sticky;top:112px;background:var(--ink);color:var(--cream);border-radius:26px;overflow:hidden;box-shadow:0 40px 80px -46px rgba(16,37,29,.75)}
 .pg-im{position:relative;aspect-ratio:16/10;background:linear-gradient(140deg,#2f6f6a,#10251d);overflow:hidden}
-.pg-im img{width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);transition:opacity .7s,transform 1.4s cubic-bezier(.2,.7,.2,1)}
-.pg-im img.on{opacity:1;transform:none}
+.pg-im img{width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(2.2);transform-origin:100% 45%;transition:opacity .7s,transform 1.4s cubic-bezier(.2,.7,.2,1)}
+/* las portadas ya traen el título a la izquierda: se muestra solo el dibujo de la derecha */
+.pg-im img.on{opacity:1;transform:scale(2.04)}
 .pg-im:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,var(--ink))}
 .pg-tx{padding:4px 30px 26px;position:relative}
 .pg-tx .kick{color:var(--gold-2)}
