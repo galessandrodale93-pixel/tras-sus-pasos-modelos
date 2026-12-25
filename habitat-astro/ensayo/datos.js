@@ -35,8 +35,8 @@ export function datos() {
 // El Campus: un programa con dos secciones y tres clases.
 const P = "aaaaaaaa-0000-4000-8000-000000000001", S = (n) => `bbbbbbbb-0000-4000-8000-00000000000${n}`, C = (n) => `cccccccc-0000-4000-8000-00000000000${n}`;
 export const CAMPUS = {
-  programs: [{ id: P, status: "PUBLISHED", description: { title: "Carrera de Liderazgo", details: "Formación ministerial" }, categories: [], timeline: { selfPaced: true } }],
-  participants: [{ id: "dddddddd-0000-4000-8000-000000000001", programId: P, enrollmentStatus: "JOINED", createdDate: new Date(Date.now() - 100 * D).toISOString(), completionStatus: { percentage: 33 } }],
+  programs: [{ id: P, status: "PUBLISHED", description: { title: "Carrera de Liderazgo", details: "Formación ministerial" }, categories: [], timeline: { selfPaced: true } }, { id: "aaaaaaaa-0000-4000-8000-000000000002", status: "PUBLISHED", description: { title: "Carácter, Identidad y Propósito", details: "Curso online" }, price: { value: "10000.00", currency: "ARS" }, restrictions: { accessType: "PUBLIC" }, contentSummary: { stepCount: 24, sectionCount: 3 }, categories: [], timeline: { selfPaced: true } }],
+  participants: [{ id: "dddddddd-0000-4000-8000-000000000001", memberId: "socio-alumno", programId: P, enrollmentStatus: "JOINED", createdDate: new Date(Date.now() - 100 * D).toISOString(), completionStatus: { percentage: 33 } }],
   sections: [1, 2].map((n) => ({ id: S(n), programId: P, ordering: n, description: { title: "Bloque " + n } })),
   steps: [1, 2, 3].map((n) => ({ id: C(n), programId: P, sectionId: S(n > 2 ? 2 : 1), ordering: n, type: "VIDEO", description: { title: "Clase " + n + ": El corazón del líder" }, videoOptions: { durationInMilliseconds: 36e5 } })),
   resolvedSteps: [{ id: "r1", stepId: C(1), programStepId: C(1), createdDate: new Date().toISOString() }],

@@ -40,6 +40,17 @@ test("el voluntario toma lista, solo en su clase y por tres días", async () => 
   for (const c of L) if (c.alumnos.length) { const a = c.alumnos[0]._id, e = c.modo === "Zoom" ? "Z" : "P"; assert.equal((await va("voluntario", "lista", { fecha: c.fecha, alumnoId: a, estado: e, modo: c.modo })).s, 200); assert.equal((await va("voluntario", "lista")).j.clases.find((x) => x.fecha === c.fecha && x.modo === c.modo).marcas[a].estado, e); }
 });
 test("el botón de pago lleva a Mercado Pago", async () => { const r = await va("", "pagar?a=ana-rios&m=" + hoy().slice(0, 7)); assert.ok([302, 303].includes(r.s) || r.s === 200, "dio " + r.s); });
+test("comprar un curso: paga lo que dice Wix, se habilita una sola vez y sale un mail", async () => {
+  const P = "aaaaaaaa-0000-4000-8000-000000000002", N = async () => (await (await fetch(C + "/ensayo/pedidos")).json()), est = async (rol, id) => (await va(rol, `curso-pago?p=${P}${id ? "&pago=" + id : ""}`)).j.estado, mp = (id) => va("", "mp?type=payment&data.id=" + id, {});
+  const paga = async (st, monto) => { const r = await va("nuevo", "curso-pago", { p: P, medio: "credito", precio: 1 }); assert.equal(r.s, 200, JSON.stringify(r.j)); const n = +new URL(r.j.url).searchParams.get("n"); return (await (await fetch(`${C}/ensayo/paga?n=${n}&st=${st}&json=1${monto ? "&monto=" + monto : ""}`)).json()).id; };
+  assert.equal((await va("", "curso-pago", { p: P })).s, 401); assert.equal((await va("nuevo", "curso-pago", { p: "aaaaaaaa-0000-4000-8000-000000000001" })).s, 404, "un curso sin precio no se cobra"); assert.equal((await va("nuevo", "curso-pago", { p: "../x" })).s, 404);
+  assert.equal(await est("nuevo"), "libre"); const rech = await paga("rejected"); assert.equal(await est("nuevo", rech), "rechazado"); assert.equal(await est("nuevo", await paga("pending")), "pendiente");
+  const poco = await paga("approved", 100); await mp(poco); assert.notEqual(await est("nuevo", poco), "inscripto", "pagar de menos no habilita");
+  const f = (await N()).at(-1); assert.equal(f.items[0].unit_price, 10000); assert.deepEqual(f.payment_methods.excluded_payment_types.map((x) => x.id).includes("debit_card"), true);
+  const a = (await mails()).length, ok = await paga("approved"); assert.equal(await est("tutor", ok), "libre", "el pago de otra persona no sirve");
+  await Promise.all([mp(ok), mp(ok), est("nuevo", ok)]); assert.equal(await est("nuevo", ok), "inscripto"); await mp(ok); const M = (await mails()).slice(a); assert.equal(M.length, 1, JSON.stringify(M)); assert.match(M[0].asunto, /Tu curso ya está abierto/); assert.deepEqual(M[0].para, ["nueva@ensayo.test"]);
+  assert.equal((await va("nuevo", "curso-pago", { p: P })).j.inscripto, true); const I = (await va("direccion", "ingresos")).j; assert.equal(JSON.stringify(I).split('"mp-' + ok + '"').length - 1, 1); assert.match(JSON.stringify(I), /Cursos online/);
+});
 test("los avisos del día se pueden repetir sin mandar dos veces", async () => {
   await va("", "avisos"); const a = (await mails()).length; const r = await va("", "avisos"); assert.equal(r.s, 200); assert.deepEqual(r.j.fallas, []); assert.equal((await mails()).length, a, "la segunda vez no sale ningún mail");
   await va("", "oracion-aviso?cuando=noche"); const b = (await mails()).length; await va("", "oracion-aviso?cuando=noche"); assert.equal((await mails()).length, b); await va("", "lista-aviso"); const c = (await mails()).length; await va("", "lista-aviso"); assert.equal((await mails()).length, c);

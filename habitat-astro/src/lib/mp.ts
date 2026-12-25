@@ -9,10 +9,12 @@ import { esc } from "./vol";
 import { registrarSalida } from "./salidas";
 import { cicloDe, impagos, type Plan, type Cobro } from "./fin";
 import { libroDesdeIngreso } from "./libro";
+import { leerRef } from "./cursoAlta";
+import { altaPorPago } from "./pagoCurso";
 
 const getSecret = auth.elevate(secrets.getSecretValue);
 const rem = auth.elevate(items.remove);
-export const TIPOS_ING = ["Siembra automática", "Siembra puntual", "Kids & Hero", "Libros", "Efectivo", "Cuota de alumno (MP)", "Transferencia entre cuentas propias", "Aporte de la familia", "Devolución (no es ingreso)", "Otro", "Por clasificar"];
+export const TIPOS_ING = ["Siembra automática", "Siembra puntual", "Kids & Hero", "Libros", "Cursos online", "Efectivo", "Cuota de alumno (MP)", "Transferencia entre cuentas propias", "Aporte de la familia", "Devolución (no es ingreso)", "Otro", "Por clasificar"];
 // No son ingresos nuevos: se ven en la lista pero no suman en los totales ni en el gráfico.
 export const NO_SUMA = ["Transferencia entre cuentas propias", "Devolución (no es ingreso)"];
 const SIEMBRA = ["Siembra automática", "Siembra puntual"];
@@ -123,11 +125,15 @@ export async function registrarPago(pg: Pago, ctx?: { pag: Pagador[]; al: Alumno
   const revisar = !!prev && prev.tipo === "Transferencia entre cuentas propias" && prev.por === "Mercado Pago" && esBanco(pg) && !deOtra;
   // pago desde el link de la cuota (external_reference «cuota|alumno|mes»): ya sabemos de quién y de qué mes es
   const ref = /^cuota\|([^|]+)\|(\d{4}-\d{2}(?:,\d{4}-\d{2})*)$/.exec(String(pg.external_reference || ""));
-  const c = ref && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cuota de alumno (MP)", alumnoId: ref[1], key: clavePagador(pg) } : prev && prev.tipo !== "Por clasificar" && !revisar ? { tipo: prev.tipo, alumnoId: prev.alumnoId || "", key: prev.pagador || clavePagador(pg) } : deOtra ? { tipo: "Transferencia entre cuentas propias", alumnoId: "", key: clavePagador(pg) } : await clasificar(pg, ctx);
+  // pago de un curso desde la página de pago (external_reference «curso|programa|socio|precio»)
+  const cur = !!leerRef(pg.external_reference);
+  const c = cur && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cursos online", alumnoId: "", key: clavePagador(pg) } : ref && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cuota de alumno (MP)", alumnoId: ref[1], key: clavePagador(pg) } : prev && prev.tipo !== "Por clasificar" && !revisar ? { tipo: prev.tipo, alumnoId: prev.alumnoId || "", key: prev.pagador || clavePagador(pg) } : deOtra ? { tipo: "Transferencia entre cuentas propias", alumnoId: "", key: clavePagador(pg) } : await clasificar(pg, ctx);
   const fecha = fechaAR(pg.date_approved || pg.date_created || new Date().toISOString());
   const it: Ingreso = { _id, title: anonima(pg) && prev && prev.title && !/@|^sin nombre$/i.test(prev.title) ? prev.title : nombrePagador(pg), email: emailPagador(pg), fecha, mes: fecha.slice(0, 7), monto: Number(pg.transaction_amount) || 0, neto: Number((pg.transaction_details || {}).net_received_amount) || 0, tipo: c.tipo, origen: c0 === 1 ? "Mercado Pago" : "Mercado Pago (cuenta " + c0 + ")", alumnoId: c.alumnoId, pagador: c.key, descripcion: ((esSuscripcion(pg) ? "Suscripción · " : "") + String(pg.description || "")).slice(0, 300), estado: pg.status, nota: (prev && prev.nota) || "", por: prev && prev.por && !revisar ? prev.por : "Mercado Pago" };
+  // habilita el curso una sola vez (queda anotado en la nota del ingreso); si ese día no se pudo, la revisión de cada media hora lo reintenta
+  if (cur && !/curso (inscripto|avisado)/i.test(it.nota || "")) { const que = await altaPorPago(pg).catch((e) => { console.error("curso mp", e); return ""; }); if (que) it.nota = [it.nota, "Curso " + que].filter(Boolean).join(" · "); }
   await guardar("FinIngresos", it as unknown as Record<string, unknown>);
-  if (!prev || revisar) {
+  if ((!prev || revisar) && !cur) {
     const lb = await libroDesdeIngreso(it).catch((e) => { console.error("libro mp", e); return null; });
     if (lb && lb.auto && it.tipo !== "Libros") { it.tipo = "Libros"; it.alumnoId = ""; await guardar("FinIngresos", it as unknown as Record<string, unknown>); }
   }
@@ -142,6 +148,10 @@ export async function porId(id: string, c = 1) {
   for (const k of CUENTAS) { if (k !== c) { const t2 = await token(k); if (t2) await yo(t2, k).catch(() => null); } }
   return registrarPago(await mp("/v1/payments/" + encodeURIComponent(id), tk), { pag: await todos<Pagador>("FinPagadores"), al: await todos<Alumno>("TutAlumnos"), me: await yo(tk, c), c });
 }
+
+// el pago tal como está en Mercado Pago (cuenta de Habitat) y su registro, para la página de pago de los cursos
+export const pagoDe = async (id: string) => mp("/v1/payments/" + encodeURIComponent(id), await token(1));
+export async function registrarUno(pg: Pago) { const tk = await token(1); return registrarPago(pg, { pag: await todos<Pagador>("FinPagadores"), al: await todos<Alumno>("TutAlumnos"), me: await yo(tk, 1), c: 1 }); }
 
 // vista interna de un pago tal como lo manda Mercado Pago (sin datos de tarjeta)
 export async function crudo(id: string) {
