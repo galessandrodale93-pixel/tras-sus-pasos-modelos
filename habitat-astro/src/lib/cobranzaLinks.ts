@@ -10,12 +10,11 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { mandar, marco, p } from "./sem";
 import { esc } from "./vol";
-import { estadoMes, type Plan, type Cobro } from "./fin";
+import { impagos, nombreMes, type Plan, type Cobro } from "./fin";
 import { linkPago, montoDe, totalDe, conRecargo, vencida, RECARGO } from "./pagoCuota";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
-const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 type Alumno = { _id: string; title?: string; email?: string; activo?: boolean; cuota?: number; cuotaCon?: string; cuotaDetalle?: string; tutores?: string };
 type Tutor = { _id: string; title?: string; email?: string; pareja?: string };
 export type Deudor = { a: Alumno; socioId: string; meses: string[]; escuelas: string[]; total: number; recargos: number; link: string; emails: string[]; saludo: string; plural: boolean; nombre: string; pareja: string };
@@ -42,14 +41,8 @@ export async function deudores(hoy: string, fijo: boolean): Promise<Deudor[]> {
   const out: Deudor[] = [];
   for (const a of al.filter((x) => x.activo !== false)) {
     if (cubiertos.has(nr(a.title))) continue;
-    const ms = new Set<string>(), es = new Set<string>();
-    for (const pl of planes.filter((x) => x.alumnoId === a._id)) {
-      for (let m = 1; m <= +hoyMes.slice(5, 7); m++) {
-        const mm = hoyMes.slice(0, 4) + "-" + String(m).padStart(2, "0");
-        const e = estadoMes(pl, cobros, mm, hoyMes);
-        if (e === "debe" || e === "pendiente") { ms.add(mm); es.add(pl.escuela); }
-      }
-    }
+    const debe = impagos(planes.filter((x) => x.alumnoId === a._id), cobros, hoyMes);
+    const ms = new Set(debe.map((x) => x.mes)), es = new Set(debe.map((x) => x.plan.escuela));
     if (!ms.size || !montoDe(a)) continue;
     const meses = [...ms].sort();
     const recargos = fijo ? meses.filter((m) => m < hoyMes).length : conRecargo(meses, hoy) ? meses.filter((m) => vencida(m, hoy)).length : 0;
@@ -67,7 +60,7 @@ export async function deudores(hoy: string, fijo: boolean): Promise<Deudor[]> {
 }
 
 const deudaTxt = (d: Deudor) => {
-  const nombres = d.meses.map((m) => MS[+m.slice(5, 7) - 1]);
+  const nombres = d.meses.map((m) => nombreMes(m, hoyAR().slice(0, 7)));
   if (nombres.length === 1) return `En Habitat figura pendiente la cuota de ${nombres[0]}, ${plata(d.total)}.`;
   const rec = d.recargos === 0 ? "" : d.recargos === 1 ? " con el recargo" : " con los recargos";
   return `En Habitat figuran pendientes ${yLista(nombres)}, que${rec} suman ${plata(d.total)}.`;

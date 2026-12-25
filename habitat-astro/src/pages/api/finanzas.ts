@@ -4,6 +4,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { mandar, marco, p as P } from "../../lib/sem";
+import { CICLO_BASE, cicloDe, idPlan } from "../../lib/fin";
 import { correoEquipo } from "../../lib/cuenta";
 
 const q = auth.elevate(items.query);
@@ -68,10 +69,10 @@ export const POST: APIRoute = async ({ request }) => {
       case "plan": {
         const alu = s(x.alumnoId, 80), esc = s(x.escuela, 30);
         if (!ID.test(alu) || ESC.indexOf(esc) < 0) return json({ error: "Elegí alumno y escuela." }, 400);
-        const _id = alu + "|" + asc(esc);
+        const ciclo = cicloDe({ ciclo: n(x.ciclo) }), _id = idPlan(alu, asc(esc), ciclo);
         if (x.borrar) { await rem("FinPlanes", _id); return json({ ok: true }); }
         const mes = (v: unknown) => { const k = Math.round(n(v)); return k >= 1 && k <= 12 ? k : null; };
-        const it = { _id, title: s(x.title, 120), alumnoId: alu, escuela: esc, formaPago: s(x.formaPago, 40), inicio: mes(x.inicio) || 3, especial: s(x.especial, 40), desde: mes(x.desde), hasta: mes(x.hasta), nota: s(x.nota, 1000) };
+        const it = { _id, title: s(x.title, 120), alumnoId: alu, escuela: esc, ciclo, formaPago: s(x.formaPago, 40), inicio: mes(x.inicio) || 3, especial: s(x.especial, 40), desde: mes(x.desde), hasta: mes(x.hasta), nota: s(x.nota, 1000) };
         await save("FinPlanes", it); return json({ ok: true, item: it });
       }
       case "cobro": {
@@ -106,11 +107,15 @@ export const POST: APIRoute = async ({ request }) => {
         const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
         const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
         const linea = "Baja desde " + MS[desde - 1] + " (" + hoy + ", " + por + ")" + (motivo ? ": " + motivo : "");
-        const ps = (await q("FinPlanes").eq("alumnoId", alu).limit(10).find()).items as Record<string, unknown>[];
+        const ps = (await q("FinPlanes").eq("alumnoId", alu).limit(50).find()).items as Record<string, unknown>[];
+        // la baja vale desde ese mes del ciclo elegido y para los siguientes; lo que debía de ciclos anteriores no se toca
+        const cic = x.ciclo ? cicloDe({ ciclo: n(x.ciclo) }) : Math.max(...ps.map((p) => cicloDe(p as { ciclo?: number })), CICLO_BASE);
         const planes: Record<string, unknown>[] = [];
         for (const p0 of ps) {
+          const suyo = cicloDe(p0 as { ciclo?: number });
+          if (suyo < cic) continue;
           const { _createdDate, _updatedDate, _owner, ...p } = p0;
-          const it = { ...p, especial: "Baja", desde, hasta: 12, nota: [s(p.nota, 700), linea].filter(Boolean).join("\n") };
+          const it = { ...p, especial: "Baja", desde: suyo > cic ? 1 : desde, hasta: 12, nota: [s(p.nota, 700), linea].filter(Boolean).join("\n") };
           await save("FinPlanes", it); planes.push(it);
         }
         { const { _createdDate, _updatedDate, _owner, ...al } = a; await save("TutAlumnos", { ...al, activo: false }); }

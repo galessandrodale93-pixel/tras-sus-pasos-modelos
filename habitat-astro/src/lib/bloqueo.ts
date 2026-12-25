@@ -4,7 +4,7 @@
 // Quedan afuera el equipo (voluntarios activos) y quien figure en TutConfig «bloqueoExcepto» (ids de alumno, separados por coma).
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
-import { estadoMes, type Plan, type Cobro } from "./fin";
+import { impagos, type Plan, type Cobro } from "./fin";
 import { vencida } from "./pagoCuota";
 
 const q = auth.elevate(items.query);
@@ -25,17 +25,11 @@ const mails = (v: unknown) => String(v || "").toLowerCase().split(/[,;\s]+/).fil
 
 // meses vencidos sin pagar de un alumno (sin repetir aunque curse dos escuelas)
 export function vencidos(alumnoId: string, planes: Plan[], cobros: Cobro[], comps: Comp[], hoy = hoyAR()) {
-  const hoyMes = hoy.slice(0, 7), y = hoy.slice(0, 4);
+  const hoyMes = hoy.slice(0, 7);
   const rev = new Set(comps.filter((c) => c.alumnoId === alumnoId && c.estado !== "Rechazado").flatMap((c) => { try { return JSON.parse(c.meses || "[]") as string[]; } catch { return []; } }));
   const out = new Set<string>();
-  for (const pl of planes.filter((p) => p.alumnoId === alumnoId)) {
-    for (let m = 1; m <= 12; m++) {
-      const mes = y + "-" + String(m).padStart(2, "0");
-      if (mes > hoyMes) break;
-      const e = estadoMes(pl, cobros, mes, hoyMes);
-      if ((e === "debe" || (e === "pendiente" && vencida(mes, hoy))) && !rev.has(pl.escuela + "|" + mes)) out.add(mes);
-    }
-  }
+  for (const x of impagos(planes.filter((p) => p.alumnoId === alumnoId), cobros, hoyMes))
+    if ((x.estado === "debe" || vencida(x.mes, hoy)) && !rev.has(x.plan.escuela + "|" + x.mes)) out.add(x.mes);
   return [...out].sort();
 }
 
@@ -54,7 +48,7 @@ async function exentos() {
 export async function bloqueoDe(al: { _id: string; email?: string }): Promise<Bloqueo> {
   const [ex, planes, cobros, comps] = await Promise.all([
     exentos(),
-    q("FinPlanes").eq("alumnoId", al._id).limit(10).find().then((r) => r.items as unknown as Plan[]),
+    q("FinPlanes").eq("alumnoId", al._id).limit(50).find().then((r) => r.items as unknown as Plan[]),
     q("FinCobros").eq("alumnoId", al._id).limit(500).find().then((r) => r.items as unknown as Cobro[]),
     q("FinComprobantes").eq("alumnoId", al._id).limit(100).find().then((r) => r.items as unknown as Comp[]).catch(() => [] as Comp[]),
   ]);

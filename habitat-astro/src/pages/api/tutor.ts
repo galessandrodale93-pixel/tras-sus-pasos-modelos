@@ -7,6 +7,8 @@ import { items } from "@wix/data";
 import { pagosTutor } from "../../lib/fin";
 import { materialYa } from "../../lib/material";
 import { correoEquipo } from "../../lib/cuenta";
+import { campusDe } from "../../lib/jugador";
+import { idLibre } from "../../lib/ids";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
@@ -51,7 +53,7 @@ async function who(request: Request): Promise<Tutor | null> {
   return { ...t, rol, pagos: !!t.pagos || t.rol === "pagos", lista: !!t.lista || rol === "director", org: !!t.org, gastos: !!t.gastos };
 }
 
-const khPub = (j: Record<string, unknown>) => { let c = {}; try { c = JSON.parse(String(j.campus || "{}")); } catch { /* vacío */ } return { ...j, campus: c }; };
+const khPub = (j: Record<string, unknown>) => ({ ...j, campus: campusDe(j.campus) });
 
 export const OPTIONS: APIRoute = async () => new Response(null, { status: 204, headers: CORS });
 
@@ -72,7 +74,7 @@ export const GET: APIRoute = async ({ request }) => {
       tutores: tutores.map(({ email, ...t }) => (dir ? { email, ...t } : t)),
       voluntarios: voluntarios.map(({ clave, ...v }) => (dir ? { clave, ...v } : v)),
       // Kids & Hero: el progreso de cada personaje, para acompañarlos y afirmarlos (el mail de la cuenta solo lo ven quienes organizan)
-      jugadores: (await all("KhJugadores").catch(() => [])).map((j) => { const { socio, email, campus, ...r } = j as Record<string, unknown>; let c = {}; try { c = JSON.parse(String(campus || "{}")); } catch { /* vacío */ } return { ...r, campus: c, ...(dir || me.org ? { email } : {}) }; }),
+      jugadores: (await all("KhJugadores").catch(() => [])).map((j) => { const { socio, email, campus, ...r } = j as Record<string, unknown>; return { ...r, campus: campusDe(campus), ...(dir || me.org ? { email } : {}) }; }),
       materiales: dir || me.org ? (await all("ProfMaterial")).map((m) => ({ _id: m._id, claseId: m.claseId, title: m.title, url: m.url, mime: m.mime, para: m.para || "alumnos", avisado: m.avisado || "" })) : [],
       turnos, clases, plan, eventos: (ev as Record<string, unknown>[]).map(({ _createdDate, _updatedDate, _owner, ...x }) => x),
     });
@@ -155,19 +157,21 @@ export const POST: APIRoute = async ({ request }) => {
       case "alumno": {
         const nuevo = !alu;
         const title = s(x.title, 120); if (!title) return json({ error: "Falta el nombre." }, 400);
-        const id = nuevo ? asc(title) : alu; if (!ID.test(id)) return json({ error: "nombre" }, 400);
+        const email = s(x.email, 120).toLowerCase();
+        if (nuevo && email && (await q("TutAlumnos").eq("email", email).limit(1).find()).items.length) return json({ error: "Ya hay un alumno con ese email. Buscalo en la lista." }, 409);
+        const id = nuevo ? await idLibre("TutAlumnos", title, "alumno") : alu; if (!ID.test(id)) return json({ error: "nombre" }, 400);
         const cur = nuevo ? null : ((await q("TutAlumnos").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined);
         if (!nuevo && !cur) return json({ error: "No existe ese alumno." }, 404);
         const it: Record<string, unknown> = {
           ...(cur || {}), _id: id, title,
           carreras: s(x.carreras, 120), modalidad: s(x.modalidad, 30), tutores: s(x.tutores, 60), ciudad: s(x.ciudad, 80),
-          email: s(x.email, 120), telefono: s(x.telefono, 40), cumple: s(x.cumple, 10), notas: s(x.notas, 2000),
+          email, telefono: s(x.telefono, 40), cumple: s(x.cumple, 10), notas: s(x.notas, 2000),
           activo: x.activo === undefined ? true : b(x.activo),
         };
         if (me.pagos) { it.formaPago = s(x.formaPago, 40); it.matricula = b(x.matricula); }
         else if (nuevo) { it.formaPago = ""; it.matricula = false; }
         delete it._createdDate; delete it._updatedDate; delete it._owner;
-        await save("TutAlumnos", it); return json({ ok: true, item: it });
+        await (nuevo ? ins : save)("TutAlumnos", it); return json({ ok: true, item: it });
       }
       case "mesa": {
         if (x.borrar) { await rem("TutMesa", s(x.id, 120)); return json({ ok: true }); }
@@ -191,10 +195,12 @@ export const POST: APIRoute = async ({ request }) => {
         if (!me.org) return json({ error: "Solo quienes organizan arman el servicio." }, 403);
         if (x.borrar) { await rem("VolVoluntarios", s(x.id, 80)); return json({ ok: true }); }
         const title = s(x.title, 80); if (!title) return json({ error: "Falta el nombre." }, 400);
-        const id = s(x.id, 80) || asc(title);
-        const cur = (await q("VolVoluntarios").eq("_id", id).limit(1).find()).items[0] as Record<string, unknown> | undefined;
-        const it = { _id: id, title, email: s(x.email, 120).toLowerCase(), telefono: s(x.telefono, 40), disponibilidad: s(x.disponibilidad, 200), activo: x.activo === undefined ? true : b(x.activo), clave: (cur && cur.clave) || crypto.randomUUID().replace(/-/g, "").slice(0, 16) };
-        await save("VolVoluntarios", it); return json({ ok: true, item: it });
+        const vid = s(x.id, 80), id = vid || (await idLibre("VolVoluntarios", title, "voluntario"));
+        const cur = vid ? ((await q("VolVoluntarios").eq("_id", vid).limit(1).find()).items[0] as Record<string, unknown> | undefined) : undefined;
+        if (vid && !cur) return json({ error: "Ese voluntario ya no está en la lista." }, 404);
+        const { _createdDate, _updatedDate, _owner, ...ya } = cur || {};
+        const it = { ...ya, _id: id, title, email: s(x.email, 120).toLowerCase(), telefono: s(x.telefono, 40), disponibilidad: s(x.disponibilidad, 200), activo: x.activo === undefined ? true : b(x.activo), clave: (cur && cur.clave) || crypto.randomUUID().replace(/-/g, "").slice(0, 16) };
+        await (vid ? save : ins)("VolVoluntarios", it); return json({ ok: true, item: it });
       }
       case "turno": {
         if (!me.org) return json({ error: "Solo quienes organizan arman el servicio." }, 403);
@@ -275,8 +281,13 @@ export const POST: APIRoute = async ({ request }) => {
         if (me.rol !== "director") return json({ error: "Solo los directores administran el equipo." }, 403);
         const email = s(x.email, 120).toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "email" }, 400);
         if (x.borrar) { await rem("TutTutores", s(x.id, 80)); return json({ ok: true }); }
-        const it = { _id: s(x.id, 80) || asc(email), title: s(x.title, 80), email, pareja: s(x.pareja, 60), rol: s(x.rol, 20) === "director" ? "director" : "tutor", lista: b(x.lista), pagos: b(x.pagos), org: b(x.org), gastos: b(x.gastos) };
-        await save("TutTutores", it); return json({ ok: true, item: it });
+        const tid = s(x.id, 80), igual = (await q("TutTutores").eq("email", email).limit(1).find()).items[0] as Tutor | undefined;
+        if (igual && igual._id !== tid) return json({ error: "Ese email ya está en el equipo." }, 409);
+        const cur = tid ? ((await q("TutTutores").eq("_id", tid).limit(1).find()).items[0] as Record<string, unknown> | undefined) : undefined;
+        if (tid && !cur) return json({ error: "Esa persona ya no está en el equipo." }, 404);
+        const { _createdDate, _updatedDate, _owner, ...ya } = cur || {};
+        const it = { ...ya, _id: tid || (await idLibre("TutTutores", email, "tutor")), title: s(x.title, 80), email, pareja: s(x.pareja, 60), rol: s(x.rol, 20) === "director" ? "director" : "tutor", lista: b(x.lista), pagos: b(x.pagos), org: b(x.org), gastos: b(x.gastos) };
+        await (tid ? save : ins)("TutTutores", it); return json({ ok: true, item: it });
       }
     }
     return json({ error: "op" }, 400);

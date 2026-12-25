@@ -3,7 +3,8 @@
   var A = window.HabitatAuth;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(v, d) { var n = v == null || v === '' ? NaN : Number(v); return isFinite(n) ? n : d; }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -67,6 +68,8 @@
   }
   function nEv(a, p) { var e = IX.ev[a._id] || {}; return PROG[p].filter(function (it) { return e[p + '|' + it]; }).length; }
   function startM(a) { var p = IX.pago[a._id]; var ks = p ? Object.keys(p).sort() : []; return ks[0] || (progs(a).indexOf('Maranata') >= 0 ? '2026-03' : '2026-08'); }
+  /* los meses con cuota de un alumno hasta «hasta». Con Finanzas, solo los que existen (sin enero ni febrero, y de cualquier año) */
+  function mesesDe(a, hasta) { var p = IX.pago[a._id] || {}; if (D.fin) return Object.keys(p).filter(function (m) { return m <= hasta; }).sort(); var ms = []; for (var m = startM(a); m <= hasta && ms.length < 24; m = addM(m, 1)) ms.push(m); return ms; }
   function activos() { return D.alumnos.filter(function (a) { return a.activo !== false; }); }
 
   /* Semáforo */
@@ -74,10 +77,10 @@
     var why = [];
     if (!becado(a)) {
       var p = IX.pago[a._id] || {}, deb = [];
-      for (var m = startM(a); m < CUR_M; m = addM(m, 1)) if (!p[m]) deb.push(m);
+      var conCuota = mesesDe(a, CUR_M); deb = conCuota.filter(function (m) { return m < CUR_M && !p[m]; });
       if (deb.length >= 2) why.push(['r', 'Debe ' + deb.length + ' meses']);
       else if (deb.length === 1) why.push(['y', 'Debe ' + mesTxt(deb[0])]);
-      if (!p[CUR_M] && TODAY.getDate() > 10) why.push(['y', 'Falta pagar ' + mesTxt(CUR_M)]);
+      if (conCuota.indexOf(CUR_M) >= 0 && !p[CUR_M] && TODAY.getDate() > 10) why.push(['y', 'Falta pagar ' + mesTxt(CUR_M)]);
     }
     if (!async_(a)) {
       var L = (IX.asis[a._id] || []).slice(0, 4), ab = L.filter(function (x) { return x.estado === 'A'; }).length;
@@ -117,7 +120,7 @@
     }
     if (!T.length) T.push('<div class="tt-task"><b>🙌🏽</b><h3>Todo en orden</h3><p>No hay nada pendiente para hoy.</p></div>');
     var all = mine.length ? mine : activos(), g = 0, asis = [], pag = 0, pagN = 0;
-    all.forEach(function (a) { var s = estado(a); if (s.lvl === 'g') g++; asis = asis.concat((IX.asis[a._id] || []).filter(function (x) { return x.fecha >= iso(addD(TODAY, -30)); })); if (!becado(a)) { pagN++; if ((IX.pago[a._id] || {})[addM(CUR_M, -1)]) pag++; } });
+    all.forEach(function (a) { var s = estado(a); if (s.lvl === 'g') g++; asis = asis.concat((IX.asis[a._id] || []).filter(function (x) { return x.fecha >= iso(addD(TODAY, -30)); })); if (!becado(a)) { var ult = mesesDe(a, addM(CUR_M, -1)).pop(); if (ult || !D.fin) { pagN++; if (ult && (IX.pago[a._id] || {})[ult]) pag++; } } });
     var pa = asisPct(asis) || 0, ppag = pagN ? Math.round(100 * pag / pagN) : 0, pg = all.length ? Math.round(100 * g / all.length) : 0;
     var S = D.seguimientos.slice().filter(function (s) { return !/Excel/.test(s.nota || ''); }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).slice(0, 8);
     $('#v-hoy').innerHTML = '<div class="tt-today">' + T.join('') + '</div>' +
@@ -469,7 +472,7 @@
     var a = IX.alu[id]; if (!a) return; if (!keepTab) FT = 'seg';
     var st = estado(a), as = IX.asis[id] || [], pa = asisPct(as);
     var tot = progs(a).reduce(function (s, p) { return s + PROG[p].length; }, 0), done = progs(a).reduce(function (s, p) { return s + nEv(a, p); }, 0);
-    var p = IX.pago[id] || {}, ms = []; for (var m = startM(a); m <= CUR_M && ms.length < 24; m = addM(m, 1)) ms.push(m);
+    var p = IX.pago[id] || {}, ms = mesesDe(a, CUR_M);
     var paid = ms.filter(function (x) { return p[x]; }).length;
     var h = '<div class="tt-fh">' + av(a.title, st.lvl, 'lg') + '<div><h2 id="drName">' + esc(a.title) + '</h2><p>' + esc([a.carreras, a.modalidad, a.tutores ? 'tutores ' + a.tutores : '', a.ciudad].filter(Boolean).join(' · ')) + '</p></div></div><div class="tt-why">' + chips(st) + '</div>' +
       '<div class="tt-kpis"><div class="tt-kpi">' + (async_(a) ? ring(0, '—') + 'Cursa asincrónico' : ring(pa || 0, pa == null ? '—' : pa + '%') + 'Asistencia') + '</div><div class="tt-kpi">' + ring(tot ? 100 * done / tot : 0, done + '/' + tot, 'var(--gold)') + 'Exámenes y TP</div><div class="tt-kpi">' + (becado(a) ? ring(100, '🎓', '#4f6d8a') + 'Becado' : ring(ms.length ? 100 * paid / ms.length : 0, paid + '/' + ms.length, '#4f6d8a') + 'Meses pagos') + '</div></div>';
@@ -501,8 +504,8 @@
     }
     if (FT === 'pag') {
       if (becado(a)) { box.innerHTML = '<p class="tt-tip">Becado: no paga cuota.</p>'; return; }
-      var p = IX.pago[id] || {}, ms = []; for (var m = startM(a); m <= addM(CUR_M, 1) && ms.length < 24; m = addM(m, 1)) ms.push(m);
-      box.innerHTML = '<p class="tt-tip">' + esc(a.formaPago || 'Forma de pago sin cargar') + (a.matricula ? ' · matrícula paga' : '') + '</p><div class="tt-grid">' + ms.map(function (m) { var v = p[m], late = m < CUR_M || (m === CUR_M && TODAY.getDate() > 10); return '<button type="button" data-m="' + m + '" class="' + (v ? 'ok' : late ? 'no' : '') + '"' + (pagos ? '' : ' disabled') + '>' + MC[+m.slice(5) - 1] + '<small>' + (v ? 'pagó' : late ? 'pendiente' : '—') + '</small></button>'; }).join('') + '</div><p class="tt-tip">' + (pagos ? 'Tocá un mes para marcarlo como pagado o pendiente.' : 'Los pagos los marca Raquel.') + '</p>';
+      var p = IX.pago[id] || {}, ms = mesesDe(a, D.fin ? CUR_M : addM(CUR_M, 1));
+      box.innerHTML = '<p class="tt-tip">' + esc(a.formaPago || 'Forma de pago sin cargar') + (a.matricula ? ' · matrícula paga' : '') + '</p><div class="tt-grid">' + ms.map(function (m) { var v = p[m], late = m < CUR_M || (m === CUR_M && TODAY.getDate() > 10); return '<button type="button" data-m="' + m + '" class="' + (v ? 'ok' : late ? 'no' : '') + '"' + (pagos ? '' : ' disabled') + '>' + MC[+m.slice(5) - 1] + (m.slice(0, 4) === CUR_M.slice(0, 4) ? '' : ' ' + m.slice(2, 4)) + '<small>' + (v ? 'pagó' : late ? 'pendiente' : '—') + '</small></button>'; }).join('') + '</div><p class="tt-tip">' + (pagos ? 'Tocá un mes para marcarlo como pagado o pendiente.' : 'Los pagos los marca Raquel.') + '</p>';
       $$('[data-m]', box).forEach(function (b) { b.onclick = function () { if (D.fin) { if (ME.gastos) location.href = '/finanzas.html#a-' + id; else toast('Los pagos los carga Raquel en Finanzas.'); return; } var m = b.dataset.m; send({ op: 'pago', alumnoId: id, mes: m, pagado: !(IX.pago[id] || {})[m] }, id + '|' + m, 'pagos').then(function () { ficha(id, 1); refresh(); }); }; });
     }
     if (FT === 'gr') {
@@ -543,11 +546,11 @@
   function khJ() { return (D.jugadores || []).filter(function (j) { return !j.tester || ME.rol === 'director'; }); }
   function khDias(f) { return f ? Math.floor((Date.now() - Date.parse(f)) / 864e5) : 999; }
   function khEx(j) { var e = (j.campus || {}).examenes || {}; return Object.keys(e).filter(function (k) { return e[k] && e[k].aprobado; }).map(function (k) { return e[k].etapa || k; }); }
-  function khIns(j) { return ((j.campus || {}).insignias || []); }
-  function khFp(j) { return 'e' + (j.etapas || 0) + 'n' + (j.nivel || 1) + 'x' + khEx(j).length + 'i' + khIns(j).length; }
+  function khIns(j) { var l = (j.campus || {}).insignias; return Array.isArray(l) ? l.filter(Boolean) : []; }
+  function khFp(j) { return 'e' + num(j.etapas, 0) + 'n' + (num(j.nivel, 1) || 1) + 'x' + khEx(j).length + 'i' + khIns(j).length; }
   function khNum(fp, k) { var m = String(fp || '').match(new RegExp(k + '(\\d+)')); return m ? +m[1] : 0; }
   function khLogro(j) {
-    var prev = j.afirmLogro || '', kid = j.rama !== 'hero', x = khEx(j), ins = khIns(j), et = j.etapas || 0, lv = j.nivel || 1;
+    var prev = j.afirmLogro || '', kid = j.rama !== 'hero', x = khEx(j), ins = khIns(j), et = num(j.etapas, 0), lv = num(j.nivel, 1) || 1;
     var t = function (k, h) { return kid ? k : h; };
     if (x.length > khNum(prev, 'x')) { var e = x[x.length - 1]; return t('aprobó el examen de ' + e, 'aprobaste el examen de ' + e); }
     if (ins.length > khNum(prev, 'i')) { var b = ins[ins.length - 1] || {}; return t('ganó la insignia de ' + (b.curso || 'su curso'), 'ganaste la insignia de ' + (b.curso || 'tu curso')); }
@@ -575,8 +578,8 @@
     var hace = d === 0 ? 'hoy' : d === 1 ? 'ayer' : d < 999 ? 'hace ' + d + ' días' : '—';
     var chip = function (t) { return '<span class="kh-chip">' + esc(t) + '</span>'; };
     return '<article class="kh-card' + (pa ? ' para' : '') + '" data-j="' + esc(j._id) + '">' +
-      '<div class="kh-h">' + av(j.title, pa ? 'y' : '', '') + '<div><b>' + esc(j.title || 'Jugador') + (j.tester ? ' <small>(prueba)</small>' : '') + '</b><small>' + (j.rama === 'hero' ? 'Hero' : 'Kids') + (j.edad ? ' · ' + j.edad + ' años' : '') + (j.tutores ? ' · ' + esc(j.tutores) : ' · sin tutor asignado') + '</small></div></div>' +
-      '<div class="kh-st"><span><b>' + (j.nivel || 1) + '</b>nivel</span><span><b>' + (j.etapas || 0) + '/' + (c.etapasTotal || 9) + '</b>etapas</span><span><b>' + String(j.horas || 0).replace('.', ',') + ' h</b>de juego</span><span><b>' + hace + '</b>última vez</span></div>' +
+      '<div class="kh-h">' + av(j.title, pa ? 'y' : '', '') + '<div><b>' + esc(j.title || 'Jugador') + (j.tester ? ' <small>(prueba)</small>' : '') + '</b><small>' + (j.rama === 'hero' ? 'Hero' : 'Kids') + (num(j.edad, 0) ? ' · ' + num(j.edad, 0) + ' años' : '') + (j.tutores ? ' · ' + esc(j.tutores) : ' · sin tutor asignado') + '</small></div></div>' +
+      '<div class="kh-st"><span><b>' + num(j.nivel, 1) + '</b>nivel</span><span><b>' + num(j.etapas, 0) + '/' + num(c.etapasTotal, 9) + '</b>etapas</span><span><b>' + String(num(j.horas, 0)).replace('.', ',') + ' h</b>de juego</span><span><b>' + hace + '</b>última vez</span></div>' +
       (x.length || ins.length ? '<div class="kh-chips">' + x.map(function (e) { return chip('✓ Examen ' + e); }).join('') + ins.map(function (b) { return chip('🏅 ' + (b.curso || 'Insignia')); }).join('') + '</div>' : '') +
       (pa ? '<p class="kh-para">💛 Para afirmar: ' + esc(khLogro(j)) + '</p>' : j.afirmado ? '<p class="kh-ok">Afirmado el ' + fcorta(j.afirmado.slice(0, 10)) + (j.afirmPor ? ' por ' + esc(j.afirmPor.split(' ')[0]) : '') + '</p>' : '') +
       '<div class="kh-act">' + (wa ? '<a class="tt-btn s" target="_blank" rel="noopener" data-wa="' + esc(j._id) + '" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(khMsg(j)) + '">Afirmar por WhatsApp</a>' : '<span class="kh-none">Falta el WhatsApp de la familia</span>') + (pa ? '<button class="tt-btn" type="button" data-ok="' + esc(j._id) + '">Ya lo afirmé</button>' : '') + '</div>' +

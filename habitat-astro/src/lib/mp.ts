@@ -7,7 +7,7 @@ import { secrets } from "@wix/secrets";
 import { q, todos, guardar, hoyAR, desdePago, mandar, marco, p, slug } from "./sem";
 import { esc } from "./vol";
 import { registrarSalida } from "./salidas";
-import { estadoMes, type Plan, type Cobro } from "./fin";
+import { cicloDe, impagos, type Plan, type Cobro } from "./fin";
 import { libroDesdeIngreso } from "./libro";
 
 const getSecret = auth.elevate(secrets.getSecretValue);
@@ -192,12 +192,14 @@ export async function cuotaDesdeIngreso(it: Ingreso, mesRef = "") {
   }
   const _id = "mp-" + it._id;
   if ((await q("FinCobros").eq("_id", _id).limit(1).find()).items.length) return _id;
-  const ps = (await q("FinPlanes").eq("alumnoId", it.alumnoId).limit(5).find()).items as unknown as Plan[];
-  if (!ps.length || (ps.length > 1 && !mesRef)) return "";
+  const todosPs = (await q("FinPlanes").eq("alumnoId", it.alumnoId).limit(50).find()).items as unknown as Plan[];
+  if (!todosPs.length || (new Set(todosPs.map((x) => x.escuela)).size > 1 && !mesRef)) return "";
   const cobros = (await q("FinCobros").eq("alumnoId", it.alumnoId).limit(500).find()).items as unknown as Cobro[];
   const hoyMes = it.fecha.slice(0, 7);
-  let mes = mesRef || hoyMes;
-  if (!mesRef) for (let m = 1; m <= 12; m++) { const mm = hoyMes.slice(0, 4) + "-" + String(m).padStart(2, "0"); if (mm > hoyMes) break; const e = estadoMes(ps[0], cobros, mm, hoyMes); if (e === "debe" || e === "pendiente") { mes = mm; break; } }
+  const mes = mesRef || impagos(todosPs, cobros, hoyMes)[0]?.mes || hoyMes;
+  // solo los planes del ciclo al que pertenece ese mes; si no tiene ninguno, lo asigna Finanzas a mano
+  const delCiclo = (L: Plan[]) => L.filter((x) => cicloDe(x) === +mes.slice(0, 4)), ps = delCiclo(todosPs);
+  if (!ps.length) return "";
   // cuota compartida: el pago de uno cubre también a su pareja (mitad y mitad)
   const yo = (await q("TutAlumnos").eq("_id", it.alumnoId).limit(1).find()).items[0] as { title?: string; cuotaCon?: string } | undefined;
   let pareja: { _id: string; title?: string } | undefined;
@@ -208,7 +210,7 @@ export async function cuotaDesdeIngreso(it: Ingreso, mesRef = "") {
   for (let i = 0; i < ps.length; i++) await guardar("FinCobros", { ...base, _id: _id + (i ? "-" + i : ""), title: it.title || "", alumnoId: it.alumnoId, escuela: ps[i].escuela, compartido: pareja ? pareja.title || "" : "", monto: Math.round(it.monto / partes / ps.length), nota: "Cargado solo desde Mercado Pago" });
   if (pareja) {
     // solo la escuela que comparten (si la pareja cursa otra escuela aparte, esa la paga por separado)
-    const todas = (await q("FinPlanes").eq("alumnoId", pareja._id).limit(5).find()).items as unknown as Plan[];
+    const todas = delCiclo((await q("FinPlanes").eq("alumnoId", pareja._id).limit(50).find()).items as unknown as Plan[]);
     const comun = todas.filter((x) => ps.some((y) => y.escuela === x.escuela));
     const pp = comun.length ? comun : todas.slice(0, 1);
     for (let i = 0; i < pp.length; i++) await guardar("FinCobros", { ...base, _id: _id + "-p" + i, title: pareja.title || "", alumnoId: pareja._id, escuela: pp[i].escuela, compartido: yo?.title || "", monto: Math.round(it.monto / partes / pp.length), nota: "Cuota compartida: pagó " + (yo?.title || "su pareja") });

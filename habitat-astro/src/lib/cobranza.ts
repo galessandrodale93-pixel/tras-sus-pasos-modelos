@@ -9,7 +9,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { mandar, marco, p } from "./sem";
 import { esc } from "./vol";
-import { estadoMes, type Plan, type Cobro } from "./fin";
+import { hayCuota, impagos, nombreMes, type Plan, type Cobro } from "./fin";
 import { linkPago, montoDe, totalDe, conRecargo, RECARGO } from "./pagoCuota";
 import { mailsTutores } from "./cobranzaLinks";
 
@@ -52,8 +52,9 @@ async function enviar(paso: Paso, hoy: string, dry: boolean, remitente: string, 
   const pendientes: { a: Alumno; imp: string[] }[] = [];
   for (const a of al.filter((x) => x.activo !== false)) {
     const ps = planes.filter((x) => x.alumnoId === a._id);
-    const meses = new Set<string>();
-    const imp = ps.flatMap((pl) => { const L: string[] = []; for (let m = 1; m <= +hoyMes.slice(5, 7); m++) { const mm = hoyMes.slice(0, 4) + "-" + String(m).padStart(2, "0"); const e = estadoMes(pl, cobros, mm, hoyMes); if (e === "debe" || e === "pendiente") { L.push(pl.escuela + " · " + MS[m - 1]); meses.add(mm); } } return L; });
+    if (!hayCuota(ps, hoyMes)) continue; // este mes no tiene cuota: los textos hablan de la cuota del mes
+    const debe = impagos(ps, cobros, hoyMes), meses = new Set(debe.map((x) => x.mes));
+    const imp = debe.map((x) => x.plan.escuela + " · " + nombreMes(x.mes, hoyMes));
     if (!imp.length) continue; // al día, becado o de baja
     if (soloMes && !imp.some((x) => x.endsWith(mesTxt))) continue;
     pendientes.push({ a, imp });
@@ -77,6 +78,8 @@ export async function cobranzaDiario(hoy: string, dry: boolean, remitente: strin
   if (!(await activa())) return { cobranza: "inactiva" };
   const dia = +hoy.slice(8, 10), paso = PASO[dia];
   if (!paso) return { cobranza: "hoy no toca" };
+  // Entre un ciclo y otro (enero y febrero) no hay cuota nueva: la deuda sigue a la vista en Finanzas y en el Campus, sin mails automáticos.
+  if (!hayCuota(await todos<Plan>("FinPlanes"), hoy.slice(0, 7))) return { cobranza: "este mes no hay cuota" };
   const r = await enviar(paso, hoy, dry, remitente);
   const tutores = dia === 15 ? await mailsTutores(hoy, dry, remitente) : undefined;
   return { cobranza: paso.tipo, enviados: r.ok, sinEmail: r.sin, tutores };

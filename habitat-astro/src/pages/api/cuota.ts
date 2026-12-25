@@ -5,7 +5,7 @@ import type { APIRoute } from "astro";
 import { auth, httpClient } from "@wix/essentials";
 import { items } from "@wix/data";
 import { emailDe } from "../../lib/profe";
-import { estadoMes, type Plan, type Cobro } from "../../lib/fin";
+import { cicloDe, esImpago, estadoMes, mesesDe, type Plan, type Cobro } from "../../lib/fin";
 import { activa, VENCE } from "../../lib/cobranza";
 import { mandar, marco, p } from "../../lib/sem";
 import { esc } from "../../lib/vol";
@@ -34,24 +34,19 @@ export const GET: APIRoute = async ({ request }) => {
     if (al === null) return json({ ok: false }, 401);
     if (!al) return json({ ok: true, alumno: false });
     const [planes, cobros, debi, comps] = await Promise.all([
-      q("FinPlanes").eq("alumnoId", al._id).limit(10).find().then((r) => r.items as unknown as (Plan & { formaPago?: string })[]),
+      q("FinPlanes").eq("alumnoId", al._id).limit(50).find().then((r) => r.items as unknown as (Plan & { formaPago?: string })[]),
       q("FinCobros").eq("alumnoId", al._id).limit(500).find().then((r) => r.items as unknown as Cobro[]),
       q("FinDebi").eq("alumnoId", al._id).limit(200).find().then((r) => r.items as unknown as { fecha: string; mes: string; estado: string; monto: number }[]),
       q("FinComprobantes").eq("alumnoId", al._id).limit(100).find().then((r) => r.items as unknown as Comp[]).catch(() => [] as Comp[]),
     ]);
     const transf = await activa().catch(() => false);
-    const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), hoyMes = hoy.slice(0, 7), y = hoy.slice(0, 4);
+    const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), hoyMes = hoy.slice(0, 7);
     const revision = new Set(comps.filter((c) => c.estado !== "Rechazado").flatMap((c) => { try { return JSON.parse(c.meses || "[]") as string[]; } catch { return []; } }));
-    const escuelas = planes.map((pl) => {
-      const meses: { mes: string; estado: string }[] = [];
-      for (let m = 1; m <= 12; m++) {
-        const mes = y + "-" + String(m).padStart(2, "0");
-        if (mes > hoyMes) break;
-        let e = estadoMes(pl, cobros, mes, hoyMes);
-        if ((e === "debe" || e === "pendiente") && revision.has(pl.escuela + "|" + mes)) e = "revision";
-        if (e !== "nada") meses.push({ mes, estado: e });
-      }
-      return { escuela: pl.escuela, formaPago: transf ? "Transferencia al alias habitatcfm" : pl.formaPago || "", debito: !transf && /d[eé]bito/i.test(pl.formaPago || ""), meses, debe: meses.filter((x) => x.estado === "debe").length };
+    // el ciclo más nuevo que ya empezó, y los anteriores mientras tengan algo sin pagar
+    const conMeses = planes.map((pl) => ({ pl, meses: mesesDe(pl, cobros, hoyMes).map((x) => ({ mes: x.mes, estado: esImpago(x.estado) && revision.has(pl.escuela + "|" + x.mes) ? "revision" : (x.estado as string) })) }));
+    const ultimo = Math.max(0, ...conMeses.filter((x) => x.meses.length).map((x) => cicloDe(x.pl)));
+    const escuelas = conMeses.filter((x) => cicloDe(x.pl) >= ultimo || x.meses.some((m) => ["debe", "pendiente", "revision"].includes(m.estado))).sort((a, b) => cicloDe(b.pl) - cicloDe(a.pl)).map(({ pl, meses }) => {
+      return { escuela: pl.escuela, ciclo: cicloDe(pl), formaPago: transf ? "Transferencia al alias habitatcfm" : pl.formaPago || "", debito: !transf && /d[eé]bito/i.test(pl.formaPago || ""), meses, debe: meses.filter((x) => x.estado === "debe").length };
     });
     // comprobantes que todavía están en revisión: el alumno los puede corregir (otros meses) o borrar y volver a subir
     const etq = (k: string) => { const [e, mm] = k.split("|"); return (planes.length > 1 ? e + " · " : "") + MS[+mm.slice(5, 7) - 1]; };
@@ -76,6 +71,8 @@ export const POST: APIRoute = async ({ request }) => {
     try { x = await request.json(); } catch { /* vacío */ }
     if (x.op === "pagar") {
       const mes = /^\d{4}-\d{2}$/.test(s(x.mes, 7)) ? s(x.mes, 7) : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+      const susPlanes = (await q("FinPlanes").eq("alumnoId", al._id).limit(50).find()).items as unknown as Plan[];
+      if (!susPlanes.some((pl) => estadoMes(pl, [], mes, mes) !== "nada")) return json({ error: "Ese mes no tenés cuota para pagar." }, 400);
       try { return json({ ok: true, url: await preferencia(al as unknown as Parameters<typeof preferencia>[0], mes) }); }
       catch (e) { return json({ error: String((e as Error).message || e) }, 400); }
     }

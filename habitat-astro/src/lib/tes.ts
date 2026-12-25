@@ -1,7 +1,7 @@
 // Testimonios en video de los alumnos: propuesta de los más comprometidos, invitación segmentada,
 // respuestas desde el mail ("Ya lo subí", "Necesito ayuda", "Prefiero filmarlo allá"), recordatorios con tope
 // y aviso a directores y tutores cuando llega un video. El video aprobado pasa a SemTestimonios.
-import { estadoMes, type Plan, type Cobro } from "./fin";
+import { cicloDe, mesesDe, type Plan, type Cobro } from "./fin";
 import { esc } from "./vol";
 import { q, todos, guardar, mandar, marco, p, hoyAR, type Testimonio } from "./sem";
 
@@ -32,10 +32,9 @@ export async function propuesta() {
     const becado = esBecado(a, planes);
     const ps = planes.filter((x) => x.alumnoId === a._id);
     let meses = 0, debe = 0;
-    for (let m = 3; m <= +hoy.slice(5, 7); m++) {
-      const mes = hoy.slice(0, 4) + "-" + String(m).padStart(2, "0");
-      for (const pl of ps) { const e = estadoMes(pl, cobros, mes, mesHoy); if (e === "nada" || e === "futuro") continue; meses++; if (e === "debe") debe++; }
-    }
+    // el último ciclo que cursó (en enero y febrero, el del año que terminó)
+    const ult = Math.max(0, ...ps.map(cicloDe));
+    for (const pl of ps.filter((x) => cicloDe(x) === ult)) for (const x of mesesDe(pl, cobros, mesHoy)) { meses++; if (x.estado === "debe") debe++; }
     const pPago = becado ? 1 : meses ? 1 - debe / meses : 0.5;
     const puntaje = Math.round(100 * (0.5 * pAsis + 0.3 * pEval + 0.2 * pPago));
     return { alumnoId: a._id, title: a.title, email: a.email || "", carreras: a.carreras || "", becado, puntaje, asistencia: Math.round(100 * pAsis), clases: as.length, aprobados: ok + "/" + es.length, debe, ya: ya.has(a._id) };

@@ -3,11 +3,11 @@
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { token } from "./mp";
+import { nombreMes } from "./fin";
 
 const q = auth.elevate(items.query);
 const save = auth.elevate(items.save);
 export const WEB = "https://www.habitat-cfm.org";
-const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export type AlumnoPago = { _id: string; title?: string; email?: string; cuota?: number; cuotaCon?: string; cuotaDetalle?: string };
 
 export async function secreto() {
@@ -52,7 +52,7 @@ export async function preferencia(a: AlumnoPago, meses: string | string[], total
   const monto = total > 0 ? total : totalDe(a, L);
   const tk = await token(1);
   if (!tk) throw new Error("Falta la clave de Mercado Pago.");
-  const txt = (m: string) => MS[+m.slice(5, 7) - 1] || m;
+  const txt = (m: string) => nombreMes(m, hoyAR().slice(0, 7));
   const nombres = L.length === 1 ? txt(L[0]) : L.slice(0, -1).map(txt).join(", ") + " y " + txt(L[L.length - 1]);
   const rec = conRecargo(L) ? L.filter((m) => vencida(m)).length : 0;
   const body = {
