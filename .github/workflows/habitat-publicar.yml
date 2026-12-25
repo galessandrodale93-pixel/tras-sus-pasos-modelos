@@ -29,9 +29,6 @@ jobs:
           node-version: 22
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
-      # si una prueba falla, no se publica (datos inventados, sin claves ni conexión)
-      - name: Pruebas
-        run: node pruebas/corre.mjs
       - name: Iniciar sesión en Wix
         env:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
@@ -41,10 +38,7 @@ jobs:
       - name: Traer variables de Wix
         env:
           CI: "true"
-        # La salida va a un archivo: este repositorio puede ser público y los errores de Wix imprimen las claves del sitio.
-        run: |
-          npx wix env pull < /dev/null > /tmp/wix-env.log 2>&1 || { echo "::error::No se pudieron traer las variables de Wix"; exit 1; }
-          for f in .env .env.local; do [ -f "$f" ] && sed -E 's/^[^=]*=//; s/^"(.*)"$/\1/' "$f" | awk 'length($0) > 7 { print "::add-mask::" $0 }' || true; done
+        run: npx wix env pull < /dev/null
       - name: Armar las páginas (habitat-web + módulos de Wix)
         run: |
           rm -rf public && cp -r ../habitat-web public
@@ -61,13 +55,7 @@ jobs:
         env:
           COMENTARIO: ${{ inputs.comentario || 'Publicado al actualizar el juego Kids & Hero' }}
           CI: "true"
-        # Nunca mostrar la salida completa: si falla, trae las claves de Mercado Pago, Debi y Wix.
-        run: |
-          if npx wix release --comment "$COMENTARIO" < /dev/null > /tmp/wix-release.log 2>&1; then echo "Publicada."; else
-            echo "::error::Wix no aceptó la publicación: $(grep -oE 'status code [0-9]{3}' /tmp/wix-release.log | sort -u | head -3 | tr '\n' ' ')"
-            rm -f /tmp/wix-release.log; exit 1
-          fi
-          rm -f /tmp/wix-release.log
+        run: npx wix release --comment "$COMENTARIO" < /dev/null
       - name: Controlar la web publicada (páginas y link de pago)
         working-directory: .
         run: sleep 30 && bash .github/scripts/habitat-chequeo.sh

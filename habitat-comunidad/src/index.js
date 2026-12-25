@@ -6,6 +6,9 @@ import { b64u, deB64u, claves, mandar, esPush } from "./push.js";
 const te = new TextEncoder(), DIA = 864e5, HORA = 36e5;
 const s = (v, n = 200) => (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, n);
 const nrm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// iglesia o pastor que no dicen nada («ninguna», «-», «no tengo») no sirven para emparejar a un líder con un adolescente
+const dice = (t) => { const n = nrm(t); return /^(ningun[oa]?|no|na|n a|no tengo|sin iglesia|sin pastor|nada|nadie|x+)$/.test(n) ? "" : n; };
+const OCULTOS = " AND de NOT IN (SELECT a FROM bloq WHERE de=? UNION SELECT de FROM bloq WHERE a=?)";
 const idc = (n = 16) => b64u(crypto.getRandomValues(new Uint8Array(n)));
 const parse = (t, d) => { try { return t ? JSON.parse(t) : d; } catch { return d; } };
 class Mal extends Error { constructor(m, c = 400, x) { super(m); this.c = c; this.x = x; } }
@@ -94,7 +97,7 @@ export class Sala extends DurableObject {
       if (U.pathname === "/estado") return J({ abierto: this.abierto() }, 200, { "Cache-Control": "public, max-age=120" });
       if (U.pathname === "/vapid") return J({ k: (await this.vapid()).pub }, 200, { "Cache-Control": "public, max-age=86400" });
       if (U.pathname === "/ws") return await this.enchufe(req);
-      if (U.pathname === "/entrar" && req.method === "POST") { this.limite("in" + (req.headers.get("cf-connecting-ip") || ""), 40, 6e5); return J(await this.entrar((await req.json()).t)); }
+      if (U.pathname === "/entrar" && req.method === "POST") { if (+req.headers.get("content-length") > 20000) throw new Mal("Es demasiado largo.", 413); this.limite("in" + (req.headers.get("cf-connecting-ip") || ""), 40, 6e5); return J(await this.entrar((await req.json()).t)); }
       const yo = await this.leer((req.headers.get("authorization") || "").replace(/^Bearer /, "")); if (!yo) throw new Mal("sesion", 401);
       if (U.pathname === "/subir" && req.method === "PUT") return J(await this.subir(yo, U, req));
       if (U.pathname !== "/api" || req.method !== "POST") return J({ error: "no" }, 404);
@@ -161,7 +164,7 @@ export class Sala extends DurableObject {
         else if (r.k.startsWith("cl|") && !tarde) { const c = parse(this.conf(r.k), null); if (c) await this.aviso(r.per, { t: c.t, b: "Empieza a las " + new Intl.DateTimeFormat("es-AR", { timeZone: r.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(c.i) + (c.l ? " · " + c.l : ""), u: "/campus.html", k: r.k }, { ttl: 3600, urgente: true }); }
       } catch (e) { console.error("alarma", e.message); }
     }
-    for (const c of this.q("SELECT * FROM carta WHERE abre<=? LIMIT 100", ya)) { this.sql.exec("DELETE FROM carta WHERE msj=?", c.msj); const k = this.u("SELECT * FROM msj WHERE id=? AND tipo='carta'", c.msj); if (!k) continue; try { await this.difundir(k.chat, k.id); const n = (this.u("SELECT nom FROM per WHERE id=?", k.de) || {}).nom || "alguien"; await Promise.all(this.gente(k.chat).filter((g) => g !== k.de).map((g) => this.avisoCom(g, { t: "Se abrió una carta para vos 💌", b: n + " te la escribió hace un tiempo.", u: "/comunidad.html?app=1#c=" + k.chat, k: "ca" + k.id }, { urgente: true }))); } catch (e) { console.error("carta", e.message); } }
+    for (const c of this.q("SELECT * FROM carta WHERE abre<=? LIMIT 100", ya)) { this.sql.exec("DELETE FROM carta WHERE msj=?", c.msj); const k = this.u("SELECT * FROM msj WHERE id=? AND tipo='carta'", c.msj); if (!k) continue; if (!this.vale2(k.chat, k.de)) { this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify({ ...parse(k.x, {}), ret: 1 }), k.id); continue; } try { await this.difundir(k.chat, k.id); const n = (this.u("SELECT nom FROM per WHERE id=?", k.de) || {}).nom || "alguien"; await Promise.all(this.reciben(k.chat, k.de).filter((g) => g !== k.de).map((g) => this.avisoCom(g, { t: "Se abrió una carta para vos 💌", b: n + " te la escribió hace un tiempo.", u: "/comunidad.html?app=1#c=" + k.chat, k: "ca" + k.id }, { urgente: true }))); } catch (e) { console.error("carta", e.message); } }
     if (ya >= (+this.conf("limpieza") || 0)) { this.conf("limpieza", String(ya + HORA)); try { await this.limpiar(ya); } catch (e) { console.error("limpieza", e.message); } }
     await this.despertar();
   }
@@ -185,15 +188,39 @@ export class Sala extends DurableObject {
   debo(yo) { const p = this.yoPer(yo); if (!p) throw new Mal("perfil", 403); if (p.estado === "verificar") throw new Mal("Tu cuenta está en pausa hasta verificar tus datos.", 403, { verificar: 1 }); if (p.estado !== "ok") throw new Mal("Tu cuenta de Comunidad está cerrada.", 403, { cerrado: 1 }); return p; }
   edad(nac) { const h = new Date(Date.now() - 3 * HORA).toISOString().slice(0, 10); return +h.slice(0, 4) - +nac.slice(0, 4) - (h.slice(5) < nac.slice(5) ? 1 : 0); }
   abierto() { return this.conf("abierto") === "1"; }
-  // quién puede hablar con quién: entre menores y adultos solo un líder aprobado por la dirección, de la misma iglesia, pastor y localidad
-  puede(a, b, lazo) {
-    if (!a || !b || a.estado === "cerrado" || b.estado === "cerrado" || this.u("SELECT 1 FROM bloq WHERE (de=? AND a=?) OR (de=? AND a=?)", a.id, b.id, b.id, a.id)) return false;
+  /* ---------- la puerta: quién puede hablar con quién ----------
+     Se consulta en CADA operación (al mandar y al recibir), nunca se da por sabida: un permiso cambia cuando alguien cumple años,
+     deja de ser líder, cambia de iglesia, queda en pausa, se cierra o bloquea. */
+  // entre menores y adultos: solo un líder aprobado por la dirección, de la misma iglesia, pastor y localidad
+  trato(a, b, lazo) {
     const x = this.edad(a.nac), y = this.edad(b.nac); if ((x < 18) === (y < 18)) return true;
-    const g = x < 18 ? b : a, m = x < 18 ? a : b; if (g.lider === 2 && nrm(g.igl) && nrm(g.igl) === nrm(m.igl) && nrm(g.pas) === nrm(m.pas) && nrm(g.loc) === nrm(m.loc)) return true;
-    return !!lazo && lazo.estado === "ok" && Math.abs(x - y) <= 2; // ya eran amigos cuando uno cumplió 18
+    const g = x < 18 ? b : a, m = x < 18 ? a : b; if (g.lider === 2 && dice(g.igl) && dice(g.pas) && nrm(g.loc) && nrm(g.igl) === nrm(m.igl) && nrm(g.pas) === nrm(m.pas) && nrm(g.loc) === nrm(m.loc)) return true;
+    if (Math.abs(x - y) > 2) return false; const l = lazo === undefined ? this.lazo(a.id, b.id) : lazo; return !!l && l.estado === "ok"; // ya eran amigos cuando uno cumplió 18
   }
+  bloqueados(a, b) { return !!this.u("SELECT 1 FROM bloq WHERE (de=? AND a=?) OR (de=? AND a=?)", a, b, b, a); }
+  puede(a, b, lazo) {
+    if (!a || !b || a.estado === "cerrado" || b.estado === "cerrado" || this.bloqueados(a.id, b.id)) return false; return this.trato(a, b, lazo || null);
+  }
+  // los que hoy pueden leer y escribir en un chat: cuentas activas y, si en el grupo hay menores, solo los adultos que pueden tratar con todos ellos
+  aptos(chat) {
+    const L = this.q("SELECT p.* FROM miem m JOIN per p ON p.id=m.per WHERE m.chat=?", chat), men = chat[0] === "g" ? L.filter((p) => p.estado !== "cerrado" && this.edad(p.nac) < 18) : [];
+    return new Set(L.filter((p) => p.estado === "ok" && (!men.length || this.edad(p.nac) < 18 || men.every((m) => this.trato(p, m)))).map((p) => p.id));
+  }
+  // a quiénes les llega algo que hizo «de» en un chat
+  reciben(chat, de) { return [...this.aptos(chat)].filter((g) => g === de || !this.bloqueados(g, de)); }
+  // el otro de un chat de a dos, solo si hoy se pueden escribir
+  par(chat, id) { const p = this.u("SELECT * FROM per WHERE id=?", id), i = this.gente(chat).find((g) => g !== id), o = i && this.u("SELECT * FROM per WHERE id=?", i), l = o && this.lazo(id, i); return p && p.estado === "ok" && l && l.estado === "ok" && this.puede(p, o, l) ? o : null; }
+  vale2(chat, id) { return chat[0] === "g" ? this.aptos(chat).has(id) : !!this.par(chat, id); }
+  // cuando cambia lo que alguien puede: se lo saca de las llamadas y de «orar juntos» donde ya no corresponde
+  async revisa(id) { for (const [k, l] of [...this.llam]) if (l.en.has(id) && !this.vale2(l.chat, id)) { await this.colgar(id, k); this.avisarA([id], { k: "ll", a: "fin", id: k }); } for (const [c, j] of [...this.junt()]) if (j.en[id] && !this.vale2(c, id)) await this.juntos(id, { a: "salir", chat: c }); }
+  // cuenta en pausa o cerrada: se corta todo en el momento. Si se cierra, sale de los grupos y de las listas de amigos
+  async corta(id, cierra) {
+    await this.revisa(id); if (cierra) { const A = this.amigos(id); for (const m of this.q("SELECT chat,adm FROM miem WHERE per=? AND chat LIKE 'g%'", id)) { this.sql.exec("DELETE FROM miem WHERE chat=? AND per=?", m.chat, id); if (m.adm) this.heredar(m.chat); } this.sql.exec("DELETE FROM lazo WHERE a=? OR b=?", id, id); this.sql.exec("DELETE FROM hist WHERE de=?", id); this.avisarA(A, { k: "lista" }); }
+    this.avisarA([id], { k: "estado" }); for (const w of this.ctx.getWebSockets(id)) try { w.close(4001, "pausa"); } catch {}
+  }
+  heredar(chat) { if (this.u("SELECT 1 FROM miem WHERE chat=? AND adm=1", chat)) return; const A = this.aptos(chat), r = this.q("SELECT per FROM miem WHERE chat=? ORDER BY rowid", chat).find((m) => A.has(m.per)); if (r) this.sql.exec("UPDATE miem SET adm=1 WHERE chat=? AND per=?", chat, r.per); }
   lazo(a, b) { const [x, y] = [a, b].sort(); return this.u("SELECT * FROM lazo WHERE a=? AND b=?", x, y); }
-  ficha(p, yoId) { const c = this.enLinea(p.id), v = p.id === yoId || p.vis; return { id: p.id, nom: p.nom, foto: p.foto || "", loc: p.loc, igl: p.igl, bio: p.bio || "", lider: p.lider === 2, linea: v ? c : false, visto: v ? p.visto || 0 : 0 }; }
+  ficha(p, yoId) { const c = this.enLinea(p.id), v = p.id === yoId || (p.vis && p.estado === "ok" && (!yoId || !this.bloqueados(p.id, yoId))); return { id: p.id, nom: p.nom, foto: p.foto || "", loc: p.loc, igl: p.igl, bio: p.bio || "", lider: p.lider === 2, linea: v ? c : false, visto: v ? p.visto || 0 : 0 }; }
   async op_yo(yo) {
     const p = this.yoPer(yo), b = { abierto: this.abierto(), entra: this.abierto() || !!yo.q, dirige: !!yo.d, nom: yo.n };
     if (!p) return b; const { dirige, alta, ...m } = p; const ve = p.estado === "verificar" ? { menor: this.edad(p.nac) < 18, enviado: !!this.u("SELECT 1 FROM verif WHERE per=?", p.id) } : null;
@@ -215,7 +242,7 @@ export class Sala extends DurableObject {
     else { // si un líder cambia de iglesia, la aprobación se pide de nuevo
       const l = p.lider === 2 && (nrm(p.igl) !== nrm(igl) || nrm(p.pas) !== nrm(pas) || nrm(p.loc) !== nrm(loc)) ? 1 : p.lider; this.sql.exec("UPDATE per SET nom=?,foto=?,cel=?,pais=?,prov=?,loc=?,igl=?,pas=?,bio=?,vis=?,lider=? WHERE id=?", ...V, l, yo.i); }
     p = this.yoPer(yo); if (this.edad(p.nac) >= 18 && p.lider !== 2) { const l = x.lider ? 1 : 0; if (l && !p.lider) this.ctx.waitUntil(this.alaDireccion("Un líder pide aprobación", p.nom + " · " + p.igl)); this.sql.exec("UPDATE per SET lider=? WHERE id=?", l, yo.i); }
-    return this.op_yo(yo);
+    await this.revisa(yo.i); return this.op_yo(yo);
   }
   async op_borrarCuenta(yo, x) {
     if (x.seguro !== "BORRAR") throw new Mal("Falta confirmar."); const A = this.q("SELECT arch FROM msj WHERE de=? AND arch IS NOT NULL UNION SELECT arch FROM hist WHERE de=? AND arch IS NOT NULL UNION SELECT id FROM arch WHERE de=? AND uso='dni'", yo.i, yo.i, yo.i).map((a) => a.arch), amigos = this.amigos(yo.i);
@@ -242,23 +269,26 @@ export class Sala extends DurableObject {
     return { ok: true, msg: x.cod ? "Pedido enviado." : "Si esa persona está en Comunidad, le llega tu pedido." };
   }
   async op_aceptar(yo, x) { const p = this.debo(yo), o = this.u("SELECT * FROM per WHERE id=?", s(x.id, 60)), l = o && this.lazo(yo.i, o.id); if (!l || l.de === yo.i) throw new Mal("Ese pedido ya no está."); if (!this.puede(p, o, l)) throw new Mal("No se puede agregar a esa persona.", 403); this.sql.exec("UPDATE lazo SET estado='ok',t=? WHERE a=? AND b=?", Date.now(), l.a, l.b); this.avisarA([o.id, yo.i], { k: "lista" }); this.ctx.waitUntil(this.avisoCom(o.id, { t: p.nom + " aceptó tu pedido 🙌🏽", b: "Ya se pueden escribir.", u: "/comunidad.html?app=1", k: "am" + yo.i })); return { ok: true }; }
-  op_sacar(yo, x) { const [a, b] = [yo.i, s(x.id, 60)].sort(); this.sql.exec("DELETE FROM lazo WHERE a=? AND b=?", a, b); this.avisarA([a, b], { k: "lista" }); }
-  op_bloquear(yo, x) { const o = s(x.id, 60); if (o === yo.i) return; if (x.no) this.sql.exec("DELETE FROM bloq WHERE de=? AND a=?", yo.i, o); else { this.sql.exec("INSERT OR IGNORE INTO bloq VALUES(?,?)", yo.i, o); this.op_sacar(yo, x); } }
+  async op_sacar(yo, x) { const [a, b] = [yo.i, s(x.id, 60)].sort(); this.sql.exec("DELETE FROM lazo WHERE a=? AND b=?", a, b); this.avisarA([a, b], { k: "lista" }); await this.revisa(a); }
+  async op_bloquear(yo, x) { const o = s(x.id, 60); if (o === yo.i) return; if (x.no) this.sql.exec("DELETE FROM bloq WHERE de=? AND a=?", yo.i, o); else { this.sql.exec("INSERT OR IGNORE INTO bloq VALUES(?,?)", yo.i, o); await this.op_sacar(yo, x); } }
 
   /* ---------- chats y mensajes ---------- */
-  miembro(chat, id) { const m = this.u("SELECT m.*, c.tipo, c.nom, c.foto FROM miem m JOIN chat c ON c.id=m.chat WHERE m.chat=? AND m.per=?", s(chat, 60), id); if (!m) throw new Mal("Ya no estás en este chat.", 404); return m; }
+  // «libre»: solo para irse, colgar o denunciar. Todo lo demás exige estar habilitado HOY en ese chat
+  miembro(chat, id, libre) { const m = this.u("SELECT m.*, c.tipo, c.nom, c.foto FROM miem m JOIN chat c ON c.id=m.chat WHERE m.chat=? AND m.per=?", s(chat, 60), id); if (!m) throw new Mal("Ya no estás en este chat.", 404); if (!libre) { this.debo({ i: id }); if (m.tipo === "g" && !this.aptos(m.chat).has(id)) throw new Mal("En este grupo hay menores de 18: solo pueden estar los adultos que sean líderes aprobados de su misma iglesia.", 403); } return m; }
+  // para escribir, llamar, contestar, reaccionar u orar juntos
+  escribe(chat, id) { const m = this.miembro(chat, id); if (m.tipo === "d" && !this.par(m.chat, id)) throw new Mal("Ya no le podés escribir a esta persona.", 403); return m; }
   gente(chat) { return this.q("SELECT per FROM miem WHERE chat=?", chat).map((r) => r.per); }
   async msj(m, yo) {
     if (!m) return m; const o = { id: m.id, chat: m.chat, de: m.de, t: m.t, tipo: m.tipo, txt: m.txt, u: await this.url(m.arch), dur: m.dur || 0, resp: m.resp || 0, cid: m.cid }, R = this.q("SELECT per,e FROM reac WHERE msj=?", m.id); if (R.length) o.r = R;
-    if (m.x) { const x = parse(m.x, {}); if (m.tipo === "carta" && x.abre > Date.now() && m.de !== yo) o.txt = ""; if (m.tipo === "preg") { const ya = yo && x.r[yo]; o.x = { n: Object.keys(x.r), r: ya ? x.r : {} }; } else o.x = x; } return o;
+    if (m.x) { const x = parse(m.x, {}); if (m.tipo === "carta" && m.de !== yo) { if (x.ret) return { ...o, tipo: "borrado", txt: "" }; if (x.abre > Date.now() || this.u("SELECT 1 FROM carta WHERE msj=?", m.id)) o.txt = ""; } if (yo && x.r) for (const i of Object.keys(x.r)) if (i !== yo && this.bloqueados(i, yo)) delete x.r[i]; if (m.tipo === "preg") { const ya = yo && x.r[yo]; o.x = { n: Object.keys(x.r), r: ya ? x.r : {} }; } else o.x = x; } return o;
   }
-  async difundir(chat, id) { const m = this.u("SELECT * FROM msj WHERE id=?", id); for (const g of this.gente(chat)) if (this.ctx.getWebSockets(g).length) this.avisarA([g], { k: "msj", m: await this.msj(m, g) }); }
+  async difundir(chat, id) { const m = this.u("SELECT * FROM msj WHERE id=?", id); for (const g of this.reciben(chat, m.de)) if (this.ctx.getWebSockets(g).length) this.avisarA([g], { k: "msj", m: await this.msj(m, g) }); }
   corto(m) { return m.tipo === "txt" ? m.txt : { foto: "📷 Foto", gif: "GIF", video: "🎥 Video", audio: "🎤 Audio", sticker: "Sticker", borrado: "Mensaje eliminado", sis: m.txt, llamada: "📞 " + m.txt, pedido: "🙏 " + m.txt, preg: "💬 " + m.txt, carta: "💌 Una carta para abrir más adelante", juntos: "🔥 " + m.txt }[m.tipo] || ""; }
   async op_chats(yo) {
     this.debo(yo); const L = [];
     for (const m of this.q("SELECT m.*, c.tipo, c.nom, c.foto, c.ult FROM miem m JOIN chat c ON c.id=m.chat WHERE m.per=? ORDER BY c.ult DESC LIMIT 200", yo.i)) {
-      const u = this.u("SELECT * FROM msj WHERE chat=? AND id>? ORDER BY id DESC LIMIT 1", m.chat, m.desde); let o = null; if (m.tipo === "d") { const i = this.gente(m.chat).find((p) => p !== yo.i), q = i && this.u("SELECT * FROM per WHERE id=?", i); if (!u) continue; o = q ? this.ficha(q, yo.i) : { id: "", nom: "Cuenta borrada", foto: "" }; }
-      L.push({ id: m.chat, tipo: m.tipo, nom: o ? o.nom : m.nom, foto: o ? o.foto : m.foto || "", otro: o, mudo: m.mudo, sin: this.u("SELECT COUNT(*) n FROM msj WHERE chat=? AND id>? AND id>? AND de<>?", m.chat, m.leido, m.desde, yo.i).n, ult: u ? { t: u.t, de: u.de, txt: this.corto(u).slice(0, 90), id: u.id, dn: m.tipo === "g" && u.de !== yo.i ? ((this.u("SELECT nom FROM per WHERE id=?", u.de) || {}).nom || "").split(" ")[0] : "" } : { t: m.ult || 0, txt: "" } });
+      if (m.tipo === "g" && !this.aptos(m.chat).has(yo.i)) continue; const oc = m.tipo === "g" ? OCULTOS : "", ob = oc ? [yo.i, yo.i] : [], u = this.u("SELECT * FROM msj WHERE chat=? AND id>?" + oc + " ORDER BY id DESC LIMIT 1", m.chat, m.desde, ...ob); let o = null; if (m.tipo === "d") { const i = this.gente(m.chat).find((p) => p !== yo.i), q = i && this.u("SELECT * FROM per WHERE id=?", i); if (!u) continue; o = q ? this.ficha(q, yo.i) : { id: "", nom: "Cuenta borrada", foto: "" }; }
+      L.push({ id: m.chat, tipo: m.tipo, nom: o ? o.nom : m.nom, foto: o ? o.foto : m.foto || "", otro: o, mudo: m.mudo, sin: this.u("SELECT COUNT(*) n FROM msj WHERE chat=? AND id>? AND id>? AND de<>?" + oc, m.chat, m.leido, m.desde, yo.i, ...ob).n, ult: u ? { t: u.t, de: u.de, txt: this.corto(u).slice(0, 90), id: u.id, dn: m.tipo === "g" && u.de !== yo.i ? ((this.u("SELECT nom FROM per WHERE id=?", u.de) || {}).nom || "").split(" ")[0] : "" } : { t: m.ult || 0, txt: "" } });
     } return { chats: L, hist: await this.historias(yo) };
   }
   op_directo(yo, x) {
@@ -266,13 +296,12 @@ export class Sala extends DurableObject {
     const id = "d" + [yo.i, o.id].sort().join("_"); if (!this.u("SELECT 1 FROM chat WHERE id=?", id)) this.sql.exec("INSERT INTO chat VALUES(?,?,?,?,?,?)", id, "d", "", "", Date.now(), Date.now()); for (const i of [yo.i, o.id]) this.sql.exec("INSERT OR IGNORE INTO miem(chat,per) VALUES(?,?)", id, i); return { id };
   }
   async op_abrir(yo, x) {
-    this.debo(yo); const m = this.miembro(x.chat, yo.i), antes = +x.antes || 9e15, L = this.q("SELECT * FROM msj WHERE chat=? AND id>? AND id<? ORDER BY id DESC LIMIT 50", m.chat, m.desde, antes).reverse();
+    this.debo(yo); const m = this.miembro(x.chat, yo.i), antes = +x.antes || 9e15, oc = m.tipo === "g" ? OCULTOS : "", L = this.q("SELECT * FROM msj WHERE chat=? AND id>? AND id<?" + oc + " ORDER BY id DESC LIMIT 50", m.chat, m.desde, antes, ...(oc ? [yo.i, yo.i] : [])).reverse();
     const G = this.q("SELECT m.adm,m.leido,m.llego,p.* FROM miem m JOIN per p ON p.id=m.per WHERE m.chat=?", m.chat).map((p) => ({ ...this.ficha(p, yo.i), adm: p.adm, leido: p.leido, llego: p.llego })), ot = m.tipo === "d" && this.u("SELECT * FROM per WHERE id=?", (G.find((g) => g.id !== yo.i) || {}).id || "");
     return { id: m.chat, tipo: m.tipo, nom: m.nom, foto: m.foto || "", adm: m.adm, mudo: m.mudo, gente: G, fuego: this.fuego(m.chat), juntos: this.junt().has(m.chat) ? { t: this.junt().get(m.chat).t, en: Object.keys(this.junt().get(m.chat).en) } : null, escribir: m.tipo === "g" || !!(ot && (this.lazo(yo.i, ot.id) || {}).estado === "ok" && this.puede(this.yoPer(yo), ot, this.lazo(yo.i, ot.id))), msjs: await Promise.all(L.map((k) => this.msj(k, yo.i))), mas: L.length === 50 };
   }
   async op_mandar(yo, x) {
-    const p = this.debo(yo), m = this.miembro(x.chat, yo.i); this.limite("ms" + yo.i, 60, 6e4); const cid = s(x.cid, 40) || idc(8), ya = this.u("SELECT * FROM msj WHERE de=? AND cid=?", yo.i, cid); if (ya) return { msj: await this.msj(ya, yo.i) };
-    if (m.tipo === "d") { const i = this.gente(m.chat).find((g) => g !== yo.i), o = i && this.u("SELECT * FROM per WHERE id=?", i), l = o && this.lazo(yo.i, i); if (!l || l.estado !== "ok" || !this.puede(p, o, l)) throw new Mal("Ya no le podés escribir a esta persona.", 403); }
+    const m = this.escribe(x.chat, yo.i); this.limite("ms" + yo.i, 60, 6e4); const cid = s(x.cid, 40) || idc(8), ya = this.u("SELECT * FROM msj WHERE de=? AND cid=?", yo.i, cid); if (ya) return { msj: await this.msj(ya, yo.i) };
     let tipo = s(x.tipo, 10), txt = s(x.txt, 4000), arch = null, dur = Math.max(0, Math.min(3600, Math.round(+x.dur || 0)));
     let ex = null; if (tipo === "pedido") { txt = txt.slice(0, 400); if (txt.length < 3) throw new Mal("Contanos por qué oramos."); ex = { oran: [] }; } else if (tipo === "preg") { txt = txt.slice(0, 200); if (txt.length < 5) throw new Mal("Escribí la pregunta."); ex = { r: {} }; }
     else if (tipo === "carta") { const ab = +x.abre; if (!txt) throw new Mal("Escribí la carta."); if (!(ab > Date.now() + 5 * 6e4) || ab > Date.now() + 400 * DIA) throw new Mal("Elegí una fecha desde hoy hasta un año."); ex = { abre: ab, para: s(x.para, 60) }; }
@@ -281,36 +310,36 @@ export class Sala extends DurableObject {
   }
   async poner(chat, de, tipo, txt, { arch = null, dur = 0, cid = idc(8), resp = null, callado = false, x = null } = {}) {
     const t = Date.now(); this.sql.exec("INSERT INTO msj(chat,de,t,tipo,txt,arch,dur,resp,cid,x) VALUES(?,?,?,?,?,?,?,?,?,?)", chat, de, t, tipo, txt, arch, dur, resp, cid, x ? JSON.stringify(x) : null); const k = this.u("SELECT * FROM msj WHERE de=? AND cid=?", de, cid);
-    this.sql.exec("UPDATE chat SET ult=? WHERE id=?", t, chat); this.sql.exec("UPDATE miem SET leido=?,llego=? WHERE chat=? AND per=?", k.id, k.id, chat, de); const G = this.gente(chat); await this.difundir(chat, k.id);
+    this.sql.exec("UPDATE chat SET ult=? WHERE id=?", t, chat); this.sql.exec("UPDATE miem SET leido=?,llego=? WHERE chat=? AND per=?", k.id, k.id, chat, de); const G = this.reciben(chat, de); await this.difundir(chat, k.id);
     if (!callado) { const c = this.u("SELECT * FROM chat WHERE id=?", chat), q = this.u("SELECT nom FROM per WHERE id=?", de) || { nom: "Habitat" }; this.ctx.waitUntil(Promise.all(G.filter((g) => g !== de && !this.mirando(g, chat) && !this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", chat, g).mudo).map((g) => this.avisoCom(g, { t: c.tipo === "g" ? q.nom + " · " + c.nom : q.nom, b: this.corto(k).slice(0, 140), u: "/comunidad.html?app=1#c=" + chat, k: "c" + chat }, { urgente: true })))); }
     if (tipo === "carta") { this.sql.exec("INSERT INTO carta VALUES(?,?)", k.id, x.abre); await this.despertar(); } return k;
   }
   async avisoCom(per, d, op) { const a = this.u("SELECT prefs FROM avisos WHERE per=?", per); if (a && parse(a.prefs, {}).com && parse(a.prefs, {}).com.on === false) return; return this.aviso(per, d, op); }
-  op_leido(yo, x) { const m = this.miembro(x.chat, yo.i), id = Math.max(m.leido, +x.id || 0); this.sql.exec("UPDATE miem SET leido=?,llego=MAX(llego,?) WHERE chat=? AND per=?", id, id, m.chat, yo.i); if (id > m.leido) this.avisarA(this.gente(m.chat), { k: "leido", chat: m.chat, per: yo.i, id, llego: id }); }
+  op_leido(yo, x) { const m = this.miembro(x.chat, yo.i), id = Math.max(m.leido, +x.id || 0); this.sql.exec("UPDATE miem SET leido=?,llego=MAX(llego,?) WHERE chat=? AND per=?", id, id, m.chat, yo.i); if (id > m.leido) this.avisarA(this.reciben(m.chat, yo.i), { k: "leido", chat: m.chat, per: yo.i, id, llego: id }); }
   async op_eliminar(yo, x) { const k = this.u("SELECT * FROM msj WHERE id=? AND de=?", +x.id, yo.i); if (!k || k.tipo === "sis") throw new Mal("No se puede."); const guarda = this.q("SELECT 1 FROM denu WHERE res IS NULL AND (contra=? OR de=?)", yo.i, yo.i).length; this.sql.exec("UPDATE msj SET tipo='borrado',txt='',arch=NULL WHERE id=?", k.id); if (k.arch && !guarda) await this.borrar([k.arch]); this.sql.exec("DELETE FROM reac WHERE msj=?", k.id); this.sql.exec("DELETE FROM carta WHERE msj=?", k.id); this.sql.exec("UPDATE msj SET x=NULL WHERE id=?", k.id); await this.difundir(k.chat, k.id); }
   op_vaciar(yo, x) { const m = this.miembro(x.chat, yo.i), u = this.u("SELECT MAX(id) n FROM msj WHERE chat=?", m.chat).n || 0; this.sql.exec("UPDATE miem SET desde=?,leido=? WHERE chat=? AND per=?", u, u, m.chat, yo.i); }
   op_mudo(yo, x) { const m = this.miembro(x.chat, yo.i); this.sql.exec("UPDATE miem SET mudo=? WHERE chat=? AND per=?", x.on ? 1 : 0, m.chat, yo.i); }
 
   /* ---------- lo propio de Habitat: reacciones, pedidos que se celebran, preguntas, cartas y orar juntos ---------- */
-  mens(yo, id, tipo) { this.debo(yo); const k = this.u("SELECT * FROM msj WHERE id=?", +id); if (!k || (tipo && k.tipo !== tipo)) throw new Mal("Ese mensaje ya no está.", 404); this.miembro(k.chat, yo.i); return k; }
+  mens(yo, id, tipo) { this.debo(yo); const k = this.u("SELECT * FROM msj WHERE id=?", +id); if (!k || (tipo && k.tipo !== tipo)) throw new Mal("Ese mensaje ya no está.", 404); this.escribe(k.chat, yo.i); if (k.de !== yo.i && this.bloqueados(k.de, yo.i)) throw new Mal("Ese mensaje ya no está.", 404); return k; }
   async op_reaccion(yo, x) { const k = this.mens(yo, x.id); this.limite("re" + yo.i, 80, 6e4); if (k.tipo === "borrado" || k.tipo === "sis") return; const a = this.u("SELECT e FROM reac WHERE msj=? AND per=?", k.id, yo.i), e = ["🔥", "🙏", "❤️", "🙌", "😂", "😮", "😢", "🕊️"].includes(x.e) ? x.e : ""; if (!e || (a && a.e === e)) this.sql.exec("DELETE FROM reac WHERE msj=? AND per=?", k.id, yo.i); else { this.sql.exec("INSERT OR REPLACE INTO reac VALUES(?,?,?)", k.id, yo.i, e); if (!a && k.de !== yo.i && !this.mirando(k.de, k.chat) && !(this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", k.chat, k.de) || { mudo: 1 }).mudo) this.ctx.waitUntil(this.avisoCom(k.de, { t: this.yoPer(yo).nom + " reaccionó " + e, b: this.corto(k).slice(0, 80), u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat })); } await this.difundir(k.chat, k.id); }
   async op_orarMsj(yo, x) { const k = this.mens(yo, x.id, "pedido"), d = parse(k.x, { oran: [] }); if (d.oran.includes(yo.i) || k.de === yo.i) return; d.oran.push(yo.i); this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); await this.difundir(k.chat, k.id); if (!this.mirando(k.de, k.chat)) this.ctx.waitUntil(this.avisoCom(k.de, { t: this.yoPer(yo).nom + " está orando por vos 🙏", b: k.txt.slice(0, 100), u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat })); }
-  async op_respondio(yo, x) { const k = this.mens(yo, x.id, "pedido"), d = parse(k.x, { oran: [] }); if (k.de !== yo.i || d.resp) throw new Mal("Solo lo puede marcar quien hizo el pedido."); d.resp = Date.now(); d.como = s(x.txt, 300); this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); await this.difundir(k.chat, k.id); this.avisarA(this.gente(k.chat), { k: "fiesta", chat: k.chat, id: k.id }); const n = this.yoPer(yo).nom; this.ctx.waitUntil(Promise.all(this.gente(k.chat).filter((g) => g !== yo.i && !this.mirando(g, k.chat)).map((g) => this.avisoCom(g, { t: "¡Dios respondió! 🙌🏽", b: n + ": " + (d.como || k.txt).slice(0, 110), u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat }, { urgente: true })))); }
-  async op_responder(yo, x) { const k = this.mens(yo, x.id, "preg"), d = parse(k.x, { r: {} }), t = s(x.txt, 500); if (!t) throw new Mal("Escribí tu respuesta."); const nuevo = !d.r[yo.i]; d.r[yo.i] = t; this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); await this.difundir(k.chat, k.id); if (nuevo) { const n = this.yoPer(yo).nom; this.ctx.waitUntil(Promise.all(this.gente(k.chat).filter((g) => g !== yo.i && !this.mirando(g, k.chat) && !this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", k.chat, g).mudo).map((g) => this.avisoCom(g, { t: n + " contestó la pregunta", b: d.r[g] ? "Mirá qué dijo." : "Contestá para ver su respuesta.", u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat })))); } }
+  async op_respondio(yo, x) { const k = this.mens(yo, x.id, "pedido"), d = parse(k.x, { oran: [] }); if (k.de !== yo.i || d.resp) throw new Mal("Solo lo puede marcar quien hizo el pedido."); d.resp = Date.now(); d.como = s(x.txt, 300); this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); await this.difundir(k.chat, k.id); this.avisarA(this.reciben(k.chat, yo.i), { k: "fiesta", chat: k.chat, id: k.id }); const n = this.yoPer(yo).nom; this.ctx.waitUntil(Promise.all(this.reciben(k.chat, yo.i).filter((g) => g !== yo.i && !this.mirando(g, k.chat)).map((g) => this.avisoCom(g, { t: "¡Dios respondió! 🙌🏽", b: n + ": " + (d.como || k.txt).slice(0, 110), u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat }, { urgente: true })))); }
+  async op_responder(yo, x) { const k = this.mens(yo, x.id, "preg"), d = parse(k.x, { r: {} }), t = s(x.txt, 500); if (!t) throw new Mal("Escribí tu respuesta."); const nuevo = !d.r[yo.i]; d.r[yo.i] = t; this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); await this.difundir(k.chat, k.id); if (nuevo) { const n = this.yoPer(yo).nom; this.ctx.waitUntil(Promise.all(this.reciben(k.chat, yo.i).filter((g) => g !== yo.i && !this.mirando(g, k.chat) && !this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", k.chat, g).mudo).map((g) => this.avisoCom(g, { t: n + " contestó la pregunta", b: d.r[g] ? "Mirá qué dijo." : "Contestá para ver su respuesta.", u: "/comunidad.html?app=1#c=" + k.chat, k: "c" + k.chat })))); } }
   op_memorial(yo, x) { const m = this.miembro(x.chat, yo.i); return { llama: this.fuego(m.chat), resp: this.q("SELECT id,de,txt,x,t FROM msj WHERE chat=? AND id>? AND tipo='pedido' AND json_extract(x,'$.resp')>0 ORDER BY id DESC LIMIT 50", m.chat, m.desde).map((k) => { const d = parse(k.x, {}); return { de: k.de, txt: k.txt, como: d.como, t: d.resp, n: d.oran.length }; }) }; }
   // el fuego de un chat: minutos juntos en las últimas 4 semanas. Crece y baja de a poco; nunca se «pierde» de un día para el otro
   fuego(chat) { const n = Math.round((this.u("SELECT SUM(min) n FROM llama WHERE chat=? AND dia>?", chat, this.hoyAR(-28)) || {}).n || 0); return { min: n, niv: [10, 30, 60, 120].filter((k) => n >= k).length }; }
   junt() { if (!this.jun) this.jun = new Map(parse(this.conf("jun"), [])); return this.jun; }
   guardaJ() { this.conf("jun", JSON.stringify([...this.junt()])); }
   async juntos(i, x) {
-    const J = this.junt(), chat = s(x.chat, 130), p = this.u("SELECT * FROM per WHERE id=?", i); let j = J.get(chat); const m = this.miembro(chat, i); if (j && Date.now() - j.t > 6 * HORA) { J.delete(chat); j = null; }
-    if (x.a === "entrar") { if (!p || p.estado !== "ok") return; if (m.tipo === "d") { const o = this.u("SELECT * FROM per WHERE id=?", this.gente(chat).find((g) => g !== i) || ""); if (!o || (this.lazo(i, o.id) || {}).estado !== "ok" || !this.puede(p, o, this.lazo(i, o.id))) throw new Mal("No se puede en este chat."); }
-      if (!j) { this.limite("ju" + i, 20, HORA); j = { t: Date.now(), en: {}, dos: 0, min: 0, fue: [] }; J.set(chat, j); const k = await this.poner(chat, i, "juntos", p.nom + " empezó a orar", { callado: true, x: { viva: 1 } }); j.msj = k.id; this.ctx.waitUntil(Promise.all(this.gente(chat).filter((g) => g !== i && !this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", chat, g).mudo).map((g) => this.avisoCom(g, { t: p.nom + " está orando ahora 🔥", b: (m.tipo === "g" ? m.nom + ". " : "") + "¿Te sumás un rato?", u: "/comunidad.html?app=1#j=" + chat, k: "j" + chat }, { ttl: 900, urgente: true })))); }
+    const J = this.junt(), chat = s(x.chat, 130), p = this.u("SELECT * FROM per WHERE id=?", i); let j = J.get(chat); const m = this.miembro(chat, i, true); if (j && Date.now() - j.t > 6 * HORA) { J.delete(chat); j = null; }
+    if (x.a === "entrar") { if (!p || p.estado !== "ok") return; this.escribe(chat, i);
+      if (!j) { this.limite("ju" + i, 20, HORA); j = { t: Date.now(), en: {}, dos: 0, min: 0, fue: [] }; J.set(chat, j); const k = await this.poner(chat, i, "juntos", p.nom + " empezó a orar", { callado: true, x: { viva: 1 } }); j.msj = k.id; this.ctx.waitUntil(Promise.all(this.reciben(chat, i).filter((g) => g !== i && !this.u("SELECT mudo FROM miem WHERE chat=? AND per=?", chat, g).mudo).map((g) => this.avisoCom(g, { t: p.nom + " está orando ahora 🔥", b: (m.tipo === "g" ? m.nom + ". " : "") + "¿Te sumás un rato?", u: "/comunidad.html?app=1#j=" + chat, k: "j" + chat }, { ttl: 900, urgente: true })))); }
       if (!j.en[i]) j.en[i] = Date.now(); if (!j.fue.includes(i)) j.fue.push(i); if (Object.keys(j.en).length === 2) j.dos = Date.now();
     } else if (j && j.en[i]) {
       delete j.en[i]; const n = Object.keys(j.en).length; if (n < 2 && j.dos) { j.min += (Date.now() - j.dos) / 6e4; j.dos = 0; }
       if (!n) { J.delete(chat); if (j.min >= .5) this.sql.exec("INSERT INTO llama VALUES(?,?,?) ON CONFLICT(chat,dia) DO UPDATE SET min=min+excluded.min", chat, this.hoyAR(), Math.min(j.min, 360)); const N = j.fue.map((f) => ((this.u("SELECT nom FROM per WHERE id=?", f) || {}).nom || "").split(" ")[0]), to = Math.max(1, Math.round((Date.now() - j.t) / 6e4)); this.sql.exec("UPDATE msj SET txt=?,x=? WHERE id=?", (N.length > 1 ? N.slice(0, -1).join(", ") + " y " + N.at(-1) + " oraron juntos" : N[0] + " oró") + " · " + to + " min", JSON.stringify({ min: to, n: N.length }), j.msj); await this.difundir(chat, j.msj); }
-    } else return; this.guardaJ(); this.avisarA(this.gente(chat), { k: "jun", chat, t: j.t, en: Object.keys(j.en), fuego: this.fuego(chat) });
+    } else return; this.guardaJ(); this.avisarA(this.reciben(chat, i), { k: "jun", chat, t: j.t, en: Object.keys(j.en), fuego: this.fuego(chat) });
   }
 
   /* ---------- grupos ---------- */
@@ -318,13 +347,13 @@ export class Sala extends DurableObject {
   async op_grupo(yo, x) {
     const p = this.debo(yo), A = new Set(this.amigos(yo.i)), ids = [...new Set((Array.isArray(x.ids) ? x.ids : []).map((i) => s(i, 60)))].filter((i) => A.has(i)), nom = s(x.nom, 40), foto = s(x.foto, 40000); if (foto && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto)) throw new Mal("No pudimos leer la foto.");
     if (!x.chat) { if (!nom) throw new Mal("Ponele un nombre al grupo."); if (!ids.length) throw new Mal("Elegí al menos a un amigo."); if (ids.length > 99) throw new Mal("Un grupo puede tener hasta 100 personas."); this.limite("gr" + yo.i, 10, DIA); this.ensambla([yo.i, ...ids]); const id = "g" + idc(12); this.sql.exec("INSERT INTO chat VALUES(?,?,?,?,?,?)", id, "g", nom, foto, Date.now(), Date.now()); for (const i of [yo.i, ...ids]) this.sql.exec("INSERT INTO miem(chat,per,adm) VALUES(?,?,?)", id, i, i === yo.i ? 1 : 0); await this.poner(id, yo.i, "sis", p.nom + " creó el grupo"); return { id }; }
-    const m = this.miembro(x.chat, yo.i); if (m.tipo !== "g" || !m.adm) throw new Mal("Solo lo puede cambiar quien administra el grupo.", 403); const G = this.gente(m.chat), nuevos = ids.filter((i) => !G.includes(i));
-    if (nuevos.length) { if (G.length + nuevos.length > 100) throw new Mal("Un grupo puede tener hasta 100 personas."); this.ensambla([...G, ...nuevos]); const u = this.u("SELECT MAX(id) n FROM msj WHERE chat=?", m.chat).n || 0; for (const i of nuevos) this.sql.exec("INSERT INTO miem(chat,per,desde,leido) VALUES(?,?,?,?)", m.chat, i, u, u); await this.poner(m.chat, yo.i, "sis", p.nom + " sumó a " + nuevos.map((i) => this.u("SELECT nom FROM per WHERE id=?", i).nom).join(", ")); }
+    const m = this.miembro(x.chat, yo.i), hoy = m.tipo === "g" ? this.aptos(m.chat) : new Set(); if (m.tipo === "g" && !m.adm && !this.q("SELECT per FROM miem WHERE chat=? AND adm=1", m.chat).some((a) => hoy.has(a.per))) m.adm = 1; if (m.tipo !== "g" || !m.adm) throw new Mal("Solo lo puede cambiar quien administra el grupo.", 403); const G = this.gente(m.chat), nuevos = ids.filter((i) => !G.includes(i));
+    if (nuevos.length) { if (G.length + nuevos.length > 100) throw new Mal("Un grupo puede tener hasta 100 personas."); this.ensambla([...G.filter((g) => hoy.has(g) || this.edad((this.u("SELECT nac FROM per WHERE id=?", g) || { nac: "1900-01-01" }).nac) < 18), ...nuevos]); const u = this.u("SELECT MAX(id) n FROM msj WHERE chat=?", m.chat).n || 0; for (const i of nuevos) this.sql.exec("INSERT INTO miem(chat,per,desde,leido) VALUES(?,?,?,?)", m.chat, i, u, u); await this.poner(m.chat, yo.i, "sis", p.nom + " sumó a " + nuevos.map((i) => this.u("SELECT nom FROM per WHERE id=?", i).nom).join(", ")); }
     if (nom && nom !== m.nom) { this.sql.exec("UPDATE chat SET nom=? WHERE id=?", nom, m.chat); await this.poner(m.chat, yo.i, "sis", p.nom + " cambió el nombre a «" + nom + "»", { callado: true }); } if (x.foto !== undefined) this.sql.exec("UPDATE chat SET foto=? WHERE id=?", foto, m.chat);
     const q = s(x.quitar, 60); if (q && q !== yo.i && G.includes(q)) { const n = (this.u("SELECT nom FROM per WHERE id=?", q) || {}).nom || ""; this.sql.exec("DELETE FROM miem WHERE chat=? AND per=?", m.chat, q); this.avisarA([q], { k: "lista" }); await this.poner(m.chat, yo.i, "sis", p.nom + " sacó a " + n, { callado: true }); } const ad = s(x.admin, 60); if (ad && G.includes(ad)) this.sql.exec("UPDATE miem SET adm=1 WHERE chat=? AND per=?", m.chat, ad);
     this.avisarA(this.gente(m.chat), { k: "lista" }); return { id: m.chat };
   }
-  async op_salir(yo, x) { const m = this.miembro(x.chat, yo.i); if (m.tipo !== "g") throw new Mal("no"); const p = this.yoPer(yo); await this.poner(m.chat, yo.i, "sis", (p ? p.nom : "Alguien") + " salió del grupo", { callado: true }); this.sql.exec("DELETE FROM miem WHERE chat=? AND per=?", m.chat, yo.i); const r = this.u("SELECT per FROM miem WHERE chat=? ORDER BY adm DESC LIMIT 1", m.chat); if (r) this.sql.exec("UPDATE miem SET adm=1 WHERE chat=? AND per=?", m.chat, r.per); }
+  async op_salir(yo, x) { const m = this.miembro(x.chat, yo.i, true); if (m.tipo !== "g") throw new Mal("no"); const p = this.yoPer(yo); await this.poner(m.chat, yo.i, "sis", (p ? p.nom : "Alguien") + " salió del grupo", { callado: true }); this.sql.exec("DELETE FROM miem WHERE chat=? AND per=?", m.chat, yo.i); this.heredar(m.chat); }
 
   /* ---------- historias: 24 horas, las ven solo los amigos ---------- */
   async historias(yo) {
@@ -332,21 +361,21 @@ export class Sala extends DurableObject {
     return R.sort((a, b) => b.mio - a.mio || a.h.every((h) => h.ya) - b.h.every((h) => h.ya) || b.h.at(-1).t - a.h.at(-1).t);
   }
   op_historia(yo, x) { this.debo(yo); this.limite("hi" + yo.i, 30, DIA); let tipo = "texto", arch = null; const txt = s(x.txt, 300), fondo = /^[a-z]{2,12}$/.test(x.fondo) ? x.fondo : "mar"; if (x.arch) { const a = this.miArch(yo, x.arch, "hist"); arch = a.id; tipo = MIME[a.mime] === "video" ? "video" : "foto"; if (MIME[a.mime] === "audio") throw new Mal("no"); } else if (!txt) throw new Mal("Escribí algo."); const t = Date.now(); this.sql.exec("INSERT INTO hist VALUES(?,?,?,?,?,?,?,?)", idc(12), yo.i, t, t + DIA, tipo, txt, arch, fondo); this.avisarA(this.amigos(yo.i), { k: "lista" }); }
-  op_historiaVista(yo, x) { const h = this.u("SELECT * FROM hist WHERE id=?", s(x.id, 40)); if (h && h.de !== yo.i && (this.lazo(yo.i, h.de) || {}).estado === "ok") this.sql.exec("INSERT OR IGNORE INTO hvis VALUES(?,?,?)", h.id, yo.i, Date.now()); }
+  op_historiaVista(yo, x) { this.debo(yo); const h = this.u("SELECT * FROM hist WHERE id=?", s(x.id, 40)); if (h && h.de !== yo.i && (this.lazo(yo.i, h.de) || {}).estado === "ok") this.sql.exec("INSERT OR IGNORE INTO hvis VALUES(?,?,?)", h.id, yo.i, Date.now()); }
   op_historiaQuien(yo, x) { const h = this.u("SELECT * FROM hist WHERE id=? AND de=?", s(x.id, 40), yo.i); return { per: h ? this.q("SELECT p.id,p.nom,p.foto,v.t FROM hvis v JOIN per p ON p.id=v.per WHERE v.hist=? ORDER BY v.t DESC", h.id) : [] }; }
   async op_historiaBorrar(yo, x) { const h = this.u("SELECT * FROM hist WHERE id=? AND de=?", s(x.id, 40), yo.i); if (!h) return; this.sql.exec("DELETE FROM hist WHERE id=?", h.id); this.sql.exec("DELETE FROM hvis WHERE hist=?", h.id); await this.borrar([h.arch]); this.avisarA(this.amigos(yo.i), { k: "lista" }); }
   async op_gifs(yo, x) { this.debo(yo); if (!this.env.GIPHY_KEY) return { listo: false, gifs: [] }; this.limite("gi" + yo.i, 60, HORA); const t = s(x.q, 50), r = await fetch("https://api.giphy.com/v1/gifs/" + (t ? "search" : "trending") + "?limit=24&rating=g&lang=es&api_key=" + this.env.GIPHY_KEY + (t ? "&q=" + encodeURIComponent(t) : "")); if (!r.ok) throw new Mal("No pudimos buscar gifs ahora."); return { listo: true, gifs: ((await r.json()).data || []).map((g) => ({ p: (g.images.fixed_width_small || g.images.fixed_width).url.split("?")[0], u: g.images.fixed_width.url.split("?")[0] })) }; }
 
   /* ---------- cuidado: denuncias y verificación ---------- */
-  async alaDireccion(t, b) { await Promise.all(this.q("SELECT id FROM per WHERE dirige=1").map((p) => this.aviso(p.id, { t, b, u: "/comunidad-panel.html", k: "dir" }, { urgente: true }))); }
+  async alaDireccion(t, b, menos = []) { await Promise.all(this.q("SELECT id FROM per WHERE dirige=1").filter((p) => !menos.includes(p.id)).map((p) => this.aviso(p.id, { t, b, u: "/comunidad-panel.html", k: "dir" }, { urgente: true }))); }
   async op_denunciar(yo, x) {
-    const p = this.yoPer(yo); if (!p) throw new Mal("perfil", 403); const o = this.u("SELECT * FROM per WHERE id=?", s(x.contra, 60)), motivo = s(x.motivo, 12); if (!o || o.id === yo.i || !(motivo in MOTIVOS)) throw new Mal("Elegí el motivo."); if (this.u("SELECT 1 FROM denu WHERE de=? AND contra=? AND res IS NULL", yo.i, o.id)) throw new Mal("Ya la recibimos y la estamos mirando.");
+    const p = this.yoPer(yo); if (!p || p.estado === "cerrado") this.debo(yo); const o = this.u("SELECT * FROM per WHERE id=?", s(x.contra, 60)), motivo = s(x.motivo, 12); if (!o || o.id === yo.i || !(motivo in MOTIVOS)) throw new Mal("Elegí el motivo."); if (this.u("SELECT 1 FROM denu WHERE de=? AND contra=? AND res IS NULL", yo.i, o.id)) throw new Mal("Ya la recibimos y la estamos mirando.");
     const juntos = this.q("SELECT m.chat FROM miem m JOIN miem n ON n.chat=m.chat WHERE m.per=? AND n.per=?", yo.i, o.id).map((r) => r.chat); if (!juntos.length && !this.lazo(yo.i, o.id)) throw new Mal("No encontramos a esa persona."); this.limite("de" + yo.i, 10, DIA);
-    const chat = juntos.includes(s(x.chat, 130)) ? s(x.chat, 130) : "", K = chat ? this.q("SELECT * FROM msj WHERE chat=? AND id>? ORDER BY id DESC LIMIT 40", chat, this.miembro(chat, yo.i).desde).reverse() : [];
+    const chat = juntos.includes(s(x.chat, 130)) ? s(x.chat, 130) : "", K = chat ? this.q("SELECT * FROM msj WHERE chat=? AND id>? ORDER BY id DESC LIMIT 40", chat, this.miembro(chat, yo.i, true).desde).reverse() : [];
     const copia = { msjs: K.map((k) => ({ de: k.de === o.id ? "denunciado" : k.de === yo.i ? "denunciante" : "otro", t: k.t, tipo: k.tipo, txt: k.txt, arch: k.arch })), arch: K.map((k) => k.arch).filter(Boolean) };
     this.sql.exec("INSERT INTO denu(id,de,contra,motivo,txt,t,copia) VALUES(?,?,?,?,?,?,?)", idc(10), yo.i, o.id, motivo, s(x.txt, 800), Date.now(), JSON.stringify(copia)); const abuso = this.u("SELECT COUNT(*) n FROM denu WHERE de=? AND res='sinlugar'", yo.i).n >= 3;
-    if (o.estado === "ok" && (!abuso || MOTIVOS[motivo])) { this.sql.exec("UPDATE per SET estado='verificar' WHERE id=?", o.id); this.avisarA([o.id], { k: "estado" }); this.ctx.waitUntil(this.aviso(o.id, { t: "Necesitamos verificar tu cuenta", b: "Entrá a Comunidad para completar tus datos.", u: "/comunidad.html?app=1", k: "ver" })); }
-    if (x.bloquear !== false) this.op_bloquear(yo, { id: o.id }); this.ctx.waitUntil(this.alaDireccion("Nueva denuncia en Comunidad", "Motivo: " + motivo + (this.edad(p.nac) < 18 || this.edad(o.nac) < 18 ? " · hay un menor" : "")));
+    if (o.estado === "ok" && (!abuso || MOTIVOS[motivo])) { this.sql.exec("UPDATE per SET estado='verificar' WHERE id=?", o.id); await this.corta(o.id); this.ctx.waitUntil(this.aviso(o.id, { t: "Necesitamos verificar tu cuenta", b: "Entrá a Comunidad para completar tus datos.", u: "/comunidad.html?app=1", k: "ver" })); }
+    if (x.bloquear !== false) await this.op_bloquear(yo, { id: o.id }); this.ctx.waitUntil(this.alaDireccion("Nueva denuncia en Comunidad", "Motivo: " + motivo + (this.edad(p.nac) < 18 || this.edad(o.nac) < 18 ? " · hay un menor" : ""), [o.id]));
   }
   async op_verificar(yo, x) {
     const p = this.yoPer(yo); if (!p || p.estado !== "verificar") throw new Mal("Tu cuenta no necesita verificación."); const cel = s(x.cel, 24).replace(/[^\d+]/g, ""), nom = s(x.nom, 60), chico = this.edad(p.nac) < 18; if (cel.replace(/\D/g, "").length < 8 || nom.length < 3) throw new Mal(chico ? "Falta el nombre y el celular de un adulto de tu familia." : "Falta el nombre y el celular de tu pastor."); let a1 = null, a2 = null; if (!chico) { a1 = this.miArch(yo, x.a1, "dni").id; a2 = this.miArch(yo, x.a2, "dni").id; }
@@ -355,22 +384,27 @@ export class Sala extends DurableObject {
   dir(yo) { if (!yo.d) throw new Mal("Esta parte es de la dirección.", 403); }
   async op_panel(yo) {
     this.dir(yo); const f = (i) => { const p = this.u("SELECT * FROM per WHERE id=?", i); return p ? { id: p.id, nom: p.nom, foto: p.foto, edad: this.edad(p.nac), cel: p.cel, igl: p.igl, pas: p.pas, loc: p.loc, prov: p.prov, pais: p.pais, estado: p.estado, antes: this.u("SELECT COUNT(*) n FROM denu WHERE contra=?", i).n } : { id: i, nom: "Cuenta borrada" }; }; const D = [];
-    for (const d of this.q("SELECT * FROM denu ORDER BY res IS NOT NULL, t DESC LIMIT 60")) { const c = parse(d.copia, { msjs: [] }), v = this.u("SELECT * FROM verif WHERE per=?", d.contra), ab = !d.res; D.push({ id: d.id, motivo: d.motivo, txt: d.txt, t: d.t, res: d.res, por: d.por, de: f(d.de), contra: f(d.contra), msjs: ab ? await Promise.all(c.msjs.map(async (m) => ({ ...m, arch: undefined, u: await this.url(m.arch) }))) : [], ver: v && ab ? { cel: v.cel, nom: v.nom, t: v.t, a1: await this.url(v.a1), a2: await this.url(v.a2) } : null }); }
-    return { abierto: this.abierto(), n: { per: this.u("SELECT COUNT(*) n FROM per").n, men: this.q("SELECT nac FROM per").filter((p) => this.edad(p.nac) < 18).length, avisos: this.u("SELECT COUNT(DISTINCT per) n FROM push").n, ora: this.u("SELECT COUNT(*) n FROM ora").n }, denu: D, lideres: this.q("SELECT id FROM per WHERE lider=1").map((p) => f(p.id)), aprobados: this.q("SELECT id,nom,igl FROM per WHERE lider=2"), ora: this.q("SELECT * FROM ora WHERE estado='revisar'") };
+    for (const d of this.q("SELECT * FROM denu WHERE contra<>? ORDER BY res IS NOT NULL, t DESC LIMIT 60", yo.i)) { const c = parse(d.copia, { msjs: [] }), v = this.u("SELECT * FROM verif WHERE per=?", d.contra), ab = !d.res; D.push({ id: d.id, motivo: d.motivo, txt: d.txt, t: d.t, res: d.res, por: d.por, de: f(d.de), contra: f(d.contra), msjs: ab ? await Promise.all(c.msjs.map(async (m) => ({ ...m, arch: undefined, u: await this.url(m.arch) }))) : [], ver: v && ab ? { cel: v.cel, nom: v.nom, t: v.t, a1: await this.url(v.a1), a2: await this.url(v.a2) } : null }); }
+    return { abierto: this.abierto(), n: { per: this.u("SELECT COUNT(*) n FROM per").n, men: this.q("SELECT nac FROM per").filter((p) => this.edad(p.nac) < 18).length, avisos: this.u("SELECT COUNT(DISTINCT per) n FROM push").n, ora: this.u("SELECT COUNT(*) n FROM ora").n }, denu: D, aparte: this.u("SELECT COUNT(*) n FROM denu WHERE contra=? AND res IS NULL", yo.i).n, lideres: this.q("SELECT id FROM per WHERE lider=1 AND id<>?", yo.i).map((p) => f(p.id)), aprobados: this.q("SELECT id,nom,igl FROM per WHERE lider=2"), ora: this.q("SELECT * FROM ora WHERE estado='revisar'") };
   }
   op_panelAbrir(yo, x) { this.dir(yo); this.conf("abierto", x.on ? "1" : "0"); }
-  op_panelLider(yo, x) { this.dir(yo); this.sql.exec("UPDATE per SET lider=? WHERE id=?", x.si ? 2 : 0, s(x.id, 60)); if (x.si) this.ctx.waitUntil(this.avisoCom(s(x.id, 60), { t: "Ya figurás como líder 🙌🏽", b: "Podés acompañar a los adolescentes de tu iglesia.", u: "/comunidad.html?app=1", k: "lid" })); }
+  async op_panelLider(yo, x) {
+    this.dir(yo); const i = s(x.id, 60), p = this.u("SELECT * FROM per WHERE id=?", i); if (!p) throw new Mal("Esa cuenta ya no está."); if (x.si && i === yo.i) throw new Mal("Tu propio pedido lo tiene que aprobar otra persona de la dirección.", 403);
+    // se aprueba lo que la dirección vio en pantalla: si la persona cambió de iglesia, pastor o barrio en el medio, hay que mirarlo de nuevo
+    if (x.si) { if (p.lider !== 1) throw new Mal("Ese pedido ya no está."); if (s(x.v, 250) !== [p.igl, p.pas, p.loc].join("|")) throw new Mal("Esta persona cambió sus datos. Actualizá la página y revisalos de nuevo.", 409); if (!dice(p.igl) || !dice(p.pas)) throw new Mal("Le falta cargar bien su iglesia o su pastor."); }
+    this.sql.exec("UPDATE per SET lider=? WHERE id=?", x.si ? 2 : 0, i); await this.revisa(i); if (x.si) this.ctx.waitUntil(this.avisoCom(s(x.id, 60), { t: "Ya figurás como líder 🙌🏽", b: "Podés acompañar a los adolescentes de tu iglesia.", u: "/comunidad.html?app=1", k: "lid" }));
+  }
   // la dirección corrige una fecha de nacimiento mal cargada (también la de quien borró su cuenta)
   op_panelNac(yo, x) {
-    this.dir(yo); const i = s(x.id, 60), nac = s(x.nac, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(nac) || isNaN(Date.parse(nac)) || this.edad(nac) < 13 || this.edad(nac) > 110) throw new Mal("Revisá la fecha.");
+    this.dir(yo); const i = s(x.id, 60), nac = s(x.nac, 10); if (i === yo.i) throw new Mal("Tu fecha la tiene que corregir otra persona de la dirección.", 403); if (!/^\d{4}-\d{2}-\d{2}$/.test(nac) || isNaN(Date.parse(nac)) || this.edad(nac) < 13 || this.edad(nac) > 110) throw new Mal("Revisá la fecha.");
     const a = parse(this.conf("antes:" + i), null); if (a) this.conf("antes:" + i, JSON.stringify({ ...a, nac })); this.sql.exec("UPDATE per SET nac=? WHERE id=?", nac, i);
   }
   op_panelOra(yo, x) { this.dir(yo); this.sql.exec(x.quitar ? "DELETE FROM ora WHERE id=?" : "UPDATE ora SET estado='ok' WHERE id=?", s(x.id, 40)); }
   async op_panelResolver(yo, x) {
-    this.dir(yo); const d = this.u("SELECT * FROM denu WHERE id=?", s(x.id, 40)), r = s(x.res, 12); if (!d || d.res || !["sinlugar", "aviso", "cerrar"].includes(r)) throw new Mal("no"); const ya = Date.now(), T = r === "cerrar" ? this.q("SELECT * FROM denu WHERE contra=? AND res IS NULL", d.contra) : [d]; let B = [];
+    this.dir(yo); const d = this.u("SELECT * FROM denu WHERE id=?", s(x.id, 40)), r = s(x.res, 12); if (!d || d.res || !["sinlugar", "aviso", "cerrar"].includes(r)) throw new Mal("no"); if (d.contra === yo.i || d.de === yo.i) throw new Mal("Esta denuncia te involucra. La tiene que resolver otra persona de la dirección.", 403); const ya = Date.now(), T = r === "cerrar" ? this.q("SELECT * FROM denu WHERE contra=? AND res IS NULL", d.contra) : [d]; let B = [];
     for (const k of T) { const c = parse(k.copia, {}); B = B.concat((c.arch || []).filter((a) => !this.u("SELECT 1 FROM msj WHERE arch=?", a))); this.sql.exec("UPDATE denu SET res=?,por=?,tr=?,copia='{}' WHERE id=?", r, yo.n, ya, k.id); }
     if (!this.u("SELECT 1 FROM denu WHERE contra=? AND res IS NULL", d.contra)) { const v = this.u("SELECT * FROM verif WHERE per=?", d.contra); if (v) { B.push(v.a1, v.a2); this.sql.exec("DELETE FROM verif WHERE per=?", d.contra); } this.sql.exec("UPDATE per SET estado=? WHERE id=? AND estado<>'cerrado'", r === "cerrar" ? "cerrado" : "ok", d.contra); }
-    await this.borrar(B); this.avisarA([d.contra], { k: "estado" }); if (r !== "cerrar") this.ctx.waitUntil(this.aviso(d.contra, { t: "Tu cuenta está activa de nuevo", b: r === "aviso" ? "Te pedimos cuidar el trato con los demás." : "Gracias por tu paciencia.", u: "/comunidad.html?app=1", k: "ver" }));
+    await this.borrar(B); if (r === "cerrar") await this.corta(d.contra, true); else this.avisarA([d.contra], { k: "estado" }); if (r !== "cerrar") this.ctx.waitUntil(this.aviso(d.contra, { t: "Tu cuenta está activa de nuevo", b: r === "aviso" ? "Te pedimos cuidar el trato con los demás." : "Gracias por tu paciencia.", u: "/comunidad.html?app=1", k: "ver" }));
   }
 
   /* ---------- intercesión y ayuno por barrio ---------- */
@@ -392,7 +426,7 @@ export class Sala extends DurableObject {
   async enchufe(req) {
     const P = (req.headers.get("sec-websocket-protocol") || "").split(",").map((x) => x.trim()), yo = await this.leer(P[1]); if (!yo || P[0] !== "habitat") return new Response("no", { status: 401 }); const p = this.yoPer(yo); if (!p || p.estado !== "ok") return new Response("no", { status: 403 });
     const [c, w] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(w, [yo.i]); w.serializeAttachment({ i: yo.i, chat: "", t: Date.now() }); const E = this.ctx.getWebSockets(yo.i); if (E.length > 6) try { E[0].close(4000, "muchas"); } catch {}
-    this.presencia(yo.i, true); for (const m of this.q("SELECT chat,llego,(SELECT MAX(id) FROM msj WHERE chat=miem.chat) u FROM miem WHERE per=?", yo.i)) if (m.u > m.llego) { this.sql.exec("UPDATE miem SET llego=? WHERE chat=? AND per=?", m.u, m.chat, yo.i); this.avisarA(this.gente(m.chat), { k: "leido", chat: m.chat, per: yo.i, llego: m.u }); }
+    this.presencia(yo.i, true); for (const m of this.q("SELECT chat,llego,(SELECT MAX(id) FROM msj WHERE chat=miem.chat) u FROM miem WHERE per=?", yo.i)) if (m.u > m.llego) { this.sql.exec("UPDATE miem SET llego=? WHERE chat=? AND per=?", m.u, m.chat, yo.i); this.avisarA(this.reciben(m.chat, yo.i), { k: "leido", chat: m.chat, per: yo.i, llego: m.u }); }
     return new Response(null, { status: 101, webSocket: c, headers: { "Sec-WebSocket-Protocol": "habitat" } });
   }
   enLinea(id) { return this.ctx.getWebSockets(id).some((w) => w.readyState === 1); }
@@ -403,7 +437,7 @@ export class Sala extends DurableObject {
     if (typeof t !== "string" || t.length > 20000) return; const a = w.deserializeAttachment() || {}, x = parse(t, {}); if (!a.i) return;
     try {
       if (x.k === "miro") { w.serializeAttachment({ ...a, chat: s(x.chat, 130) }); return; }
-      if (x.k === "escribe") { this.miembro(x.chat, a.i); this.avisarA(this.gente(x.chat).filter((g) => g !== a.i), { k: "escribe", chat: s(x.chat, 130), per: a.i, q: x.q === "audio" ? "audio" : "" }); return; }
+      if (x.k === "escribe") { this.escribe(x.chat, a.i); this.avisarA(this.reciben(s(x.chat, 130), a.i).filter((g) => g !== a.i), { k: "escribe", chat: s(x.chat, 130), per: a.i, q: x.q === "audio" ? "audio" : "" }); return; }
       if (x.k === "ll") await this.llamada(a.i, x); else if (x.k === "jun") await this.juntos(a.i, x);
     } catch (e) { if (!(e instanceof Mal)) console.error(e.message); else try { w.send(JSON.stringify({ k: "mal", e: e.message })); } catch {} }
   }
@@ -416,12 +450,12 @@ export class Sala extends DurableObject {
   async llamada(i, x) {
     const p = this.u("SELECT * FROM per WHERE id=?", i); if (!p || p.estado !== "ok") throw new Mal("No se puede ahora.");
     if (x.a === "llamar") {
-      const m = this.miembro(x.chat, i), G = this.gente(m.chat); if (m.tipo === "d") { const o = this.u("SELECT * FROM per WHERE id=?", G.find((g) => g !== i) || ""), l = o && this.lazo(i, o.id); if (!l || l.estado !== "ok" || o.estado !== "ok" || !this.puede(p, o, l)) throw new Mal("No le podés hacer una llamada a esta persona."); }
+      const m = this.escribe(x.chat, i), G = this.reciben(m.chat, i); if (m.tipo === "d" && G.length < 2) throw new Mal("No le podés hacer una llamada a esta persona.");
       this.limite("ll" + i, 20, HORA); for (const [id, l] of this.llam) if (l.chat === m.chat) return this.entrarLl(i, id, l); const id = idc(10), l = { chat: m.chat, de: i, video: !!x.video, en: new Set([i]), hubo: false, t: Date.now() }; this.llam.set(id, l); this.guardarLl();
       this.avisarA([i], { k: "ll", a: "lista", id, chat: m.chat, en: [] }); const O = G.filter((g) => g !== i), nom = m.tipo === "g" ? p.nom + " · " + m.nom : p.nom; this.avisarA(O, { k: "ll", a: "suena", id, chat: m.chat, video: l.video, de: { id: i, nom, foto: p.foto || "" } });
       this.ctx.waitUntil(Promise.all(O.map((g) => this.avisoCom(g, { t: nom + " te está llamando", b: l.video ? "Videollamada de Habitat" : "Llamada de Habitat", u: "/comunidad.html?app=1#ll=" + id + "&c=" + m.chat, k: "ll" + id, ll: 1 }, { ttl: 40, urgente: true })))); this.ctx.waitUntil(new Promise((r) => setTimeout(r, 45000)).then(() => { const k = this.llam.get(id); if (k && !k.hubo) return this.colgar(i, id); })); return;
     }
-    const id = s(x.id, 40), l = this.llam.get(id); if (!l) { this.avisarA([i], { k: "ll", a: "fin", id }); return; } this.miembro(l.chat, i);
+    const id = s(x.id, 40), l = this.llam.get(id); if (!l) { this.avisarA([i], { k: "ll", a: "fin", id }); return; } if (x.a === "colgar" || x.a === "no") this.miembro(l.chat, i, true); else this.escribe(l.chat, i);
     if (x.a === "entrar") return this.entrarLl(i, id, l); if (x.a === "colgar") return this.colgar(i, id); if (x.a === "no") { if (l.chat[0] === "d") return this.colgar(l.de, id, "No pudo atender"); return; }
     if (x.a === "sen" && l.en.has(i) && l.en.has(x.para)) this.avisarA([x.para], { k: "ll", a: "sen", id, de: i, d: x.d });
   }
