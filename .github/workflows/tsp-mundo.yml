@@ -11,7 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/mundo
+          sparse-checkout: |
+            tools/mundo
+            tools/salas
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Revisar el código
         run: node --check tools/mundo/worker.js && node --test tools/mundo/pruebas/*.test.mjs
       - name: Desplegar
