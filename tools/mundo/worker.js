@@ -865,6 +865,7 @@ export class Amigos {
 /* ---------- las salas con amigos (hasta 5): el servidor pasa los mensajes entre todos ----------
    Antes se conectaban los aparatos directo entre sí (PeerJS); así juegan juntos la web y el juego de la compu.
    El que crea la sala es el anfitrión: si se va, la sala se cierra. No hace falta cuenta (también es de Kids). */
+const conVoz = b => b === 'ados'; /* la voz de las salas es solo de Hero */
 const SALA_MAX = 5, SALA_T = ['st', 'say', 'talk', 'look', 'leg', 'x'];
 export class Sala {
   constructor(state, env) { this.state = state; this.env_ = env; this.rl = new WeakMap(); }
@@ -881,7 +882,8 @@ export class Sala {
     const host = otros.map(w => this.att(w)).find(a => a.host);
     if (x.crear) { if (otros.length) return no({ t: 'ocupado' }); }
     else { if (!host) return no({ t: 'nosala' }); if (host.b !== x.b) return no({ t: 'branch', b: host.b }); if (otros.length >= SALA_MAX) return no({ t: 'full' }); }
-    const id = 's' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+    /* en Kids no hay voz: su id es largo a propósito, así «tspv-<id>» pasa el tope de 64 letras del presentador (tools/salas) y ningún juego, ni uno viejo, puede abrir un teléfono */
+    const az = () => crypto.randomUUID().replace(/-/g, ''), id = conVoz(x.b) ? 's' + az().slice(0, 10) : 'k' + (az() + az()).slice(0, 61);
     server.serializeAttachment({ id, b: x.b, host: !!x.crear, in: false, info: null });
     this.env(server, { t: 'pase', id, host: !!x.crear });
     return new Response(null, { status: 101, webSocket: client });
@@ -901,7 +903,7 @@ export class Sala {
       this.a_todos({ t: 'hi', id: a.id, info: a.info }, ws);
       return;
     }
-    if (!a.in || !SALA_T.includes(m.t)) return;
+    if (!a.in || !SALA_T.includes(m.t) || (m.t === 'talk' && !conVoz(a.b))) return;
     m.id = a.id;
     if (m.to != null) {
       if (typeof m.to !== 'string') return;

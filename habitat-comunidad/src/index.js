@@ -201,6 +201,9 @@ export class Sala extends DurableObject {
   }
   async op_perfil(yo, x) {
     let p = this.yoPer(yo); if (!p && !this.abierto() && !yo.q) throw new Mal("Comunidad todavía está en prueba con el equipo de Habitat.", 403); if (p && p.estado === "cerrado") this.debo(yo);
+    // quien borró su cuenta y vuelve: sigue valiendo la fecha de nacimiento que cargó la primera vez, y si la dirección la cerró, sigue cerrada
+    const antes = p ? null : parse(this.conf("antes:" + yo.i), null); if (antes && antes.cerrado) throw new Mal("Tu cuenta de Comunidad está cerrada.", 403, { cerrado: 1 });
+    if (antes && antes.nac && s(x.nac, 10) !== antes.nac) throw new Mal("Esa fecha de nacimiento es distinta de la que cargaste la primera vez. Si hubo un error, escribinos a info@habitat-cfm.org.", 409);
     const nom = s(x.nom, 50), foto = s(x.foto, 40000), cel = s(x.cel, 24).replace(/[^\d+]/g, ""), loc = s(x.loc, 60), igl = s(x.igl, 80), pas = s(x.pas, 60), nac = p ? p.nac : s(x.nac, 10);
     if (nom.length < 2) throw new Mal("Falta tu nombre."); if (foto && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto)) throw new Mal("No pudimos leer la foto.");
     const tope = +this.conf("chico:" + yo.i) || 0; if (tope > Date.now()) throw new Mal("Comunidad es desde los 13 años. El resto de la app la podés usar igual.", 403, { chico: 1 });
@@ -217,7 +220,9 @@ export class Sala extends DurableObject {
   async op_borrarCuenta(yo, x) {
     if (x.seguro !== "BORRAR") throw new Mal("Falta confirmar."); const A = this.q("SELECT arch FROM msj WHERE de=? AND arch IS NOT NULL UNION SELECT arch FROM hist WHERE de=? AND arch IS NOT NULL UNION SELECT id FROM arch WHERE de=? AND uso='dni'", yo.i, yo.i, yo.i).map((a) => a.arch), amigos = this.amigos(yo.i);
     const ab = this.u("SELECT 1 FROM denu WHERE contra=? AND res IS NULL", yo.i); if (ab) throw new Mal("Tenés una denuncia en revisión. Cuando se resuelva vas a poder borrar la cuenta. Escribinos a info@habitat-cfm.org.", 409);
-    for (const t of ["DELETE FROM carta WHERE msj IN (SELECT id FROM msj WHERE de=?)", "UPDATE msj SET tipo='borrado',txt='',arch=NULL WHERE de=?", "UPDATE msj SET x=NULL WHERE de=?", "DELETE FROM reac WHERE per=?", "DELETE FROM hist WHERE de=?", "DELETE FROM hvis WHERE per=?", "DELETE FROM miem WHERE per=?", "DELETE FROM bloq WHERE de=?", "DELETE FROM bloq WHERE a=?", "DELETE FROM lazo WHERE a=?", "DELETE FROM lazo WHERE b=?", "DELETE FROM verif WHERE per=?", "DELETE FROM ora WHERE de=?", "DELETE FROM oran WHERE per=?", "DELETE FROM ayu WHERE per=?", "DELETE FROM per WHERE id=?", ...(x.avisos ? ["DELETE FROM push WHERE per=?", "DELETE FROM avisos WHERE per=?", "DELETE FROM prog WHERE per=?"] : [])]) this.sql.exec(t, yo.i);
+    const p = this.yoPer(yo); if (p) this.conf("antes:" + yo.i, JSON.stringify({ nac: p.nac, ...(p.estado === "cerrado" ? { cerrado: 1 } : {}) }));
+    // los bloqueos que otros le pusieron quedan: borrar la cuenta y volver a entrar no los saltea
+    for (const t of ["DELETE FROM carta WHERE msj IN (SELECT id FROM msj WHERE de=?)", "UPDATE msj SET tipo='borrado',txt='',arch=NULL WHERE de=?", "UPDATE msj SET x=NULL WHERE de=?", "DELETE FROM reac WHERE per=?", "DELETE FROM hist WHERE de=?", "DELETE FROM hvis WHERE per=?", "DELETE FROM miem WHERE per=?", "DELETE FROM bloq WHERE de=?", "DELETE FROM lazo WHERE a=?", "DELETE FROM lazo WHERE b=?", "DELETE FROM verif WHERE per=?", "DELETE FROM ora WHERE de=?", "DELETE FROM oran WHERE per=?", "DELETE FROM ayu WHERE per=?", "DELETE FROM per WHERE id=?", ...(x.avisos ? ["DELETE FROM push WHERE per=?", "DELETE FROM avisos WHERE per=?", "DELETE FROM prog WHERE per=?"] : [])]) this.sql.exec(t, yo.i);
     for (const k of this.q("SELECT id,tipo,x FROM msj WHERE x LIKE ?", "%" + yo.i + "%")) { const d = parse(k.x, {}); if (d.r) delete d.r[yo.i]; if (d.oran) d.oran = d.oran.filter((i) => i !== yo.i); this.sql.exec("UPDATE msj SET x=? WHERE id=?", JSON.stringify(d), k.id); }
     await this.borrar(A); this.avisarA(amigos, { k: "lista" }); for (const w of this.ctx.getWebSockets(yo.i)) try { w.close(4001, "borrada"); } catch {}
   }
@@ -355,6 +360,11 @@ export class Sala extends DurableObject {
   }
   op_panelAbrir(yo, x) { this.dir(yo); this.conf("abierto", x.on ? "1" : "0"); }
   op_panelLider(yo, x) { this.dir(yo); this.sql.exec("UPDATE per SET lider=? WHERE id=?", x.si ? 2 : 0, s(x.id, 60)); if (x.si) this.ctx.waitUntil(this.avisoCom(s(x.id, 60), { t: "Ya figurás como líder 🙌🏽", b: "Podés acompañar a los adolescentes de tu iglesia.", u: "/comunidad.html?app=1", k: "lid" })); }
+  // la dirección corrige una fecha de nacimiento mal cargada (también la de quien borró su cuenta)
+  op_panelNac(yo, x) {
+    this.dir(yo); const i = s(x.id, 60), nac = s(x.nac, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(nac) || isNaN(Date.parse(nac)) || this.edad(nac) < 13 || this.edad(nac) > 110) throw new Mal("Revisá la fecha.");
+    const a = parse(this.conf("antes:" + i), null); if (a) this.conf("antes:" + i, JSON.stringify({ ...a, nac })); this.sql.exec("UPDATE per SET nac=? WHERE id=?", nac, i);
+  }
   op_panelOra(yo, x) { this.dir(yo); this.sql.exec(x.quitar ? "DELETE FROM ora WHERE id=?" : "UPDATE ora SET estado='ok' WHERE id=?", s(x.id, 40)); }
   async op_panelResolver(yo, x) {
     this.dir(yo); const d = this.u("SELECT * FROM denu WHERE id=?", s(x.id, 40)), r = s(x.res, 12); if (!d || d.res || !["sinlugar", "aviso", "cerrar"].includes(r)) throw new Mal("no"); const ya = Date.now(), T = r === "cerrar" ? this.q("SELECT * FROM denu WHERE contra=? AND res IS NULL", d.contra) : [d]; let B = [];

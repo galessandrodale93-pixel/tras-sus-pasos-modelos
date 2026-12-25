@@ -13,7 +13,7 @@ jobs:
         with:
           sparse-checkout: tools/mundo
       - name: Revisar el código
-        run: node --check tools/mundo/worker.js
+        run: node --check tools/mundo/worker.js && node --test tools/mundo/pruebas/*.test.mjs
       - name: Desplegar
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

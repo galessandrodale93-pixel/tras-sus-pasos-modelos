@@ -5943,17 +5943,19 @@ function mmoTick(t) {
 }
 function mmoFuera() { try { expFuera(); } catch (e) { } try { barFuera(); } catch (e) { } try { rolFuera(); fogFuera(); teaFuera(); enrFuera(); } catch (e) { } try { e2Fuera(); lucesFuera(); campFuera(); CAMP.c = null; ['v3casa', 'v3merc'].forEach(k => { const b = document.getElementById(k); if (b) b.remove(); }); MERC.L = []; } catch (e) { } mmoOvejaFuera(); for (const P of MMO.pil.slice()) mmoPilarFuera(P); MMO.g = ''; MMO.l = []; MMO.ev = null; ['v3grupo', 'v3ginv', 'v3ovc', 'v3ovb'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); }
 /* micrófono: se habla solo mientras se mantiene apretado (tecla T o el botón) */
+/* la voz de las salas es solo de Hero: en Kids nadie llama, nadie atiende y el botón no aparece */
+const vozSala = () => !!MP.code && !MP.mundo && G().branch === 'ados';
 const TALK = { stream: null, calls: {}, aus: {}, on: false, want: false, open: false };
 /* la voz de la sala sigue yendo directo entre aparatos (PeerJS): cada uno abre su «teléfono» con el nombre tspv-<id de la sala> */
 const VPRE = 'tspv-';
-function talkVozPeer() { if (MP.vpeer || !MP.peer || !MP.peer.id) return; const myRoom = MP.code;
+function talkVozPeer() { if (!vozSala() || MP.vpeer || !MP.peer || !MP.peer.id) return; const myRoom = MP.code;
   mpLoad().then(() => { if (MP.code !== myRoom || MP.vpeer || !MP.peer || !MP.peer.id) return; try { MP.vpeer = newPeer(VPRE + MP.peer.id); talkPeer(MP.vpeer); MP.vpeer.on('error', () => {}); } catch (e) { } }).catch(() => {}); }
 function talkPeer(peer) {
-  peer.on('call', c => { const id = String(c.peer || '').startsWith(VPRE) ? c.peer.slice(VPRE.length) : ''; if (!id || !MP.players[id]) { c.close(); return; } c.answer(); c.on('stream', st => { let a = TALK.aus[id]; if (!a) { a = TALK.aus[id] = new Audio(); a.autoplay = true; } a.srcObject = st; a.play().catch(() => {}); }); });
+  peer.on('call', c => { if (!vozSala()) { c.close(); return; } const id = String(c.peer || '').startsWith(VPRE) ? c.peer.slice(VPRE.length) : ''; if (!id || !MP.players[id]) { c.close(); return; } c.answer(); c.on('stream', st => { let a = TALK.aus[id]; if (!a) { a = TALK.aus[id] = new Audio(); a.autoplay = true; } a.srcObject = st; a.play().catch(() => {}); }); });
 }
-function talkCallAll() { if (!TALK.stream || !MP.vpeer) return; for (const id in MP.players) if (!TALK.calls[id]) { try { const c = MP.vpeer.call(VPRE + id, TALK.stream); if (!c) continue; TALK.calls[id] = c; c.on('close', () => { delete TALK.calls[id]; }); c.on('error', () => { delete TALK.calls[id]; }); } catch (e) {} } }
+function talkCallAll() { if (!vozSala() || !TALK.stream || !MP.vpeer) return; for (const id in MP.players) if (!TALK.calls[id]) { try { const c = MP.vpeer.call(VPRE + id, TALK.stream); if (!c) continue; TALK.calls[id] = c; c.on('close', () => { delete TALK.calls[id]; }); c.on('error', () => { delete TALK.calls[id]; }); } catch (e) {} } }
 async function talkStart() {
-  if (!MP.code || TALK.on) return; TALK.want = true;
+  if (!vozSala() || TALK.on) return; TALK.want = true;
   if (!TALK.stream) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { G().toast('Este aparato no permite usar el micrófono acá.'); return; }
     try { TALK.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { G().toast('Para hablar con la sala hace falta permitir el micrófono.'); TALK.want = false; return; }
@@ -6008,7 +6010,7 @@ function mpUI() {
   let m = document.querySelector('.v3mic'); if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'v3mic'; document.body.appendChild(m);
     m.addEventListener('pointerdown', e => { e.preventDefault(); if (TALK.open) { if (TALK.on) talkStop(); else talkStart(); return; } try { m.setPointerCapture(e.pointerId); } catch (x) {} talkStart(); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => m.addEventListener(ev, () => { if (!TALK.open) talkStop(); })); m.addEventListener('contextmenu', e => e.preventDefault()); }
-  m.hidden = !MP.code || !!MP.mundo; talkUI(); micPlace();
+  m.hidden = !vozSala(); talkUI(); micPlace();
   const b = document.querySelector('#v3acts [data-a="room"]'); if (b) b.classList.toggle('on', !!MP.code);
 }
 /* el micrófono queda pegado arriba del botón de amigos */
@@ -6036,13 +6038,13 @@ function mpPanel() {
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>Sala ${MP.code}</b><span>${1 + Object.keys(MP.players).length} de 5 personas</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
     <div class="r-big">${MP.code}</div><ul class="r-list">${list}</ul>
     <div class="x-acts"><button class="r-esp1">⚔️ Espadeo mano a mano</button><button class="r-espA">📖 Espadeo todos contra todos</button><button class="r-quien">🕵️ ¿Quién soy?</button><button class="r-cad">🔗 Versículo en cadena</button><button class="r-race">🏁 Carrera a un lugar</button>${S.hx ? '<button class="r-trade">🤝 Intercambiar o regalar</button><button class="r-gift">🙏 Dar un punto (humildad)</button>' : ''}</div>
-    <div class="r-micbox"><b>🎙️ Hablar con la sala</b><div class="r-mode"><button class="r-m1${TALK.open ? '' : ' on'}">Mantener para hablar</button><button class="r-m2${TALK.open ? ' on' : ''}">Micrófono abierto</button></div>
-      <small>${TALK.open ? 'Te escuchan todo el tiempo. Tocá el 🎙️ de abajo para silenciarte o volver a hablar.' : `Mantené apretado el 🎙️ de abajo${matchMedia('(pointer: coarse)').matches ? '' : ' (o la tecla T)'} mientras hablás; al soltarlo se apaga.`}</small></div>
+    ${vozSala() ? `<div class="r-micbox"><b>🎙️ Hablar con la sala</b><div class="r-mode"><button class="r-m1${TALK.open ? '' : ' on'}">Mantener para hablar</button><button class="r-m2${TALK.open ? ' on' : ''}">Micrófono abierto</button></div>
+      <small>${TALK.open ? 'Te escuchan todo el tiempo. Tocá el 🎙️ de abajo para silenciarte o volver a hablar.' : `Mantené apretado el 🎙️ de abajo${matchMedia('(pointer: coarse)').matches ? '' : ' (o la tecla T)'} mientras hablás; al soltarlo se apaga.`}</small></div>` : ''}
     <div class="r-micbox"><b>💬 Frases rápidas</b><div class="r-phr2">${PHR.map((p, i) => `<button data-k="${i}">${p}</button>`).join('')}</div></div>
     <button type="button" class="gd-how r-amg">🎁 Amigos, regalos y equipo</button>
     <div class="mis-btns"><button class="mis-yes r-share">📨 Invitar con el link</button><button class="mis-no r-leave">Salir de la sala</button></div>
     <p class="cap-note">🙏 Si se arrodillan a orar juntos, cerca, reciben una bendición una vez por día.</p><p class="cap-note">Mandá el link solo a personas que conocés. ${MP.host ? 'Si salís, la sala se cierra para todos.' : ''}</p></div>`;
-  el.querySelector('.r-m1').onclick = () => { talkOpen(false); mpPanel(); }; el.querySelector('.r-m2').onclick = () => { talkOpen(true); mpPanel(); };
+  if (vozSala()) el.querySelector('.r-m1').onclick = () => { talkOpen(false); mpPanel(); }; if (vozSala()) el.querySelector('.r-m2').onclick = () => { talkOpen(true); mpPanel(); };
   el.querySelectorAll('.r-phr2 button').forEach(b => b.onclick = () => { mpSay(+b.dataset.k); close(); });
   el.hidden = false; el.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
   el.querySelector('.r-leave').onclick = () => { close(); mpLeave(); };
