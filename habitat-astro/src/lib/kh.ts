@@ -23,6 +23,13 @@ async function tk() { const t = await token(1); if (!t) throw new Error("Falta M
 
 // el plan se crea una sola vez y su id queda en TutConfig (khPlan). El de prueba (khPlanTest, $50) solo lo usa el modo ?khprueba=1 del juego.
 export const PRECIO_PRUEBA = 50;
+// El plan de prueba es solo para las cuentas del equipo anotadas en TutConfig (khPruebaCuentas, separadas por coma). Para cualquier otra, ni se ofrece ni abre el pase.
+async function esPrueba(socio: string) { const c = (await q("TutConfig").eq("_id", "khPruebaCuentas").limit(1).find()).items[0] as { valor?: string } | undefined; return !!socio && String(c?.valor || "").split(",").map((x) => x.trim()).includes(socio); }
+// ¿Esta suscripción abre el pase de esta cuenta? Tiene que ser del plan real (o del de prueba, si la cuenta es del equipo).
+async function abre(s: { preapproval_plan_id?: string }, t: string, socio: string) {
+  const id = String(s.preapproval_plan_id || ""); if (!id) return false; if (id === (await plan(t)).id) return true;
+  return (await esPrueba(socio)) && id === (await plan(t, true)).id;
+}
 async function plan(t: string, prueba = false) {
   const key = prueba ? "khPlanTest" : "khPlan";
   const it = (await q("TutConfig").eq("_id", key).limit(1).find()).items[0] as { _id: string; valor?: string } | undefined;
@@ -35,12 +42,12 @@ async function plan(t: string, prueba = false) {
   await guardar("TutConfig", { _id: key, title: "Plan de Mercado Pago del Pase Kids & Hero" + (prueba ? " (prueba)" : ""), valor: JSON.stringify(v) });
   return v;
 }
-async function planes(t: string) { const a = await plan(t), b = await plan(t, true).catch(() => null); return b ? [a, b] : [a]; }
 
 // cuando alguien toca Pagar se anota quién fue y a qué hora: si paga pero cierra la pestaña antes de volver al juego,
 // estado() busca la suscripción nueva de ese plan y la vincula sola
 const iniId = (socio: string) => "ini-" + socio;
 export async function iniciar(socio = "", prueba = false) {
+  if (prueba && !(await esPrueba(socio))) throw new Error("El plan de prueba es solo para el equipo.");
   const t = await tk(); const p = await plan(t, prueba);
   if (socio) await guardar(COL, { _id: iniId(socio), title: "ini:" + socio, estado: "iniciado", rama: p.id, alta: new Date().toISOString(), revisado: "" });
   return { url: p.init_point };
@@ -49,9 +56,9 @@ export async function iniciar(socio = "", prueba = false) {
 const ACTIVOS = ["authorized"];
 export async function vincular(socio: string, email: string, pid: string, rama: string) {
   if (!socio || !/^[\w-]{8,80}$/.test(pid)) throw new Error("datos");
-  const t = await tk(), ids = (await planes(t)).map((p) => p.id);
+  const t = await tk();
   const s = await mp("/preapproval/" + encodeURIComponent(pid), t);
-  if (!ids.includes(String(s.preapproval_plan_id || ""))) throw new Error("La suscripción no es del Pase Kids & Hero.");
+  if (!(await abre(s, t, socio))) throw new Error("La suscripción no es del Pase Kids & Hero.");
   const prev = (await q(COL).eq("_id", pid).limit(1).find()).items[0] as Pase | undefined;
   if (prev && prev.title && prev.title !== socio) throw new Error("Esta suscripción ya está vinculada a otra cuenta.");
   await guardar(COL, { _id: pid, title: socio, email: (email || "").toLowerCase(), estado: String(s.status || ""), rama: rama || "", alta: (prev && prev.alta) || new Date().toISOString(), revisado: new Date().toISOString() });
@@ -93,8 +100,9 @@ export async function estado(socio: string) {
   const t = await tk();
   let activo = false;
   for (const it of ps) {
+    if (it._id.startsWith("ini-")) continue; // solo anota que tocó Pagar
     let st = it.estado || "";
-    try { st = String((await mp("/preapproval/" + encodeURIComponent(it._id), t)).status || st); } catch { /* si MP no responde se usa lo último que se supo */ }
+    try { const s = await mp("/preapproval/" + encodeURIComponent(it._id), t); st = String(s.status || st); if (!(await abre(s, t, socio))) st = "otro-plan"; } catch { /* si MP no responde se usa lo último que se supo */ }
     if (st !== it.estado) await guardar(COL, { ...it, estado: st, revisado: new Date().toISOString() });
     if (ACTIVOS.includes(st)) activo = true;
   }

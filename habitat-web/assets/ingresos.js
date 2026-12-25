@@ -32,8 +32,12 @@
   }
   function upd(it) { var at = I.ingresos.findIndex(function (x) { return x._id === it._id; }); if (at >= 0) I.ingresos[at] = it; else I.ingresos.push(it); }
   function nombres() { var NM = {}; (F.data().alumnos || []).forEach(function (a) { NM[a._id] = a.title; }); return NM; }
-  // las cuotas normales (Débito/Payway y demás cobros registrados) quedan aparte
-  function cuotas(m) { return (F.data().cobros || []).filter(function (c) { return c.fecha && c.fecha.slice(0, 7) === m && (c.estado || 'Aprobado') === 'Aprobado'; }).reduce(function (a, c) { return a + (+c.monto || 0); }, 0); }
+  // Cada peso se cuenta una sola vez. Un cobro que nació de un pago de Mercado Pago lleva el número de ese pago en su id:
+  // si ese pago ya está sumado entre los ingresos, el cobro no se vuelve a sumar.
+  function pagoDe(c) { var m = /^mp-(mp2?-\d+|\d+)/.exec(c._id || ''), ids = !m ? [] : /^\d/.test(m[1]) ? ['mp-' + m[1], 'mp2-' + m[1]] : [m[1]]; return ids.length ? I.ingresos.filter(function (x) { return ids.indexOf(x._id) >= 0; })[0] : null; }
+  function yaSumado(c) { var p = pagoDe(c); return !!p && suma(p); }
+  // las cuotas que entraron por otro lado (débito, Payway, efectivo, la otra cuenta)
+  function cuotas(m) { return (F.data().cobros || []).filter(function (c) { return c.fecha && c.fecha.slice(0, 7) === m && (c.estado || 'Aprobado') === 'Aprobado' && !yaSumado(c); }).reduce(function (a, c) { return a + (+c.monto || 0); }, 0); }
 
   function render() {
     if (!I) { if (!cargando) cargando = api('GET').then(function (d) { I = d; cargando = null; render(); }).catch(function (e) { $('#iList').innerHTML = '<p class="tt-empty">' + esc(e.message) + '</p>'; cargando = null; }); return; }
@@ -43,7 +47,7 @@
     var todo = I.ingresos.filter(function (x) { return x.mes === MES; }), del = todo.filter(suma);
     var por = {}; del.forEach(function (x) { por[x.tipo] = (por[x.tipo] || 0) + (+x.monto || 0); });
     var tot = del.reduce(function (a, x) { return a + (+x.monto || 0); }, 0), cq = cuotas(MES), prop = todo.filter(function (x) { return !suma(x); }).reduce(function (a, x) { return a + (+x.monto || 0); }, 0);
-    $('#iTot').innerHTML = '<div class="fn-kpi g"><b>' + plata(tot) + '</b><span>ingresos del mes (sin las cuotas de Cobros)</span></div>' + I.tipos.filter(function (t) { return por[t]; }).map(function (t) { return '<div class="fn-kpi"><b>' + plata(por[t]) + '</b><span>' + esc(t) + '</span></div>'; }).join('') + '<div class="fn-kpi"><b>' + plata(cq) + '</b><span>cuotas registradas en Cobros (aparte)</span></div>' + (prop ? '<div class="fn-kpi"><b>' + plata(prop) + '</b><span>entre cuentas propias (no suma)</span></div>' : '');
+    $('#iTot').innerHTML = '<div class="fn-kpi g"><b>' + plata(tot) + '</b><span>ingresos del mes, con las cuotas por Mercado Pago</span></div>' + I.tipos.filter(function (t) { return por[t]; }).map(function (t) { return '<div class="fn-kpi"><b>' + plata(por[t]) + '</b><span>' + esc(t) + '</span></div>'; }).join('') + '<div class="fn-kpi"><b>' + plata(cq) + '</b><span>cuotas por otros medios (aparte)</span></div>' + (prop ? '<div class="fn-kpi"><b>' + plata(prop) + '</b><span>entre cuentas propias (no suma)</span></div>' : '');
     // por clasificar, agrupado por persona: una decisión por persona clasifica todos sus pagos
     var P = I.ingresos.filter(function (x) { return x.tipo === 'Por clasificar'; });
     var G = {}; P.forEach(function (x) { var k = x.pagador || x._id; (G[k] = G[k] || { k: k, L: [], t: 0 }).L.push(x); G[k].t += +x.monto || 0; });
@@ -69,11 +73,11 @@
     var tipos = I.tipos.filter(function (t) { return NO_SUMA.indexOf(t) < 0 && I.ingresos.some(function (x) { return x.tipo === t; }); });
     var data = ms.map(function (m) { var o = { m: m, c: cuotas(m), t: {} }; I.ingresos.forEach(function (x) { if (x.mes === m) o.t[x.tipo] = (o.t[x.tipo] || 0) + (+x.monto || 0); }); o.s = Object.keys(o.t).reduce(function (a, k) { return a + o.t[k]; }, 0); return o; });
     var mx = Math.max.apply(null, data.map(function (d) { return Math.max(d.s, d.c); }).concat([1]));
-    $('#iLeg').innerHTML = tipos.concat(['Cuotas (Cobros)']).map(function (t) { return '<span style="--c:' + COL[t] + '"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + COL[t] + ';margin-right:6px"></i>' + esc(t) + '</span>'; }).join('');
+    $('#iLeg').innerHTML = tipos.concat(['Cuotas (Cobros)']).map(function (t) { return '<span style="--c:' + COL[t] + '"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + COL[t] + ';margin-right:6px"></i>' + esc(t === 'Cuotas (Cobros)' ? 'Cuotas por otros medios' : t) + '</span>'; }).join('');
     $('#iBars').style.gridTemplateColumns = 'repeat(12,1fr)';
     $('#iBars').innerHTML = data.map(function (d) {
       var stk = tipos.map(function (t) { return d.t[t] ? '<i style="height:' + (100 * d.t[t] / mx) + '%;background:' + COL[t] + '" title="' + esc(t) + ': ' + plata(d.t[t]) + '"></i>' : ''; }).join('');
-      return '<div class="fn-bar' + (d.m === MES ? ' cur' : '') + '"><div class="fn-bb"><span class="fn-stk">' + stk + '</span><i style="width:30%;height:' + (100 * d.c / mx) + '%;background:' + COL['Cuotas (Cobros)'] + '" title="Cuotas en Cobros: ' + plata(d.c) + '"></i></div><b>' + MC[+d.m.slice(5, 7) - 1] + '</b></div>';
+      return '<div class="fn-bar' + (d.m === MES ? ' cur' : '') + '"><div class="fn-bb"><span class="fn-stk">' + stk + '</span><i style="width:30%;height:' + (100 * d.c / mx) + '%;background:' + COL['Cuotas (Cobros)'] + '" title="Cuotas por otros medios: ' + plata(d.c) + '"></i></div><b>' + MC[+d.m.slice(5, 7) - 1] + '</b></div>';
     }).join('');
     // lista del mes
     var L = todo.slice().sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
