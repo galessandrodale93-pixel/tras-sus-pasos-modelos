@@ -1971,10 +1971,12 @@ function refresh() {
   });
   ui();
 }
+/* en el primer camino la flecha ya guía: el botón «Ver camino» sobra y tapa al personaje */
+function iniGuia() { try { const q = iniP(); return !!(q.on && !q.s && (!q.g || S.wp)); } catch (e) { return false; } }
 function ui() {
   const g = G(), p = g.P(), box = document.getElementById('v3go'); if (!box) return;
   const cur = g.NODES[p.pos], list = nextList();
-  if (S.walking || S.freeMoving || S.quiet || S.pocket) { box.innerHTML = ''; return; } /* dentro de un lugar secreto no se muestra «Ver camino»: no lleva a ningún lado desde ahí */
+  if (S.walking || S.freeMoving || S.quiet || S.pocket || iniGuia()) { box.innerHTML = ''; return; } /* dentro de un lugar secreto no se muestra «Ver camino»: no lleva a ningún lado desde ahí */
   if (cur.kind === 'ch' && !g.isDone(cur.id)) { box.innerHTML = `<button class="v3b main" data-to="${cur.id}">Entrar ${aL(cur.label)}</button>`; }
   else if (list.length === 1) { const n = g.NODES[list[0]]; box.innerHTML = `<button class="v3b main" data-to="${n.id}">Ver camino ${aL(n.label)}</button>`; }
   else if (list.length > 1) { const [a, b] = list.map(id => g.NODES[id]).sort((x, y) => x.x - y.x); box.innerHTML = `<span class="v3k">El camino se bifurca</span><div class="v3two"><button class="v3b" data-to="${a.id}">← ${esc(a.label)}</button><button class="v3b" data-to="${b.id}">${esc(b.label)} →</button></div>`; }
@@ -2323,7 +2325,7 @@ function miniTick(dt) {
 }
 // PC: sugerir pantalla completa al entrar (una vez por sesión, se cierra sola a los 6 s o con la X)
 function fullHint() {
-  if (document.getElementById('v3tut') || document.querySelector('.hst, #v3sheet:not([hidden]), #v3reveal') || (() => { try { const q = iniP(); return q.on && !q.g; } catch (e) { return false; } })()) { setTimeout(fullHint, 4000); return; }
+  if (document.getElementById('v3tut') || document.querySelector('.hst, #v3sheet:not([hidden]), #v3reveal') || (() => { try { const q = iniP(); return q.on && (!q.g || Date.now() - (q.gt || 0) < 25000); } catch (e) { return false; } })()) { setTimeout(fullHint, 4000); return; }
   try { if (fullHint.done || !matchMedia('(pointer: fine)').matches || matchMedia('(pointer: coarse)').matches) return; const d = document; if (d.fullscreenElement || d.webkitFullscreenElement || (screen.height - innerHeight < 4 && screen.width - innerWidth < 4)) return; if (sessionStorage.getItem('tsp:fullHint')) return; sessionStorage.setItem('tsp:fullHint', '1'); } catch (e) { return; }
   fullHint.done = true; const mac = /Mac/i.test(navigator.platform || navigator.userAgent), el = document.createElement('div'); el.className = 'v3full';
   el.innerHTML = `<span>🖥️</span><p>Para vivir la experiencia completa, apretá <kbd>${mac ? 'Ctrl+Cmd+F' : 'F11'}</kbd> y jugá en pantalla completa.</p><button class="v3full-go">Pantalla completa</button><button class="v3full-x" aria-label="Cerrar">✕</button>`;
@@ -2372,7 +2374,7 @@ const icoGear = it => {
   else if (it.s === 'pants') { const leg = 'M6 3h12l1 18h-5l-2-11-2 11H5Z';
     g = sh(leg, it.t === 'wrap' ? ln('M5.9 7.6l4.3 1.3M5.6 11.6l4 1.2M5.3 15.6l3.6 1.1M13.8 8.9l4.3-1.3M14.6 12.8l3.9-1.2M15.4 16.7l3.4-1.1', it.c2 || L, 1) : ln('M6 5.2h12', D, 1.8) + (it.id === 'cabra' ? ln('M7 9l-.6 2M8 13l-.6 2M7.2 17l-.5 1.8M16.6 9l.6 2M17 13.4l.5 2M16.4 17l.4 1.8', L, .8) : '')); }
   else if (it.s === 'boots') {
-    g = it.t === 'sandal' ? `<path d="M4 18.5h16v2.5H4Z" fill="${fill}" stroke="${L}" stroke-width="1.1"/>` + ln('M6 18.5 9 12M9 18.5 12 12M12 12l5 6.5M8 10.5h5', c, 1.8) + ln('M6 18.5 9 12M9 18.5 12 12M12 12l5 6.5M8 10.5h5', L, .5) + (it.hi ? ln('M8.4 8h5.2M8.6 5.6h4.8M8.8 3.2h4.4', c, 1.6) : '')
+    g = it.t === 'sandal' ? `<path d="M2.6 17.6c3-.7 5.4.1 8.6.4 3.6.3 6.8.1 10.2-.5v2.3c-3.2.9-6.8 1.1-10.4.8-3-.3-5.4-.5-8.4 0Z" fill="${fill}" stroke="${L}" stroke-width="1"/>` + ln('M14.6 17.8c.5-3.4 3.6-4 5.6-.5M7.6 17.6c1.2-4.6 5.4-5.6 7.6-.1M4 17.6C3.4 14.6 3.9 12.4 4.8 10.6M10.4 10.8c.3 1.6.6 2.6 1.1 3.4', c, 1.9) + ln('M14.6 17.8c.5-3.4 3.6-4 5.6-.5M7.6 17.6c1.2-4.6 5.4-5.6 7.6-.1M4 17.6C3.4 14.6 3.9 12.4 4.8 10.6M10.4 10.8c.3 1.6.6 2.6 1.1 3.4', L, .5) + `<ellipse cx="7.6" cy="10.6" rx="2.9" ry="1.2" fill="none" stroke="${c}" stroke-width="1.7"/>` + (it.hi ? `<ellipse cx="7.8" cy="7.6" rx="2.8" ry="1.1" fill="none" stroke="${c}" stroke-width="1.5"/><ellipse cx="8" cy="4.8" rx="2.7" ry="1.1" fill="none" stroke="${c}" stroke-width="1.5"/>` : '')
       : sh('M7 3h6v10l6 3v4H5V3Z', ln('M7 7h6M5 17.6h14', D, 1.4) + (it.c2 ? ln('M7 7h6', it.c2, 1.2) : '')); }
   else if (it.s === 'gloves') {
     g = it.t === 'bracer' ? sh('M6 6h12l-1 13H7Z', ln('M6.6 9h10.8M7 16h10', c2, 1.8) + `<circle cx="12" cy="12.5" r="1.6" fill="${c2}"/>`)
@@ -4274,7 +4276,7 @@ function wpSync() {
 function wpTick(t) {
   if (!S || !S.wp || !S.wpArrow) return; const a = S.av.position, dx = S.wp.x - a.x, dz = S.wp.z - a.z, d = Math.hypot(dx, dz);
   if (d < 3) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
-  const ang = Math.atan2(dx, dz); S.wpArrow.position.set(a.x + Math.sin(ang) * 2.4, a.y + .12 + Math.sin(t * 4) * .03, a.z + Math.cos(ang) * 2.4); S.wpArrow.rotation.y = ang; S.wpArrow.children[0].material.opacity = .6 + Math.sin(t * 4) * .3;
+  const ang = Math.atan2(dx, dz); S.wpArrow.position.set(a.x + Math.sin(ang) * 2.4, a.y + .12 + Math.sin(t * 4) * .03, a.z + Math.cos(ang) * 2.4); S.wpArrow.rotation.y = ang; S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
   S.wpObj.userData.ring.scale.setScalar(1 + (t % 1.5) * .4); S.wpObj.userData.ring.material.opacity = .9 - (t % 1.5) * .5;
   const el = document.getElementById('v3wp'); if (el) { const C = S.yaw + S.camYaw, xs = dx * -Math.cos(C) + dz * Math.sin(C), ys = dx * Math.sin(C) + dz * Math.cos(C); el.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; el.children[1].textContent = `${S.wp.name} · ${Math.round(d)} pasos`; }
 }
