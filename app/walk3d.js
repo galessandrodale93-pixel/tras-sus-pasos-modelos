@@ -415,17 +415,18 @@ function groundMat(Q, kids) {
    no se vea borroso, y un tinte según la hora. Son 2 lecturas de textura por píxel en vez de 4 más ruido, luces y mezcla. */
 const PINT = { hoja: { value: 0 }, L: [], on: !/[?&]pint=0/.test(location.search), t: 0, ver: 1, U: null };
 function pintInit(strips, x0, x1, kids) { PINT.L = strips.map(m => { const b = m.geometry.boundingBox; return { m, k: Math.floor((b.min.z + b.max.z) / 128), zc: (b.min.z + b.max.z) / 2, orig: m.material, st: 0 }; }); PINT.x0 = x0; PINT.x1 = x1; PINT.kids = kids; PINT.man = null; PINT.busy = 0; if (PINT.on && qEarly() <= 1) pintMan(); return strips; }
-function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
+function pintU() { if (PINT.U) return PINT.U; const d = texL('dirt.jpg', 4); return (PINT.U = { nq: { value: 0 }, tnt: { value: new THREE.Color(1, 1, 1) }, far0: { value: new THREE.Vector3() }, farC: { value: new THREE.Color(0, 0, 0) }, tD: { value: d }, tR: { value: texL('rock.jpg', 4) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sTint: SEAS.u.sTint, sDry: SEAS.u.sDry }); }
 function pintMat(tex, x0, z0, w, h) {
   const U = pintU(), m = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = { value: new THREE.Vector4(x0, z0, w, h) };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, { tP: { value: tex }, pBox: box });
     sh.vertexShader = 'uniform vec4 pBox;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;vPN=normal;vPU=vec2((vPW.x-pBox.x)/pBox.z,1.-(vPW.z-pBox.y)/pBox.w);');
-    sh.fragmentShader = SEAS_GLSL + 'uniform sampler2D tP,tD,tR;uniform vec3 tnt,far0,farC,sunD;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=texture2D(tP,vPU).rgb;float pg=smoothstep(.0,.03,pc.g-pc.r*.92);pc=mix(pc,seasG(pc),pg*.8);vec2 pd=vPW.xz;float pr=dot(texture2D(tD,pd*.37).rgb,vec3(.333))*dot(texture2D(tD,pd.yx*1.13).rgb,vec3(.333));pc*=mix(1.,clamp(pr*PKD,.55,1.6),smoothstep(26.,4.,length(vPW-cameraPosition))*.75);vec3 pn=normalize(vPN);float ps=smoothstep(.8,.6,pn.y);if(ps>0.){vec3 pa=pow(abs(pn),vec3(4.));pa/=pa.x+pa.y+pa.z;vec3 rk=(texture2D(tR,vPW.xy*.12).rgb*pa.z+texture2D(tR,vPW.zy*.12+vec2(.31,.17)).rgb*pa.x+texture2D(tR,vPW.xz*.12).rgb*pa.y)*vec3(.95,.88,.76);float pw=dot(pn,sunD)*.5+.5;pc=mix(pc,rk*(.42+.75*pw*pw),ps);} float pl=length(vPW-far0);diffuseColor.rgb=pc*(tnt+farC*max(0.,1.-pl/7.)*max(0.,1.-pl/7.));').replace('void main() {', '#define PKD 9.\nvoid main() {'); };
-  m.customProgramCacheKey = () => 'pint2'; m.userData.tex = tex; return m;
+    sh.fragmentShader = SEAS_GLSL + 'uniform sampler2D tP,tD,tR;uniform float nq;uniform vec3 tnt,far0,farC,sunD;varying vec2 vPU;varying vec3 vPW,vPN;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 pc=texture2D(tP,vPU).rgb;float pg=smoothstep(.0,.03,pc.g-pc.r*.92);pc=mix(pc,seasG(pc),pg*.8);pc+=nq*vec3(1.05,1.12,.5)*max(0.,.1-dot(pc,vec3(.333)));vec2 pd=vPW.xz;float pr=dot(texture2D(tD,pd*.37).rgb,vec3(.333))*dot(texture2D(tD,pd.yx*1.13).rgb,vec3(.333));pc*=mix(1.,clamp(pr*PKD,.55,1.6),smoothstep(26.,4.,length(vPW-cameraPosition))*.75);vec3 pn=normalize(vPN);float ps=smoothstep(.8,.6,pn.y);if(ps>0.){vec3 pa=pow(abs(pn),vec3(4.));pa/=pa.x+pa.y+pa.z;vec3 rk=(texture2D(tR,vPW.xy*.12).rgb*pa.z+texture2D(tR,vPW.zy*.12+vec2(.31,.17)).rgb*pa.x+texture2D(tR,vPW.xz*.12).rgb*pa.y)*vec3(.95,.88,.76);float pw=dot(pn,sunD)*.5+.5;pc=mix(pc,rk*(.42+.75*pw*pw),ps);} float pl=length(vPW-far0);diffuseColor.rgb=pc*(tnt+farC*max(0.,1.-pl/7.)*max(0.,1.-pl/7.));diffuseColor.rgb=max(diffuseColor.rgb,nq*vec3(.0115,.0165,.0165)*(.7+3.*dot(pc,vec3(.333))));').replace('void main() {', '#define PKD 9.\nvoid main() {'); };
+  m.customProgramCacheKey = () => 'pint3'; m.userData.tex = tex; return m;
 }
 /* el tinte: cuánta luz cae sobre el suelo ahora (sol + cielo). Al amanecer el sol rasante dejaba el piso casi negro: se le da un mínimo */
 function pintTint() { const U = pintU(), W = S.W; if (!W) return; const nd = Math.max(.34, W.sunDir.y), a = W.sunL.intensity * nd / 3.1416, b = W.hemi.intensity / 3.1416, s = W.sunL.color, h = W.hemi.color, k = PINT.kids ? 1.12 : 1.04;
-  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); PINT.hoja.value = (a + b) * .42; U.sunD.value.copy(W.sunDir); U.far0.value.copy(S.av.position).y += 1.2; /* en lo empinado la foto de arriba se estiraría: ahí el sombreador pone roca */ const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48); }
+  U.tnt.value.setRGB((s.r * a + h.r * b) * k, (s.g * a + h.g * b) * k, (s.b * a + h.b * b) * k); PINT.hoja.value = (a + b) * .42; U.sunD.value.copy(W.sunDir); U.far0.value.copy(S.av.position).y += 1.2; /* en lo empinado la foto de arriba se estiraría: ahí el sombreador pone roca */ const q = S.nk > .2 ? .5 : .12; U.farC.value.setRGB(q, q * .78, q * .48);
+  /* el suelo pintado trae la sombra del mediodía: de noche, bajo los olivos de Getsemaní quedaba negro. Con la noche esa sombra se levanta y queda un mínimo de luz de luna (la tumba y el Gólgota tienen su propia luz y no cambian) */ U.nq.value = S.moodP === NIGHT ? S.nk || 0 : 0; }
 /* casas, muros y cosas fijas: la penumbra del pie se pinta una sola vez en los vértices, al armar el mundo (más oscuro contra el suelo,
    más claro arriba, y las caras de abajo en sombra). Dibujarla después no cuesta nada */
 function pintAO(P, N, C) {
@@ -7585,6 +7586,8 @@ function txShrink(force) {
    el botón del que hablan) y un botón fijo «Tu próximo paso» que siempre dice qué sigue y te lleva. */
 const now0 = () => performance.now();
 const GUIA = { t0: 0, cine: 0, tk: 0, cur: null, until: 0, gT: 0, goals: [], chip: null, ring: null, el: null, last: 0 };
+/* en el celular no hay teclado: la pista de la tecla solo va en la compu */
+const TECLA_E = matchMedia('(pointer: coarse)').matches ? '' : ' (E)';
 const GUIA_TOUCH = () => matchMedia('(pointer: coarse)').matches;
 const GUIA_PISTAS = {
   go: { sel: '#v3go button', t: 'Seguí la historia', tx: 'Tocá el botón dorado y caminás solo hasta la próxima parada de la historia.' },
@@ -11517,7 +11520,7 @@ function kidsTick(dt) {
 function kUI() {
   if (svOn() || !S) return; let el = document.getElementById('v3kids');
   if (!el) { el = document.createElement('div'); el.id = 'v3kids'; el.className = 'v3surv kdo'; el.innerHTML = '<button class="sv-do" data-a="do"><b>✋</b><span></span></button>'; document.body.appendChild(el); const b = el.querySelector('button'); b.onpointerdown = e => { e.preventDefault(); kAct(); }; }
-  const n = document.getElementById('view3d').hidden ? null : kNear(), b = el.querySelector('button'); b.hidden = !n; if (n && n.g) guiaWork(n.g, 1); if (n) b.querySelector('span').textContent = n.label + (n.k === 'work' ? '' : ' (E)');
+  const n = document.getElementById('view3d').hidden ? null : kNear(), b = el.querySelector('button'); b.hidden = !n; if (n && n.g) guiaWork(n.g, 1); if (n) b.querySelector('span').textContent = n.label + (n.k === 'work' ? '' : TECLA_E);
 }
 /* las tres misiones brillantes: una persona con una chispa; al acercarte te cuenta qué necesita */
 function kidsMisBuild(scene, W) {
@@ -12330,7 +12333,7 @@ function survTick(dt, t) {
   t7Tick(dt); z7Tick(dt);
   // pesca
   if (st.fishing) { const f = st.fishing; f.t += dt; const a = S.av.position; if (S.freeMoving) { st.fishing = null; svToast('Dejaste de pescar.'); }
-    else if (f.mode === 'rod') { if (f.t >= f.bite && !f.cue) { f.cue = 1; svToast('🐟 ¡Pica! Tocá la acción (E) ahora.'); try { tone3d(); } catch (e) {} } if (f.t > f.bite + f.win + .2) { st.fishing = null; svToast('Se escapó el pez. Probá otra vez.'); } }
+    else if (f.mode === 'rod') { if (f.t >= f.bite && !f.cue) { f.cue = 1; svToast('🐟 ¡Pica! Tocá la acción' + TECLA_E + ' ahora.'); try { tone3d(); } catch (e) {} } if (f.t > f.bite + f.win + .2) { st.fishing = null; svToast('Se escapó el pez. Probá otra vez.'); } }
     else if (f.t >= f.bite) { const n = (1 + (Math.random() < .35 + atr('pac') * .05 ? 1 : 0)) * (legOn('pescahombres') ? 2 : 1); svAdd('fish', n); svXP(2); ofiXP('pes', 3 * n); G().save(); st.fishing = null; axGain('pac', 2); svToast('🕸️ La red sacó ' + n + (n > 1 ? ' peces.' : ' pez.') + ' Cocinalo en una fogata.'); } }
   // interfaz cada medio segundo
   st.ui = (st.ui || 0) + dt; if (st.ui > .5) { st.ui = 0; svUI(); }
@@ -12343,7 +12346,7 @@ function svUI() {
   el.hidden = document.getElementById('view3d').hidden; const s = svP(), k = Math.max(0, s.sat) / SV.FULL, mins = Math.ceil(Math.max(0, s.sat) / 60);
   el.querySelector('.sv-day').textContent = 'Día ' + (Math.floor(s.play / SV.DAY) + 1); el.querySelector('.sv-money').textContent = '🪙 ' + (s.inv.money || 0);
   const fi = el.querySelector('.sv-food i'); fi.style.width = (k * 100).toFixed(1) + '%'; fi.className = s.sat < SV.WARN ? 'low' : ''; el.querySelector('.sv-food span').textContent = s.sat < SV.WARN ? '¡Comé algo! ' + mins + ' min' : '🍞 ' + mins + ' min';
-  const n = S.sv && !S.down ? svNear() : null, b = el.querySelector('.sv-do'); b.hidden = !n; if (n) guiaWork(n.k); if (n) { b.querySelector('span').textContent = n.k === 'work' ? '⏸ ' + S.sv.work.label + (S.sv.work.n ? ' · ' + S.sv.work.n : '') : n.k === 'fishing' ? (S.sv.fishing.mode === 'rod' ? 'Tirar' : 'Esperando…') : n.label + ' (E)'; b.classList.toggle('need', !!n.need); }
+  const n = S.sv && !S.down ? svNear() : null, b = el.querySelector('.sv-do'); b.hidden = !n; if (n) guiaWork(n.k); if (n) { b.querySelector('span').textContent = n.k === 'work' ? '⏸ ' + S.sv.work.label + (S.sv.work.n ? ' · ' + S.sv.work.n : '') : n.k === 'fishing' ? (S.sv.fishing.mode === 'rod' ? 'Tirar' : 'Esperando…') : n.label + TECLA_E; b.classList.toggle('need', !!n.need); }
 }
 
 /* ---------- mochila: trabajo y atributos ---------- */
