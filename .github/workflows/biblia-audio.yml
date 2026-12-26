@@ -1,104 +1,15 @@
-name: Biblia en audio a R2
-# Quita de las grabaciones las tomas repetidas (el lector vuelve atrás y lee de nuevo): corta la primera toma, vuelve a escuchar el resultado y lo sube solo si coincide con el texto.
-on:
-  push:
-    branches: [audio-biblia]
-    paths: [".github/workflows/biblia-audio.yml"]
-permissions: { contents: read }
+name: Traer videos del estudio de Juan
+on: { push: { branches: [audio-biblia], paths: [".github/workflows/biblia-audio.yml"] } }
+permissions: { contents: write }
 jobs:
-  corregir:
+  traer:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { n: [0,1,2,3,4] } }
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: habitat-web/biblioteca/datos }
-      - env:
-          N: ${{ matrix.n }}
-          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          pip install -q faster-whisper numpy; which ffmpeg || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
-          python3 - <<'P'
-          import json,re,os,unicodedata,subprocess,time,urllib.request,collections,difflib,numpy as np,concurrent.futures as cf
-          from faster_whisper import WhisperModel
-          V={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))};N=int(os.environ['N'])
-          k2=lambda s:[tuple(map(int,x.split('-'))) for x in s.split()]
-          RE=k2("2-14 2-15 11-15 5-22 26-11")[N::5];IN=k2("")[N::10];os.makedirs('/tmp/s',exist_ok=True)
-          m=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=1,num_workers=4)
-          n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
-          def pide(k,d=None):
-              u=f"https://api.cloudflare.com/client/v4/accounts/{os.environ['A']}/r2/buckets/tras-sus-pasos/objects/biblia-audio/bll/{k[0]}-{k[1]}.m4a"
-              for i in range(6):
-                  try: return urllib.request.urlopen(urllib.request.Request(u,data=d,method='PUT' if d else 'GET',headers={'Authorization':'Bearer '+os.environ['T'],'Content-Type':'audio/mp4'}),timeout=120).read()
-                  except Exception as e: er=e;time.sleep(15*(i+1))
-              raise er
-          def pcm(q): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',q,'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout,np.int16).astype(np.float32)/32768
-          def oye(w,mo=None):
-              o=[]
-              for s in (mo or m).transcribe(w,language='es',beam_size=1,condition_on_previous_text=False,word_timestamps=True)[0]:
-                  for x in s.words:
-                      for y in n(x.word): o.append((y,float(x.start)))
-              return o
-          G=lambda L,z:[tuple(L[i:i+z]) for i in range(len(L)-z+1)]
-          par=lambda a,b:difflib.SequenceMatcher(None,a,b,autojunk=False).ratio()
-          def mide(o,k):
-              p=[x[0] for x in o];tx=n(' '.join(V[k]));C=set(G(p,2));vs=[]
-              for t in V[k]:
-                  Q=G(n(t),2);vs.append(sum(z in C for z in Q)/max(1,len(Q)))
-              F=collections.Counter(G(p,5));H=collections.Counter(G(tx,5))
-              return dict(prop=round(len(p)/len(tx),2),par=round(par(p,tx),3),rep=sum(c-max(1,H[z]) for z,c in F.items() if c>max(1,H[z])),faltan=[i+1 for i,z in enumerate(vs) if z<.2])
-          def cortes(o,k):
-              tx=n(' '.join(V[k]));H=collections.Counter(G(tx,4));o=list(o);cu=[]
-              for _ in range(60):
-                  p=[x[0] for x in o];base=par(p,tx);F=collections.defaultdict(list)
-                  for i,g in enumerate(G(p,4)): F[g].append(i)
-                  mejor=None;vi=0
-                  for i,g in enumerate(G(p,4)):
-                      if len(F[g])<=max(1,H[g]): continue
-                      for j in F[g]:
-                          if not i+4<=j<=i+900: continue
-                          if i and j and p[i-1]==p[j-1]: continue
-                          r=par(p[:i]+p[j:],tx);vi+=1;ga=r-base;es=(j-i)/(len(p)+len(tx))
-                          if ga>.45*es and ga>.0015 and (mejor is None or ga>mejor[0]): mejor=(ga,i,j)
-                      if vi>400: break
-                  if not mejor: break
-                  _,i,j=mejor;cu.append((o[i][1],o[j][1]));o=o[:i]+o[j:]
-              return cu
-          def cola(o,k):
-              p=[x[0] for x in o];tx=n(' '.join(V[k]));e=max(range(int(len(tx)*.85),min(len(p),int(len(tx)*1.15)),3),key=lambda e:par(p[:e],tx));e=max(range(e-3,e+4),key=lambda e:par(p[:e],tx));print('COLA',p[e-12:e],'|',p[e:e+8],o[e][1]);return [(o[e][1],o[-1][1]+30)]
-          def pausa(w,t):
-              a=max(0,int((t-.55)*16000));b=min(len(w),int((t+.12)*16000));x=w[a:b]
-              if len(x)<1600: return t
-              e=np.convolve(x*x,np.ones(960)/960,'valid')[::80];z=np.flatnonzero(e<=e.min()*1.5+1e-9);return (a+z[-1]*80+480)/16000
-          def arregla(k):
-              try:
-                  q='/tmp/s/%d-%d.m4a'%k;open(q,'wb').write(pide(k));w=pcm(q);o=oye(w);an=mide(o,k);cu=cortes(o,k) if k!=(26,11) else cola(o,k)
-                  if not cu: return k,'IGUAL',an
-                  C=sorted((pausa(w,a),pausa(w,b)) for a,b in cu);U=[]
-                  for a,b in C:
-                      if U and a<=U[-1][1]+.3: U[-1][1]=max(b,U[-1][1])
-                      else: U.append([a,b])
-                  z='/tmp/s/z%d-%d.m4a'%k;fr=int(subprocess.run(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=sample_rate','-of','csv=p=0',q],capture_output=True,text=True).stdout.split()[0].strip(','))
-                  y=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',q,'-ac','1','-f','s16le','-'],capture_output=True).stdout,np.int16);pz=[];c0=0
-                  for a,b in U: pz.append(y[c0:int(a*fr)]);c0=int(b*fr)
-                  pz.append(y[c0:]);y2=np.concatenate(pz)
-                  subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(fr),'-ac','1','-i','-','-c:a','aac','-b:a','64k','-movflags','+faststart',z],input=y2.tobytes(),check=True)
-                  print('LARGO',k,round(len(w)/16000,1),round(len(y)/fr,1),'->',round(len(y2)/fr,1),flush=True)
-                  de=mide(oye(pcm(z)),k);ok=de['par']>an['par'] and de['rep']<=max(8,an['rep']*.45) and len(de['faltan'])<=1
-                  if ok: pide(k,open(z,'rb').read())
-                  return k,'CORREGIDO' if ok else 'NO',an,de,[(round(a,1),round(b,1)) for a,b in U]
-              except Exception as e: return k,'ERROR',str(e)[:200]
-          with cf.ThreadPoolExecutor(4) as x:
-              for r in x.map(arregla,RE): print('CAP',json.dumps(r),flush=True)
-          if N==0:
-              for k in ['3-7','3-29','4-28','11-1','23-51','25-20','36-2']:
-                  u=f"https://api.cloudflare.com/client/v4/accounts/{os.environ['A']}/r2/buckets/tras-sus-pasos/objects/biblia-audio/bll/{k}.m4a"
-                  print('BORRADO',k,urllib.request.urlopen(urllib.request.Request(u,method='DELETE',headers={'Authorization':'Bearer '+os.environ['T']})).status)
-          if IN:
-              g=WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=4)
-              for k in IN:
-                  q='/tmp/s/i.m4a';open(q,'wb').write(pide(k));w=pcm(q);r=[]
-                  for a in (0,3,7): r.append(' '.join(x[0] for x in oye(w[a*16000:(a+28)*16000],g)[:28]))
-                  print('INI',json.dumps([k,r,' '.join(n(' '.join(V[k])))[:150]],ensure_ascii=False),flush=True)
-          P
+        with: { sparse-checkout: .github }
+      - run: |
+          curl -fsSL -o /tmp/j.zip https://1a595c6b-303a-4413-b8cb-9146149fad06.usrfiles.com/archives/43ca3b_bcaabddbec3d45959f508d3d10937304.zip
+          echo "4238cf7d9f03f03bcf5bdd47f238e032da510dd835c20077bfea5725ca70b25b  /tmp/j.zip" | sha256sum -c
+          mkdir -p juan-tmp && unzip -q /tmp/j.zip -d juan-tmp
+          git config user.name traer; git config user.email traer@users.noreply.github.com
+          git add --sparse juan-tmp; git commit -qm "Videos y fondos de Juan"; git push -q
