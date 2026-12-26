@@ -31,7 +31,7 @@ Las de `app/lobby` y `promo` son viejas. Para sacar nuevas: abrir el juego en el
 
 ## Pase Kids & Hero
 
-Gratis hasta 4 horas de juego o hasta aprobar la etapa 6 (Parábolas). Después, modo recorrido: se recorre lo ya jugado, pero experiencia, niveles, atributos y denarios quedan congelados; los puntos quedan en espera y se acreditan al activar. Etapas nuevas cerradas. Hero: botón Pagar directo; Kids: detrás de una pregunta para grandes. El pago es una suscripción de Mercado Pago (plan "Kids & Hero · Pase familiar", $12.000/mes, cuenta 1 de Habitat) y el estado lo da `https://www.habitat-cfm.org/api/kh-pase` (colección KhPases del sitio Habitat). En Finanzas entra como tipo "Kids & Hero".
+Gratis hasta 5 horas de juego o hasta aprobar la etapa 5 (Milagros), lo que llegue primero; una hora antes (o al llegar a la etapa 5) se avisa una sola vez. Después el juego se cierra hasta activar el pase: el avance y los puntos quedan guardados y se acreditan al activar. Pases por mes con suscripción de Mercado Pago (cuenta 1 de Habitat): Individual $7.000 (1 jugador) y Familia $12.000 (hasta 3). Cada personaje ocupa un lugar al entrar con el pase activo; si la cuenta tiene más de un pase, los lugares se suman. Iglesias: consulta por WhatsApp. En Kids los precios van detrás de una pregunta para grandes, y en la app de Google Play no se muestran. El estado lo da `https://www.habitat-cfm.org/api/kh-pase` (colección KhPases del sitio Habitat). En Finanzas entra como tipo "Kids & Hero".
 
 ## Amigos del camino, regalos y desafío en equipo
 
