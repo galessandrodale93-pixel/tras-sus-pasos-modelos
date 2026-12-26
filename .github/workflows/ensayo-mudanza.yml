@@ -1,0 +1,17 @@
+name: Ensayo de la mudanza del juego
+on:
+  push:
+    branches: [ensayo-mudanza]
+permissions: { contents: read }
+jobs:
+  ensayo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/ensayo-mudanza }
+      - run: pip install -q --break-system-packages playwright
+      - run: python3 -u tools/ensayo-mudanza/prueba.py "$(cat tools/ensayo-mudanza/modo)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: salida, path: salida, retention-days: 3 }
