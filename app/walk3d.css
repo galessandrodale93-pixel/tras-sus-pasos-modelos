@@ -2138,3 +2138,12 @@ body[data-branch=ados] #contactView .help{color:#DCCDAA}
 body[data-branch=ados] #contactView form input:-webkit-autofill{-webkit-text-fill-color:#F5E9CF;box-shadow:0 0 0 60px #1B1812 inset}
 #players .pcard[data-inv] .info{min-width:0}#players .pcard[data-inv] .info *{white-space:normal}#players li{min-width:0}
 #social .cel-in{width:100%;box-sizing:border-box;min-height:48px;padding:12px 15px;border-radius:16px;font:inherit;font-weight:800;font-size:16px;background:#0A1024;border:1px solid rgba(170,190,255,.2);color:#F3F6FF}#social .cel-in::placeholder{color:#8B96B8;opacity:1}#social .cel-in[hidden]{display:none}
+/* Kids: la pantalla de la cuenta en el cielo, como el resto de Kids */
+body[data-branch=kids] #authView{color:#22407F}body[data-branch=kids] #authView::before{background:none}
+body[data-branch=kids] #authView .panel-head h2{color:#2E4CB0;font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+body[data-branch=kids] #authView .icon-btn{background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);box-shadow:0 6px 16px rgba(46,76,176,.14)}body[data-branch=kids] #authView .icon-btn path{stroke:#22407F}
+body[data-branch=kids] #authView .auth{background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);box-shadow:0 18px 44px rgba(46,76,176,.18)}
+body[data-branch=kids] #authView .tabs{background:rgba(46,76,176,.1)}body[data-branch=kids] #authView .tabs button{color:#48619C}body[data-branch=kids] #authView .tabs button[aria-selected="true"]{background:#fff;color:#2E4CB0;box-shadow:0 3px 10px rgba(46,76,176,.16)}
+body[data-branch=kids] #authView .auth input{background:#fff;border:1px solid rgba(46,76,176,.24);color:#1B2A4E}body[data-branch=kids] #authView .auth input::placeholder{color:#5F719F;opacity:1}body[data-branch=kids] #authView .auth input:focus{border-color:#FF9636;box-shadow:0 0 0 3px rgba(255,150,54,.24)}
+body[data-branch=kids] #authView .auth .help{background:#FFEBD2;border:1px solid rgba(255,150,54,.3);color:#5A4326}body[data-branch=kids] #authView .auth .msg{color:#C22B4F}
+body[data-branch=kids] #authView .sbtn{border:1px solid rgba(46,76,176,.18);box-shadow:0 4px 12px rgba(46,76,176,.1)}body[data-branch=kids] #authView .or{color:#48619C}
