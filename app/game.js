@@ -2831,7 +2831,8 @@ function showLevelUp(r){
 
 /* ===== PANTALLAS ===== */
 const VIEWS=['hubView','adosView','homeView','authView','profilesView','createView','mapView','medalsView','rankView'];
-function show(id){VIEWS.forEach(v=>$('#'+v).hidden=v!==id);if(id!=='mapView')scrollTo(0,0);}
+function show(id){VIEWS.forEach(v=>$('#'+v).hidden=v!==id);document.body.classList.toggle('ent',ENTRADA.includes(id));if(id!=='mapView')scrollTo(0,0);}
+const ENTRADA=['authView','profilesView','contactView'];
 const stagesDone=p=>Object.values(p.regions).filter(x=>x.complete).length;
 const BR={kids:{name:'Kids',min:6,max:11,def:9},ados:{name:'Hero',min:12,max:18,def:14}};
 const HASH={kids:'kids',ados:'hero'},fromHash=h=>h==='hero'||h==='ados'?'ados':h==='kids'?'kids':null;
@@ -2847,22 +2848,20 @@ function renderSession(s){
 }
 const LANDING={kids:'homeView',ados:'adosView'};
 const onLanding=()=>['hubView','homeView','adosView'].some(v=>$('#'+v).hidden===false);
-function play(b){setBranch(b);const s=getMemberState();if(s.loading){setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(TESTER())startDemo(b);else openAuth(true);}
+/* la entrada es una sola, como en el juego de la compu: primero la cuenta, después «¿Quién juega hoy?» con los personajes de Kids y de Hero juntos,
+   y la edad del personaje dice si va a Kids o a Hero. «quiere» guarda por cuál de los dos vino (para proponer la edad al crear). */
+let quiere=null;
+function sinRama(){branch=null;delete document.body.dataset.branch;}
+function play(b){quiere=b;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(b&&TESTER())startDemo(b);else openAuth(true);}
 /* desde el 26/12/2026 se juega solo con cuenta; sin cuenta entran nada más que los aparatos de prueba (?tester=…) */
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
 function salirDeSala(){try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
-function landing(b){salirDeSala();current=null;setBranch(b);show(LANDING[b]);renderSession(getMemberState());try{if(sessionStorage.getItem('kh-login')){sessionStorage.removeItem('kh-login');setTimeout(()=>{if(!getMemberState().loggedIn)openAuth();},250);}}catch(e){}}
-/* portada del juego: reemplaza a la web vieja. Solo elegir Kids o Hero y entrar a jugar; la presentación completa está en la web nueva de Habitat */
-function hubNuevo(){const h=$('#hubView');if(!h||h.dataset.nuevo)return;h.dataset.nuevo='1';h.className='kh-pick';
- if(!document.getElementById('khPickCss')){const c=document.createElement('style');c.id='khPickCss';c.textContent='.kh-pick{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px 18px calc(28px + env(safe-area-inset-bottom,0px));box-sizing:border-box;background:radial-gradient(ellipse 90% 70% at 50% 30%,#3B1F66,#170C2B 70%);color:#F6EEDD;font-family:Nunito,system-ui,sans-serif;text-align:center;position:fixed;inset:0;z-index:5;overflow:auto}.kh-pick{background:radial-gradient(ellipse 90% 70% at 50% 30%,#3B1F66,#170C2B 70%)!important;isolation:isolate}.kh-pick::before,.kh-pick::after{content:"";position:fixed;z-index:-1;width:70vmax;height:70vmax;border-radius:50%;filter:blur(60px);pointer-events:none}.kh-pick::before{left:-28vmax;top:-24vmax;opacity:.8;background:radial-gradient(circle,rgba(255,176,92,.75),transparent 62%);animation:khDrift 9s ease-in-out infinite alternate}.kh-pick::after{right:-28vmax;top:6vmax;opacity:.85;background:radial-gradient(circle,rgba(170,96,255,.8),transparent 62%);animation:khDrift2 12s ease-in-out infinite alternate}@keyframes khDrift{to{transform:translate(26vmax,16vmax) scale(1.3)}}@keyframes khDrift2{to{transform:translate(-24vmax,-12vmax) scale(1.25)}}.kh-logo img{display:block;width:min(86vw,560px);height:auto;filter:drop-shadow(0 8px 26px rgba(0,0,0,.55));animation:khFloat 5s ease-in-out infinite alternate}@keyframes khFloat{to{transform:translateY(-6px)}}.kh-stars{position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(1.6px 1.6px at 12% 18%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 28% 62%,#FFE9B8,transparent 60%),radial-gradient(1.8px 1.8px at 46% 12%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 63% 38%,#CFE4FF,transparent 60%),radial-gradient(1.6px 1.6px at 78% 20%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 88% 66%,#FFE9B8,transparent 60%),radial-gradient(1.4px 1.4px at 36% 86%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 6% 74%,#CFE4FF,transparent 60%),radial-gradient(1.6px 1.6px at 94% 8%,#fff,transparent 60%),radial-gradient(1.2px 1.2px at 55% 78%,#fff,transparent 60%);animation:khTw 2.6s ease-in-out infinite alternate}.kh-stars.b{transform:scale(-1,1) translateY(6%);animation-duration:3.8s;animation-delay:-1.4s;opacity:.7}@keyframes khTw{from{opacity:.35}to{opacity:1}}@media (prefers-reduced-motion:reduce){.kh-pick::before,.kh-pick::after,.kh-stars{animation:none}}.kh-logo{display:flex;align-items:baseline;gap:12px;line-height:1}.kh-logo .k{font:800 clamp(44px,10vw,72px) "Baloo 2",Nunito,sans-serif;letter-spacing:.02em;background:linear-gradient(180deg,#FFFFFF 8%,#D8EEFF 30%,#7CC4FF 58%,#3F8FE8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.85);filter:drop-shadow(0 3px 0 rgba(40,90,170,.55)) drop-shadow(0 10px 22px rgba(110,170,255,.5))}.kh-logo .y{font:700 clamp(28px,6vw,40px) Cinzel,serif;color:#D9A25A}.kh-logo .h{font:800 clamp(42px,9.5vw,68px) Cinzel,serif;background:linear-gradient(180deg,#FBE3B0 0%,#D9A25A 34%,#8E5522 52%,#C98A3C 68%,#F3CF8E 86%,#7A4618 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(60,30,8,.7)) drop-shadow(0 8px 18px rgba(201,138,60,.45))}.kh-sub{margin:-8px 0 0;font:800 15px Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.8}.kh-cards{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:14px;width:100%;justify-content:center}.kh-c{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 16px;border-radius:22px;border:1px solid rgba(233,195,122,.35);background:rgba(255,255,255,.06);cursor:pointer;color:inherit;font:inherit;transition:transform .15s}.kh-c:active{transform:scale(.97)}.kh-c b{font:800 26px "Baloo 2",Nunito,sans-serif}.kh-c.hero b{font:800 24px Cinzel,serif;color:#E9C37A}.kh-c small{font:700 13px/1.35 Nunito,sans-serif;opacity:.8}.kh-c span{margin-top:6px;padding:10px 22px;border-radius:999px;font:900 15px Nunito,sans-serif;background:linear-gradient(180deg,#9FC8FF,#5E8FE0);color:#0E1838}.kh-c.hero span{background:linear-gradient(180deg,#FFD98A,#E8913A);color:#2B1D00}.kh-more{color:#E9C37A;font:800 14px Nunito,sans-serif;text-decoration:none;opacity:.9}@media (max-width:520px){.kh-cards{grid-template-columns:1fr}}';document.head.appendChild(c);}
- h.innerHTML='<i class="kh-stars" aria-hidden="true"></i><i class="kh-stars b" aria-hidden="true"></i><div class="kh-logo"><img src="https://www.habitat-cfm.org/kh/logo-kh.webp" alt="Kids &amp; Hero" width="1200" height="181"></div><p class="kh-sub">Tras sus pasos · elegí tu camino</p><div class="kh-lang" data-notr>'+Object.entries(I18N.SUP).map(([k,n])=>'<button type="button" data-lang="'+k+'"'+(k===I18N.LANG?' class="on"':'')+'>'+n+'</button>').join('')+'</div><div class="kh-cards"><button type="button" class="kh-c kids" data-j="jugar-kids"><b>Kids</b><small>De 6 a 11 años<br>Aventuras, figuritas y la huerta</small><span>Jugar</span></button><button type="button" class="kh-c hero" data-j="jugar-hero"><b>HERO</b><small>De 12 a 18 años<br>Oficios, misiones y desafíos de verdad</small><span>Jugar</span></button></div><a class="kh-more" href="https://www.habitat-cfm.org/kids-hero.html">Conocé Kids &amp; Hero →</a>';
- {const li=h.querySelector('.kh-logo img');if(li)li.onerror=()=>{li.parentNode.innerHTML='<span class="k">KIDS</span><span class="y">&amp;</span><span class="h">HERO</span>';};}
- h.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.j;});h.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang!==I18N.LANG)I18N.setLang(b.dataset.lang);});}
-function goHome(){salirDeSala();current=null;branch=null;delete document.body.dataset.branch;try{history.replaceState(null,'',location.pathname);}catch(e){}show('hubView');hubNuevo();try{renderSession(getMemberState());}catch(e){}}
-function goBack(){if(branch&&LANDING[branch])landing(branch);else goHome();}
+function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
+function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn)loadProfiles();else openAuth(true);}
+function goBack(){goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Invitado',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#FF8A2B'}};profiles=[current];enterMap();}
-function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}history.replaceState(null,'',location.pathname+'#'+sala[1]);landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){const b=raw==='jugar-kids'?'kids':'ados';if(TESTER()&&!getMemberState().loggedIn&&!getMemberState().loading)startDemo(b);else play(b);return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
+function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){const b=raw==='jugar-kids'?'kids':'ados';if(TESTER()&&!getMemberState().loggedIn&&!getMemberState().loading)startDemo(b);else play(b);return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
 addEventListener('hashchange',()=>{const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-session] [data-act]');if(a){if(a.dataset.act==='login')openAuth();else doLogout();return;}
@@ -2918,25 +2917,28 @@ renderReto();
 function doLogout(){current=null;logout(location.pathname).catch(()=>{});}
 
 /* ingreso */
-function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();show('authView');}
+function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();$('#authView').classList.remove('espera');show('authView');}
 /* ¿en este aparato ya entró alguien con su cuenta? Entonces se abre «Ingresar»; si no, «Crear cuenta» */
 const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
 function showForm(id){['fLogin','fSignup','fVerify'].forEach(f=>$('#'+f).hidden=f!==id);$('#approval').hidden=true;document.querySelectorAll('.tabs button').forEach(t=>t.setAttribute('aria-selected',String((t.dataset.tab==='login'&&id==='fLogin')||(t.dataset.tab==='signup'&&id==='fSignup'))));document.querySelectorAll('.auth [data-msg]').forEach(m=>m.textContent='');authMode(id);}
-/* Hero: el celular es un requisito más para crear la cuenta (con mail, Google o Facebook) */
-function celCampo(){let c=$('#sCel');if(!c){$('#teenConsent').insertAdjacentHTML('afterend','<input type="tel" id="sCel" class="cel-in" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Celular, con código de área" aria-label="Celular, con código de área" hidden>');c=$('#sCel');}for(const k of ['placeholder','aria-label'])c.setAttribute(k,c.getAttribute(k));/* así lo toma el traductor */return c;}
 /* el mismo control que hace la web (habitat-astro/src/lib/contacto.ts) */
 function celOk(v){const t=String(v||'').trim(),inter=/^(\+|00)/.test(t);let d=t.replace(/\D/g,'');if(inter)d=t[0]==='+'?d:d.slice(2);else if(!/^54\d{10,11}$/.test(d)){d=d.replace(/^0/,'');if(d.length===12)for(const a of [2,3,4])if(d.slice(a,a+2)==='15'){d=d.slice(0,a)+d.slice(a+2);break;}if(d.length!==10)return false;d='549'+d;}
   if(/^54/.test(d)){if(d.length===12)d='549'+d.slice(2);if(!/^549\d{10}$/.test(d))return false;}return d.length>=9&&d.length<=15&&!/^(\d)\1+$/.test(d.slice(-8));}
 const CEL_MAL='Revisá el celular: va con código de área, por ejemplo 11 2345 6789.';
-function celGuarda(){try{sessionStorage.setItem('kh:cel',$('#sCel').value.trim());}catch(e){}}
-function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=true;/* Gui, 26/12/2026: en Hero sale la casilla de los papás */celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').hidden=t;$('#signupHelp').textContent=t?'':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
+function celGuarda(v){try{sessionStorage.setItem('kh:cel',String(v||'').trim());}catch(e){}}
+function authMode(id){const su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=true;$('#socialMsg').textContent='';$('#signupHelp').textContent='Una sola cuenta para la familia, en la compu, el celular y la web.';$('#sFirst').placeholder='Tu nombre';}
+/* lo propio de la entrada: el logo, el idioma y conocer más. Se agrega una sola vez */
+function entradaArma(){const v=$('#authView');if(v.dataset.ent)return;v.dataset.ent='1';
+  v.insertAdjacentHTML('afterbegin','<div class="ent-logo"><img src="https://www.habitat-cfm.org/kh/logo-kh.webp" alt="Kids &amp; Hero" width="1200" height="181"><small>Un entrenamiento de Habitat para chicos y adolescentes</small></div>');
+  v.insertAdjacentHTML('beforeend','<div class="ent-pie"><div class="ent-lang" data-notr>'+Object.entries(I18N.SUP).map(([k,n])=>'<button type="button" data-lang="'+k+'"'+(k===I18N.LANG?' class="on"':'')+'>'+n+'</button>').join('')+'</div><a href="https://www.habitat-cfm.org/kids-hero.html">Conocé Kids &amp; Hero →</a></div>');
+  v.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang!==I18N.LANG)I18N.setLang(b.dataset.lang);});}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
 $('#authBack').onclick=goBack;
-$('#demoBtn').onclick=()=>{if(TESTER())startDemo(branch||'kids');};
+$('#demoBtn').onclick=()=>{if(TESTER())startDemo(quiere||'ados');};
 const ERR={invalidPassword:'La contraseña no coincide con esa cuenta.',invalidEmail:'Revisá el email: no encontramos una cuenta con ese dato.',emailAlreadyExists:'Ese email ya tiene cuenta. Ingresá con tu contraseña.',resetPassword:'Esta cuenta necesita una contraseña nueva. Revisá tu email.'};
 function afterAuth(r,form){
-  if(r.state==='SUCCESS'){if(branch)loadProfiles();else goHome();return;}
+  if(r.state==='SUCCESS'){loadProfiles();return;}
   if(r.state==='EMAIL_VERIFICATION_REQUIRED'){showForm('fVerify');return;}
   if(r.state==='OWNER_APPROVAL_REQUIRED'){['fLogin','fSignup','fVerify'].forEach(f=>$('#'+f).hidden=true);$('#approval').hidden=false;return;}
   form.querySelector('[data-msg]').textContent=ERR[r.errorCode]||r.error||'Algo salió mal. Revisá los datos y probá de nuevo.';
@@ -2947,21 +2949,19 @@ function bindForm(id,action){
     action().then(r=>afterAuth(r,f)).catch(err=>afterAuth({state:'FAILURE',error:err&&err.message?err.message:String(err)},f)).then(()=>{btn.disabled=false;});});
 }
 bindForm('fLogin',()=>login($('#lEmail').value.trim(),$('#lPass').value));
-bindForm('fSignup',()=>{if(teen()){if(!celOk($('#sCel').value)){$('#sCel').focus();return Promise.resolve({state:'FAILURE',error:CEL_MAL});}celGuarda();}return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
+bindForm('fSignup',()=>{return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
 bindForm('fVerify',()=>verifyEmail($('#vCode').value.trim()));
 
 /* ingresar con Google o Facebook (Wix hace todo el inicio de sesión) */
 const IDP={google:'0e6a50f5-b523-4e29-990d-f37fa2ffdd69',facebook:'3ecad13f-52c3-483d-911f-31dbcf2a6d23'};
 const b64u=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function socialStart(kind){
-  const su=!$('#fSignup').hidden;
-  if(teen()&&su){if(!celOk($('#sCel').value)){$('#socialMsg').textContent=CEL_MAL;$('#sCel').focus();return;}celGuarda();}
   $('#socialMsg').textContent='';document.querySelectorAll('.sbtn').forEach(b=>b.disabled=true);
   try{
     const verifier=b64u(crypto.getRandomValues(new Uint8Array(32))),state=b64u(crypto.getRandomValues(new Uint8Array(16)));
     const challenge=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
     const redirectUri=location.origin+location.pathname;
-    sessionStorage.setItem('tsp:oauth',JSON.stringify({verifier,state,redirectUri,back:branch?'#'+(branch==='ados'?'hero':'kids'):''}));
+    sessionStorage.setItem('tsp:oauth',JSON.stringify({verifier,state,redirectUri,back:quiere?'#'+HASH[quiere]:''}));
     const r=await wixRequest('/headless/v1/redirect-session',{body:{auth:{authRequest:{redirectUri,clientId:WIX_CLIENT_ID,codeChallenge:challenge,codeChallengeMethod:'S256',responseMode:'fragment',responseType:'code',scope:'offline_access',state,idp:IDP[kind]}}}});
     const url=r&&r.redirectSession&&r.redirectSession.fullUrl;if(!url)throw new Error('sin url');
     location.assign(url);
@@ -2977,11 +2977,13 @@ async function socialFinish(){
   catch(e){console.warn(e);setTimeout(()=>toast('No se pudo completar el ingreso. Probá de nuevo.'),400);return false;}
 }
 
-/* ===== El celular de cada cuenta de Hero. Va en «Crear cuenta»; acá se manda a la web (api/kh-contacto) con la sesión ya iniciada.
-   Si la cuenta no lo tiene (ya existía, o entró con Google desde «Ingresar»), se pide una sola vez con un campo. En Kids alcanza con la cuenta.
+/* ===== El celular de cada cuenta de Hero. Se pide al crear el primer personaje de Hero; acá se manda a la web (api/kh-contacto) con la sesión ya iniciada.
+   Si la cuenta no lo tiene (ya tenía personaje), se pide una sola vez con un campo. En Kids alcanza con la cuenta.
    Si la web no responde, se juega igual y se resuelve la próxima. ===== */
 const KC_API=(/habitat-cfm\.org$/.test(location.hostname)?location.origin:'https://www.habitat-cfm.org')+'/api/kh-contacto';
-let kcEspera=null;
+let kcEspera=null,KC=null;/* KC: lo que dice la web de esta cuenta ({falta, mail}), se pide al abrir «¿Quién juega hoy?» */
+function kcListo(){try{return localStorage.getItem('kh:contacto')===khUid();}catch(e){return false;}}
+const celPide=()=>!editing&&branch==='ados'&&!!(KC&&KC.falta)&&!kcListo();
 async function kcPide(m,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(KC_API,{method:m,headers:{'Content-Type':'text/plain','x-habitat-auth':await accessToken()},body:b?JSON.stringify(b):undefined,signal:c.signal});return await r.json();}finally{clearTimeout(t);}}
 async function contacto(){
   const u=khUid();if(!u)return true;try{localStorage.setItem('kh:cuenta','1');if(localStorage.getItem('kh:contacto')===u)return true;}catch(e){}
@@ -3025,27 +3027,37 @@ let llevar=null;
 
 /* personajes de la cuenta */
 async function loadProfiles(){
-  salirDeSala();
-  if(!await contacto())return;
+  salirDeSala();const u=khUid();current=null;sinRama();try{if(u)localStorage.setItem('kh:cuenta','1');}catch(e){}
   show('profilesView');
-  $('#profTitle').textContent=`¿Quién juega? · ${BR[branch].name}`;
-  $('#profNote').textContent=branch==='kids'?'Cada chico de la familia puede tener su propio personaje.':'Cada adolescente de la familia puede tener su propio personaje.';
-  $('#players').innerHTML='<li class="loading glass">Buscando tus personajes…</li>';$('#newPlayer').hidden=true;
+  if(!kcListo()){KC=null;kcPide('GET').then(d=>{if(d&&!d.error)KC=d;}).catch(()=>{});}
+  $('#profTitle').textContent='¿Quién juega hoy?';
+  const m=(getMemberState().member)||{},n=m.firstName||m.displayName||'';
+  $('#profNote').textContent='Hasta los 11 años se juega en Kids; desde los 12, en Hero.';
+  let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b" data-act="logout">Cambiar de cuenta</button>';$('#profNote').after(pie);pie.firstChild.onclick=doLogout;}
+  let sub=$('#profSub');if(!sub){sub=document.createElement('p');sub.id='profSub';$('#players').before(sub);}sub.textContent=n?'Cuenta de '+n:'';
+  $('#players').innerHTML='<li class="loading">Buscando tus personajes…</li>';$('#newPlayer').hidden=true;
   try{
-    const page=await queryItems('Perfiles',{filters:[{field:'rama',op:'eq',value:branch}],limit:50});
+    const page=await queryItems('Perfiles',{limit:50});
     profiles=(page.items||[]).map(fromItem);
   }catch(e){
-    console.warn(e);$('#players').innerHTML='<li class="empty glass">No pudimos traer tus personajes. Revisá la conexión y volvé a intentar.</li>';$('#newPlayer').hidden=false;return;
+    console.warn(e);$('#players').innerHTML='<li class="empty">No pudimos traer tus personajes. Revisá la conexión y volvé a intentar.</li>';return;
   }
+  if($('#profilesView').hidden)return;
   renderProfiles();
 }
 function renderProfiles(){
-  const list=profiles.slice().sort((a,b)=>total(b)-total(a));
-  $('#players').innerHTML=list.length?list.map(p=>`<li><button class="pcard glass" data-id="${esc(p.id)}"><svg width="56" height="56" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span>${p.avatar.age} años · ${fmt(total(p))} pts · ${stagesDone(p)} de 3 etapas</span></span><span class="go">Jugar</span></button></li>`).join(''):'<li class="empty glass">Todavía no hay personajes en esta rama. Creá el primero.</li>';
-  $('#newPlayer').hidden=false;
-  const inv=invitadoAntes(branch);if(inv){const li=document.createElement('li');li.innerHTML='<button class="pcard glass" type="button" data-inv="1"><span class="info"><b>Seguir lo que jugaste como invitado</b><span>Creá tu personaje y tu avance pasa a tu cuenta</span></span><span class="go">Seguir</span></button>';$('#players').prepend(li);li.firstChild.onclick=()=>{llevar=inv;openCreate(false);};}
-  $('#players').querySelectorAll('.pcard[data-id]').forEach(b=>b.onclick=()=>{current=profiles.find(p=>p.id===b.dataset.id);enterMap();});
+  const list=profiles.slice().sort((a,b)=>(a.rama===b.rama?0:a.rama==='kids'?-1:1)||total(b)-total(a));
+  const inv=['kids','ados'].map(b=>[b,invitadoAntes(b)]).filter(x=>x[1]),tag=b=>`<i class="qj-t">${b==='kids'?'Kids':'Hero'}</i>`;
+  $('#players').innerHTML=list.map(p=>`<li><button class="qj ${p.rama==='kids'?'kids':'hero'}" type="button" data-id="${esc(p.id)}"><span class="qj-c"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg></span><b data-notr>${esc(p.name)}</b><small>${tag(p.rama)}<em>Nivel ${lvOf(total(p))}</em></small></button></li>`).join('')
+    +inv.map(([b])=>`<li><button class="qj ${b==='kids'?'kids':'hero'}" type="button" data-inv="${b}"><span class="qj-c"><u>↻</u></span><b>Seguir lo que jugaste como invitado</b><small>${tag(b)}</small></button></li>`).join('')
+    +'<li><button class="qj mas" type="button" data-mas="1"><span class="qj-c"><u>+</u></span><b>'+(list.length?'Agregar':'Crear personaje')+'</b></button></li>';
+  $('#players').querySelectorAll('.qj').forEach(b=>b.onclick=()=>{
+    if(b.dataset.mas){llevar=null;crear();return;}
+    if(b.dataset.inv){llevar=(inv.find(x=>x[0]===b.dataset.inv)||[])[1];crear(b.dataset.inv);return;}
+    const p=profiles.find(x=>x.id===b.dataset.id);if(!p)return;setBranch(p.rama);contacto().then(ok=>{if(!ok)return;profiles=profiles.filter(x=>x.rama===p.rama);current=p;enterMap();});});
 }
+/* personaje nuevo: arranca con la edad de Kids o de Hero según por dónde vino, y al mover la edad cambia solo de uno a otro */
+function crear(b){setBranch(b||quiere||'kids');openCreate(false);}
 $('#profBack').onclick=goBack;
 
 /* creador */
@@ -3056,7 +3068,7 @@ function openCreate(edit){
   draft=p?{...p.avatar,skin:skinFix(p.avatar&&p.avatar.skin)}:{g:'chica',age:R.def,skin:SKINS[2],hair:HAIRS[1],outfit:OUTFITS[0]};
   draft={hs:'a',beard:'0',eye:EYES[0],ht:'n',bd:'n',...draft};delete draft.face;creatorFields();
   draft.age=Math.min(R.max,Math.max(R.min,draft.age));
-  const ag=$('#cAge');ag.min=R.min;ag.max=R.max;ag.value=draft.age;
+  const ag=$('#cAge'),libre=!p&&!llevar;ag.min=libre?BR.kids.min:R.min;ag.max=libre?BR.ados.max:R.max;ag.value=draft.age;
   $('#cName').value=p?p.name:'';$('#cName').disabled=!!p;$('#cName').placeholder='Apodo para el juego';
   $('#createTitle').textContent=p?'Editar personaje':'Creá tu personaje';$('#cGo').textContent=p?'Guardar cambios':'Empezar el camino';$('#cErr').hidden=true;$('#cGo').disabled=false;
   document.querySelectorAll('.swatches').forEach(s=>{const k=s.dataset.k,arr={skin:SKINS,hair:HAIRS,outfit:OUTFITS,eye:EYES}[k];s.innerHTML=arr.map((c,i)=>`<button class="sw" style="background:${c}" data-v="${c}" aria-label="Color ${i+1}"></button>`).join('');});
@@ -3084,7 +3096,7 @@ async function pv3Start(){
 }
 function paintCreate(){
   document.querySelectorAll('.seg,.swatches').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(draft[g.dataset.k]===b.dataset.v))));
-  $('#cAgeOut').textContent=draft.age+' años';$('#cAgeNote').textContent=ageNote(draft.age);
+  $('#cAgeOut').textContent=draft.age+' años';$('#cAgeNote').textContent=(editing?'':branch==='kids'?'Va a jugar en Kids. ':'Va a jugar en Hero. ')+ageNote(draft.age);{let c=$('#fCel');if(!c){$('#cGo').insertAdjacentHTML('beforebegin','<label class="field" id="fCel"><span>Celular</span><input type="tel" id="cCel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Celular, con código de área"></label>');c=$('#fCel');const i=$('#cCel');setTimeout(()=>i.setAttribute('placeholder',i.getAttribute('placeholder')),0);}c.hidden=!celPide();}
   $('#preview').innerHTML=`<g class="idle">${avatarSVG(draft)}</g>`;
   const hs=document.querySelectorAll('#fHs button');if(hs.length===3){const ch=draft.g==='chica',L=ch?['Pelo largo','Rodete','Corto']:['Raya al costado','Corto',''];hs.forEach((b,i)=>b.textContent=L[i]);hs[2].hidden=!ch;hs[0].parentElement.style.gridTemplateColumns=`repeat(${ch?3:2},1fr)`;if(!ch&&draft.hs==='c')draft.hs='a';}
   const fb=$('#fBeard');if(fb){const ok=draft.g!=='chica'&&branch==='ados'&&draft.age>=15;fb.hidden=!ok;if(!ok)draft.beard='0';}
@@ -3092,7 +3104,7 @@ function paintCreate(){
 }
 /* un solo escuchador para todas las opciones de la creación (también las que se agregan después) */
 document.addEventListener('click',e=>{const b=e.target.closest('#createView .seg button,#createView .swatches button');if(!b||!draft)return;const g=b.parentElement;draft[g.dataset.k]=b.dataset.v;paintCreate();});
-$('#cAge').addEventListener('input',e=>{draft.age=+e.target.value;paintCreate();});
+$('#cAge').addEventListener('input',e=>{draft.age=+e.target.value;const b=draft.age<BR.ados.min?'kids':'ados';if(!editing&&b!==branch)setBranch(b);paintCreate();});
 $('#cGo').onclick=async()=>{
   try{const f=PV&&PV.face();if(f)draft.face=f;}catch(e){}
   if(editing){P().avatar={...draft};save();enterMap();return;}
@@ -3100,6 +3112,10 @@ $('#cGo').onclick=async()=>{
   if(!name){$('#cErr').textContent='Escribí un apodo para empezar.';$('#cErr').hidden=false;$('#cName').focus();return;}
   if(profiles.some(p=>p.name.toLowerCase()===name.toLowerCase())){$('#cErr').textContent='Ya tenés un personaje con ese apodo. Elegí otro.';$('#cErr').hidden=false;return;}
   $('#cGo').disabled=true;$('#cGo').textContent='Creando…';
+  if(celPide()){const v=$('#cCel').value,mal=t=>{$('#cErr').textContent=t;$('#cErr').hidden=false;$('#cGo').disabled=false;$('#cGo').textContent='Empezar el camino';$('#cCel').focus();};
+    if(!celOk(v))return mal(CEL_MAL);
+    celGuarda(v);if(KC.mail){let r=null;try{r=await kcPide('POST',{celular:v,rama:'hero'});}catch(e){}
+      if(r&&r.ok){try{sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',khUid());}catch(e){}}else if(r&&r.error==='celular')return mal(r.msg||CEL_MAL);}}
   try{
     const av=JSON.stringify(draft);
     const rk=await insertItem('Ranking',{apodo:name,rama:branch,avatar:av,puntos:0,etapas:0});
@@ -3107,11 +3123,11 @@ $('#cGo').onclick=async()=>{
     const st={...blank(),...antes,rankId:rk._id};
     const it=await insertItem('Perfiles',{apodo:name,rama:branch,edad:draft.age,avatar:av,estado:JSON.stringify(st),puntos:0,etapas:0,medallas:0});
     patchItemFields('Ranking',rk._id,{perfil:it._id}).catch(()=>{});
-    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);if(llevar){llevar=null;try{localStorage.removeItem(invK(branch));}catch(e){}save();}enterMap();
+    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);if(llevar){llevar=null;try{localStorage.removeItem(invK(branch));}catch(e){}save();}if(await contacto())enterMap();
   }catch(e){console.warn(e);$('#cErr').textContent='No pudimos crear el personaje. Revisá la conexión y probá de nuevo.';$('#cErr').hidden=false;$('#cGo').disabled=false;$('#cGo').textContent='Empezar el camino';}
 };
 $('#createBack').onclick=()=>{if(editing)enterMap();else loadProfiles();};
-$('#newPlayer').onclick=()=>{llevar=null;openCreate(false);};
+
 
 /* mapa */
 /* portada: cómo se aprende jugando (se agrega debajo de las dos puertas) */
@@ -3416,4 +3432,4 @@ const FEMV=/^(María|Elisabet|Ana|Marta|la viuda|una viuda|una vecina|la vecina|
 function toast(txt,m,nv){if(!nv)try{vo(txt,'narrador',{queue:1,tts:voKids()});}catch(e){}const t=$('#toast'),lg=String(txt||'').length>70;t.innerHTML=(m?coin(m,28):'')+`<span>${esc(txt)}</span>`+(lg?'<button type="button" class="toast-x" aria-label="Cerrar">✕</button>':'');t.classList.toggle('lg',lg);t.style.paddingLeft=m?'8px':'16px';t.classList.add('on');clearTimeout(toastT);const x=t.querySelector('.toast-x');if(x)x.onclick=e=>{e.stopPropagation();clearTimeout(toastT);t.classList.remove('on');try{voStop();}catch(er){}};toastT=setTimeout(()=>t.classList.remove('on'),Math.min(9000,Math.max(2800,1200+String(txt||'').length*55)));} /* los avisos largos (explicaciones) se pueden cerrar con la ✕ */ /* los avisos largos quedan más tiempo, para que se alcancen a leer */
 
 subscribeMember(st=>{if(onLanding()){renderSession(st);if(!st.loading&&$('#hubView').hidden===false&&!$('#hubView').dataset.nuevo)renderFamily();}});
-socialFinish().then(ok=>{route();if(ok&&branch)loadProfiles();});
+socialFinish().then(()=>route());
