@@ -2930,7 +2930,7 @@ function celOk(v){const t=String(v||'').trim(),inter=/^(\+|00)/.test(t);let d=t.
   if(/^54/.test(d)){if(d.length===12)d='549'+d.slice(2);if(!/^549\d{10}$/.test(d))return false;}return d.length>=9&&d.length<=15&&!/^(\d)\1+$/.test(d.slice(-8));}
 const CEL_MAL='Revisá el celular: va con código de área, por ejemplo 11 2345 6789.';
 function celGuarda(){try{sessionStorage.setItem('kh:cel',$('#sCel').value.trim());}catch(e){}}
-function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=!(t&&su);celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta. Tus papás o quien esté a cargo tienen que saberlo.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
+function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=true;/* Gui, 26/12/2026: en Hero sale la casilla de los papás */celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
 $('#authBack').onclick=goBack;
 $('#demoBtn').onclick=()=>{if(TESTER())startDemo(branch||'kids');};
@@ -2947,23 +2947,21 @@ function bindForm(id,action){
     action().then(r=>afterAuth(r,f)).catch(err=>afterAuth({state:'FAILURE',error:err&&err.message?err.message:String(err)},f)).then(()=>{btn.disabled=false;});});
 }
 bindForm('fLogin',()=>login($('#lEmail').value.trim(),$('#lPass').value));
-bindForm('fSignup',()=>{if(teen()&&!$('#sConsent').checked){return Promise.resolve({state:'FAILURE',error:'Marcá la casilla de arriba: tus papás tienen que saber que te creás una cuenta.'});}if(teen()){if(!celOk($('#sCel').value)){$('#sCel').focus();return Promise.resolve({state:'FAILURE',error:CEL_MAL});}celGuarda();saveConsent();}return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
+bindForm('fSignup',()=>{if(teen()){if(!celOk($('#sCel').value)){$('#sCel').focus();return Promise.resolve({state:'FAILURE',error:CEL_MAL});}celGuarda();}return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
 bindForm('fVerify',()=>verifyEmail($('#vCode').value.trim()));
 
 /* ingresar con Google o Facebook (Wix hace todo el inicio de sesión) */
 const IDP={google:'0e6a50f5-b523-4e29-990d-f37fa2ffdd69',facebook:'3ecad13f-52c3-483d-911f-31dbcf2a6d23'};
 const b64u=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-function saveConsent(){try{localStorage.setItem('tsp:consent',JSON.stringify({at:new Date().toISOString(),rama:'hero'}));}catch(e){}}
 async function socialStart(kind){
   const su=!$('#fSignup').hidden;
-  if(teen()&&su&&!$('#sConsent').checked){$('#socialMsg').textContent='Marcá la casilla de arriba: tus papás tienen que saber que te creás una cuenta.';return;}
   if(teen()&&su){if(!celOk($('#sCel').value)){$('#socialMsg').textContent=CEL_MAL;$('#sCel').focus();return;}celGuarda();}
   $('#socialMsg').textContent='';document.querySelectorAll('.sbtn').forEach(b=>b.disabled=true);
   try{
     const verifier=b64u(crypto.getRandomValues(new Uint8Array(32))),state=b64u(crypto.getRandomValues(new Uint8Array(16)));
     const challenge=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
     const redirectUri=location.origin+location.pathname;
-    sessionStorage.setItem('tsp:oauth',JSON.stringify({verifier,state,redirectUri,back:branch?'#'+(branch==='ados'?'hero':'kids'):'',consent:teen()&&su}));
+    sessionStorage.setItem('tsp:oauth',JSON.stringify({verifier,state,redirectUri,back:branch?'#'+(branch==='ados'?'hero':'kids'):''}));
     const r=await wixRequest('/headless/v1/redirect-session',{body:{auth:{authRequest:{redirectUri,clientId:WIX_CLIENT_ID,codeChallenge:challenge,codeChallengeMethod:'S256',responseMode:'fragment',responseType:'code',scope:'offline_access',state,idp:IDP[kind]}}}});
     const url=r&&r.redirectSession&&r.redirectSession.fullUrl;if(!url)throw new Error('sin url');
     location.assign(url);
@@ -2975,7 +2973,7 @@ async function socialFinish(){
   let st=null;try{st=JSON.parse(sessionStorage.getItem('tsp:oauth'));sessionStorage.removeItem('tsp:oauth');}catch(e){}
   history.replaceState(null,'',location.pathname+((st&&st.back)||''));
   if(!st||h.get('state')!==st.state||h.has('error')){setTimeout(()=>toast('No se pudo completar el ingreso. Probá de nuevo.'),400);return false;}
-  try{const t=await mintTokens({grantType:'authorization_code',code:h.get('code'),codeVerifier:st.verifier,redirectUri:st.redirectUri},'member');setTokens(t);if(st.consent)saveConsent();await refreshMember();return true;}
+  try{const t=await mintTokens({grantType:'authorization_code',code:h.get('code'),codeVerifier:st.verifier,redirectUri:st.redirectUri},'member');setTokens(t);await refreshMember();return true;}
   catch(e){console.warn(e);setTimeout(()=>toast('No se pudo completar el ingreso. Probá de nuevo.'),400);return false;}
 }
 
@@ -2992,7 +2990,7 @@ async function contacto(){
   if(!d||d.error)return true;
   if(!d.falta){try{localStorage.setItem('kh:contacto',u);}catch(e){}return true;}
   let cel='';try{cel=sessionStorage.getItem('kh:cel')||'';}catch(e){}
-  if(cel&&d.mail){try{const r=await kcPide('POST',{celular:cel,rama:'hero',permiso:true});if(r&&r.ok){sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',u);return true;}}catch(e){}}
+  if(cel&&d.mail){try{const r=await kcPide('POST',{celular:cel,rama:'hero'});if(r&&r.ok){sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',u);return true;}}catch(e){}}
   if(kcEspera)kcEspera(false);
   return new Promise(ok=>{kcEspera=ok;kcForm(d,u,cel);});
 }
@@ -3001,7 +2999,7 @@ function kcForm(d,u,cel){
   if(!v){v=document.createElement('main');v.className='app';v.id='contactView';v.hidden=true;$('#authView').after(v);VIEWS.push('contactView');}
   v.innerHTML=`<div class="panel-head"><button class="icon-btn" type="button" aria-label="Volver" data-kc="volver"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#22407F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Tu celular</h2></div>
   <div class="auth"><form id="fContacto" novalidate>
-    <p class="help">Para jugar en Hero necesitamos tu celular. Tus papás o quien esté a cargo tienen que saberlo.</p>
+    <p class="help">Para jugar en Hero necesitamos tu celular.</p>
     <input type="tel" name="celular" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Celular, con código de área" aria-label="Celular, con código de área" value="${esc(cel||'')}">
     ${d.mail?'':`<input type="email" name="mail" autocomplete="email" maxlength="120" placeholder="Email" aria-label="Email">`}
     <p class="msg" data-msg role="status"></p>
@@ -3014,7 +3012,7 @@ function kcForm(d,u,cel){
   v.querySelector('[data-kc]').onclick=()=>{fin(false);goBack();};
   f.onsubmit=async e=>{e.preventDefault();const el=f.elements,b=f.querySelector('button[type=submit]');
     b.disabled=true;msg.textContent='';let r=null;
-    try{r=await kcPide('POST',{celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:'hero',permiso:true});}catch(x){}
+    try{r=await kcPide('POST',{celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:'hero'});}catch(x){}
     b.disabled=false;
     if(r&&r.ok){try{sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',u);}catch(x){}fin(true);return;}
     msg.textContent=(r&&r.msg)||'No pudimos guardar los datos. Revisá la conexión y probá de nuevo.';const mal=r&&el[r.error];if(mal&&mal.focus)mal.focus();};
