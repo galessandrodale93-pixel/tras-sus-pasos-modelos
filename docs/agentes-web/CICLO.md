@@ -1,6 +1,6 @@
 # Agentes de la web — ciclo de cada ronda
 
-Pedido de Gui (26/12/2026): tres agentes iguales a los de Unreal, dedicados al juego web Kids & Hero. Una ronda por día, a la mañana. Los de Unreal siguen aparte, de noche.
+Pedido de Gui (26/12/2026): tres agentes iguales a los de Unreal, dedicados al juego web Kids & Hero. Una ronda todas las noches, a la par de la de Unreal, que sigue aparte con sus tres agentes.
 
 ## Los tres
 
