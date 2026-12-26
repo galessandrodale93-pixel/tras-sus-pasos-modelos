@@ -51,3 +51,19 @@ test('salir a la portada, cambiar de jugador o de rama cierra todo', () => {
   const dog = []; let p = { id: 'a' }, br = 'kids', sale = 0; const MP = { code: 'X' }; const F = new Function('MP', 'G', 'TALK', 'VOZ', 'mpUI', 'vozFin', 'mpLeave', 'setInterval', de(W, 'const sesDe =', 'function mpLeave(silent)'));
   F(MP, () => ({ P: () => p, get branch() { return br; } }), {}, {}, () => {}, () => {}, () => { sale++; }, f => dog.push(f)); const t = dog[0]; t(); t(); assert.equal(sale, 0); br = 'ados'; t(); assert.equal(sale, 1); br = 'kids'; t(); assert.equal(sale, 1); p = null; t(); assert.equal(sale, 2);
 });
+test('la calidad baja si la compu es lenta, y queda igual si el freno viene de afuera (ventana tapada)', () => {
+  const corre = (cada, trabajo) => {
+    const src = de(W, 'const QREAL =', '// cada cuadro: mide el tiempo') + de(W, 'function qFrame(raw) {', '  const every = QT.shEvery') + '} return { qFrame, qRealFin };';
+    let t = 0; const QUAL = { mode: 'auto', lv: 1, max: 3, dpr: 1, cap: 1, ema: 16, slow: 0, fast: 0, cool: 0, fr: 0, ft: new Float32Array(300), fi: 0 }, AH = { k: 0, dpr: [.6, .5, .45, .4] };
+    const S = { renderer: { getContext: () => ({ readPixels() {} }), setPixelRatio() {} } };
+    const M = new Function('performance', 'S', 'QUAL', 'AH', 'ahK', 'ahSet', 'qApply', 'resize', 'document', 'window', src)({ now: () => t }, S, QUAL, AH, () => AH.k, k => { AH.k = k; }, () => { QUAL.dpr = 1; }, () => {}, { hasFocus: () => true }, {});
+    for (let i = 0; t < 60000; i++) { const t0 = t; M.qFrame(Math.min(cada, 250)); t = t0 + trabajo; M.qRealFin(t0); t = t0 + cada; }
+    return [QUAL.lv, AH.k];
+  };
+  assert.deepEqual(corre(120, 6), [1, 0]); assert.deepEqual(corre(1000, 6), [1, 0]); assert.deepEqual(corre(33.3, 8), [1, 0]);
+  const lenta = corre(60, 58); assert.equal(lenta[0], 0); assert.ok(lenta[1] > 0);
+});
+test('la música sale de Cloudflare y tiene respaldo', () => {
+  const o = new Function(de(W, 'const MUS_AT =', 'const MUS = window') + '; return { MUS_AT, musOtra };')(), u = new URL('./music/a.mp3', o.MUS_AT).href;
+  assert.match(u, /^https:\/\/tsp-assets\..*\/app\/music\/a\.mp3$/); assert.equal(o.musOtra(u, 1), u); assert.match(o.musOtra(u, 2), /jsdelivr.*\/app\/music\/a\.mp3$/);
+});
