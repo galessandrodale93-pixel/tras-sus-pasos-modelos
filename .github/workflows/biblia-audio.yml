@@ -24,27 +24,41 @@ jobs:
           pip install -q faster-whisper numpy; which ffmpeg || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
           python3 - <<'P'
           import glob,re,json,difflib,unicodedata,os
-          import subprocess,numpy as np
-          os.makedirs('/tmp/s',exist_ok=True);mal=[]
-          for f in sorted(glob.glob('/tmp/a/x/*.m4a')):
-              g=os.path.basename(f);m=re.match(r'(\d\d)_.*?_(\d+)\D*\.m4a$',g) or re.match(r'(\d\d)()_?.*\.m4a$',g)
-              if not m or not m[2]: print('nombre distinto:',g)
-              if not m: mal.append(g); continue
-              o='/tmp/s/%d-%d.m4a'%(int(m[1])-1,int(m[2] or 1))
-              if subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-map','0:a','-c','copy','-map_metadata','-1','-movflags','+faststart',o]).returncode: mal.append(f)
+          import subprocess,numpy as np,collections,sys,concurrent.futures as cf
+          os.makedirs('/tmp/s',exist_ok=True)
+          pl=lambda s:re.sub(r'[^a-z0-9]','',''.join(c for c in unicodedata.normalize('NFD',s.lower()) if unicodedata.category(c)!='Mn'))
+          LB='Genesis,Exodo,Levitico,Numeros,Deuteronomio,Josue,Jueces,Rut,1Samuel,2Samuel,1Reyes,2Reyes,1Cronicas,2Cronicas,Esdras,Nehemias,Ester,Job,Salmos,Proverbios,Eclesiastes,Cantares,Isaias,Jeremias,Lamentaciones,Ezequiel,Daniel,Oseas,Joel,Amos,Abdias,Jonas,Miqueas,Nahum,Habacuc,Sofonias,Hageo,Zacarias,Malaquias,Mateo,Marcos,Lucas,Juan,Hechos,Romanos,1Corintios,2Corintios,Galatas,Efesios,Filipenses,Colosenses,1Tesalonicenses,2Tesalonicenses,1Timoteo,2Timoteo,Tito,Filemon,Hebreos,Santiago,1Pedro,2Pedro,1Juan,2Juan,3Juan,Judas,Apocalipsis'.split(',')
+          LN={pl(x):k for k,x in enumerate(LB)}
           T={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))}
-          print(len(os.listdir('/tmp/s')),'capítulos; con problema:',mal,'; faltan:',[k for k in T if not os.path.exists('/tmp/s/%d-%d.m4a'%k)])
-          D={}
-          for k in T:
-              r=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/s/%d-%d.m4a'%k],capture_output=True,text=True).stdout.strip();D[k]=float(r or 0)
-          v=sorted((D[k]/max(1,sum(map(len,T[k]))),k,round(D[k])) for k in T);print('más cortos por letra',v[:6]);print('más largos',v[-6:]);print('horas',round(sum(D.values())/3600,1))
+          DE={};pre=collections.defaultdict(set);raro=[]
+          for f in sorted(glob.glob('/tmp/a/x/*.m4a')):
+              g=unicodedata.normalize('NFC',os.path.basename(f))[:-4];m=re.match(r'(\d\d)_(.+?)_?(\d*)$',g);nom=pl(m[2]);
+              if nom not in LN: raro.append(g);continue
+              k=(LN[nom],int(m[3] or 1));pre[LN[nom]].add(m[1])
+              if k in DE: raro.append(('repetido',g,DE[k]))
+              DE[k]=f
+          print('raros',raro[:12],len(raro));print('número distinto al del libro',{LB[b]:sorted(v) for b,v in pre.items() if v!={'%02d'%(b+1)}});print('faltan',[k for k in T if k not in DE],'sobran',[k for k in DE if k not in T])
+          for (b,c),f in DE.items():
+              subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-map','0:a','-c','copy','-map_metadata','-1','-movflags','+faststart','/tmp/s/%d-%d.m4a'%(b,c)],check=True)
           from faster_whisper import WhisperModel
-          m=WhisperModel('small',device='cpu',compute_type='int8')
+          m=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=1,num_workers=4)
           n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
-          for p in [(18,22),(18,23),(42,3),(0,1),(7,1),(65,22),(31,2),(22,53),(44,8),v[0][1],v[-1][1]]:
-              a=subprocess.run(['ffmpeg','-v','error','-i','/tmp/s/%d-%d.m4a'%p,'-t','240','-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout
-              s,_=m.transcribe(np.frombuffer(a,np.int16).astype(np.float32)/32768,language='es',beam_size=1);t=' '.join(x.text for x in s);A=n(t);B=n(' '.join(T[p]))[:len(A)+20]
-              print(p,'parecido',round(difflib.SequenceMatcher(None,A,B,autojunk=False).ratio(),3),'|',t[:260])
+          R={k:n(' '.join(v)) for k,v in T.items()}
+          def oye(k):
+              q='/tmp/s/%d-%d.m4a'%k
+              d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',q],capture_output=True,text=True).stdout or 0)
+              def tr(a,t):
+                  w=subprocess.run(['ffmpeg','-v','error','-ss',str(a),'-i',q,'-t',str(t),'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout
+                  return n(' '.join(x.text for x in m.transcribe(np.frombuffer(w,np.int16).astype(np.float32)/32768,language='es',beam_size=1)[0]))
+              ini=tr(0,28);fin=tr(max(0,d-14),14)
+              def cu(A,B):
+                  P={tuple(B[i:i+2]) for i in range(len(B)-1)};Q=[tuple(A[i:i+2]) for i in range(len(A)-1)];return sum(x in P for x in Q)/max(1,len(Q))
+              return k,round(cu(ini,R[k][:110]),2),round(cu(fin,R[k][-70:]),2),round(d),round(d/max(1,sum(map(len,T[k]))),3),' '.join(ini[:16]),' '.join(fin[-10:])
+          with cf.ThreadPoolExecutor(4) as x: L=list(x.map(oye,[k for k in T if k in DE]))
+          mal=[r for r in L if r[1]<.45 or r[2]<.4 or not .045<r[4]<.11]
+          print('escuchados',len(L),'dudosos',len(mal),'horas',round(sum(r[3] for r in L)/3600,1))
+          for r in mal[:70]: print('DUDA',LB[r[0][0]],r)
+          json.dump([list(r[0]) for r in L if r[1]<.45 and r[2]<.4],open('/tmp/mal.json','w'))
           P
       - name: Subir a R2
         env:
@@ -53,7 +67,7 @@ jobs:
         run: |
           python3 - <<'P'
           import os,glob,time,urllib.request,urllib.error,concurrent.futures as cf,json
-          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/s/*.m4a'))
+          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/s/*.m4a'));M=json.load(open('/tmp/mal.json'));print('no coinciden al principio ni al final, quedan afuera:',M);F=[f for f in F if [int(x) for x in os.path.basename(f)[:-4].split('-')] not in M]
           def sube(f):
               k='biblia-audio/bll/'+os.path.basename(f).replace(' ','_');u=f'https://api.cloudflare.com/client/v4/accounts/{A}/r2/buckets/tras-sus-pasos/objects/{k}'
               for i in range(6):
