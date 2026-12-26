@@ -51,7 +51,11 @@ Respondé solo con el texto final, sin comentarios ni marcas.`;
 const BREVE = "[Traducción abreviada";
 const COMPLETA = `
 
-VERSIÓN COMPLETA: quien abre este texto pidió leerlo entero, con sus notas técnicas. Conservá todo: las palabras en hebreo, griego, arameo o latín (con su sentido en español al lado, entre paréntesis), las explicaciones de gramática, las variantes de los manuscritos y los autores y obras que cita. Las abreviaturas de esas obras se escriben enteras cuando sepas cuál es. Todo lo demás, en español claro.`;
+VERSIÓN COMPLETA: quien abre este texto pidió leerlo entero, con sus notas técnicas. Conservá todo: las palabras en hebreo, griego, arameo o latín (con su sentido en español al lado, entre paréntesis), las explicaciones de gramática, las variantes de los manuscritos y los autores y obras que cita. Las abreviaturas de esas obras se escriben enteras cuando sepas cuál es.
+Nunca agregues nada técnico por tu cuenta: ni una palabra en hebreo, griego o latín, ni una transliteración, ni una etimología, ni una cita, ni una explicación que el autor no haya escrito. Si en el original no hay términos en otro idioma, en tu texto tampoco. Ejemplo: «His name was John, which signifies gracious» → «Se llamaba Juan, que quiere decir lleno de gracia», y nada más.
+Todo lo demás, en español claro.`;
+/** Red de seguridad: letras hebreas o griegas en la traducción de un tramo que no las traía */
+const inventa = (de: string, a: string) => /[\u0590-\u05ff]/.test(a) && !/[\u0590-\u05ff]/.test(de) || /[\u0370-\u03ff\u1f00-\u1fff]/.test(a) && !/[\u0370-\u03ff\u1f00-\u1fff]/.test(de);
 
 /** Saca del original lo que no se lee: letras y números de notas al pie */
 export const limpia = (t: string) => t.replace(/ ?\[\d{1,4}\]/g, "").replace(/ \([a-z]\)(?=[\s;,.:?!)]|$)/g, "").replace(/([,.;:])\.{3,}/g, "$1").trim();
@@ -133,10 +137,11 @@ export const POST: APIRoute = async ({ request }) => {
     const pasa = async (system: string, content: string) => {
       const r = await ia.messages.create({ model: "claude-haiku-5-5", max_tokens: 5000, output_config: { effort: "medium" }, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content }] });
       const x = r.content.filter((k): k is Anthropic.TextBlock => k.type === "text").map((k) => k.text).join("\n").replace(/<\/?(traduccion|original|comentario|contexto)>/g, "").trim();
-      return r.stop_reason === "end_turn" && x.length > T[n].length * 0.25 ? x : "";
+      return r.stop_reason === "end_turn" && x.length > T[n].length * 0.25 && !inventa(T[n], x) ? x : "";
     };
     const donde = `<contexto>${AUTORES[a]}, sobre ${LIBROS[b]} ${c || ""}${d ? ":" + d : ""}</contexto>`;
-    const uno = await pasa(PIDE + (t ? COMPLETA : ""), `${donde}\n${n ? `<antes>${T[n - 1].slice(-500)}</antes>\n` : ""}<comentario>\n${T[n]}\n</comentario>${T[n + 1] ? `\n<despues>${T[n + 1].slice(0, 300)}</despues>` : ""}`);
+    const pide1 = () => pasa(PIDE + (t ? COMPLETA : ""), `${donde}\n${n ? `<antes>${T[n - 1].slice(-500)}</antes>\n` : ""}<comentario>\n${T[n]}\n</comentario>${T[n + 1] ? `\n<despues>${T[n + 1].slice(0, 300)}</despues>` : ""}`);
+    const uno = (await pide1()) || (await pide1()); // si agregó algo que el autor no escribió, va de nuevo
     if (!uno) return json({ motivo: "error" }, 502);
     // segunda lectura: que se entienda sin conocer el original. Si falla, queda la primera
     const es = (await pasa(REVISA + (t ? COMPLETA : ""), `${donde}\n<original>\n${T[n]}\n</original>\n<traduccion>\n${uno}\n</traduccion>`).catch(() => "")) || uno;
