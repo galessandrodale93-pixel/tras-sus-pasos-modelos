@@ -7900,7 +7900,7 @@ function iniSolo(t, G0) {
   /* si fue a buscarlo, lo agarra él; si no, el regalo sale a su encuentro */
   if (!INI.go) { INI.goT = INI.goT || t; if (t - INI.goT > (S.freeMoving ? 9 : 1.6)) { INI.go = t; INI.from = [G0.grp.position.x, G0.grp.position.y, G0.grp.position.z]; } return; }
   const k = Math.min(1, (t - INI.go) / 1.7), e = k * k * (3 - 2 * k), a = S.av.position, f = INI.from;
-  G0.grp.position.set(f[0] + (a.x - f[0]) * e, f[1] + (a.y - f[1]) * e + Math.sin(k * Math.PI) * 2.4, f[2] + (a.z - f[2]) * e); G0.x = G0.grp.position.x; G0.z = G0.grp.position.z;
+  G0.grp.position.set(f[0] + (a.x - f[0]) * e, f[1] + (a.y - f[1]) * e + Math.sin(k * Math.PI) * 2.4, f[2] + (a.z - f[2]) * e); G0.x = G0.grp.position.x; G0.z = G0.grp.position.z; G0.grp.scale.setScalar(1 - .7 * k * k); /* llega chico a las manos, sin tapar al personaje */
   if (k >= 1) iniGift();
 }
 function iniLug() { const n = G().NODES[nodeActive()]; return (n && n.label) || 'Nazaret'; }

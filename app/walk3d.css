@@ -2128,4 +2128,4 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 
 /* la toma del primer minuto: los botones se corren un momento para que se vea el paisaje */
 #v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox{transition:opacity .45s ease}
-body.v3toma :is(#v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox){opacity:0!important;pointer-events:none}
+body.v3toma :is(#v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox,.v3kbld,.v3kalb){opacity:0!important;pointer-events:none}
