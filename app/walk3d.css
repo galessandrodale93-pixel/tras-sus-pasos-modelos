@@ -2197,3 +2197,4 @@ body.ent #profNote{margin:0;padding:6px 12px;border:0;border-radius:8px;backgrou
  body.ent #players{max-width:calc(var(--mh)*1.02);max-height:calc(var(--mh)*.3);overflow:auto;padding:8px;margin:0;box-sizing:border-box}
 }
 @media (min-width:1120px) and (min-height:760px) and (max-height:859px){body.ent #authView #signupHelp{display:none}}
+#fCel[hidden]{display:none}#cCel{width:100%;min-height:48px;box-sizing:border-box;padding:12px 15px;border-radius:14px;border:1px solid rgba(233,195,122,.34);background:rgba(0,0,0,.34);color:#F5E9CF;font:800 16px Nunito,system-ui,sans-serif}#cCel::placeholder{color:#C9BB9A;opacity:1}#cCel:focus{outline:none;border-color:#E9C37A;box-shadow:0 0 0 3px rgba(233,195,122,.22)}
