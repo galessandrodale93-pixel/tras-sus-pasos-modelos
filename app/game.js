@@ -2930,7 +2930,7 @@ function celOk(v){const t=String(v||'').trim(),inter=/^(\+|00)/.test(t);let d=t.
   if(/^54/.test(d)){if(d.length===12)d='549'+d.slice(2);if(!/^549\d{10}$/.test(d))return false;}return d.length>=9&&d.length<=15&&!/^(\d)\1+$/.test(d.slice(-8));}
 const CEL_MAL='Revisá el celular: va con código de área, por ejemplo 11 2345 6789.';
 function celGuarda(){try{sessionStorage.setItem('kh:cel',$('#sCel').value.trim());}catch(e){}}
-function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=true;/* Gui, 26/12/2026: en Hero sale la casilla de los papás */celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
+function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=true;/* Gui, 26/12/2026: en Hero sale la casilla de los papás */celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').hidden=t;$('#signupHelp').textContent=t?'':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
 $('#authBack').onclick=goBack;
 $('#demoBtn').onclick=()=>{if(TESTER())startDemo(branch||'kids');};
