@@ -329,7 +329,7 @@ const OUTFITS=['#5B8DEF','#EF6F61','#2FAE7C','#F2B33D','#9B7BE8'];
 const CACHE='tsp-cache-v4';
 let branch=null,profiles=[],current=null,saveT=null;
 const P=()=>current;
-const blank=()=>({done:{},visited:['start'],pos:'start',regions:{},medals:[],maps:[],verses:[],games:{},trivia:0,streak:0,best:0,rankId:null,items:{},gear:{own:[],eq:{}},missions:{},mact:null,exams:{},want:{},lvSeen:0,photo:'',surv:null,attr:null,bonus:0,ins:null,glow:null,story:null,vil:null,behav:null,dones:null,rep:null,secrets:null,relics:null,seen:null,fidDay:null,fidRun:null,fidWeek:null,prayDay:null,badges:null,playMs:0,kh:null,lastBag:null,mat:null,vida:null});
+const blank=()=>({done:{},visited:['start'],pos:'start',regions:{},medals:[],maps:[],verses:[],games:{},trivia:0,streak:0,best:0,rankId:null,items:{},gear:{own:[],eq:{}},missions:{},mact:null,exams:{},want:{},lvSeen:0,photo:'',surv:null,attr:null,bonus:0,ins:null,glow:null,story:null,vil:null,behav:null,dones:null,rep:null,secrets:null,relics:null,seen:null,fidDay:null,fidRun:null,fidWeek:null,prayDay:null,badges:null,playMs:0,kh:null,khAv:0,lastBag:null,mat:null,vida:null});
 const KEYS=Object.keys(blank());
 /* se guarda todo el progreso: las claves de siempre y todas las que el mundo 3D fue sumando (oficios, caminos, huerta, historia…);
    lo que no se puede guardar (o es enorme) se saltea para que el guardado nunca falle */
