@@ -2,7 +2,7 @@
 // se pide al crear la cuenta, una sola vez. En Kids alcanza con la cuenta de la persona adulta.
 // La cuenta sale siempre de la sesión: x-habitat-auth (la web) o x-kh-compu (el juego de la compu). Nadie ve ni cambia los datos de otra.
 // GET  → { falta, nombre, mail }   (mail: false si la cuenta no trae uno y hay que pedirlo)
-// POST { celular, mail?, rama, permiso } → { ok } o { error, msg }
+// POST { celular, mail?, rama } → { ok } o { error, msg }
 import type { APIRoute } from "astro";
 import { compuDe } from "../../lib/khCompu";
 import { q, guardar } from "../../lib/sem";
@@ -45,9 +45,8 @@ export const POST: APIRoute = async ({ request }) => {
     const email = yo.mail || mail(x.mail) || String((ya && ya.email) || "");
     if (!cel) return json({ error: "celular", msg: "Revisá el celular: va con código de área, por ejemplo 11 2345 6789." }, 400);
     if (!email) return json({ error: "mail", msg: "Escribí un mail válido." }, 400);
-    if (x.permiso !== true) return json({ error: "permiso", msg: "Tus papás o quien esté a cargo tienen que saberlo." }, 400);
     const hoy = new Date().toISOString();
-    await guardar(COL, { ...(ya || {}), _id: yo.id, title: nombre, email, celular: cel, rama: x.rama === "kids" ? "kids" : "hero", permiso: hoy, desde: yo.desde, alta: String((ya && ya.alta) || hoy), ult: hoy });
+    await guardar(COL, { ...(ya || {}), _id: yo.id, title: nombre, email, celular: cel, rama: x.rama === "kids" ? "kids" : "hero", desde: yo.desde, alta: String((ya && ya.alta) || hoy), ult: hoy });
     return json({ ok: true });
   } catch (e) { console.error("kh-contacto", e); return json({ error: "servidor", msg: "No pudimos guardar los datos. Probá de nuevo en un ratito." }, 500); }
 };
