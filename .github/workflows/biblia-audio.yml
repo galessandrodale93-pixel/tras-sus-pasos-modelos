@@ -1,0 +1,58 @@
+name: Biblia en audio a R2
+# Copia una sola vez la lectura de la Santa Biblia Libre Latinoamericana (AudioBiblia.org y eBible.org, dominio público) a R2, en biblia-audio/bll/<LIBRO><cap>.m4a.
+# Se copia para que cada oyente use el servidor de Habitat y no el de ellos.
+on:
+  push:
+    branches: [audio-biblia]
+    paths: [".github/workflows/biblia-audio.yml"]
+permissions: { contents: read }
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: habitat-web/biblioteca/datos }
+      - name: Bajar
+        run: |
+          mkdir -p /tmp/a && cd /tmp/a
+          B=https://www.audiobiblia.org/spabll_ab/downloads
+          for z in NT_AudioBiblia_spabll_64k_m4a_v1.zip AT_AudioBiblia_spabll_64k_v3.zip; do curl -sSfL --retry 4 -C - -o $z $B/$z; ls -la $z; unzip -q -o $z -d x; rm $z; done
+          find x -type f | sed -E 's/.*\.//' | sort | uniq -c; find x -type f | sort | sed -n '1,12p;400,404p;1000,1004p;$p'; du -sh x
+      - name: Revisar contra el texto de la web
+        run: |
+          pip install -q faster-whisper
+          python3 - <<'P'
+          import glob,re,json,difflib,unicodedata,os
+          F={}
+          for f in glob.glob('/tmp/a/x/**/*.m*',recursive=True): F[os.path.basename(f)]=f
+          print(len(F),'archivos')
+          T={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))}
+          from faster_whisper import WhisperModel
+          m=WhisperModel('small',device='cpu',compute_type='int8')
+          n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
+          for k,p in {'PSA_?0?23':(18,23),'JHN_?0?3':(42,3),'GEN_?0?1':(0,1),'RUT_?0?1':(7,1),'REV_?22':(65,22),'JON_?0?2':(31,2)}.items():
+              h=[x for x in F if re.search(k+r'\D',x,re.I)]
+              if not h: print(k,'no aparece con ese nombre'); continue
+              s,i=m.transcribe(F[h[0]],language='es',beam_size=1); t=' '.join(x.text for x in s)
+              a,b=n(t),n(' '.join(T[p])); print(h[0],round(i.duration),'s parecido',round(difflib.SequenceMatcher(None,a,b,autojunk=False).ratio(),3),'|',t[:330])
+          P
+      - name: Subir a R2
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'P'
+          import os,glob,time,urllib.request,urllib.error,concurrent.futures as cf,json
+          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/a/x/**/*.m4a',recursive=True)+glob.glob('/tmp/a/x/**/*.mp3',recursive=True))
+          def sube(f):
+              k='biblia-audio/bll/'+os.path.basename(f).replace(' ','_');u=f'https://api.cloudflare.com/client/v4/accounts/{A}/r2/buckets/tras-sus-pasos/objects/{k}'
+              for i in range(6):
+                  try:
+                      urllib.request.urlopen(urllib.request.Request(u,data=open(f,'rb').read(),method='PUT',headers={'Authorization':'Bearer '+T,'Content-Type':'audio/mp4' if f.endswith('a') else 'audio/mpeg'}),timeout=120).read();time.sleep(1);return None
+                  except Exception as e:
+                      er=getattr(e,'code',type(e).__name__);time.sleep(12*(i+1))
+              return (os.path.basename(f),er)
+          with cf.ThreadPoolExecutor(4) as x: mal=[r for r in x.map(sube,F) if r]
+          print(len(F)-len(mal),'subidos; fallaron:',mal[:10]); raise SystemExit(bool(mal))
+          P
