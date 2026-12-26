@@ -4,23 +4,16 @@
 // El gasto lo limita el saldo cargado en la cuenta. Sin clave o sin saldo, la página sigue con las preguntas preparadas.
 import type { APIRoute } from "astro";
 import Anthropic from "@anthropic-ai/sdk";
-import { auth } from "@wix/essentials";
-import { secrets } from "@wix/secrets";
 import { HERRAMIENTAS } from "../../lib/esdrasHerramientas";
+import { ajena, clave, frenar, json } from "../../lib/esdrasBase";
 import { q as busca } from "../../lib/sem";
 
-const getSecret = auth.elevate(secrets.getSecretValue);
 const MODELO = "claude-haiku-5-5";
 const VUELTAS = 6; // cuántas veces puede ir a buscar antes de responder
 const POR_MINUTO = 20; // freno para robots: preguntas nuevas por minuto desde una misma conexión
 const NOMBRES = new Set(HERRAMIENTAS.map((h) => h.name));
 
-const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v : "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max);
-
-async function clave() {
-  try { const r = await getSecret("ESDRAS_API_KEY"); const k = String((r && r.value) || "").trim(); return /^sk-ant-/.test(k) ? k : ""; } catch { return ""; }
-}
 
 // las instrucciones, con una copia en memoria por cinco minutos
 let copia = { t: 0, x: "" };
@@ -30,22 +23,7 @@ async function guia() {
   return copia.x;
 }
 
-const visto = new Map<string, number[]>();
-function muchas(request: Request) {
-  const ip = request.headers.get("cf-connecting-ip") || (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  if (!ip) return false;
-  const t = Date.now(), L = (visto.get(ip) || []).filter((x) => t - x < 60_000);
-  if (visto.size > 5000) visto.clear();
-  if (L.length >= POR_MINUTO) { visto.set(ip, L); return true; }
-  L.push(t); visto.set(ip, L);
-  return false;
-}
-// solo desde la propia web: que otra página no la use con el saldo de Habitat
-function ajena(request: Request) {
-  const o = request.headers.get("origin");
-  if (!o) return true;
-  try { return new URL(o).host !== (request.headers.get("x-forwarded-host") || request.headers.get("host") || new URL(request.url).host) && !/(^|\.)habitat-cfm\.org$/.test(new URL(o).hostname); } catch { return true; }
-}
+const muchas = frenar(POR_MINUTO);
 
 type Paso = { a?: unknown; r?: unknown };
 // Arma la charla. Devuelve null si algo no cierra.
