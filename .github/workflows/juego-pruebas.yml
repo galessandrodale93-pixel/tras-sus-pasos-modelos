@@ -23,6 +23,19 @@ jobs:
         with:
           node-version: 22
       - run: node --test app/pruebas/*.test.mjs
+  # El juego se baja de Cloudflare: la versión se copia ahí antes de que se pueda poner en línea.
+  copiar:
+    needs: pruebas
+    uses: ./.github/workflows/kh-copia.yml
+    with:
+      version: ${{ github.sha }}
+      desde: ${{ github.event.before }}
+    secrets: inherit
+  avisar:
+    needs: copiar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - name: Avisar que esta versión pasó
         run: |
           T=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=habitat-juego" | jq -r .value); echo "::add-mask::$T"
