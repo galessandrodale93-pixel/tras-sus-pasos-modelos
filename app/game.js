@@ -2923,7 +2923,14 @@ function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#de
 const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
 function showForm(id){['fLogin','fSignup','fVerify'].forEach(f=>$('#'+f).hidden=f!==id);$('#approval').hidden=true;document.querySelectorAll('.tabs button').forEach(t=>t.setAttribute('aria-selected',String((t.dataset.tab==='login'&&id==='fLogin')||(t.dataset.tab==='signup'&&id==='fSignup'))));document.querySelectorAll('.auth [data-msg]').forEach(m=>m.textContent='');authMode(id);}
-function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta. Tus papás o quien esté a cargo tienen que saberlo.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
+/* Hero: el celular es un requisito más para crear la cuenta (con mail, Google o Facebook) */
+function celCampo(){let c=$('#sCel');if(!c){$('#teenConsent').insertAdjacentHTML('afterend','<input type="tel" id="sCel" class="cel-in" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Celular, con código de área" aria-label="Celular, con código de área" hidden>');c=$('#sCel');}for(const k of ['placeholder','aria-label'])c.setAttribute(k,c.getAttribute(k));/* así lo toma el traductor */return c;}
+/* el mismo control que hace la web (habitat-astro/src/lib/contacto.ts) */
+function celOk(v){const t=String(v||'').trim(),inter=/^(\+|00)/.test(t);let d=t.replace(/\D/g,'');if(inter)d=t[0]==='+'?d:d.slice(2);else if(!/^54\d{10,11}$/.test(d)){d=d.replace(/^0/,'');if(d.length===12)for(const a of [2,3,4])if(d.slice(a,a+2)==='15'){d=d.slice(0,a)+d.slice(a+2);break;}if(d.length!==10)return false;d='549'+d;}
+  if(/^54/.test(d)){if(d.length===12)d='549'+d.slice(2);if(!/^549\d{10}$/.test(d))return false;}return d.length>=9&&d.length<=15&&!/^(\d)\1+$/.test(d.slice(-8));}
+const CEL_MAL='Revisá el celular: va con código de área, por ejemplo 11 2345 6789.';
+function celGuarda(){try{sessionStorage.setItem('kh:cel',$('#sCel').value.trim());}catch(e){}}
+function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=!(t&&su);celCampo().hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta. Tus papás o quien esté a cargo tienen que saberlo.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
 $('#authBack').onclick=goBack;
 $('#demoBtn').onclick=()=>{if(TESTER())startDemo(branch||'kids');};
@@ -2940,7 +2947,7 @@ function bindForm(id,action){
     action().then(r=>afterAuth(r,f)).catch(err=>afterAuth({state:'FAILURE',error:err&&err.message?err.message:String(err)},f)).then(()=>{btn.disabled=false;});});
 }
 bindForm('fLogin',()=>login($('#lEmail').value.trim(),$('#lPass').value));
-bindForm('fSignup',()=>{if(teen()&&!$('#sConsent').checked){return Promise.resolve({state:'FAILURE',error:'Marcá la casilla de arriba: tus papás tienen que saber que te creás una cuenta.'});}if(teen())saveConsent();return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
+bindForm('fSignup',()=>{if(teen()&&!$('#sConsent').checked){return Promise.resolve({state:'FAILURE',error:'Marcá la casilla de arriba: tus papás tienen que saber que te creás una cuenta.'});}if(teen()){if(!celOk($('#sCel').value)){$('#sCel').focus();return Promise.resolve({state:'FAILURE',error:CEL_MAL});}celGuarda();saveConsent();}return register($('#sEmail').value.trim(),$('#sPass').value,{firstName:$('#sFirst').value.trim()});});
 bindForm('fVerify',()=>verifyEmail($('#vCode').value.trim()));
 
 /* ingresar con Google o Facebook (Wix hace todo el inicio de sesión) */
@@ -2950,6 +2957,7 @@ function saveConsent(){try{localStorage.setItem('tsp:consent',JSON.stringify({at
 async function socialStart(kind){
   const su=!$('#fSignup').hidden;
   if(teen()&&su&&!$('#sConsent').checked){$('#socialMsg').textContent='Marcá la casilla de arriba: tus papás tienen que saber que te creás una cuenta.';return;}
+  if(teen()&&su){if(!celOk($('#sCel').value)){$('#socialMsg').textContent=CEL_MAL;$('#sCel').focus();return;}celGuarda();}
   $('#socialMsg').textContent='';document.querySelectorAll('.sbtn').forEach(b=>b.disabled=true);
   try{
     const verifier=b64u(crypto.getRandomValues(new Uint8Array(32))),state=b64u(crypto.getRandomValues(new Uint8Array(16)));
@@ -2971,8 +2979,9 @@ async function socialFinish(){
   catch(e){console.warn(e);setTimeout(()=>toast('No se pudo completar el ingreso. Probá de nuevo.'),400);return false;}
 }
 
-/* ===== El contacto de una persona adulta (nombre, mail y WhatsApp). Google y Facebook dan el mail, el celular no: se pide una sola vez,
-   después de ingresar. Solo en Hero. Lo guarda api/kh-contacto con la sesión de la cuenta. Si la web no responde, se juega igual y se pide la próxima. ===== */
+/* ===== El celular de cada cuenta de Hero. Va en «Crear cuenta»; acá se manda a la web (api/kh-contacto) con la sesión ya iniciada.
+   Si la cuenta no lo tiene (ya existía, o entró con Google desde «Ingresar»), se pide una sola vez con un campo. En Kids alcanza con la cuenta.
+   Si la web no responde, se juega igual y se resuelve la próxima. ===== */
 const KC_API=(/habitat-cfm\.org$/.test(location.hostname)?location.origin:'https://www.habitat-cfm.org')+'/api/kh-contacto';
 let kcEspera=null;
 async function kcPide(m,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(KC_API,{method:m,headers:{'Content-Type':'text/plain','x-habitat-auth':await accessToken()},body:b?JSON.stringify(b):undefined,signal:c.signal});return await r.json();}finally{clearTimeout(t);}}
@@ -2982,34 +2991,32 @@ async function contacto(){
   let d=null;try{d=await kcPide('GET');}catch(e){}
   if(!d||d.error)return true;
   if(!d.falta){try{localStorage.setItem('kh:contacto',u);}catch(e){}return true;}
+  let cel='';try{cel=sessionStorage.getItem('kh:cel')||'';}catch(e){}
+  if(cel&&d.mail){try{const r=await kcPide('POST',{celular:cel,rama:'hero',permiso:true});if(r&&r.ok){sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',u);return true;}}catch(e){}}
   if(kcEspera)kcEspera(false);
-  return new Promise(ok=>{kcEspera=ok;kcForm(d,u);});
+  return new Promise(ok=>{kcEspera=ok;kcForm(d,u,cel);});
 }
-function kcForm(d,u){
+function kcForm(d,u,cel){
   let v=$('#contactView');
   if(!v){v=document.createElement('main');v.className='app';v.id='contactView';v.hidden=true;$('#authView').after(v);VIEWS.push('contactView');}
-  v.innerHTML=`<div class="panel-head"><button class="icon-btn" type="button" aria-label="Volver" data-kc="volver"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#22407F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Un último paso</h2></div>
+  v.innerHTML=`<div class="panel-head"><button class="icon-btn" type="button" aria-label="Volver" data-kc="volver"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#22407F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Tu celular</h2></div>
   <div class="auth"><form id="fContacto" novalidate>
-    <p class="help">Dejanos el contacto de tu mamá, tu papá o quien te cuida. Si ya tenés 18, poné el tuyo. Se pide una sola vez.</p>
-    <input type="text" name="nombre" autocomplete="off" maxlength="60" placeholder="Nombre y apellido (adulto)" aria-label="Nombre y apellido (adulto)" value="">
-    <input type="tel" name="celular" inputmode="tel" autocomplete="off" maxlength="24" placeholder="WhatsApp, con código de área" aria-label="WhatsApp, con código de área">
-    ${d.mail?'':`<input type="email" name="mail" autocomplete="off" maxlength="120" placeholder="Email" aria-label="Email">`}
-    <label class="consent"><input type="checkbox" name="permiso"><span>Esa persona sabe que juego y está de acuerdo en dejar sus datos.</span></label>
-    <label class="consent"><input type="checkbox" name="novedades"><span>Quiero recibir novedades de Habitat por WhatsApp y por mail.</span></label>
+    <p class="help">Para jugar en Hero necesitamos tu celular. Tus papás o quien esté a cargo tienen que saberlo.</p>
+    <input type="tel" name="celular" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Celular, con código de área" aria-label="Celular, con código de área" value="${esc(cel||'')}">
+    ${d.mail?'':`<input type="email" name="mail" autocomplete="email" maxlength="120" placeholder="Email" aria-label="Email">`}
     <p class="msg" data-msg role="status"></p>
     <button class="primary" type="submit">Seguir</button>
-    <p class="kc-pie">Los usamos para ayudarte con la cuenta y acompañar. <a href="https://www.habitat-cfm.org/privacidad.html#kids-hero" target="_blank" rel="noopener">Cómo cuidamos tus datos</a></p>
+    <p class="kc-pie"><a href="https://www.habitat-cfm.org/privacidad.html#kids-hero" target="_blank" rel="noopener">Cómo cuidamos tus datos</a></p>
   </form></div>`;
   /* el traductor saltea los campos al crearlos: volver a poner sus ayudas hace que las traduzca */
   v.querySelectorAll('input[placeholder]').forEach(i=>['placeholder','aria-label'].forEach(k=>i.setAttribute(k,i.getAttribute(k))));
   const f=v.querySelector('form'),msg=f.querySelector('[data-msg]'),fin=ok=>{const e=kcEspera;kcEspera=null;if(e)e(ok);};
   v.querySelector('[data-kc]').onclick=()=>{fin(false);goBack();};
   f.onsubmit=async e=>{e.preventDefault();const el=f.elements,b=f.querySelector('button[type=submit]');
-    if(!el.permiso.checked){msg.textContent='Falta marcar la casilla de permiso.';return;}
     b.disabled=true;msg.textContent='';let r=null;
-    try{r=await kcPide('POST',{nombre:el.nombre.value,celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:'hero',novedades:el.novedades.checked,permiso:true});}catch(x){}
+    try{r=await kcPide('POST',{celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:'hero',permiso:true});}catch(x){}
     b.disabled=false;
-    if(r&&r.ok){try{localStorage.setItem('kh:contacto',u);}catch(x){}fin(true);return;}
+    if(r&&r.ok){try{sessionStorage.removeItem('kh:cel');localStorage.setItem('kh:contacto',u);}catch(x){}fin(true);return;}
     msg.textContent=(r&&r.msg)||'No pudimos guardar los datos. Revisá la conexión y probá de nuevo.';const mal=r&&el[r.error];if(mal&&mal.focus)mal.focus();};
   show('contactView');
 }

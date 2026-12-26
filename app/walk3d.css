@@ -2137,3 +2137,4 @@ body[data-branch=ados] #contactView .help{color:#DCCDAA}
 #contactView form input:-webkit-autofill{-webkit-text-fill-color:#1B2A4E;box-shadow:0 0 0 60px #fff inset}
 body[data-branch=ados] #contactView form input:-webkit-autofill{-webkit-text-fill-color:#F5E9CF;box-shadow:0 0 0 60px #1B1812 inset}
 #players .pcard[data-inv] .info{min-width:0}#players .pcard[data-inv] .info *{white-space:normal}#players li{min-width:0}
+#social .cel-in{width:100%;box-sizing:border-box;min-height:48px;padding:12px 15px;border-radius:16px;font:inherit;font-weight:800;font-size:16px;background:#0A1024;border:1px solid rgba(170,190,255,.2);color:#F3F6FF}#social .cel-in::placeholder{color:#8B96B8;opacity:1}#social .cel-in[hidden]{display:none}
