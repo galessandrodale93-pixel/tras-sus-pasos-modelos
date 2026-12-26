@@ -3,7 +3,7 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 const C = process.env.ENSAYO || "http://localhost:4400", hoy = () => new Date(Date.now() - 108e5).toISOString().slice(0, 10), mas = (n) => new Date(Date.now() - 108e5 + n * 864e5).toISOString().slice(0, 10);
-const va = async (rol, ruta, b) => { const r = await fetch(C + "/api/" + ruta, { method: b ? "POST" : "GET", headers: { ...(rol ? { "x-habitat-auth": "ensayo-" + rol } : {}), "content-type": "application/json" }, body: b && JSON.stringify(b), redirect: "manual" }); return { s: r.status, j: await r.json().catch(() => null), h: r.headers }; };
+const va = async (rol, ruta, b) => { const r = await fetch(C + "/api/" + ruta, { method: b ? "POST" : "GET", headers: { ...(rol ? { "x-habitat-auth": "ensayo-" + rol } : {}), "content-type": "application/json", ...(b ? { origin: C } : {}) }, body: b && JSON.stringify(b), redirect: "manual" }); return { s: r.status, j: await r.json().catch(() => null), h: r.headers }; };
 const mails = async () => (await (await fetch(C + "/ensayo/parte")).json()).mails;
 before(async () => { await fetch(C + "/ensayo/cero"); });
 
@@ -50,6 +50,12 @@ test("comprar un curso: paga lo que dice Wix, se habilita una sola vez y sale un
   const a = (await mails()).length, ok = await paga("approved"); assert.equal(await est("tutor", ok), "libre", "el pago de otra persona no sirve");
   await Promise.all([mp(ok), mp(ok), est("nuevo", ok)]); assert.equal(await est("nuevo", ok), "inscripto"); await mp(ok); const M = (await mails()).slice(a); assert.equal(M.length, 1, JSON.stringify(M)); assert.match(M[0].asunto, /Tu curso ya está abierto/); assert.deepEqual(M[0].para, ["nueva@ensayo.test"]);
   assert.equal((await va("nuevo", "curso-pago", { p: P })).j.inscripto, true); const I = (await va("direccion", "ingresos")).j; assert.equal(JSON.stringify(I).split('"mp-' + ok + '"').length - 1, 1); assert.match(JSON.stringify(I), /Cursos online/);
+});
+test("ranking de la biblioteca: aparece quien se suma, con su apodo, y cada envío cuenta una vez", async () => {
+  assert.deepEqual((await va("", "ranking")).j.todos.lista, []); assert.equal((await va("", "ranking", { op: "entrar", apodo: "Nadie" })).s, 401);
+  for (const [r, a, n] of [["alumno", "Lucero", 14], ["nuevo", "Faro", 9]]) { assert.equal((await va(r, "ranking", { op: "entrar", apodo: a })).s, 200); for (let i = 0; i < 2; i++) assert.equal((await va(r, "ranking", { op: "suma", lote: "lote-" + r, dias: { [hoy()]: n } })).s, 200); }
+  const p = (await va("", "ranking")).j; assert.deepEqual(p.todos.lista, [{ p: 1, a: "Lucero", n: 14 }, { p: 2, a: "Faro", n: 9 }]); assert.equal(p.yo, undefined);
+  const g = (await va("alumno", "ranking")).j; assert.ok(g.grupo.nombre); assert.equal(g.grupo.gente, 1); for (const r of ["alumno", "nuevo"]) await va(r, "ranking", { op: "salir" }); assert.equal((await va("", "ranking")).j.todos.gente, 0);
 });
 test("los avisos del día se pueden repetir sin mandar dos veces", async () => {
   await va("", "avisos"); const a = (await mails()).length; const r = await va("", "avisos"); assert.equal(r.s, 200); assert.deepEqual(r.j.fallas, []); assert.equal((await mails()).length, a, "la segunda vez no sale ningún mail");
