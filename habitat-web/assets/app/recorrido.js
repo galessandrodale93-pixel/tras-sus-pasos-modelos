@@ -114,6 +114,6 @@
     g.style.opacity = b - y > 20 ? 1 : 0; L.classList.toggle('os', b - y <= 20); g.style.transform = 'translate(' + x + 'px,' + y + 'px)'; g.style.width = w + 'px'; g.style.height = Math.max(0, b - y) + 'px';
   }
   var bt = $('#ntR'); if (bt) bt.onclick = function () { if (corre()) { window.HabitatApp.toast('Terminá tu tiempo y después lo ves'); return; } empezar(); };
-  // la primera vez arranca solo, salvo que haya un tiempo en curso
-  setTimeout(function solo() { if (document.hidden) { document.addEventListener('visibilitychange', function () { setTimeout(solo, 600); }, { once: true }); return; } if (!C && !visto() && !corre() && !$('.ap-m')) empezar(true); }, 900);
+  // la primera vez arranca solo, salvo que haya un tiempo en curso o venga de la biblioteca a escribir
+  setTimeout(function solo() { if (document.hidden) { document.addEventListener('visibilitychange', function () { setTimeout(solo, 600); }, { once: true }); return; } if (!window.HabitatLlega && !C && !visto() && !corre() && !$('.ap-m')) empezar(true); }, 900);
 })();

@@ -1,7 +1,7 @@
 /* Mi diario: una hoja continua por mes. La fecha se pone sola, se guarda solo mientras se escribe y a la noche se lee en grande para pasarlo al papel.
    Se usa en la página del diario y en la solapa «Mi diario» de Tiempo con Dios. Cada persona ve solo lo suyo (colección CampusDiario). */
 (function () {
-var A = window.HabitatAuth, X = window.CampusExtra, esc = X.esc, KB = 'habitat:dh', KV = 'habitat:dh-visto';
+var A = window.HabitatAuth, X = window.CampusExtra, esc = X.esc, KB = 'habitat:dh', KV = 'habitat:dh-visto', KN = 'habitat:dj-nuevo', KT = 'habitat:dj-traer';
 var MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'], DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 var el, yo = '', mes, L = [], abierto = null, busca = '', turno = 0, E = null, hoyK = '';
 var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, pon = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -44,6 +44,15 @@ async function rescatar() { // lo último que no llegó a guardarse
   var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId; })[0];
   var o = r || { f: new Date(b.f) }; o.texto = juntar(o.texto, b.base, b.texto); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
   if (lleno(o)) await X.saveEntry(o); pon(KB, null);
+}
+
+/* lo que llega de la biblioteca: un versículo para escribir hoy, y lo que se había escrito allá antes de unir los diarios */
+var nuevo = function () { var p = ls(KN, null); if (p && Date.now() - p.d > 6048e5) { pon(KN, null); p = null; } return p; };
+async function traer() { var T = ls(KT, []); while (T.length) { var e = T[0]; await X.saveEntry(Object.assign({}, e, { f: new Date(e.f) })); T.shift(); pon(KT, T.length ? T : null); } }
+function recibir() {
+  var p = nuevo(); if (!p || !E) return; pon(KN, null);
+  if (!E.cita && !E.versiculo) { E.cita = p.cita; E.versiculo = p.versiculo; } else if (E.cita !== p.cita) E.texto = (E.texto ? E.texto.replace(/\s+$/, '') + '\n\n' : '') + '«' + p.versiculo + '» ' + p.cita + '\n';
+  if (E._base == null) E._base = ''; pintar(); toco(E); var t = E._ta; if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); setTimeout(function () { var h = t.closest('.dj-d'); h.style.scrollMarginTop = '160px'; h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350); }
 }
 
 /* ---- pantalla ---- */
@@ -135,7 +144,7 @@ async function descargar(que) {
 
 async function montar(donde) {
   el = donde;
-  if (!A || !A.loggedIn()) { el.innerHTML = '<p class="cx-empty" style="text-align:center">Tu diario se guarda en tu cuenta.</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
+  if (!A || !A.loggedIn()) { el.innerHTML = (function (p) { return p ? '<blockquote style="max-width:560px;margin:0 auto 18px;text-align:center;font:500 21px/1.45 var(--serif)">' + esc(p.versiculo) + ' <cite style="display:block;font:600 15px/1.4 var(--sans,inherit);margin-top:8px">' + esc(p.cita) + '</cite></blockquote>' : ''; })(nuevo()) + '<p class="cx-empty" style="text-align:center">' + (nuevo() ? 'Este versículo te espera. Ingresá, y escribí lo que Dios te habló: tu diario se guarda en tu cuenta.' : 'Tu diario se guarda en tu cuenta.') + '</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
   if ($('.dj')) { el.querySelectorAll('textarea').forEach(crece); return; }
   mes = new Date(); mes = new Date(mes.getFullYear(), mes.getMonth(), 1); marco();
   el.addEventListener('click', async function (ev) {
@@ -147,8 +156,8 @@ async function montar(donde) {
     if (a === 'noche') { await Promise.race([salvarTodo(), new Promise(function (r) { setTimeout(r, 2500); })]); var V = L.filter(lleno), k = V.length ? dk(V[0].f) : ''; noche(V.filter(function (x) { return dk(x.f) === k; })); }
     if (a === 'wm' || a === 'wa') { var o = b.textContent; b.textContent = 'preparando…'; try { await descargar(a === 'wm' ? 'mes' : 'anio'); b.textContent = o; } catch (x) { b.textContent = 'no se pudo, tocá de nuevo'; } }
   });
-  try { var m = (await A.api('GET', '/members/v1/members/my')).member; yo = (m && m.id) || ''; await rescatar(); } catch (e) {}
-  await cargar();
+  try { var m = (await A.api('GET', '/members/v1/members/my')).member; yo = (m && m.id) || ''; await rescatar(); await traer(); } catch (e) {}
+  await cargar(); recibir();
   document.addEventListener('visibilitychange', async function () {
     if (document.hidden) { salvarTodo(); return; }
     if (!el.isConnected || busca || abierto || document.getElementById('djN') || L.some(function (e) { return e._sucia; })) return;
@@ -156,5 +165,8 @@ async function montar(donde) {
     if (!E || document.activeElement !== E._ta || hoyK !== dk(ahora)) cargar();
   });
 }
+if (nuevo()) window.HabitatLlega = true;
+// al volver de ingresar, directo a la hoja donde espera el versículo
+if (!location.hash && /intimidad/.test(location.pathname) && A && A.loggedIn() && nuevo()) history.replaceState(null, '', '#diario');
 window.HabitatDiario = { montar: montar, descargar: descargar };
 })();
