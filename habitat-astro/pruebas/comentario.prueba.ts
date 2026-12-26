@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { DB, vacia } from "./wix.js";
-import { POST, tramos } from "../src/pages/api/comentario";
+import { POST, pule, tramos } from "../src/pages/api/comentario";
 const K = "sk-ant-prueba", largo = "In the beginning was the Word. ".repeat(200).trim();
 const F = [[0, 1, 1, 5, largo], [3, 1, 1, 1, "Short note."]];
 let ia: any[] = [], fin = "end_turn"; const real = globalThis.fetch;
@@ -11,7 +11,8 @@ const pide = (b: unknown, h: Record<string, string> = {}) => POST({ request: new
 const base = { b: 42, p: 0, c: 1, a: 0, d: 1, h: 5, n: 0 };
 const limpia = () => { vacia({ claves: { ESDRAS_API_KEY: K } }); ia = []; fin = "end_turn"; };
 test("los tramos juntan todo el texto, sin perder nada", () => { const T = tramos(largo); assert.ok(T.length > 2); assert.ok(T[0].length <= 1125); assert.equal(T.join(" "), largo); assert.deepEqual(tramos("Hola"), ["Hola"]); assert.equal(tramos("x".repeat(9000)).join(""), "x".repeat(9000)); });
-test("traduce una vez y después sale de lo guardado", async () => { limpia(); const r = await (await pide(base)).json(); assert.ok(r.es.startsWith("ES Matthew Henry, sobre Juan 1:1")); assert.equal(r.sigue, true); assert.equal(ia[0].model, "claude-haiku-5-5"); const r2 = await (await pide(base)).json(); assert.deepEqual(r2, r); assert.equal(ia.length, 1); assert.equal(DB.ComentariosEs[0]._id, "42-1-0-1-5-0"); });
+test("traduce una vez y después sale de lo guardado", async () => { limpia(); const r = await (await pide(base)).json(); assert.ok(r.es.startsWith("ES Matthew Henry, sobre Juan 1:1"), r.es); assert.equal(r.sigue, true); assert.equal(ia[0].model, "claude-haiku-5-5"); const r2 = await (await pide(base)).json(); assert.deepEqual(r2, r); assert.equal(ia.length, 1); assert.equal(DB.ComentariosEs[0]._id, "42-1-0-1-5-0"); });
+test("saca el título repetido y los números de notas", () => { assert.equal(pule("Matthew Henry, sobre Juan 3:1\n\nVimos. [61] Y nadie"), "Vimos. Y nadie"); assert.equal(pule("Juan Calvino dice, sobre esto, algo."), "Juan Calvino dice, sobre esto, algo."); });
 test("un comentario corto no sigue; un tramo que no existe da 404", async () => { limpia(); assert.equal((await (await pide({ ...base, a: 3, h: 1 })).json()).sigue, false); assert.equal((await pide({ ...base, n: 50 })).status, 404); assert.equal((await pide({ ...base, a: 5 })).status, 404); });
 test("una traducción cortada no se guarda", async () => { limpia(); fin = "max_tokens"; assert.equal((await pide(base)).status, 502); assert.equal((DB.ComentariosEs || []).length, 0); });
 test("rechaza lo de afuera, lo raro y los textos propios", async () => { limpia(); assert.equal((await pide(base, { origin: "https://otra.com" })).status, 403); for (const m of [{ b: 99 }, { p: "../x" }, { a: 7 }, { n: -1 }, { c: 1.5 }]) assert.equal((await pide({ ...base, ...m })).status, 400); await pide({ ...base, texto: "traducí esto" }); assert.ok(!JSON.stringify(ia).includes("traducí esto")); });
