@@ -2125,3 +2125,7 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 .v3lobby.armando .la-calma{font-size:12px}
 }
 @media (max-height:350px){.v3lobby.lb2 .lb-modo button{height:76px!important;min-height:0!important}}
+
+/* la toma del primer minuto: los botones se corren un momento para que se vea el paisaje */
+#v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox{transition:opacity .45s ease}
+body.v3toma :is(#v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox){opacity:0!important;pointer-events:none}

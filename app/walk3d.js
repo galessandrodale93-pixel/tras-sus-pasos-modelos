@@ -2323,7 +2323,7 @@ function miniTick(dt) {
 }
 // PC: sugerir pantalla completa al entrar (una vez por sesión, se cierra sola a los 6 s o con la X)
 function fullHint() {
-  if (document.getElementById('v3tut') || document.querySelector('.hst, #v3sheet:not([hidden])')) { setTimeout(fullHint, 4000); return; }
+  if (document.getElementById('v3tut') || document.querySelector('.hst, #v3sheet:not([hidden]), #v3reveal') || (() => { try { const q = iniP(); return q.on && !q.g; } catch (e) { return false; } })()) { setTimeout(fullHint, 4000); return; }
   try { if (fullHint.done || !matchMedia('(pointer: fine)').matches || matchMedia('(pointer: coarse)').matches) return; const d = document; if (d.fullscreenElement || d.webkitFullscreenElement || (screen.height - innerHeight < 4 && screen.width - innerWidth < 4)) return; if (sessionStorage.getItem('tsp:fullHint')) return; sessionStorage.setItem('tsp:fullHint', '1'); } catch (e) { return; }
   fullHint.done = true; const mac = /Mac/i.test(navigator.platform || navigator.userAgent), el = document.createElement('div'); el.className = 'v3full';
   el.innerHTML = `<span>🖥️</span><p>Para vivir la experiencia completa, apretá <kbd>${mac ? 'Ctrl+Cmd+F' : 'F11'}</kbd> y jugá en pantalla completa.</p><button class="v3full-go">Pantalla completa</button><button class="v3full-x" aria-label="Cerrar">✕</button>`;
@@ -7904,17 +7904,17 @@ function iniSolo(t, G0) {
 function iniLug() { const n = G().NODES[nodeActive()]; return (n && n.label) || 'Nazaret'; }
 function iniFly() {
   const a = S.av.position, id = nodeActive(), m = id && S.markers[id]; if (!m) return; const b = [m.position.x, m.position.z];
-  const dx = b[0] - a.x, dz = b[1] - a.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, x = a.x - ux * 9, z = a.z - uz * 9;
+  const dx = b[0] - a.x, dz = b[1] - a.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, x = a.x - ux * 10.5, z = a.z - uz * 10.5;
   INI.fly = { t: 0, p: new THREE.Vector3(x, Math.max(S.W.hAt(x, z), a.y) + 9.5, z), l: new THREE.Vector3(b[0], S.W.hAt(b[0], b[1]) + 2.5, b[1]), u: [ux, uz], q: new THREE.Quaternion(), o: new THREE.Object3D() };
-  try { misPop(iniLug(), 'Tu historia empieza ahí adelante'); } catch (e) {}
+  document.body.classList.add('v3toma'); try { misPop(iniLug(), 'Tu historia empieza ahí adelante'); } catch (e) {}
 }
 /* corre después de la cámara de siempre y la mezcla con la toma, así no toca nada de la cámara normal */
 function iniCam(dt) {
   const F = INI.fly; if (!F || !S || !S.av) return; const C = S.camera;
   if (!F.out && (S.freeMoving || S.walking || sheetUp()) && F.t > .3) { F.out = 1; F.t = Math.max(F.t, 3.4); }
-  F.t += Math.min(dt, .25); const T0 = 1.5, T1 = 3.4, T2 = 4.6, s = v => v * v * (3 - 2 * v), k = F.t < T0 ? s(F.t / T0) : F.t < T1 ? 1 : s(Math.max(0, 1 - (F.t - T1) / (T2 - T1)));
-  if (F.t >= T2) { INI.fly = null; return; }
-  const av = Math.min(F.t, T1) * .9; F.o.position.set(F.p.x + F.u[0] * av, F.p.y, F.p.z + F.u[1] * av); F.o.up.set(0, 1, 0);
+  { const n = performance.now(); F.t += Math.min(.4, (n - (F.n || n)) / 1000); F.n = n; } const T0 = 1.5, T1 = 3.4, T2 = 4.6, s = v => v * v * (3 - 2 * v), k = F.t < T0 ? s(F.t / T0) : F.t < T1 ? 1 : s(Math.max(0, 1 - (F.t - T1) / (T2 - T1)));
+  if (F.t >= T2) { INI.fly = null; document.body.classList.remove('v3toma'); return; }
+  const av = Math.min(F.t, T1) * .35; F.o.position.set(F.p.x + F.u[0] * av, F.p.y, F.p.z + F.u[1] * av); F.o.up.set(0, 1, 0);
   /* la cámara mira hacia -Z y un Object3D hacia +Z: se apunta con la matriz de cámara */
   F.m = F.m || new THREE.Matrix4(); F.m.lookAt(F.o.position, F.l, F.o.up); F.q.setFromRotationMatrix(F.m);
   C.position.lerp(F.o.position, k); C.quaternion.slerp(F.q, k); if (S.W && S.W.sky) S.W.sky.position.copy(C.position);
@@ -10508,7 +10508,7 @@ function loop(now) {
   S.fill.position.copy(S.camera.position); S.fill.target.position.copy(a);
   { let i = 0; for (const id in S.markers) { const m = S.markers[id], o = m.userData.orb; i++; const d2 = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2, vis = d2 < [4900, 8100, 14400, 22500][QUAL.lv]; if (m.visible !== vis) m.visible = vis; if (d2 > 6400) continue; o.rotation.y = t * 1.4 + i; o.position.y = (o.geometry.type === 'TorusGeometry' ? .2 : 1.05 + Math.sin(t * 2 + i) * .08); } }
   if (S.flies) { S.flies.visible = false; S.flies.material.opacity = .6 + Math.sin(t * 3) * .3; S.flies.rotation.y = Math.sin(t * .05) * .02; }
-  cineTick(dt); if (INI.fly) try { iniCam(dt); } catch (e) { INI.fly = null; } if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
+  cineTick(dt); if (INI.fly) try { iniCam(dt); } catch (e) { INI.fly = null; document.body.classList.remove('v3toma'); } if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; qRealFin(q0); QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
   idle(dt); if (tB) misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} if (tB) { crowdTick(); try { ladosTick(); } catch (e) {} roomTick(tB); } survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
