@@ -2129,3 +2129,11 @@ body:has(#v3teab) #v3fogb,body:has(#v3teab) #v3exb,body:has(#v3enrb) #v3exb,body
 /* la toma del primer minuto: los botones se corren un momento para que se vea el paisaje */
 #v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox{transition:opacity .45s ease}
 body.v3toma :is(#v3go,.v3surv,.v3acts,.v3fan,.v3comp,.v3baghud,#v3obj,.v3cam,.v3mapbtn,#v3joy,#v3wp,#v3crest,.v3mmbox,.v3kbld,.v3kalb){opacity:0!important;pointer-events:none}
+
+.kc-pie{font-size:13px;font-weight:700;margin:0;text-align:center;opacity:.85}.kc-pie a{color:inherit}
+body[data-branch=ados] #contactView form input:not([type=checkbox]){background:rgba(0,0,0,.34);border:1px solid rgba(233,195,122,.34);color:#F5E9CF;caret-color:#E9C37A}
+body[data-branch=ados] #contactView form input:not([type=checkbox])::placeholder{color:#C9BB9A;opacity:1}
+body[data-branch=ados] #contactView .help{color:#DCCDAA}
+#contactView form input:-webkit-autofill{-webkit-text-fill-color:#1B2A4E;box-shadow:0 0 0 60px #fff inset}
+body[data-branch=ados] #contactView form input:-webkit-autofill{-webkit-text-fill-color:#F5E9CF;box-shadow:0 0 0 60px #1B1812 inset}
+#players .pcard[data-inv] .info{min-width:0}#players .pcard[data-inv] .info *{white-space:normal}#players li{min-width:0}

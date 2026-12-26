@@ -28,7 +28,7 @@ const I18N=await import('./i18n.js');await I18N.ready;const TT=s=>I18N.t(s);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/localhost|127\.0\.0\.1/.test(location.hostname)){const reg=()=>navigator.serviceWorker.register('/tsp-sw.js',window.TSP_SW_SCOPE?{scope:window.TSP_SW_SCOPE}:undefined).catch(()=>{});if(document.readyState==='complete')reg();else window.addEventListener('load',reg);}}catch(e){}
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./walk3d.css', import.meta.url).href; document.head.appendChild(l); }
 const { subscribeMember, getMemberState, login, register, verifyEmail, logout, refreshMember } = await import((window.TSP_WIX || location.origin + "/js/wix") + "/member-store.js");
-const { wixRequest, mintTokens, setTokens } = await import((window.TSP_WIX || location.origin + "/js/wix") + "/client.js");
+const { wixRequest, mintTokens, setTokens, accessToken } = await import((window.TSP_WIX || location.origin + "/js/wix") + "/client.js");
 const { WIX_CLIENT_ID } = await import((window.TSP_WIX || location.origin + "/js/wix") + "/config.js");
 const { queryItems, insertItem, patchItemFields } = await import((window.TSP_WIX || location.origin + "/js/wix") + "/items.js");
 const REGIONS=[{id:'nacimiento',name:'Nacimiento'},{id:'infancia',name:'Infancia'},{id:'bautismo',name:'Bautismo'},{id:'galilea',name:'Galilea'},{id:'milagros',name:'Milagros'},{id:'parabolas',name:'Parábolas'},{id:'jerusalen',name:'Jerusalén'},{id:'cruz',name:'La cruz'},{id:'resurreccion',name:'Resurrección'}];
@@ -2847,7 +2847,9 @@ function renderSession(s){
 }
 const LANDING={kids:'homeView',ados:'adosView'};
 const onLanding=()=>['hubView','homeView','adosView'].some(v=>$('#'+v).hidden===false);
-function play(b){setBranch(b);const s=getMemberState();if(s.loading){setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else startDemo(b);}
+function play(b){setBranch(b);const s=getMemberState();if(s.loading){setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(TESTER())startDemo(b);else openAuth(true);}
+/* desde el 26/12/2026 se juega solo con cuenta; sin cuenta entran nada más que los aparatos de prueba (?tester=…) */
+const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
 function salirDeSala(){try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;setBranch(b);show(LANDING[b]);renderSession(getMemberState());try{if(sessionStorage.getItem('kh-login')){sessionStorage.removeItem('kh-login');setTimeout(()=>{if(!getMemberState().loggedIn)openAuth();},250);}}catch(e){}}
@@ -2860,7 +2862,7 @@ function hubNuevo(){const h=$('#hubView');if(!h||h.dataset.nuevo)return;h.datase
 function goHome(){salirDeSala();current=null;branch=null;delete document.body.dataset.branch;try{history.replaceState(null,'',location.pathname);}catch(e){}show('hubView');hubNuevo();try{renderSession(getMemberState());}catch(e){}}
 function goBack(){if(branch&&LANDING[branch])landing(branch);else goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Invitado',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#FF8A2B'}};profiles=[current];enterMap();}
-function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}history.replaceState(null,'',location.pathname+'#'+sala[1]);landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){startDemo(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
+function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}history.replaceState(null,'',location.pathname+'#'+sala[1]);landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){const b=raw==='jugar-kids'?'kids':'ados';if(TESTER()&&!getMemberState().loggedIn&&!getMemberState().loading)startDemo(b);else play(b);return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
 addEventListener('hashchange',()=>{const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-session] [data-act]');if(a){if(a.dataset.act==='login')openAuth();else doLogout();return;}
@@ -2882,7 +2884,7 @@ async function renderFamily(){
   if(!ps.length){el.innerHTML='<p class="fam-empty">Todavía no hay personajes. Elegí Kids o Hero más arriba para crear el primero.</p>';return;}
   ps.sort((a,b)=>total(b)-total(a));
   el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/3 etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
-  el.querySelectorAll('.fam-card').forEach(c=>c.onclick=()=>{const p=ps.find(x=>x.id===c.dataset.id);if(!p)return;setBranch(p.rama);profiles=ps.filter(x=>x.rama===p.rama);current=p;enterMap();});
+  el.querySelectorAll('.fam-card').forEach(c=>c.onclick=()=>{const p=ps.find(x=>x.id===c.dataset.id);if(!p)return;setBranch(p.rama);contacto().then(ok=>{if(!ok)return;profiles=ps.filter(x=>x.rama===p.rama);current=p;enterMap();});});
 }
 $('#family').addEventListener('click',e=>{if(e.target.closest('[data-act="login"]'))openAuth();});
 /* pulso semanal de la portada */
@@ -2916,13 +2918,15 @@ renderReto();
 function doLogout(){current=null;logout(location.pathname).catch(()=>{});}
 
 /* ingreso */
-function openAuth(){showForm('fLogin');show('authView');}
+function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();show('authView');}
+/* ¿en este aparato ya entró alguien con su cuenta? Entonces se abre «Ingresar»; si no, «Crear cuenta» */
+const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
 function showForm(id){['fLogin','fSignup','fVerify'].forEach(f=>$('#'+f).hidden=f!==id);$('#approval').hidden=true;document.querySelectorAll('.tabs button').forEach(t=>t.setAttribute('aria-selected',String((t.dataset.tab==='login'&&id==='fLogin')||(t.dataset.tab==='signup'&&id==='fSignup'))));document.querySelectorAll('.auth [data-msg]').forEach(m=>m.textContent='');authMode(id);}
 function authMode(id){const t=teen(),su=id==='fSignup';$('#social').hidden=id==='fVerify';$('#teenConsent').hidden=!(t&&su);$('#socialMsg').textContent='';$('#signupHelp').textContent=t?'Si tenés entre 12 y 18 años podés crear tu propia cuenta. Tus papás o quien esté a cargo tienen que saberlo.':'La cuenta la crea una persona adulta: mamá, papá o quien esté a cargo. Adentro van a poder crear un personaje para cada chico de la familia.';$('#sFirst').placeholder=t?'Tu nombre':'Tu nombre (adulto)';}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
 $('#authBack').onclick=goBack;
-$('#demoBtn').onclick=()=>startDemo(branch||'kids');
+$('#demoBtn').onclick=()=>{if(TESTER())startDemo(branch||'kids');};
 const ERR={invalidPassword:'La contraseña no coincide con esa cuenta.',invalidEmail:'Revisá el email: no encontramos una cuenta con ese dato.',emailAlreadyExists:'Ese email ya tiene cuenta. Ingresá con tu contraseña.',resetPassword:'Esta cuenta necesita una contraseña nueva. Revisá tu email.'};
 function afterAuth(r,form){
   if(r.state==='SUCCESS'){if(branch)loadProfiles();else goHome();return;}
@@ -2967,9 +2971,57 @@ async function socialFinish(){
   catch(e){console.warn(e);setTimeout(()=>toast('No se pudo completar el ingreso. Probá de nuevo.'),400);return false;}
 }
 
+/* ===== El contacto de una persona adulta (nombre, mail y WhatsApp). Google y Facebook dan el mail, el celular no: se pide una sola vez,
+   después de ingresar. Lo guarda api/kh-contacto con la sesión de la cuenta. Si la web no responde, se juega igual y se pide la próxima. ===== */
+const KC_API=(/habitat-cfm\.org$/.test(location.hostname)?location.origin:'https://www.habitat-cfm.org')+'/api/kh-contacto';
+let kcEspera=null;
+async function kcPide(m,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(KC_API,{method:m,headers:{'Content-Type':'text/plain','x-habitat-auth':await accessToken()},body:b?JSON.stringify(b):undefined,signal:c.signal});return await r.json();}finally{clearTimeout(t);}}
+async function contacto(){
+  const u=khUid();if(!u)return true;try{localStorage.setItem('kh:cuenta','1');if(localStorage.getItem('kh:contacto')===u)return true;}catch(e){}
+  let d=null;try{d=await kcPide('GET');}catch(e){}
+  if(!d||d.error)return true;
+  if(!d.falta){try{localStorage.setItem('kh:contacto',u);}catch(e){}return true;}
+  if(kcEspera)kcEspera(false);
+  return new Promise(ok=>{kcEspera=ok;kcForm(d,u);});
+}
+function kcForm(d,u){
+  const hero=branch==='ados';let v=$('#contactView');
+  if(!v){v=document.createElement('main');v.className='app';v.id='contactView';v.hidden=true;$('#authView').after(v);VIEWS.push('contactView');}
+  let sabe=false;try{sabe=!!localStorage.getItem('tsp:consent');}catch(e){}
+  v.innerHTML=`<div class="panel-head"><button class="icon-btn" type="button" aria-label="Volver" data-kc="volver"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#22407F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Un último paso</h2></div>
+  <div class="auth"><form id="fContacto" novalidate>
+    <p class="help">${hero?'Dejanos el contacto de tu mamá, tu papá o quien te cuida. Si ya tenés 18, poné el tuyo.':'Dejanos el contacto de la persona adulta a cargo: mamá, papá o quien cuida a los chicos.'} Se pide una sola vez.</p>
+    <input type="text" name="nombre" autocomplete="${hero?'off':'name'}" maxlength="60" placeholder="Nombre y apellido (adulto)" aria-label="Nombre y apellido (adulto)" value="${hero?'':esc(d.nombre||'')}">
+    <input type="tel" name="celular" inputmode="tel" autocomplete="${hero?'off':'tel'}" maxlength="24" placeholder="WhatsApp, con código de área" aria-label="WhatsApp, con código de área">
+    ${d.mail?'':`<input type="email" name="mail" autocomplete="${hero?'off':'email'}" maxlength="120" placeholder="Email" aria-label="Email">`}
+    <label class="consent"><input type="checkbox" name="permiso"${sabe&&!hero?' checked':''}><span>${hero?'Esa persona sabe que juego y está de acuerdo en dejar sus datos.':'Soy la persona adulta a cargo y estoy de acuerdo en dejar estos datos.'}</span></label>
+    <label class="consent"><input type="checkbox" name="novedades"><span>Quiero recibir novedades de Habitat por WhatsApp y por mail.</span></label>
+    <p class="msg" data-msg role="status"></p>
+    <button class="primary" type="submit">Seguir</button>
+    <p class="kc-pie">Los usamos para ayudarte con la cuenta y acompañar. <a href="https://www.habitat-cfm.org/privacidad.html#kids-hero" target="_blank" rel="noopener">Cómo cuidamos tus datos</a></p>
+  </form></div>`;
+  /* el traductor saltea los campos al crearlos: volver a poner sus ayudas hace que las traduzca */
+  v.querySelectorAll('input[placeholder]').forEach(i=>['placeholder','aria-label'].forEach(k=>i.setAttribute(k,i.getAttribute(k))));
+  const f=v.querySelector('form'),msg=f.querySelector('[data-msg]'),fin=ok=>{const e=kcEspera;kcEspera=null;if(e)e(ok);};
+  v.querySelector('[data-kc]').onclick=()=>{fin(false);goBack();};
+  f.onsubmit=async e=>{e.preventDefault();const el=f.elements,b=f.querySelector('button[type=submit]');
+    if(!el.permiso.checked){msg.textContent='Falta marcar la casilla de permiso.';return;}
+    b.disabled=true;msg.textContent='';let r=null;
+    try{r=await kcPide('POST',{nombre:el.nombre.value,celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:hero?'hero':'kids',novedades:el.novedades.checked,permiso:true});}catch(x){}
+    b.disabled=false;
+    if(r&&r.ok){try{localStorage.setItem('kh:contacto',u);}catch(x){}fin(true);return;}
+    msg.textContent=(r&&r.msg)||'No pudimos guardar los datos. Revisá la conexión y probá de nuevo.';const mal=r&&el[r.error];if(mal&&mal.focus)mal.focus();};
+  show('contactView');
+}
+/* lo que alguien ya había jugado como invitado en este aparato pasa a su primer personaje */
+const invK=b=>CACHE+':demo-'+b;
+function invitadoAntes(b){try{if(TESTER())return null;const d=JSON.parse(localStorage.getItem(invK(b))||'null');return d&&typeof d==='object'&&((d.playMs||0)>6e4||totalRaw({...blank(),...d})>0)?d:null;}catch(e){return null;}}
+let llevar=null;
+
 /* personajes de la cuenta */
 async function loadProfiles(){
   salirDeSala();
+  if(!await contacto())return;
   show('profilesView');
   $('#profTitle').textContent=`¿Quién juega? · ${BR[branch].name}`;
   $('#profNote').textContent=branch==='kids'?'Cada chico de la familia puede tener su propio personaje.':'Cada adolescente de la familia puede tener su propio personaje.';
@@ -2986,7 +3038,8 @@ function renderProfiles(){
   const list=profiles.slice().sort((a,b)=>total(b)-total(a));
   $('#players').innerHTML=list.length?list.map(p=>`<li><button class="pcard glass" data-id="${esc(p.id)}"><svg width="56" height="56" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span>${p.avatar.age} años · ${fmt(total(p))} pts · ${stagesDone(p)} de 3 etapas</span></span><span class="go">Jugar</span></button></li>`).join(''):'<li class="empty glass">Todavía no hay personajes en esta rama. Creá el primero.</li>';
   $('#newPlayer').hidden=false;
-  $('#players').querySelectorAll('.pcard').forEach(b=>b.onclick=()=>{current=profiles.find(p=>p.id===b.dataset.id);enterMap();});
+  const inv=invitadoAntes(branch);if(inv){const li=document.createElement('li');li.innerHTML='<button class="pcard glass" type="button" data-inv="1"><span class="info"><b>Seguir lo que jugaste como invitado</b><span>Creá tu personaje y tu avance pasa a tu cuenta</span></span><span class="go">Seguir</span></button>';$('#players').prepend(li);li.firstChild.onclick=()=>{llevar=inv;openCreate(false);};}
+  $('#players').querySelectorAll('.pcard[data-id]').forEach(b=>b.onclick=()=>{current=profiles.find(p=>p.id===b.dataset.id);enterMap();});
 }
 $('#profBack').onclick=goBack;
 
@@ -3045,14 +3098,15 @@ $('#cGo').onclick=async()=>{
   try{
     const av=JSON.stringify(draft);
     const rk=await insertItem('Ranking',{apodo:name,rama:branch,avatar:av,puntos:0,etapas:0});
-    const st={...blank(),rankId:rk._id};
+    const antes=llevar?Object.fromEntries(Object.keys(blank()).filter(k=>k in llevar).map(k=>[k,llevar[k]])):{};
+    const st={...blank(),...antes,rankId:rk._id};
     const it=await insertItem('Perfiles',{apodo:name,rama:branch,edad:draft.age,avatar:av,estado:JSON.stringify(st),puntos:0,etapas:0,medallas:0});
     patchItemFields('Ranking',rk._id,{perfil:it._id}).catch(()=>{});
-    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);enterMap();
+    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);if(llevar){llevar=null;try{localStorage.removeItem(invK(branch));}catch(e){}save();}enterMap();
   }catch(e){console.warn(e);$('#cErr').textContent='No pudimos crear el personaje. Revisá la conexión y probá de nuevo.';$('#cErr').hidden=false;$('#cGo').disabled=false;$('#cGo').textContent='Empezar el camino';}
 };
 $('#createBack').onclick=()=>{if(editing)enterMap();else loadProfiles();};
-$('#newPlayer').onclick=()=>openCreate(false);
+$('#newPlayer').onclick=()=>{llevar=null;openCreate(false);};
 
 /* mapa */
 /* portada: cómo se aprende jugando (se agrega debajo de las dos puertas) */
