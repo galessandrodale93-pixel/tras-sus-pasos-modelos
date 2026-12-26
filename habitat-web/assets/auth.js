@@ -56,7 +56,18 @@
     async loginEmail(email, password) {
       var r = await post('/_api/iam/authentication/v2/login', { loginId: { email: email }, password: password }, await visitor());
       if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
-      return r.state;
+      H._st = r.stateToken; return r.state;
+    },
+    // cuenta nueva con mail y contraseña. Si Wix pide confirmar el mail devuelve 'REQUIRE_EMAIL_VERIFICATION' y se sigue con verify(código)
+    async register(email, password, nombre) {
+      var r = await post('/_api/iam/authentication/v2/register', { loginId: { email: email }, password: password, profile: nombre ? { firstName: nombre } : {} }, await visitor());
+      if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
+      H._st = r.stateToken; return r.state;
+    },
+    async verify(code) {
+      var r = await post('/_api/iam/verification/v1/auth/verify', { code: code, stateToken: H._st }, await visitor());
+      if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
+      H._st = r.stateToken || H._st; return r.state;
     },
     loginGoogle() { return redirect({ idp: GOOGLE }); },
     loginFacebook() { return redirect({ idp: FACEBOOK }); },

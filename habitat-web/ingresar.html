@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/campus.css">
 <link rel="manifest" href="/app.webmanifest"><link rel="stylesheet" href="/assets/app/modo.css"><script src="/assets/app/modo.js"></script>
+<style>.lg-tb{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:rgba(16,37,29,.07)}.lg-tb button{min-height:42px;border:0;border-radius:999px;background:none;font:600 .92rem var(--sans);color:var(--ink);cursor:pointer}.lg-tb [aria-pressed=true]{background:#fff;box-shadow:0 2px 8px rgba(16,37,29,.14)}.lg-card [hidden],.lg-card.cod :is(.lg-tb,.g-btn,.or){display:none!important}.lg-card #lgGo{justify-content:center;text-align:center}</style>
 </head>
 <body data-solid="1" class="campus">
 <header class="top"><div class="wrap">
@@ -30,14 +31,18 @@
 <section class="lg-wrap"><div class="lg-bg" style="background-image:url('https://static.wixstatic.com/media/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d~mv2.jpg/v1/fit/w_1800,h_3600,q_82,enc_auto/43ca3b_c6ce05ca60a14606ad9863e52d5d8e9d.jpg')"></div>
   <div class="lg-card rv">
     <img class="lg-logo" src="https://static.wixstatic.com/media/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f~mv2.jpg/v1/fill/w_160,h_160,al_c,q_82,enc_auto/43ca3b_dbb2ca1106804e9b9271ee3989f69c9f.jpg" alt="Habitat">
-    <h1>Campus Habitat</h1><p>Entrá con la misma cuenta que usás hoy para tus cursos.</p>
+    <h1>Campus Habitat</h1><p id="lgSub">Entrá con la misma cuenta que usás hoy para tus cursos.</p>
+    <div class="lg-tb" role="group" aria-label="Ingresar o crear una cuenta"><button type="button" data-t="in" aria-pressed="true">Ingresar</button><button type="button" data-t="cr" aria-pressed="false">Crear cuenta</button></div>
     <button class="g-btn" type="button" id="gBtn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continuar con Google</button>
+    <button class="g-btn" type="button" id="fBtn"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.900 11.900v-8.400H7.100V12h3V9.400c0-3 1.800-4.700 4.500-4.700 1.300 0 2.700.2 2.700.2v3h-1.500c-1.500 0-2 .9-2 1.900V12h3.300l-.5 3.500h-2.800v8.400A12 12 0 0 0 24 12z"/></svg> Continuar con Facebook</button>
     <div class="or"><span>o con tu email</span></div>
     <form class="fx" id="lgForm" novalidate>
+      <div class="row" id="nmRow" hidden><label for="lgNm">Tu nombre</label><input id="lgNm" type="text" autocomplete="given-name" maxlength="40" placeholder="Tu nombre"></div>
       <div class="row"><label for="lgEmail">Email</label><input id="lgEmail" type="email" autocomplete="email" placeholder="tu@email.com" required></div>
       <div class="row" id="pwRow"><label for="lgPw">Contraseña</label><input id="lgPw" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
+      <div class="row" id="cdRow" hidden><label for="lgCd">Código</label><input id="lgCd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="El código que te llegó por mail"></div>
       <p class="lg-msg" id="lgMsg" role="status" aria-live="polite"></p>
-      <button class="btn btn-gold" type="submit" id="lgGo">Entrar al Campus</button>
+      <button class="btn btn-gold" type="submit" id="lgGo">Entrar</button>
     </form>
     <button class="fg" type="button" id="lgForgot">¿Olvidaste tu contraseña?</button>
   </div>
@@ -58,17 +63,23 @@
 <script>
 (function(){
 try{if(sessionStorage.getItem('kh:compuCon')){document.title='Ingresar a Kids & Hero';}}catch(e){}
-var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false;
+var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false,cr=false,cod=false;
+var NOM={in:'Entrar',cr:'Crear mi cuenta'},$i=function(i){return document.getElementById(i);};
 function msg(t,ok){m.textContent=t||'';m.className='lg-msg'+(ok?' ok':'');}
-function busy(b,t){go.disabled=b;go.textContent=b?'Entrando…':(t||'Entrar al Campus');}
+function busy(b,t){go.disabled=b;go.textContent=b?(cr?'Un momento…':'Entrando…'):(t||(cod?'Confirmar':cr?NOM.cr:NOM.in));}
+function modo(c){cr=c;cod=false;rec=false;msg('');$i('nmRow').hidden=!c;$i('cdRow').hidden=true;pw.hidden=false;fg.hidden=c;fg.textContent='¿Olvidaste tu contraseña?';$i('lgEmail').parentNode.hidden=false;var p=$i('lgPw');p.autocomplete=c?'new-password':'current-password';p.placeholder=c?'Al menos 6 caracteres':'••••••••';go.textContent=c?NOM.cr:NOM.in;document.querySelectorAll('.lg-tb button').forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.t==='cr')===c));});}
+function codigo(){cod=true;document.querySelector('.lg-card').classList.add('cod');$i('nmRow').hidden=true;$i('lgEmail').parentNode.hidden=true;pw.hidden=true;fg.hidden=true;$i('cdRow').hidden=false;go.textContent='Confirmar';msg('Te mandamos un código a tu mail. Escribilo acá (fijate también en spam).',true);$i('lgCd').focus();}
 (function(){var q=new URLSearchParams(location.search).get('ret');if(q&&/^\/[a-z0-9-]+\.html$/.test(q)){try{sessionStorage.setItem('habitat:ret',q);}catch(e){}window.__ret=q;}})();
+var DE=window.__ret||'';try{DE=DE||sessionStorage.getItem('habitat:ret')||'';}catch(e){}
+if(/intimidad|biblioteca|biblia|devocional|diario/.test(DE)){document.querySelector('.lg-card h1').textContent='Tu cuenta de Habitat';$i('lgSub').textContent='Es gratis. Ahí quedan guardados tu diario, tus versículos para orar y tu tiempo con Dios, para verlos en cualquier dispositivo.';}
+document.querySelectorAll('.lg-tb button').forEach(function(b){b.onclick=function(){modo(b.dataset.t==='cr');};});go.textContent=NOM.in;if(new URLSearchParams(location.search).get('crear'))modo(true);
 function ret(){var r=window.__ret||'/campus.html';try{r=sessionStorage.getItem('habitat:ret')||r;sessionStorage.removeItem('habitat:ret');}catch(e){}location.replace(r);}
 var FT=new URLSearchParams(location.search).get('forgotPasswordToken');
 if(FT){/* venimos del mail «Restablecer contraseña»: la persona crea su contraseña nueva acá */
  history.replaceState(null,'','/ingresar.html');rec=false;
  var hd=document.querySelector('.lg-card h1')||document.querySelector('h1');if(hd)hd.textContent='Creá tu contraseña nueva';
  var sub=hd&&hd.nextElementSibling;if(sub)sub.textContent='Elegí una contraseña de al menos 6 caracteres. Después entrás directo al Campus.';
- [document.getElementById('gBtn'),document.querySelector('.or'),fg,document.getElementById('lgEmail').parentNode].forEach(function(x){if(x)x.style.display='none';});
+ [document.querySelector('.lg-tb'),document.getElementById('fBtn'),document.getElementById('gBtn'),document.querySelector('.or'),fg,document.getElementById('lgEmail').parentNode].forEach(function(x){if(x)x.style.display='none';});
  var p1=document.getElementById('lgPw');p1.autocomplete='new-password';p1.placeholder='Contraseña nueva';p1.previousElementSibling.textContent='Contraseña nueva';
  var r2=document.createElement('div');r2.className='row';r2.innerHTML='<label for="lgPw2">Repetila</label><input id="lgPw2" type="password" autocomplete="new-password" placeholder="Repetí la contraseña" required>';pw.after(r2);
  go.textContent='Guardar y entrar';
@@ -80,16 +91,24 @@ if(FT){/* venimos del mail «Restablecer contraseña»: la persona crea su contr
  };
 }else
 A.callback().then(function(done){if(done||A.loggedIn())ret();}).catch(function(x){msg('No pudimos completar el ingreso'+(x&&x.message&&x.message!=='state'?' ('+x.message+')':'')+'. Probá de nuevo.');});
+$i('fBtn').onclick=function(){msg('');A.loginFacebook().catch(function(){msg('No pudimos abrir Facebook. Probá de nuevo en un momento.');});};
 document.getElementById('gBtn').onclick=function(){msg('');A.loginGoogle().catch(function(){msg('No pudimos abrir Google. Probá de nuevo en un momento.');});};
-fg.onclick=function(){rec=!rec;pw.hidden=rec;go.textContent=rec?'Enviarme el link':'Entrar al Campus';fg.textContent=rec?'Volver a ingresar':'¿Olvidaste tu contraseña?';msg(rec?'Te mandamos un mail con un link para crear una contraseña nueva.':'',rec);};
-f.onsubmit=async function(e){e.preventDefault();var em=document.getElementById('lgEmail').value.trim(),p=document.getElementById('lgPw').value;
+fg.onclick=function(){rec=!rec;pw.hidden=rec;go.textContent=rec?'Enviarme el link':NOM.in;fg.textContent=rec?'Volver a ingresar':'¿Olvidaste tu contraseña?';msg(rec?'Te mandamos un mail con un link para crear una contraseña nueva.':'',rec);};
+f.onsubmit=async function(e){e.preventDefault();
+ if(cod){var c=$i('lgCd').value.replace(/\s/g,'');if(!c){msg('Escribí el código.');return;}busy(true);msg('');try{var s=await A.verify(c);if(s)msg(s==='REQUIRE_OWNER_APPROVAL'?'Tu cuenta está esperando aprobación de Habitat.':'Ese código no coincide. Fijate y probá de nuevo.');}catch(x){msg('Ese código no coincide o ya venció.');}busy(false);return;}
+ var em=document.getElementById('lgEmail').value.trim(),p=document.getElementById('lgPw').value;
  if(!/^\S+@\S+\.\S+$/.test(em)){msg('Revisá el email.');return;}
  if(rec){busy(true);try{await A.recover(em);msg('Listo. Revisá tu correo (y la carpeta de spam).',true);}catch(x){msg('No pudimos enviar el mail. Revisá el email.');}busy(false,'Enviarme el link');return;}
  if(!p){msg('Escribí tu contraseña.');return;}
+ if(cr){if(p.length<6){msg('Usá al menos 6 caracteres.');return;}busy(true);msg('');
+  try{var r=await A.register(em,p,$i('lgNm').value.trim());if(r==='REQUIRE_EMAIL_VERIFICATION'){go.disabled=false;codigo();return;}if(r==='REQUIRE_OWNER_APPROVAL')msg('Tu cuenta quedó creada y está esperando aprobación de Habitat.',true);else if(r)msg('No pudimos crear la cuenta. Probá de nuevo en un momento.');busy(!r);}
+  catch(x){var t=JSON.stringify(x.body||{});if(/exist|already|-19995/i.test(t)||x.status===409){modo(false);msg('Ese mail ya tiene cuenta en Habitat. Ingresá con tu contraseña, o tocá «¿Olvidaste tu contraseña?».');}else{msg(/password/i.test(t)?'Esa contraseña no se puede usar. Probá con otra más larga.':'No pudimos crear la cuenta. Probá de nuevo en un momento.');busy(false);}}
+  return;}
  busy(true);msg('');
- try{var st=await A.loginEmail(em,p);if(st==='REQUIRE_OWNER_APPROVAL')msg('Tu cuenta está esperando aprobación de Habitat.');else if(st==='REQUIRE_EMAIL_VERIFICATION')msg('Tenés que verificar tu email. Te mandamos un código.');else if(st)msg('No pudimos ingresar ('+st+').');busy(false);}
+ try{var st=await A.loginEmail(em,p);if(st==='REQUIRE_OWNER_APPROVAL')msg('Tu cuenta está esperando aprobación de Habitat.');else if(st==='REQUIRE_EMAIL_VERIFICATION'){go.disabled=false;codigo();return;}else if(st)msg('No pudimos ingresar ('+st+').');busy(false);}
  catch(x){var t=JSON.stringify(x.body||{});msg(/password|credential|not.?found|-19976|-19999|19958/i.test(t)?'El email o la contraseña no coinciden.':'No pudimos ingresar. Probá de nuevo en un momento.');busy(false);}
 };
+if(!FT)go.textContent=cr?NOM.cr:NOM.in;
 if(FT)f.onsubmit=window.__np;
 })();
 </script>
