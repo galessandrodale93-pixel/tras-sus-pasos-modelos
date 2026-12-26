@@ -8,11 +8,35 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - Los más lentos que se vieron: placas Mali-G57 y PowerVR GE8320, con 2 a 4 GB, en calidad «Auto · Bajo» (10 a 23 cuadros).
 - La versión en línea desde el 25/12 a las 18:18 (`12a530ba`) ya trae dos mejoras de otra conversación: la gente se arma al acercarse (la memoria baja de 783 a 522 MB) y se quitó el mapa 2D viejo que seguía animándose detrás. No rehacerlas: primero medir si alcanzaron, comparando las partidas de antes y después de esa hora.
 
+## Ronda 1 · 26/12/2026 (base 877783ab, en línea desde las 07:15 de ese día)
+
+- **¿La versión del 25/12 a las 18:18 mejoró los celulares flojos?** Parece que sí y no está demostrado. Android después de esa hora: 7 partidas, mediana 33 cuadros, 3 debajo de 25 (Mali-G57 de 2 y 4 GB: 13, 20 y 23). La semana entera da 26 y la anterior 13,5. Por modelo es mixto: moto e20 de 11 a 20, SM-A245M de 43 a 56, moto g04s de 26 a 23. El aparato más lento (PowerVR GE8320, 2 GB, 10 cuadros) no volvió a jugar.
+- Gasto por cuadro en Bajo liviano, Jordán Hero: 1,06 millones de triángulos y 415 dibujos. Gente con esqueleto 25 %, multitud 27 %, terreno 17 % (30 dibujos con el material caro), ramas secas 4 %.
+
 ## Funcionó
+
+- **Getsemaní negro en celular (Hero y Kids).** El suelo pintado trae la sombra de mediodía de los olivos y de noche quedaba en cero. Primer intento, aclarar solo la imagen: no alcanzó (72 % seguía negro), porque el tinte de la noche también es muy bajo. Segundo, un mínimo de luz de luna en el resultado, solo de noche: el piso pasa de 1 a 11-15 (de 255) sin tocar la tumba ni el Gólgota.
+- **«(E)» en los botones del celular (Hero y Kids).** Se quitó con pantalla táctil; en la computadora sigue. De paso, en inglés y portugués algunos de esos botones ya se traducen.
 
 ## Falló
 
+- **El cartel de ayuda pisa el botón de comer (Hero) y el álbum (Kids).** Sumar esos botones a los obstáculos los libera, pero la ayuda sube 22 px y en Kids, con el cartel de la estación y un relato abiertos, el relato queda encimado con «Tu próximo paso». Volvió atrás. Para volver a probar: acomodar los tres carteles juntos y medir cartel contra cartel, no solo contra botones; los botones sueltos son `.v3surv .sv-btn`, `.v3kalb` y `.v3kbld`.
+- **Prueba rara: gente hasta 30 m en vez de 40 en los más ahogados (ahorro 2 y 3).** Hero baja 5,6 % de los dibujos y Kids 3,1 %; la vara pedía 5 % en los dos.
+
+## Pendientes, con causa vista en el código
+
+- Terreno lejano (franjas a más de 190 m con un cuarto de los triángulos): lo que más promete. Hay que descartar rendijas y saltos del horizonte.
+- Fallas de red que duran toda la partida: si `franjas.json` falla una vez, no se vuelve a pedir y el piso queda con el material caro. Lo mismo con las parcelas, los cargadores y las plantas. Pide una prueba con cortes simulados.
+- La ayuda ocupa casi todo el ancho y tapa al personaje; los globos de pensamiento quedan debajo de «Tu próximo paso»; manchas negras sueltas en el agua del Jordán (¿la sombra redonda de los que se bañan?).
+- Las estadísticas no guardan qué versión tenía el jugador: por eso el antes y después se calcula por la hora.
+
 ## Trampas de método
+
+- `medir.py`: entrar una sola vez. El «entrar» de las pruebas llama dos veces al mundo, y si todavía se armaba salen errores y faltan texturas que en el juego real no pasan.
+- En la nube, 15 s reales son menos de 1 s de juego: hay que adelantar el reloj, o el piso y las plantas no llegan a cargar.
+- Los modelos comprados (olivos, palmeras, pasto) no están en el repositorio: su falta en las fotos no es un defecto, y el gasto real es mayor que el medido.
+- Como mucho dos navegadores a la vez: con tres, la máquina se queda sin memoria y las pruebas fallan sin motivo.
+- La base cambia sola entre corridas en el Jordán (1,06 a 1,47 millones de triángulos). Repetir antes de culpar a un cambio, y siempre con el mismo guion de los dos lados.
 
 - La nube no tiene placa de video: sus cuadros por segundo no sirven para decidir.
 - Comparar con y sin el cambio, una prueba detrás de la otra (aprendido en Unreal).
