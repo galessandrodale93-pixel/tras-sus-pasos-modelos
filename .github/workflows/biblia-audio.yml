@@ -1,5 +1,5 @@
 name: Biblia en audio a R2
-# Copia una sola vez la lectura de la Santa Biblia Libre Latinoamericana (AudioBiblia.org y eBible.org, dominio público) a R2, en biblia-audio/bll/<LIBRO><cap>.m4a.
+# Copia una sola vez la lectura de la Santa Biblia Libre Latinoamericana (AudioBiblia.org y eBible.org, dominio público) a R2, en biblia-audio/bll/<libro 0-65>-<capítulo>.m4a.
 # Se copia para que cada oyente use el servidor de Habitat y no el de ellos.
 on:
   push:
@@ -21,21 +21,28 @@ jobs:
           find x -type f | sed -E 's/.*\.//' | sort | uniq -c; find x -type f | sort | sed -n '1,12p;400,404p;1000,1004p;$p'; du -sh x
       - name: Revisar contra el texto de la web
         run: |
-          pip install -q faster-whisper
+          pip install -q faster-whisper numpy; which ffmpeg || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
           python3 - <<'P'
           import glob,re,json,difflib,unicodedata,os
-          F={}
-          for f in glob.glob('/tmp/a/x/**/*.m*',recursive=True): F[os.path.basename(f)]=f
-          print(len(F),'archivos')
+          import subprocess,numpy as np
+          os.makedirs('/tmp/s',exist_ok=True);mal=[]
+          for f in sorted(glob.glob('/tmp/a/x/*.m4a')):
+              m=re.match(r'(\d\d)_.*?_(\d+)\.m4a$',unicodedata.normalize('NFC',os.path.basename(f)))
+              o='/tmp/s/%d-%d.m4a'%(int(m[1])-1,int(m[2]))
+              if subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-map','0:a','-c','copy','-map_metadata','-1','-movflags','+faststart',o]).returncode: mal.append(f)
           T={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))}
+          print(len(os.listdir('/tmp/s')),'capítulos; con problema:',mal,'; faltan:',[k for k in T if not os.path.exists('/tmp/s/%d-%d.m4a'%k)])
+          D={}
+          for k in T:
+              r=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/s/%d-%d.m4a'%k],capture_output=True,text=True).stdout.strip();D[k]=float(r or 0)
+          v=sorted((D[k]/max(1,sum(map(len,T[k]))),k,round(D[k])) for k in T);print('más cortos por letra',v[:6]);print('más largos',v[-6:]);print('horas',round(sum(D.values())/3600,1))
           from faster_whisper import WhisperModel
           m=WhisperModel('small',device='cpu',compute_type='int8')
           n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
-          for k,p in {'PSA_?0?23':(18,23),'JHN_?0?3':(42,3),'GEN_?0?1':(0,1),'RUT_?0?1':(7,1),'REV_?22':(65,22),'JON_?0?2':(31,2)}.items():
-              h=[x for x in F if re.search(k+r'\D',x,re.I)]
-              if not h: print(k,'no aparece con ese nombre'); continue
-              s,i=m.transcribe(F[h[0]],language='es',beam_size=1); t=' '.join(x.text for x in s)
-              a,b=n(t),n(' '.join(T[p])); print(h[0],round(i.duration),'s parecido',round(difflib.SequenceMatcher(None,a,b,autojunk=False).ratio(),3),'|',t[:330])
+          for p in [(18,22),(18,23),(42,3),(0,1),(7,1),(65,22),(31,2),(22,53),(44,8),v[0][1],v[-1][1]]:
+              a=subprocess.run(['ffmpeg','-v','error','-i','/tmp/s/%d-%d.m4a'%p,'-t','240','-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout
+              s,_=m.transcribe(np.frombuffer(a,np.int16).astype(np.float32)/32768,language='es',beam_size=1);t=' '.join(x.text for x in s);A=n(t);B=n(' '.join(T[p]))[:len(A)+20]
+              print(p,'parecido',round(difflib.SequenceMatcher(None,A,B,autojunk=False).ratio(),3),'|',t[:260])
           P
       - name: Subir a R2
         env:
@@ -44,7 +51,7 @@ jobs:
         run: |
           python3 - <<'P'
           import os,glob,time,urllib.request,urllib.error,concurrent.futures as cf,json
-          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/a/x/**/*.m4a',recursive=True)+glob.glob('/tmp/a/x/**/*.mp3',recursive=True))
+          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/s/*.m4a'))
           def sube(f):
               k='biblia-audio/bll/'+os.path.basename(f).replace(' ','_');u=f'https://api.cloudflare.com/client/v4/accounts/{A}/r2/buckets/tras-sus-pasos/objects/{k}'
               for i in range(6):
