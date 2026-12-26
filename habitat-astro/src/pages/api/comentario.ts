@@ -47,6 +47,12 @@ Reescribí todo lo que falle: frases calcadas del inglés, palabras unidas que e
 Mantené: «el Señor» (nunca «Jehová» ni todo en mayúsculas), «ustedes», las citas como Juan 3:16, los párrafos cortos y el sentido del autor, sin agregar ideas ni opinar.
 Respondé solo con el texto final, sin comentarios ni marcas.`;
 
+// Los traducidos a mano en versión abreviada también se pueden leer enteros, con sus notas técnicas (t: 1). Se guardan aparte, con «-c» al final del id.
+const BREVE = "[Traducción abreviada";
+const COMPLETA = `
+
+VERSIÓN COMPLETA: quien abre este texto pidió leerlo entero, con sus notas técnicas. Conservá todo: las palabras en hebreo, griego, arameo o latín (con su sentido en español al lado, entre paréntesis), las explicaciones de gramática, las variantes de los manuscritos y los autores y obras que cita. Las abreviaturas de esas obras se escriben enteras cuando sepas cuál es. Todo lo demás, en español claro.`;
+
 /** Saca del original lo que no se lee: letras y números de notas al pie */
 export const limpia = (t: string) => t.replace(/ ?\[\d{1,4}\]/g, "").replace(/ \([a-z]\)(?=[\s;,.:?!)]|$)/g, "").replace(/([,.;:])\.{3,}/g, "$1").trim();
 
@@ -99,18 +105,18 @@ async function lleno() {
   return dia.n >= POR_DIA;
 }
 
-// POST { b: libro 0-65, p: paquete, c: capítulo, a: autor 0-5, d, h: versículos, n: tramo } → { es, sigue }
+// POST { b: libro 0-65, p: paquete, c: capítulo, a: autor 0-5, d, h: versículos, n: tramo, t: 1 si pide la versión completa } → { es, sigue }
 export const POST: APIRoute = async ({ request }) => {
   if (ajena(request)) return json({ motivo: "origen" }, 403);
   let x: Record<string, unknown>;
   try { x = JSON.parse((await request.text()).slice(0, 400)); } catch { return json({ motivo: "pedido" }, 400); }
   const e = (k: string, max: number) => (Number.isInteger(x?.[k]) && (x[k] as number) >= 0 && (x[k] as number) <= max ? (x[k] as number) : -1);
-  const b = e("b", 65), p = e("p", 9), c = e("c", 150), a = e("a", 5), d = e("d", 200), h = e("h", 200), n = e("n", 60);
-  if ([b, p, c, a, d, h, n].includes(-1)) return json({ motivo: "pedido" }, 400);
-  const id = `${b}-${c}-${a}-${d}-${h}-${n}`;
+  const b = e("b", 65), p = e("p", 9), c = e("c", 150), a = e("a", 5), d = e("d", 200), h = e("h", 200), n = e("n", 60), t = x?.t === undefined ? 0 : e("t", 1);
+  if ([b, p, c, a, d, h, n, t].includes(-1)) return json({ motivo: "pedido" }, 400);
+  const id = `${b}-${c}-${a}-${d}-${h}-${n}${t ? "-c" : ""}`;
   try {
-    const y = (await busca(COL).eq("_id", id).limit(1).find()).items[0] as { es?: string; sigue?: boolean; v?: number } | undefined;
-    if (y?.es && y.v === VERSION) return json({ es: pule(y.es), sigue: !!y.sigue });
+    const y = (await busca(COL).eq("_id", id).limit(1).find()).items[0] as { es?: string; sigue?: boolean; v?: number; mano?: boolean } | undefined;
+    if (y?.es && y.v === VERSION) return json({ es: pule(y.es), sigue: !!y.sigue, ...(y.mano && y.es.includes(BREVE) ? { breve: true } : {}) });
   } catch (z) { console.error("comentario leer", z); }
   if (frena(request)) return json({ motivo: "despacio" }, 429);
   const key = await clave();
@@ -130,10 +136,10 @@ export const POST: APIRoute = async ({ request }) => {
       return r.stop_reason === "end_turn" && x.length > T[n].length * 0.25 ? x : "";
     };
     const donde = `<contexto>${AUTORES[a]}, sobre ${LIBROS[b]} ${c || ""}${d ? ":" + d : ""}</contexto>`;
-    const uno = await pasa(PIDE, `${donde}\n${n ? `<antes>${T[n - 1].slice(-500)}</antes>\n` : ""}<comentario>\n${T[n]}\n</comentario>${T[n + 1] ? `\n<despues>${T[n + 1].slice(0, 300)}</despues>` : ""}`);
+    const uno = await pasa(PIDE + (t ? COMPLETA : ""), `${donde}\n${n ? `<antes>${T[n - 1].slice(-500)}</antes>\n` : ""}<comentario>\n${T[n]}\n</comentario>${T[n + 1] ? `\n<despues>${T[n + 1].slice(0, 300)}</despues>` : ""}`);
     if (!uno) return json({ motivo: "error" }, 502);
     // segunda lectura: que se entienda sin conocer el original. Si falla, queda la primera
-    const es = (await pasa(REVISA, `${donde}\n<original>\n${T[n]}\n</original>\n<traduccion>\n${uno}\n</traduccion>`).catch(() => "")) || uno;
+    const es = (await pasa(REVISA + (t ? COMPLETA : ""), `${donde}\n<original>\n${T[n]}\n</original>\n<traduccion>\n${uno}\n</traduccion>`).catch(() => "")) || uno;
     const sigue = n < T.length - 1, bien = pule(es);
     dia.n++;
     try { await save(COL, { _id: id, title: `${AUTORES[a]}, ${LIBROS[b]} ${c}:${d}`, es: bien, sigue, v: VERSION }); } catch (z) { console.error("comentario guardar", z); }
