@@ -1,4 +1,4 @@
-// El contacto de cada cuenta de Kids & Hero: el nombre, el mail y el WhatsApp de una persona adulta (la base de datos del juego).
+// El contacto de cada cuenta de Kids & Hero: nombre, mail y celular (la base de datos del juego).
 // Colección KhContactos (solo administrador), una fila por cuenta: _id = socio de Wix.
 
 /** El celular en formato internacional (+549…), o "" si no parece un celular. Sin código de país se toma como de Argentina. */

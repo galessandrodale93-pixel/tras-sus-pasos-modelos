@@ -1,8 +1,8 @@
-// Kids & Hero · Los datos de contacto de cada cuenta (nombre, mail y WhatsApp de una persona adulta). Ni Google ni Facebook dan
-// el celular con el ingreso común, así que se pide una sola vez después de entrar.
+// Kids & Hero · El celular de cada cuenta de Hero (con su nombre y su mail). Ni Google ni Facebook lo dan con el ingreso común:
+// se pide al crear la cuenta, una sola vez. En Kids alcanza con la cuenta de la persona adulta.
 // La cuenta sale siempre de la sesión: x-habitat-auth (la web) o x-kh-compu (el juego de la compu). Nadie ve ni cambia los datos de otra.
 // GET  → { falta, nombre, mail }   (mail: false si la cuenta no trae uno y hay que pedirlo)
-// POST { nombre, celular, mail?, rama, novedades, permiso } → { ok } o { error, msg }
+// POST { celular, mail?, rama, permiso } → { ok } o { error, msg }
 import type { APIRoute } from "astro";
 import { compuDe } from "../../lib/khCompu";
 import { q, guardar } from "../../lib/sem";
@@ -41,14 +41,13 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const yo = await quien(request);
     if (!yo) return json({ error: "cuenta", msg: "Tu sesión venció. Volvé a entrar con tu cuenta." }, 401);
-    const nombre = String(x.nombre || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60), cel = celular(x.celular), ya = await fila(yo.id);
+    const ya0 = await fila(yo.id), nombre = String(x.nombre || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || yo.nombre || String((ya0 && ya0.title) || ""), cel = celular(x.celular), ya = ya0;
     const email = yo.mail || mail(x.mail) || String((ya && ya.email) || "");
-    if (nombre.length < 2) return json({ error: "nombre", msg: "Escribí el nombre de la persona adulta." }, 400);
     if (!cel) return json({ error: "celular", msg: "Revisá el celular: va con código de área, por ejemplo 11 2345 6789." }, 400);
     if (!email) return json({ error: "mail", msg: "Escribí un mail válido." }, 400);
-    if (x.permiso !== true) return json({ error: "permiso", msg: "Falta marcar la casilla de permiso." }, 400);
+    if (x.permiso !== true) return json({ error: "permiso", msg: "Tus papás o quien esté a cargo tienen que saberlo." }, 400);
     const hoy = new Date().toISOString();
-    await guardar(COL, { ...(ya || {}), _id: yo.id, title: nombre, email, celular: cel, rama: x.rama === "kids" ? "kids" : "hero", novedades: x.novedades === true, permiso: hoy, desde: yo.desde, alta: String((ya && ya.alta) || hoy), ult: hoy });
+    await guardar(COL, { ...(ya || {}), _id: yo.id, title: nombre, email, celular: cel, rama: x.rama === "kids" ? "kids" : "hero", permiso: hoy, desde: yo.desde, alta: String((ya && ya.alta) || hoy), ult: hoy });
     return json({ ok: true });
   } catch (e) { console.error("kh-contacto", e); return json({ error: "servidor", msg: "No pudimos guardar los datos. Probá de nuevo en un ratito." }, 500); }
 };

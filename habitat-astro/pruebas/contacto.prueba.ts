@@ -10,7 +10,7 @@ beforeEach(() => { vacia({}); globalThis.fetch = (async (_u: unknown, o: any) =>
 const h = (t: string) => ({ "x-habitat-auth": t });
 const ve = async (t: string) => { const r = (await GET({ request: new Request("https://h/", { headers: h(t) }) } as never)) as Response; return { s: r.status, j: (await r.json()) as any }; };
 const pone = async (t: string, b: unknown) => { const r = (await POST({ request: new Request("https://h/", { method: "POST", headers: h(t), body: JSON.stringify(b) }) } as never)) as Response; return { s: r.status, j: (await r.json()) as any }; };
-const bien = { nombre: "Ana Pérez", celular: "011 15 2345-6789", rama: "kids", novedades: false, permiso: true };
+const bien = { celular: "011 15 2345-6789", rama: "kids", permiso: true };
 
 test("el celular queda siempre con el mismo formato", () => {
   for (const t of ["11 2345 6789", "011 15 2345-6789", "+54 9 11 2345 6789", "5491123456789", "+54 11 2345 6789", "541123456789"]) assert.equal(celular(t), "+5491123456789", t);
@@ -20,7 +20,7 @@ test("el celular queda siempre con el mismo formato", () => {
 test("se pide una sola vez, y queda con el mail de la cuenta", async () => {
   assert.deepEqual((await ve("ana")).j, { falta: true, nombre: "Ana", mail: true });
   assert.equal((await pone("ana", { ...bien, mail: "otra@persona.com" })).j.ok, true);
-  const f = DB.KhContactos[0]; assert.equal(f._id, "socio-ana-1"); assert.equal(f.celular, "+5491123456789"); assert.equal(f.email, "ana@mail.com"); assert.equal(f.novedades, false);
+  const f = DB.KhContactos[0]; assert.equal(f._id, "socio-ana-1"); assert.equal(f.celular, "+5491123456789"); assert.equal(f.email, "ana@mail.com"); assert.equal(f.title, "Ana");
   assert.equal((await ve("ana")).j.falta, false);
 });
 test("si la cuenta no trae mail (Facebook), se pide", async () => {
