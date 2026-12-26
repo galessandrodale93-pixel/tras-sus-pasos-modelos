@@ -67,11 +67,11 @@ export default {
       return new Response('No encontrado', { status: 404, headers: CORS });
     }
     /* la música del juego, por partes (Range): sin eso el iPhone no la reproduce */
-    if (/^app\/music\/[\w\-]+\.mp3$/.test(key)) {
+    if (/^app\/music\/[\w\-]+\.mp3$/.test(key) || /^biblia-audio\/bll\/\d{1,2}-\d{1,3}\.m4a$/.test(key)) { // también la Biblia en audio de la biblioteca
       const rg = req.headers.get('Range'); let o = null;
       try { o = req.method === 'HEAD' ? await env.B.head(key) : await env.B.get(key, rg ? { range: req.headers } : undefined); } catch (e) { o = null; }
       if (!o) return new Response('No encontrado', { status: 404, headers: CORS });
-      const hm = { ...CORS, 'Access-Control-Expose-Headers': 'Content-Length, Content-Type, Content-Range, ETag', 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'ETag': o.httpEtag, 'Cache-Control': 'public, max-age=2592000', 'X-TSP': 'r2' };
+      const hm = { ...CORS, 'Access-Control-Expose-Headers': 'Content-Length, Content-Type, Content-Range, ETag', 'Content-Type': ext === 'm4a' ? 'audio/mp4' : 'audio/mpeg', 'Accept-Ranges': 'bytes', 'ETag': o.httpEtag, 'Cache-Control': 'public, max-age=2592000', 'X-TSP': 'r2' };
       if (req.method === 'HEAD') { hm['Content-Length'] = String(o.size); return new Response(null, { headers: hm }); }
       /* el navegador pide «bytes=0-» al empezar: también se contesta 206, que es lo que espera el iPhone */
       if (rg && o.range) {

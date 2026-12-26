@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { HERRAMIENTAS } from "../../lib/esdrasHerramientas";
 import { ajena, clave, frenar, json } from "../../lib/esdrasBase";
 import { q as busca } from "../../lib/sem";
+import { anotar } from "../../lib/esdrasRegistro";
 
 const MODELO = "claude-haiku-5-5";
 const VUELTAS = 6; // cuántas veces puede ir a buscar antes de responder
@@ -57,7 +58,7 @@ export function charla(x: Record<string, unknown>): Anthropic.MessageParam[] | n
 // GET: si Esdras puede responder preguntas nuevas (hay clave). No dice nada más.
 export const GET: APIRoute = async () => json({ listo: !!(await clave()) && !!(await guia()) });
 
-// POST { q, mat, hist, pasos } → { texto } | { pide: [{ id, name, input }], a }
+// POST { q, mat, hist, pasos, ng: 1 si la persona eligió que no se guarde } → { texto } | { pide: [{ id, name, input }], a }
 export const POST: APIRoute = async ({ request }) => {
   if (ajena(request)) return json({ motivo: "origen" }, 403);
   const crudo = await request.text().catch(() => "");
@@ -86,6 +87,7 @@ export const POST: APIRoute = async ({ request }) => {
     const usos = r.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (r.stop_reason === "tool_use" && usos.length) return json({ pide: usos.map((u) => ({ id: u.id, name: u.name, input: u.input })), a: r.content });
     const texto = r.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
+    if (texto && !x.ng) await anotar(txt(x.q, 2000), texto, Array.isArray(x.hist) && x.hist.length > 0);
     return texto ? json({ texto }) : json({ motivo: "vacio" }, 502);
   } catch (e) {
     const err = e as { status?: number; message?: string };
