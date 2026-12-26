@@ -4,6 +4,7 @@
 Uso:  python3 docs/agentes-web/medir.py SALIDA [config ...]
       config = <hero|kids>-<flojo|bueno|pc|pcbajo>     (sin config: las ocho)
       LUGARES='Belén,Getsemaní' limita los lugares · REPO_JUEGO=/otra/copia mide otra copia del juego
+      AHORRO=2 fuerza el ahorro · CON_AYUDA=1 deja el cartel de ayuda en la foto · correr como mucho dos a la vez (memoria)
 
 Siempre igual: calidad fija (no se ajusta sola), hora del día fija, mismos lugares, misma cámara y azar con semilla.
   flojo   celular acostado, placa Mali-G57 y 4 GB, calidad Auto  -> Bajo liviano (lo que usan los jugadores más lentos)
@@ -118,7 +119,7 @@ async def una(p, conf, sal):
             ad = [await pg.evaluate(ADELANTAR)]; await pg.wait_for_timeout(1500)
             for _ in range(2): await pg.evaluate(LIMPIAR); await pg.wait_for_timeout(700)
             r = await pg.evaluate(MEDIR); r['adelanto'] = ad; r['carteles'] = await pg.evaluate(CARTELES)
-            await pg.evaluate("(()=>{__dbg.GUIA.cur=null;document.querySelectorAll('.v3pista').forEach(e=>e.classList.remove('on'));document.querySelectorAll('.v3ring').forEach(e=>e.hidden=true);})()")
+            if not os.environ.get('CON_AYUDA'): await pg.evaluate("(()=>{__dbg.GUIA.cur=null;document.querySelectorAll('.v3pista').forEach(e=>e.classList.remove('on'));document.querySelectorAll('.v3ring').forEach(e=>e.hidden=true);})()")
             await pg.screenshot(path=os.path.join(sal, f'{conf}-{corto}.jpg'), type='jpeg', quality=82, timeout=120000)
             res['lugares'][corto] = r; print(round(time.time()-t0), conf, corto, {k: r[k] for k in ('cuadros', 'dibujos', 'triangulos', 'texturas', 'msCodigo', 'msPeor', 'memMB', 'nivel', 'liviano', 'ahorro')}, 'pisa', r['carteles']['pisa'], 'tecla', r['carteles']['tecla'], 'ayuda', r['carteles']['ayudaVisible'], flush=True)
     except Exception as e: res['fallo'] = str(e)[:400]; print(conf, 'FALLO', res['fallo'], flush=True)
