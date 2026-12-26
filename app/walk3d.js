@@ -7585,6 +7585,8 @@ function txShrink(force) {
    el botón del que hablan) y un botón fijo «Tu próximo paso» que siempre dice qué sigue y te lleva. */
 const now0 = () => performance.now();
 const GUIA = { t0: 0, cine: 0, tk: 0, cur: null, until: 0, gT: 0, goals: [], chip: null, ring: null, el: null, last: 0 };
+/* en el celular no hay teclado: la pista de la tecla solo va en la compu */
+const TECLA_E = matchMedia('(pointer: coarse)').matches ? '' : ' (E)';
 const GUIA_TOUCH = () => matchMedia('(pointer: coarse)').matches;
 const GUIA_PISTAS = {
   go: { sel: '#v3go button', t: 'Seguí la historia', tx: 'Tocá el botón dorado y caminás solo hasta la próxima parada de la historia.' },
@@ -11517,7 +11519,7 @@ function kidsTick(dt) {
 function kUI() {
   if (svOn() || !S) return; let el = document.getElementById('v3kids');
   if (!el) { el = document.createElement('div'); el.id = 'v3kids'; el.className = 'v3surv kdo'; el.innerHTML = '<button class="sv-do" data-a="do"><b>✋</b><span></span></button>'; document.body.appendChild(el); const b = el.querySelector('button'); b.onpointerdown = e => { e.preventDefault(); kAct(); }; }
-  const n = document.getElementById('view3d').hidden ? null : kNear(), b = el.querySelector('button'); b.hidden = !n; if (n && n.g) guiaWork(n.g, 1); if (n) b.querySelector('span').textContent = n.label + (n.k === 'work' ? '' : ' (E)');
+  const n = document.getElementById('view3d').hidden ? null : kNear(), b = el.querySelector('button'); b.hidden = !n; if (n && n.g) guiaWork(n.g, 1); if (n) b.querySelector('span').textContent = n.label + (n.k === 'work' ? '' : TECLA_E);
 }
 /* las tres misiones brillantes: una persona con una chispa; al acercarte te cuenta qué necesita */
 function kidsMisBuild(scene, W) {
@@ -12330,7 +12332,7 @@ function survTick(dt, t) {
   t7Tick(dt); z7Tick(dt);
   // pesca
   if (st.fishing) { const f = st.fishing; f.t += dt; const a = S.av.position; if (S.freeMoving) { st.fishing = null; svToast('Dejaste de pescar.'); }
-    else if (f.mode === 'rod') { if (f.t >= f.bite && !f.cue) { f.cue = 1; svToast('🐟 ¡Pica! Tocá la acción (E) ahora.'); try { tone3d(); } catch (e) {} } if (f.t > f.bite + f.win + .2) { st.fishing = null; svToast('Se escapó el pez. Probá otra vez.'); } }
+    else if (f.mode === 'rod') { if (f.t >= f.bite && !f.cue) { f.cue = 1; svToast('🐟 ¡Pica! Tocá la acción' + TECLA_E + ' ahora.'); try { tone3d(); } catch (e) {} } if (f.t > f.bite + f.win + .2) { st.fishing = null; svToast('Se escapó el pez. Probá otra vez.'); } }
     else if (f.t >= f.bite) { const n = (1 + (Math.random() < .35 + atr('pac') * .05 ? 1 : 0)) * (legOn('pescahombres') ? 2 : 1); svAdd('fish', n); svXP(2); ofiXP('pes', 3 * n); G().save(); st.fishing = null; axGain('pac', 2); svToast('🕸️ La red sacó ' + n + (n > 1 ? ' peces.' : ' pez.') + ' Cocinalo en una fogata.'); } }
   // interfaz cada medio segundo
   st.ui = (st.ui || 0) + dt; if (st.ui > .5) { st.ui = 0; svUI(); }
@@ -12343,7 +12345,7 @@ function svUI() {
   el.hidden = document.getElementById('view3d').hidden; const s = svP(), k = Math.max(0, s.sat) / SV.FULL, mins = Math.ceil(Math.max(0, s.sat) / 60);
   el.querySelector('.sv-day').textContent = 'Día ' + (Math.floor(s.play / SV.DAY) + 1); el.querySelector('.sv-money').textContent = '🪙 ' + (s.inv.money || 0);
   const fi = el.querySelector('.sv-food i'); fi.style.width = (k * 100).toFixed(1) + '%'; fi.className = s.sat < SV.WARN ? 'low' : ''; el.querySelector('.sv-food span').textContent = s.sat < SV.WARN ? '¡Comé algo! ' + mins + ' min' : '🍞 ' + mins + ' min';
-  const n = S.sv && !S.down ? svNear() : null, b = el.querySelector('.sv-do'); b.hidden = !n; if (n) guiaWork(n.k); if (n) { b.querySelector('span').textContent = n.k === 'work' ? '⏸ ' + S.sv.work.label + (S.sv.work.n ? ' · ' + S.sv.work.n : '') : n.k === 'fishing' ? (S.sv.fishing.mode === 'rod' ? 'Tirar' : 'Esperando…') : n.label + ' (E)'; b.classList.toggle('need', !!n.need); }
+  const n = S.sv && !S.down ? svNear() : null, b = el.querySelector('.sv-do'); b.hidden = !n; if (n) guiaWork(n.k); if (n) { b.querySelector('span').textContent = n.k === 'work' ? '⏸ ' + S.sv.work.label + (S.sv.work.n ? ' · ' + S.sv.work.n : '') : n.k === 'fishing' ? (S.sv.fishing.mode === 'rod' ? 'Tirar' : 'Esperando…') : n.label + TECLA_E; b.classList.toggle('need', !!n.need); }
 }
 
 /* ---------- mochila: trabajo y atributos ---------- */
