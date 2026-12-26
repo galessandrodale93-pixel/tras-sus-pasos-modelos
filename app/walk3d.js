@@ -2241,7 +2241,7 @@ function hudLay() {
    o los botones de la derecha, se angosta para entrar en el hueco del medio; si igual no entra, baja (o sube) hasta quedar libre. */
 const BAN_TOP = ['.v3comp', '#v3obj', '#v3timer', '.v3topics', '.v3mis', '.v3seas', '#v3vil', '.v3bagt', '.v3pop', '#toast', '.v3cal'];
 const BAN_BOT = ['.v3pista', '.v3place', '.v3say', '.v3hint'];
-const BAN_OBS = ['#v3crest', '.v3mic:not([hidden])', '.hud', '.v3surv', '.v3mapbtn', '.v3baghud', '.v3mmbox', '.v3cam', '.v3joy', '#v3joy', '.v3fan .fan-tg', '.v3fan.open .fan-items button', '#v3acts > button', '.v3surv .sv-do', '#khPill', '#v3go', '.v3go', '#v3go button', '#v3go .v3k', '.v3act', '.v3surv .sv-btn' /* comer y cuaderno van sueltos en la pantalla: la caja de .v3surv no los cubre */, '#wixheadless-banner-container'];
+const BAN_OBS = ['#v3crest', '.v3mic:not([hidden])', '.hud', '.v3surv', '.v3mapbtn', '.v3baghud', '.v3mmbox', '.v3cam', '.v3joy', '#v3joy', '.v3fan .fan-tg', '.v3fan.open .fan-items button', '#v3acts > button', '.v3surv .sv-do', '#khPill', '#v3go', '.v3go', '#v3go button', '#v3go .v3k', '.v3act', '.v3surv .sv-btn', '.v3kalb', '.v3kbld' /* comer y construir (Hero), álbum y construir (Kids) van sueltos en la pantalla: la caja de .v3surv no los cubre */, '#wixheadless-banner-container'];
 const BAN_LEFT = new Set(['v3mis']);
 function topVis(e) { if (!e || e.hidden) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return false; return +cs.opacity > .04 || e.classList.contains('on') || e.classList.contains('show'); }
 function banReset(e) { if (e.dataset.tsY == null) return; ['top', 'bottom', 'left', 'max-width'].forEach(k => e.style.removeProperty(k)); delete e.dataset.tsY; }

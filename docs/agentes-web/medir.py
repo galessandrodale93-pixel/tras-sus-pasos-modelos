@@ -92,7 +92,7 @@ CARTELES = """(async()=>{const d=__dbg,S=d.S(),R=e=>e.getBoundingClientRect(),vi
  if(!d.GUIA.cur)d.guiaShow('dia');d.GUIA.until=performance.now()+60000;await andar(30);await new Promise(r=>setTimeout(r,500));
  const pz=document.querySelector('.v3pista'),pos=[];for(let k=0;k<5;k++){await andar(15);await new Promise(r=>setTimeout(r,300));const q=R(pz);pos.push([q.left,q.top,q.right,q.bottom].map(Math.round));}
  const q=R(pz),cr=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
- const pisa=[...document.querySelectorAll('.v3surv .sv-btn,.v3surv .sv-do,#v3go button,#v3acts>button,.v3fan .fan-tg,.v3cam,#v3joy,.v3joy,#v3obj,.v3comp,.v3mapbtn,.v3baghud,#v3crest,.v3mis,#toast.on')].filter(e=>vis(e)&&!pz.contains(e)).map(e=>[(e.id||e.className)+(e.dataset.a?':'+e.dataset.a:''),Math.round(cr(q,R(e)))]).filter(x=>x[1]>0);
+ const pisa=[...document.querySelectorAll('.v3surv .sv-btn,.v3kalb,.v3kbld,.v3surv .sv-do,#v3go button,#v3acts>button,.v3fan .fan-tg,.v3cam,#v3joy,.v3joy,#v3obj,.v3comp,.v3mapbtn,.v3baghud,#v3crest,.v3mis,#toast.on')].filter(e=>vis(e)&&!pz.contains(e)).map(e=>[(e.id||e.className)+(e.dataset.a?':'+e.dataset.a:''),Math.round(cr(q,R(e)))]).filter(x=>x[1]>0);
  const tecla=[...document.querySelectorAll('button,span,p,small,b')].filter(e=>e.children.length===0&&vis(e)&&/\\(E\\)/.test(e.textContent)).map(e=>e.textContent),b=document.querySelector('.v3surv .sv-do span'),accion=vis(b)?b.textContent:'';
  return {ayudaVisible:vis(pz),pos,fuera:q.left<0||q.top<0||q.right>innerWidth||q.bottom>innerHeight,pisa,tecla,accion}; })()"""
 
