@@ -13,6 +13,11 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - **¿La versión del 25/12 a las 18:18 mejoró los celulares flojos?** Parece que sí y no está demostrado. Android después de esa hora: 7 partidas, mediana 33 cuadros, 3 debajo de 25 (Mali-G57 de 2 y 4 GB: 13, 20 y 23). La semana entera da 26 y la anterior 13,5. Por modelo es mixto: moto e20 de 11 a 20, SM-A245M de 43 a 56, moto g04s de 26 a 23. El aparato más lento (PowerVR GE8320, 2 GB, 10 cuadros) no volvió a jugar.
 - Gasto por cuadro en Bajo liviano, Jordán Hero: 1,06 millones de triángulos y 415 dibujos. Gente con esqueleto 25 %, multitud 27 %, terreno 17 % (30 dibujos con el material caro), ramas secas 4 %.
 
+## Publicado
+
+- 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
+- Trampa al publicar: si otra conversación sube un cambio en el mismo minuto, los dos avisos se pisan y la versión no queda en «probadas» aunque todo diga que pasó. Mirar la lista y, si falta, repetir solo el paso «avisar». Nunca escribir la lista a mano.
+
 ## Funcionó
 
 - **Getsemaní negro en celular (Hero y Kids).** El suelo pintado trae la sombra de mediodía de los olivos y de noche quedaba en cero. Primer intento, aclarar solo la imagen: no alcanzó (72 % seguía negro), porque el tinte de la noche también es muy bajo. Segundo, un mínimo de luz de luna en el resultado, solo de noche: el piso pasa de 1 a 11-15 (de 255) sin tocar la tumba ni el Gólgota.
