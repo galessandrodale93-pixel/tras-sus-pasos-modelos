@@ -2972,12 +2972,13 @@ async function socialFinish(){
 }
 
 /* ===== El contacto de una persona adulta (nombre, mail y WhatsApp). Google y Facebook dan el mail, el celular no: se pide una sola vez,
-   después de ingresar. Lo guarda api/kh-contacto con la sesión de la cuenta. Si la web no responde, se juega igual y se pide la próxima. ===== */
+   después de ingresar. Solo en Hero. Lo guarda api/kh-contacto con la sesión de la cuenta. Si la web no responde, se juega igual y se pide la próxima. ===== */
 const KC_API=(/habitat-cfm\.org$/.test(location.hostname)?location.origin:'https://www.habitat-cfm.org')+'/api/kh-contacto';
 let kcEspera=null;
 async function kcPide(m,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(KC_API,{method:m,headers:{'Content-Type':'text/plain','x-habitat-auth':await accessToken()},body:b?JSON.stringify(b):undefined,signal:c.signal});return await r.json();}finally{clearTimeout(t);}}
 async function contacto(){
   const u=khUid();if(!u)return true;try{localStorage.setItem('kh:cuenta','1');if(localStorage.getItem('kh:contacto')===u)return true;}catch(e){}
+  if(branch!=='ados')return true;/* en Kids alcanza con la cuenta (Gui, 26/12/2026): el contacto se pide solo en Hero */
   let d=null;try{d=await kcPide('GET');}catch(e){}
   if(!d||d.error)return true;
   if(!d.falta){try{localStorage.setItem('kh:contacto',u);}catch(e){}return true;}
@@ -2985,16 +2986,15 @@ async function contacto(){
   return new Promise(ok=>{kcEspera=ok;kcForm(d,u);});
 }
 function kcForm(d,u){
-  const hero=branch==='ados';let v=$('#contactView');
+  let v=$('#contactView');
   if(!v){v=document.createElement('main');v.className='app';v.id='contactView';v.hidden=true;$('#authView').after(v);VIEWS.push('contactView');}
-  let sabe=false;try{sabe=!!localStorage.getItem('tsp:consent');}catch(e){}
   v.innerHTML=`<div class="panel-head"><button class="icon-btn" type="button" aria-label="Volver" data-kc="volver"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" stroke="#22407F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Un último paso</h2></div>
   <div class="auth"><form id="fContacto" novalidate>
-    <p class="help">${hero?'Dejanos el contacto de tu mamá, tu papá o quien te cuida. Si ya tenés 18, poné el tuyo.':'Dejanos el contacto de la persona adulta a cargo: mamá, papá o quien cuida a los chicos.'} Se pide una sola vez.</p>
-    <input type="text" name="nombre" autocomplete="${hero?'off':'name'}" maxlength="60" placeholder="Nombre y apellido (adulto)" aria-label="Nombre y apellido (adulto)" value="${hero?'':esc(d.nombre||'')}">
-    <input type="tel" name="celular" inputmode="tel" autocomplete="${hero?'off':'tel'}" maxlength="24" placeholder="WhatsApp, con código de área" aria-label="WhatsApp, con código de área">
-    ${d.mail?'':`<input type="email" name="mail" autocomplete="${hero?'off':'email'}" maxlength="120" placeholder="Email" aria-label="Email">`}
-    <label class="consent"><input type="checkbox" name="permiso"${sabe&&!hero?' checked':''}><span>${hero?'Esa persona sabe que juego y está de acuerdo en dejar sus datos.':'Soy la persona adulta a cargo y estoy de acuerdo en dejar estos datos.'}</span></label>
+    <p class="help">Dejanos el contacto de tu mamá, tu papá o quien te cuida. Si ya tenés 18, poné el tuyo. Se pide una sola vez.</p>
+    <input type="text" name="nombre" autocomplete="off" maxlength="60" placeholder="Nombre y apellido (adulto)" aria-label="Nombre y apellido (adulto)" value="">
+    <input type="tel" name="celular" inputmode="tel" autocomplete="off" maxlength="24" placeholder="WhatsApp, con código de área" aria-label="WhatsApp, con código de área">
+    ${d.mail?'':`<input type="email" name="mail" autocomplete="off" maxlength="120" placeholder="Email" aria-label="Email">`}
+    <label class="consent"><input type="checkbox" name="permiso"><span>Esa persona sabe que juego y está de acuerdo en dejar sus datos.</span></label>
     <label class="consent"><input type="checkbox" name="novedades"><span>Quiero recibir novedades de Habitat por WhatsApp y por mail.</span></label>
     <p class="msg" data-msg role="status"></p>
     <button class="primary" type="submit">Seguir</button>
@@ -3007,7 +3007,7 @@ function kcForm(d,u){
   f.onsubmit=async e=>{e.preventDefault();const el=f.elements,b=f.querySelector('button[type=submit]');
     if(!el.permiso.checked){msg.textContent='Falta marcar la casilla de permiso.';return;}
     b.disabled=true;msg.textContent='';let r=null;
-    try{r=await kcPide('POST',{nombre:el.nombre.value,celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:hero?'hero':'kids',novedades:el.novedades.checked,permiso:true});}catch(x){}
+    try{r=await kcPide('POST',{nombre:el.nombre.value,celular:el.celular.value,mail:el.mail?el.mail.value:'',rama:'hero',novedades:el.novedades.checked,permiso:true});}catch(x){}
     b.disabled=false;
     if(r&&r.ok){try{localStorage.setItem('kh:contacto',u);}catch(x){}fin(true);return;}
     msg.textContent=(r&&r.msg)||'No pudimos guardar los datos. Revisá la conexión y probá de nuevo.';const mal=r&&el[r.error];if(mal&&mal.focus)mal.focus();};
