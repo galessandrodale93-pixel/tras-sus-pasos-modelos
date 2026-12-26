@@ -6920,6 +6920,7 @@ function gearDropTick(dt, t) {
     if (dr.life <= 0) { S.scene.remove(dr.m); S.gdrop = null; } return; }
   if (S.walking || S.freeMoving) S.gwalk = (S.gwalk || 0) + dt;
   if (S.gnext === undefined) S.gnext = 150 + Math.random() * 150;
+  { const q = iniP(); if (q.on && !q.fin) { S.gwalk = 0; return; } } /* en el primer camino no hay otra cosa brillando que distraiga */
   if (S.gwalk < S.gnext) return; S.gwalk = 0; S.gnext = 200 + Math.random() * 220; if (Math.random() > .6) return;
   const it = gearRoll(); if (!it) return; const a = S.av.position, fr = frontier(); let x = 0, z = 0, okp = false;
   for (let i = 0; i < 12 && !okp; i++) { const ang = S.yaw + (Math.random() - .5) * 2.2, dd = 12 + Math.random() * 12; x = a.x + Math.sin(ang) * dd; z = a.z + Math.cos(ang) * dd; okp = Math.abs(x) < XB - 3 && z > fr + 2 && z < 4; }
@@ -7855,13 +7856,16 @@ function pueOpen() {
 
 /* =====================================================================
    TU PRIMER CAMINO (primeros 5 minutos, Kids y Hero): solo para quien recién empieza. Tres pasos cortos que dan
-   una victoria rápida: 1 · un regalo de bienvenida brillando unos pasos adelante (con una prenda única),
-   2 · hacer brillar tu Resplandor y 3 · tu primera parada de la historia. Al terminar: subís al nivel 2,
+   una victoria rápida: 1 · un regalo de bienvenida (con una prenda única), 2 · tu primera parada de la historia
+   y 3 · hacer brillar tu Resplandor. El primer minuto pasa solo (26/12: 32 de 87 no llegaban ni al regalo): la cámara
+   sube y muestra la primera parada, el regalo viene hasta el jugador, y una luz marca la primera parada, que se abre al acercarse.
+   Mover al personaje corta la toma; al personaje nunca lo mueve el juego. Al terminar: subís al nivel 2,
    «¡Primera victoria!» con tarjeta para compartir. Quien ya venía jugando no lo ve.
    ===================================================================== */
-const INI = { gift: null };
+const INI = { gift: null, fly: null, go: 0, t: 0 };
 function iniP() { const p = G().P(); if (!p.inicio) p.inicio = Object.keys(p.done || {}).length ? { fin: 1 } : { on: 1 }; return p.inicio; }
 function iniBuild() {
+  if (INI.gift && INI.gift.scene !== S.scene) { INI.gift = null; INI.go = INI.r0 = INI.goT = 0; } /* el mundo se armó de nuevo: el regalo viejo quedó en el mundo que ya no está */
   const st = iniP(); if (st.fin || st.g || !S || !S.av) return; const g = G(), id = nodeActive(), mk = id && S.markers[id], a = S.av.position;
   let tx = a.x + Math.sin(S.yaw || 0) * 12, tz = a.z + Math.cos(S.yaw || 0) * 12;
   if (mk) { const dx = mk.position.x - a.x, dz = mk.position.z - a.z, d = Math.hypot(dx, dz) || 1, k = Math.min(.45, Math.max(8, Math.min(18, d * .35)) / d); tx = a.x + dx * k; tz = a.z + dz * k; }
@@ -7873,19 +7877,51 @@ function iniBuild() {
   const beam = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.45, .7, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE3A0', transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide })), 9); beam.position.y = 4.5; grp.add(beam);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1.05, 36), new THREE.MeshBasicMaterial({ color: '#FFD873', transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .05; grp.add(ring);
   const lb = textSprite('🎁', S.hx); lb.scale.multiplyScalar(.35); lb.position.y = 1.9; grp.add(lb);
-  box.castShadow = lid.castShadow = true; grp.position.set(tx, S.W.hAt(tx, tz), tz); S.scene.add(grp); INI.gift = { grp, box, lid, bow, lb, x: tx, z: tz };
+  box.castShadow = lid.castShadow = true; grp.position.set(tx, S.W.hAt(tx, tz), tz); S.scene.add(grp); INI.gift = { scene: S.scene, grp, box, lid, bow, lb, x: tx, z: tz };
 }
 function iniTick(t) {
-  const st = iniP(); if (st.fin || !S || !S.av) return; const g = G();
-  if (!st.g) { if (!INI.gift) iniBuild(); const G0 = INI.gift; if (G0) { G0.grp.rotation.y = t * .8; G0.lb.position.y = 1.9 + Math.sin(t * 3) * .1; G0.lid.position.y = .9 + Math.max(0, Math.sin(t * 4)) * .04;
-    if (Math.hypot(S.av.position.x - G0.x, S.av.position.z - G0.z) < 1.9) iniGift(); } }
+  const st = iniP(); if (st.fin || !S || !S.av) return; const g = G(); INI.T = t;
+  if (!st.g) { if (!INI.gift || INI.gift.scene !== S.scene) iniBuild(); const G0 = INI.gift; if (G0) { G0.grp.rotation.y = t * .8; G0.lb.position.y = 1.9 + Math.sin(t * 3) * .1; G0.lid.position.y = .9 + Math.max(0, Math.sin(t * 4)) * .04;
+    if (Math.hypot(S.av.position.x - G0.x, S.av.position.z - G0.z) < 1.9) iniGift(); else iniSolo(t, G0); } }
+  /* la primera parada: se marca sola apenas se cierra la prenda nueva */
+  if (st.g && !st.s && !INI.luz && !document.getElementById('v3reveal') && guiaReady() && t > (INI.gT || 0) + 3.2) { INI.luz = 1; const id = nodeActive(); if (id && S.markers[id]) { nodeWp(id); svToast('📖 Tu historia empieza en ' + iniLug(), 'Seguí la luz: al llegar se abre sola.'); } }
   if (!st.l && (S.poseK || S.shineT > 0)) { st.l = 1; g.save(); setTimeout(() => iniStep('🌟 ¡Tu Resplandor brilla!', 'Ese brillo crece con cada buena obra.'), 1200); }
   if (!st.s) { const R0 = g.REGIONS[0].id; if (['n1', 'n2', 'n3'].some(k => g.isDone(R0 + '-' + k))) { st.s = 1; g.save(); } }
   if (st.g && st.l && st.s && !st.fin) iniFin();
 }
+/* el primer minuto: la toma de la primera parada (4,6 s) y el regalo que viene hasta el jugador */
+function iniSolo(t, G0) {
+  if (!guiaReady()) { INI.r0 = 0; return; }
+  if (!INI.r0) INI.r0 = t; const w = t - INI.r0;
+  if (!INI.visto) { if (w > .8) { INI.visto = 1; iniFly(); } return; }
+  if (INI.fly) return;
+  /* si fue a buscarlo, lo agarra él; si no, el regalo sale a su encuentro */
+  if (!INI.go) { INI.goT = INI.goT || t; if (t - INI.goT > (S.freeMoving ? 9 : 1.6)) { INI.go = t; INI.from = [G0.grp.position.x, G0.grp.position.y, G0.grp.position.z]; } return; }
+  const k = Math.min(1, (t - INI.go) / 1.7), e = k * k * (3 - 2 * k), a = S.av.position, f = INI.from;
+  G0.grp.position.set(f[0] + (a.x - f[0]) * e, f[1] + (a.y - f[1]) * e + Math.sin(k * Math.PI) * 2.4, f[2] + (a.z - f[2]) * e); G0.x = G0.grp.position.x; G0.z = G0.grp.position.z;
+  if (k >= 1) iniGift();
+}
+function iniLug() { const n = G().NODES[nodeActive()]; return (n && n.label) || 'Nazaret'; }
+function iniFly() {
+  const a = S.av.position, id = nodeActive(), m = id && S.markers[id]; if (!m) return; const b = [m.position.x, m.position.z];
+  const dx = b[0] - a.x, dz = b[1] - a.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, x = a.x - ux * 9, z = a.z - uz * 9;
+  INI.fly = { t: 0, p: new THREE.Vector3(x, Math.max(S.W.hAt(x, z), a.y) + 9.5, z), l: new THREE.Vector3(b[0], S.W.hAt(b[0], b[1]) + 2.5, b[1]), u: [ux, uz], q: new THREE.Quaternion(), o: new THREE.Object3D() };
+  try { misPop(iniLug(), 'Tu historia empieza ahí adelante'); } catch (e) {}
+}
+/* corre después de la cámara de siempre y la mezcla con la toma, así no toca nada de la cámara normal */
+function iniCam(dt) {
+  const F = INI.fly; if (!F || !S || !S.av) return; const C = S.camera;
+  if (!F.out && (S.freeMoving || S.walking || sheetUp()) && F.t > .3) { F.out = 1; F.t = Math.max(F.t, 3.4); }
+  F.t += Math.min(dt, .25); const T0 = 1.5, T1 = 3.4, T2 = 4.6, s = v => v * v * (3 - 2 * v), k = F.t < T0 ? s(F.t / T0) : F.t < T1 ? 1 : s(Math.max(0, 1 - (F.t - T1) / (T2 - T1)));
+  if (F.t >= T2) { INI.fly = null; return; }
+  const av = Math.min(F.t, T1) * .9; F.o.position.set(F.p.x + F.u[0] * av, F.p.y, F.p.z + F.u[1] * av); F.o.up.set(0, 1, 0);
+  /* la cámara mira hacia -Z y un Object3D hacia +Z: se apunta con la matriz de cámara */
+  F.m = F.m || new THREE.Matrix4(); F.m.lookAt(F.o.position, F.l, F.o.up); F.q.setFromRotationMatrix(F.m);
+  C.position.lerp(F.o.position, k); C.quaternion.slerp(F.q, k); if (S.W && S.W.sky) S.W.sky.position.copy(C.position);
+}
 function iniStep(title, sub) { const st = iniP(), n = (st.g ? 1 : 0) + (st.l ? 1 : 0) + (st.s ? 1 : 0); misPop(title, sub); if (n < 3) setTimeout(() => svToast(`✅ Tu primer camino · ${n} de 3`, n === 2 ? '¡Ya casi! Te falta un paso de tu primer camino.' : 'Primer paso hecho.'), 1400); try { tone3d(); } catch (e) {} }
 function iniGift() {
-  const st = iniP(); if (st.g) return; st.g = 1; const G0 = INI.gift; if (G0) { S.scene.remove(G0.grp); INI.gift = null; }
+  const st = iniP(); if (st.g) return; st.g = 1; st.gt = Date.now(); INI.gT = INI.T || 0; const G0 = INI.gift; if (G0) { S.scene.remove(G0.grp); INI.gift = null; }
   const it = GBY.primerpaso; try { h3do(['M_Cheering', 'M_Thankful'], 2.4); } catch (e) {}
   if (S.hx) { try { svAdd('money', 30); svAdd('bread', 2); } catch (e) {} } else { const p = G().P(); p.bonus = (p.bonus || 0) + 30; }
   G().save(); G().refreshHud && G().refreshHud(); try { G().vo('¡Bienvenido al camino! Este regalo es para vos: unas sandalias para tu primer paso.', 'narrador'); } catch (e) {}
@@ -7908,8 +7944,8 @@ function iniFin() {
 function iniGoal() {
   const st = iniP(); if (st.fin) return null; const n = (st.g ? 1 : 0) + (st.l ? 1 : 0) + (st.s ? 1 : 0);
   if (!st.g && INI.gift) return { hot: 1, ic: '🎁', t: `Tu primer camino · ${n} de 3`, sub: 'Hay un regalo de bienvenida brillando unos pasos adelante. ¡Andá a buscarlo!', b: 'Ver camino', fn: () => guiaWp(INI.gift.x, INI.gift.z, 'Tu regalo de bienvenida') };
-  if (!st.l) return { hot: 1, ic: '🌟', t: `Tu primer camino · ${n} de 3`, sub: S.hx ? 'Hacé brillar tu Resplandor: elegí una pose y quedate quieto unos segundos.' : 'Hacé brillar tu lámpara: tocá la estrella.', b: 'Brillar', fn: () => { try { S.hx ? poseMenu(true) : kidsShine(); } catch (e) {} } };
   if (!st.s) { const id = nodeActive(); return { hot: 1, ic: '📖', t: `Tu primer camino · ${n} de 3`, sub: 'Jugá tu primera parada de la historia. Te marco el camino con una flecha.', b: 'Ver camino', fn: id ? () => (id === G().P().pos ? go(id) : nodeWp(id)) : null }; }
+  if (!st.l) return { hot: 1, ic: '🌟', t: `Tu primer camino · ${n} de 3`, sub: S.hx ? 'Hacé brillar tu Resplandor: elegí una pose y quedate quieto unos segundos.' : 'Hacé brillar tu lámpara: tocá la estrella.', b: 'Brillar', fn: () => { try { S.hx ? poseMenu(true) : kidsShine(); } catch (e) {} } };
   return null;
 }
 
@@ -10365,7 +10401,8 @@ function nearestPath(x, z) { let d = Infinity; for (const p of S.allPts) { const
 function frontier() { return (S.zEnd ?? -1e9) + 10; }
 function sheetUp() { const v = document.getElementById('v3sheet'); return CINE.on || (v && !v.hidden) || !!document.querySelector('.sheet:not([hidden])') || !document.getElementById('arcade').hidden; }
 function autoEnter() {
-  const g = G(), p = g.P(), a = S.av.position; let best = null, bd = .95 * .95;
+  const g = G(), p = g.P(), a = S.av.position, pri = p.inicio && !p.inicio.fin && !p.inicio.s ? nodeActive() : null; let best = null, bd = .95 * .95;
+  if (pri && S.markers[pri] && pri !== S.onStop) { const m = S.markers[pri]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 < 3.4 * 3.4) best = pri; }
   for (const id in S.markers) { const m = S.markers[id], d = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2; if (d < bd) { bd = d; best = id; } }
   if (!best) { if (S.onStop) { const m = S.markers[S.onStop]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 > 2.4) S.onStop = null; } return; }
   if (best === S.onStop) return;
@@ -10471,7 +10508,7 @@ function loop(now) {
   S.fill.position.copy(S.camera.position); S.fill.target.position.copy(a);
   { let i = 0; for (const id in S.markers) { const m = S.markers[id], o = m.userData.orb; i++; const d2 = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2, vis = d2 < [4900, 8100, 14400, 22500][QUAL.lv]; if (m.visible !== vis) m.visible = vis; if (d2 > 6400) continue; o.rotation.y = t * 1.4 + i; o.position.y = (o.geometry.type === 'TorusGeometry' ? .2 : 1.05 + Math.sin(t * 2 + i) * .08); } }
   if (S.flies) { S.flies.visible = false; S.flies.material.opacity = .6 + Math.sin(t * 3) * .3; S.flies.rotation.y = Math.sin(t * .05) * .02; }
-  cineTick(dt); if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
+  cineTick(dt); if (INI.fly) try { iniCam(dt); } catch (e) { INI.fly = null; } if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; qRealFin(q0); QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
   idle(dt); if (tB) misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} if (tB) { crowdTick(); try { ladosTick(); } catch (e) {} roomTick(tB); } survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);

@@ -2792,9 +2792,11 @@ async function hstScroll(full){const M=await hstLoad();if(!M)return;const st=hst
   if(HST.busy){document.querySelectorAll('.hst').forEach(x=>x.remove());HST.busy=false;}
   hstCard(`<small class="hst-k">Rollo de Isaías · capítulo 53</small><h2>${full?'Frente a la cruz':'El siervo que sufre'}</h2><p class="hst-p">Unos setecientos años antes, el profeta Isaías describió a un siervo de Dios que iba a sufrir en lugar del pueblo. ${have.size} de 9 fragmentos.</p><ol class="hst-roll">${rows}</ol><p class="hst-note">El versículo 53:5 se cita de la NTV; los demás se cuentan con palabras propias.</p>`);
   if(full){try{vo('Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.','narrador',{queue:1});}catch(e){}}}
-function hstPump(){if(HST.busy||!HST.q.length||!hstFree())return;const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
+/* quien recién empieza: primero el regalo de bienvenida (viene solo en segundos) y después el capítulo 1; si algo falla, a los 45 s arranca igual */
+function hstEspera(){const p=P(),q=p.inicio;if(document.getElementById('v3reveal'))return true;if(q?(q.fin||!q.on):Object.keys(p.done||{}).length)return false;if(q&&q.g)return Date.now()-(q.gt||0)<4500;HST.w=HST.w||Date.now();return Date.now()-HST.w<45000;}
+function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
 setInterval(()=>{try{if(branch!=='ados'||!current)return;const p=P(),r=curRegion(),R=REGIONS[r];if(R&&!hstP().open[R.id]&&!HST.q.some(x=>x[0]==='open'&&x[1]===r))HST.q.push(['open',r]);hstPump();}catch(e){}},2500);
-let playT=Date.now();setInterval(()=>{const n=Date.now(),d=n-playT;playT=n;if(!current||document.hidden||d>60000)return;current.playMs=(current.playMs||0)+d;},15000);
+let playT=Date.now();setInterval(()=>{const n=Date.now(),d=n-playT;playT=n;if(!current||document.hidden||d>60000||document.querySelector('.v3lobby'))return;/* la sala de carga no gasta las horas gratis */current.playMs=(current.playMs||0)+d;},15000);
 setInterval(()=>{try{if(branch==='ados'||!current||!window.W3||!W3.dawnScene||!W3.cineOk2)return;const R=REGIONS[curRegion()],st=hstP();if(R&&R.id==='resurreccion'&&!st.dawn&&W3.cineOk2()){st.dawn=1;save();W3.dawnScene();}}catch(e){}},3000);
 function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);if(branch!=='ados'&&REGIONS[r]&&REGIONS[r].id==='cruz'&&window.W3&&W3.crossScene){const st=hstP();if(!st.kcross){st.kcross=1;save();setTimeout(()=>W3.crossScene(true),1200);}}
   const p=P(),R=REGIONS[r].id,ids=ORDER.map(k=>`${R}-${k}`).filter(isDone),okN=ids.filter(id=>p.done[id]).length,acc=ids.length?okN/ids.length:0;
