@@ -1,94 +1,49 @@
 name: Biblia en audio a R2
-# Copia una sola vez la lectura de la Santa Biblia Libre Latinoamericana (AudioBiblia.org y eBible.org, dominio público) a R2, en biblia-audio/bll/<libro 0-65>-<capítulo>.m4a.
-# Se copia para que cada oyente use el servidor de Habitat y no el de ellos.
+# Escucha entero cada capítulo ya copiado en R2 (biblia-audio/bll/<libro 0-65>-<capítulo>.m4a) y lo compara con el texto de la web: busca repeticiones y partes que faltan.
 on:
   push:
     branches: [audio-biblia]
     paths: [".github/workflows/biblia-audio.yml"]
 permissions: { contents: read }
 jobs:
-  copiar:
+  escuchar:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { n: [0,1,2,3,4,5,6,7,8,9,10,11,12,13] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: habitat-web/biblioteca/datos }
-      - name: Bajar
-        run: |
-          mkdir -p /tmp/a && cd /tmp/a
-          B=https://www.audiobiblia.org/spabll_ab/downloads
-          for z in NT_AudioBiblia_spabll_64k_m4a_v1.zip AT_AudioBiblia_spabll_64k_v3.zip; do curl -sSfL --retry 4 -C - -o $z $B/$z; ls -la $z; unzip -q -o $z -d x; rm $z; done
-          find x -type f | sed -E 's/.*\.//' | sort | uniq -c; find x -type f | sort | sed -n '1,12p;400,404p;1000,1004p;$p'; du -sh x
-      - name: Revisar contra el texto de la web
-        run: |
-          pip install -q faster-whisper numpy; which ffmpeg || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
-          python3 - <<'P'
-          import glob,re,json,difflib,unicodedata,os
-          import subprocess,numpy as np,collections,sys,concurrent.futures as cf
-          os.makedirs('/tmp/s',exist_ok=True)
-          pl=lambda s:re.sub(r'[^a-z0-9]','',''.join(c for c in unicodedata.normalize('NFD',s.lower()) if unicodedata.category(c)!='Mn'))
-          LB='Genesis,Exodo,Levitico,Numeros,Deuteronomio,Josue,Jueces,Rut,1Samuel,2Samuel,1Reyes,2Reyes,1Cronicas,2Cronicas,Esdras,Nehemias,Ester,Job,Salmos,Proverbios,Eclesiastes,Cantares,Isaias,Jeremias,Lamentaciones,Ezequiel,Daniel,Oseas,Joel,Amos,Abdias,Jonas,Miqueas,Nahum,Habacuc,Sofonias,Hageo,Zacarias,Malaquias,Mateo,Marcos,Lucas,Juan,Hechos,Romanos,1Corintios,2Corintios,Galatas,Efesios,Filipenses,Colosenses,1Tesalonicenses,2Tesalonicenses,1Timoteo,2Timoteo,Tito,Filemon,Hebreos,Santiago,1Pedro,2Pedro,1Juan,2Juan,3Juan,Judas,Apocalipsis'.split(',')
-          LN={pl(x):k for k,x in enumerate(LB)}
-          T={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))}
-          DE={};pre=collections.defaultdict(set);raro=[]
-          for f in sorted(glob.glob('/tmp/a/x/*.m4a')):
-              g=unicodedata.normalize('NFC',os.path.basename(f))[:-4];m=re.match(r'(\d\d)_(.+?)_?(\d*)$',g);nom=pl(m[2]);
-              if nom not in LN: raro.append(g);continue
-              L0=6 if (m[1],nom)==('07','santiago') else LN[nom];k=(L0,int(m[3] or 1));pre[L0].add(m[1])
-              if k in DE: raro.append(('repetido',g,DE[k]))
-              DE[k]=f
-          print('raros',raro[:12],len(raro));print('número distinto al del libro',{LB[b]:sorted(v) for b,v in pre.items() if v!={'%02d'%(b+1)}});print('faltan',[k for k in T if k not in DE],'sobran',[k for k in DE if k not in T])
-          for (b,c),f in DE.items():
-              subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-map','0:a','-c','copy','-map_metadata','-1','-movflags','+faststart','/tmp/s/%d-%d.m4a'%(b,c)],check=True)
-          from faster_whisper import WhisperModel
-          m=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=1,num_workers=4)
-          n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
-          R={k:n(' '.join(v)) for k,v in T.items()}
-          def oye(k):
-              q='/tmp/s/%d-%d.m4a'%k
-              d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',q],capture_output=True,text=True).stdout or 0)
-              def tr(a,t):
-                  w=subprocess.run(['ffmpeg','-v','error','-ss',str(a),'-i',q,'-t',str(t),'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout
-                  return n(' '.join(x.text for x in m.transcribe(np.frombuffer(w,np.int16).astype(np.float32)/32768,language='es',beam_size=1)[0]))
-              ini=tr(0,28);fin=tr(max(0,d-14),14)
-              def cu(A,B):
-                  P={tuple(B[i:i+2]) for i in range(len(B)-1)};Q=[tuple(A[i:i+2]) for i in range(len(A)-1)];return sum(x in P for x in Q)/max(1,len(Q))
-              return k,round(cu(ini,R[k][:110]),2),round(cu(fin,R[k][-70:]),2),round(d),round(d/max(1,sum(map(len,T[k]))),3),' '.join(ini[:16]),' '.join(fin[-10:])
-          DU=[tuple(map(int,x.split('-'))) for x in "0-24 1-28 2-11 2-15 2-20 3-7 3-28 3-29 9-23 11-1 12-1 12-3 12-6 12-11 15-12 17-38 17-39 17-40 18-94 18-117 18-118 18-134 18-135 19-1 19-2 22-11 22-22 23-5 23-6 23-51 25-20 26-11 27-11 29-5 31-1 32-4 36-2 45-1 45-8 53-1 57-1 65-3".split()]
-          dur=lambda k:float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/s/%d-%d.m4a'%k],capture_output=True,text=True).stdout or 0)
-          DD={k:dur(k) for k in DE if k in T};LG=[k for k,d in DD.items() if (650<d<664 or not .058<d/max(1,sum(map(len,T[k])))<.1) and k not in DU]
-          print('largos o de ritmo raro',LG)
-          def todo(k):
-              q='/tmp/s/%d-%d.m4a'%k;w=subprocess.run(['ffmpeg','-v','error','-i',q,'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout
-              o=n(' '.join(x.text for x in m.transcribe(np.frombuffer(w,np.int16).astype(np.float32)/32768,language='es',beam_size=1)[0]))
-              P={tuple(o[i:i+2]) for i in range(len(o)-1)};vs=[]
-              for t in T[k]:
-                  a=n(t);Q=[tuple(a[i:i+2]) for i in range(len(a)-1)];vs.append(sum(z in P for z in Q)/max(1,len(Q)))
-              return k,round(DD[k]),len(o),len(R[k]),round(sum(vs)/len(vs),2),[i+1 for i,z in enumerate(vs) if z<.25]
-          JU=[k for k in T if k[0]==6 and k in DE]
-          with cf.ThreadPoolExecutor(4) as x:
-              for r in x.map(oye,JU): print('JUECES',r)
-              for r in x.map(todo,DU+LG): print('ENTERO',LB[r[0][0]],r,flush=True)
-          for f in glob.glob('/tmp/s/*.m4a'):
-              if not os.path.basename(f).startswith('6-'): os.remove(f)
-          json.dump([],open('/tmp/mal.json','w'))
-          P
-      - name: Subir a R2
-        env:
+      - env:
+          N: ${{ matrix.n }}
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          pip install -q faster-whisper numpy; which ffmpeg || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
           python3 - <<'P'
-          import os,glob,time,urllib.request,urllib.error,concurrent.futures as cf,json
-          T,A=os.environ['T'],os.environ['A'];F=sorted(glob.glob('/tmp/s/*.m4a'));M=json.load(open('/tmp/mal.json'));print('no coinciden al principio ni al final, quedan afuera:',M);F=[f for f in F if [int(x) for x in os.path.basename(f)[:-4].split('-')] not in M]
-          def sube(f):
-              k='biblia-audio/bll/'+os.path.basename(f).replace(' ','_');u=f'https://api.cloudflare.com/client/v4/accounts/{A}/r2/buckets/tras-sus-pasos/objects/{k}'
+          import json,re,os,unicodedata,subprocess,time,urllib.request,collections,numpy as np,concurrent.futures as cf
+          from faster_whisper import WhisperModel
+          V={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))};K=sorted(V)[int(os.environ['N'])::14];os.makedirs('/tmp/s',exist_ok=True)
+          m=WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=1,num_workers=4)
+          n=lambda s:re.sub(r'[^a-zñ ]','',''.join(ch for ch in unicodedata.normalize('NFD',s.lower().replace('ñ','~')) if unicodedata.category(ch)!='Mn').replace('~','ñ')).split()
+          def baja(k):
+              u=f"https://api.cloudflare.com/client/v4/accounts/{os.environ['A']}/r2/buckets/tras-sus-pasos/objects/biblia-audio/bll/{k[0]}-{k[1]}.m4a"
               for i in range(6):
-                  try:
-                      urllib.request.urlopen(urllib.request.Request(u,data=open(f,'rb').read(),method='PUT',headers={'Authorization':'Bearer '+T,'Content-Type':'audio/mp4' if f.endswith('a') else 'audio/mpeg'}),timeout=120).read();time.sleep(1);return None
+                  try: return urllib.request.urlopen(urllib.request.Request(u,headers={'Authorization':'Bearer '+os.environ['T']}),timeout=120).read()
                   except Exception as e:
-                      er=getattr(e,'code',type(e).__name__);time.sleep(12*(i+1))
-              return (os.path.basename(f),er)
-          with cf.ThreadPoolExecutor(4) as x: mal=[r for r in x.map(sube,F) if r]
-          print(len(F)-len(mal),'subidos; fallaron:',mal[:10]); raise SystemExit(bool(mal))
+                      if getattr(e,'code',0)==404: return None
+                      time.sleep(15*(i+1))
+          def todo(k):
+              d=baja(k)
+              if not d: return k,'SIN ARCHIVO'
+              q='/tmp/s/%d-%d.m4a'%k;open(q,'wb').write(d)
+              w=subprocess.run(['ffmpeg','-v','error','-i',q,'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout;os.remove(q);w=np.frombuffer(w,np.int16).astype(np.float32)/32768
+              o=n(' '.join(x.text for x in m.transcribe(w,language='es',beam_size=1,condition_on_previous_text=False)[0]))
+              C=collections.Counter(tuple(o[i:i+2]) for i in range(len(o)-1));vs=[];tx=n(' '.join(V[k]))
+              for t in V[k]:
+                  a=n(t);Q=[tuple(a[i:i+2]) for i in range(len(a)-1)];vs.append(sum(z in C for z in Q)/max(1,len(Q)))
+              F5=collections.Counter(tuple(o[i:i+5]) for i in range(len(o)-4));G5=collections.Counter(tuple(tx[i:i+5]) for i in range(len(tx)-4))
+              rep=sum(c-max(1,G5[z]) for z,c in F5.items() if c>1 and c>max(1,G5[z]))
+              return k,'seg',round(len(w)/16000),'oye',len(o),'texto',len(tx),'prop',round(len(o)/len(tx),2),'cubre',round(sum(vs)/len(vs),2),'repite',rep,'faltan',[i+1 for i,z in enumerate(vs) if z<.2]
+          with cf.ThreadPoolExecutor(4) as x:
+              for r in x.map(todo,K): print('CAP',json.dumps(r),flush=True)
           P
