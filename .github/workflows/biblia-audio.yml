@@ -27,8 +27,10 @@ jobs:
           import subprocess,numpy as np
           os.makedirs('/tmp/s',exist_ok=True);mal=[]
           for f in sorted(glob.glob('/tmp/a/x/*.m4a')):
-              m=re.match(r'(\d\d)_.*?_(\d+)\.m4a$',unicodedata.normalize('NFC',os.path.basename(f)))
-              o='/tmp/s/%d-%d.m4a'%(int(m[1])-1,int(m[2]))
+              g=os.path.basename(f);m=re.match(r'(\d\d)_.*?_(\d+)\D*\.m4a$',g) or re.match(r'(\d\d)()_?.*\.m4a$',g)
+              if not m or not m[2]: print('nombre distinto:',g)
+              if not m: mal.append(g); continue
+              o='/tmp/s/%d-%d.m4a'%(int(m[1])-1,int(m[2] or 1))
               if subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-map','0:a','-c','copy','-map_metadata','-1','-movflags','+faststart',o]).returncode: mal.append(f)
           T={(b,c):v for b,c,v in json.load(open('habitat-web/biblioteca/datos/v-bll.json'))}
           print(len(os.listdir('/tmp/s')),'capítulos; con problema:',mal,'; faltan:',[k for k in T if not os.path.exists('/tmp/s/%d-%d.m4a'%k)])
