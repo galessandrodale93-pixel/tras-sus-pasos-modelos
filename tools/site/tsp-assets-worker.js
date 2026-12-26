@@ -66,6 +66,21 @@ export default {
       if (o) { hj['ETag'] = o.httpEtag; hj['Content-Length'] = String(o.size); hj['X-TSP'] = 'r2'; return new Response(req.method === 'HEAD' ? null : o.body, { headers: hj }); }
       return new Response('No encontrado', { status: 404, headers: CORS });
     }
+    /* la música del juego, por partes (Range): sin eso el iPhone no la reproduce */
+    if (/^app\/music\/[\w\-]+\.mp3$/.test(key)) {
+      const rg = req.headers.get('Range'); let o = null;
+      try { o = req.method === 'HEAD' ? await env.B.head(key) : await env.B.get(key, rg ? { range: req.headers } : undefined); } catch (e) { o = null; }
+      if (!o) return new Response('No encontrado', { status: 404, headers: CORS });
+      const hm = { ...CORS, 'Access-Control-Expose-Headers': 'Content-Length, Content-Type, Content-Range, ETag', 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'ETag': o.httpEtag, 'Cache-Control': 'public, max-age=2592000', 'X-TSP': 'r2' };
+      if (req.method === 'HEAD') { hm['Content-Length'] = String(o.size); return new Response(null, { headers: hm }); }
+      /* el navegador pide «bytes=0-» al empezar: también se contesta 206, que es lo que espera el iPhone */
+      if (rg && o.range) {
+        const d = o.range.suffix ? Math.max(0, o.size - o.range.suffix) : o.range.offset || 0, l = o.range.length !== undefined ? o.range.length : o.size - d;
+        hm['Content-Range'] = 'bytes ' + d + '-' + (d + l - 1) + '/' + o.size; hm['Content-Length'] = String(l);
+        return new Response(o.body, { status: 206, headers: hm });
+      }
+      hm['Content-Length'] = String(o.size); return new Response(o.body, { headers: hm });
+    }
     const solo = R2_SOLO.test(key);
     if (!ct || key.includes('..') || /\.(m?js|css|svg|txt)$/i.test(key) || (solo ? !/^[\w\-./ ()]+$/.test(key) : !OK_DIR.test(key) || ext === 'json' || !/^[\w\-./]+$/.test(key))) return new Response('No encontrado', { status: 404, headers: CORS });
     /* los manifiestos de los packs cambian cuando se suben modelos nuevos: se guardan poco tiempo */
