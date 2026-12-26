@@ -1711,6 +1711,8 @@ const PROF = { on: /[?&#]prof=1/.test(location.href), acc: {}, n: 0, el: null,
 /* si la página se reinició sola mientras jugabas (Safari la corta cuando se pasa de memoria), la próxima vez abre en Baja */
 /* los cortes por memoria venían casi todos de las piedras de los costados (arreglado el 29/11): a quien quedó trabado en Baja
    o liviano por un corte viejo, se le devuelve la calidad automática una sola vez (pedido de Gui: "gráficamente quedó muy abajo") */
+/* 26/12: a las compus que quedaron en lo mínimo por el freno de una ventana tapada se les devuelve la calidad automática una sola vez */
+(() => { try { if (localStorage.getItem('tsp:qfix3')) return; localStorage.setItem('tsp:qfix3', '1'); if (matchMedia('(pointer: coarse)').matches || +(localStorage.getItem('tsp:cortes') || 0) > 0) return; localStorage.removeItem('tsp:liv'); localStorage.removeItem('tsp:ah'); } catch (e) {} })();
 (() => { try { if (!localStorage.getItem('tsp:qfix2')) { localStorage.setItem('tsp:qfix2', '1'); localStorage.removeItem('tsp:liv'); localStorage.setItem('tsp:cortes', '0'); if (localStorage.getItem('tsp:q') === 'bajo') localStorage.setItem('tsp:q', 'auto'); } } catch (e) {} })();
 (() => { try { if (localStorage.getItem('tsp:qfix1')) return; localStorage.setItem('tsp:qfix1', '1'); localStorage.removeItem('tsp:liv'); if (+(localStorage.getItem('tsp:cortes') || 0) > 0 || localStorage.getItem('tsp:qcr')) { localStorage.setItem('tsp:cortes', '0'); localStorage.removeItem('tsp:liv'); localStorage.removeItem('tsp:qcr'); if (localStorage.getItem('tsp:q') === 'bajo') localStorage.setItem('tsp:q', 'auto'); } } catch (e) {} })();
 /* La marca de «el juego estaba vivo» va también en localStorage: en el iPhone, con el juego puesto en la pantalla de inicio,
@@ -1914,17 +1916,29 @@ function qPick() {
 }
 function qPickClose() { const el = document.getElementById('v3qual'); if (!el) return; clearInterval(qPick.t); el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 200); }
 function qLabel() { return QN[QUAL.mode] + (QUAL.mode === 'auto' ? ' · ' + QL[QUAL.lv] : ''); }
+/* 26/12/2026: con la ventana tapada, minimizada a medias o con el ahorro de batería, el sistema entrega pocos cuadros aunque la placa vaya
+   sobrada (medido en la PC de Habitat: 1 a 12 cuadros con 5 ms de trabajo cada uno). El juego lo tomaba por una compu lenta, bajaba todo
+   al mínimo y lo recordaba para siempre. Antes de bajar se mide cuánto trabaja de verdad cada cuadro, esperando a que la placa termine:
+   si es menos de la mitad de lo que tardó en llegar, el freno viene de afuera y la calidad queda como está. */
+const QREAL = { a: [], at: -1e9, pide: 0, px: new Uint8Array(4) };
+function qReal(now) {
+  if (now - QREAL.at > 10000) { QREAL.at = now; QREAL.a = []; QREAL.pide = 6; return null; } if (QREAL.pide > 0) return null;
+  const m = QREAL.a.slice().sort((x, y) => x - y)[QREAL.a.length >> 1]; return !(m < QUAL.ema * .5);
+}
+/* sí: la lentitud es del juego y hay que bajar. No (o todavía midiendo): no se toca nada */
+function qFreno() { const v = qReal(performance.now()); if (v === false) { QUAL.vslow = 0; QUAL.slow = 0; } return v === true; }
+function qRealFin(t0) { if (QREAL.pide <= 0) return; QREAL.pide--; try { const gl = S.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, QREAL.px); } catch (e) {} QREAL.a.push(performance.now() - t0); }
 // cada cuadro: mide el tiempo, ajusta resolución y nivel en Auto y decide si se redibujan las sombras
 function qFrame(raw) {
   QUAL.fr++; QUAL.ft[QUAL.fi++ % 300] = raw; QUAL.ema += (Math.min(raw, 100) - QUAL.ema) * .05;
   if (!window.__fxKeep) { QUAL.cool -= raw; const lo = QUAL.lv === 0, auto = QUAL.mode === 'auto', dMin = lo ? AH.dpr[ahK()] : .75;
     const setD = v => { QUAL.dpr = v; S.renderer.setPixelRatio(v); resize(); };
     /* menos de 30 cuadros: baja la calidad, también si la eligió el jugador (la elección manda mientras el aparato la aguante) */
-    if (QUAL.fr > 90 && QUAL.ema > 34.5 && document.hasFocus()) { QUAL.vslow = (QUAL.vslow || 0) + raw; if (QUAL.vslow > (auto ? 2500 : 4000) && QUAL.cool < 9000) { QUAL.vslow = 0; QUAL.slow = 0; QUAL.up = 0; QUAL.cool = 12000;
+    if (QUAL.fr > 90 && QUAL.ema > 34.5 && document.hasFocus()) { QUAL.vslow = (QUAL.vslow || 0) + raw; if (QUAL.vslow > (auto ? 2500 : 4000) && QUAL.cool < 9000 && qFreno()) { QUAL.vslow = 0; QUAL.slow = 0; QUAL.up = 0; QUAL.cool = 12000;
       if (!lo) { QUAL.lv--; QUAL.dpr = 0; qApply(); return; } if (ahK() < 3) { ahSet(ahK() + 1, 'lento en Bajo (' + QUAL.ema.toFixed(0) + ' ms)'); return; } if (QUAL.dpr > dMin + .01) setD(dMin); } } else QUAL.vslow = Math.max(0, (QUAL.vslow || 0) - raw);
     /* en Bajo se apunta a 30 parejos; en los demás, a 45 o más */
     if (QUAL.ema > (lo ? 30 : 23)) { QUAL.slow += raw; QUAL.fast = 0; } else if (QUAL.ema < 18.5) { QUAL.fast += raw; QUAL.slow = 0; } else { QUAL.slow = 0; QUAL.fast = 0; }
-    if (QUAL.slow > (QUAL.fr < 900 ? 700 : 2000)) { QUAL.slow = 0; if (QUAL.upAt && performance.now() - QUAL.upAt < 15000) QUAL.wait = Math.min(240000, (QUAL.wait || 7000) * 3); QUAL.upAt = 0; QUAL.cool = 8000; if (QUAL.dpr > Math.max(dMin, lo ? 0 : QUAL.cap * .8) + .01) setD(Math.max(dMin, QUAL.dpr - .15)); else if (!lo && auto) { QUAL.lv--; QUAL.dpr = 0; qApply(); } }
+    if (QUAL.slow > (QUAL.fr < 900 ? 700 : 2000) && qFreno()) { QUAL.slow = 0; if (QUAL.upAt && performance.now() - QUAL.upAt < 15000) QUAL.wait = Math.min(240000, (QUAL.wait || 7000) * 3); QUAL.upAt = 0; QUAL.cool = 8000; if (QUAL.dpr > Math.max(dMin, lo ? 0 : QUAL.cap * .8) + .01) setD(Math.max(dMin, QUAL.dpr - .15)); else if (!lo && auto) { QUAL.lv--; QUAL.dpr = 0; qApply(); } }
     /* va sobrado: sube la resolución de a poco; si al subir se puso lento, la próxima vez espera más */
     else if (QUAL.fast > (QUAL.wait || 7000) && QUAL.cool <= 0) { QUAL.fast = 0; QUAL.cool = 6000; if (QUAL.dpr < QUAL.cap - .01) { QUAL.upAt = performance.now(); setD(Math.min(QUAL.cap, QUAL.dpr + .1)); } else if (lo && AH.k > 1 && !AH.prob) { AH.prob = 1; QUAL.upAt = performance.now(); ahSet(AH.k - 1, 'va sobrado'); } else if (auto && QUAL.ema < 12.5 && QUAL.lv < QUAL.max && !ahK()) { QUAL.lv++; QUAL.dpr = 0; qApply(); } } }
   const every = QT.shEvery[QUAL.lv]; if (QUAL.fr % every === 0) S.renderer.shadowMap.needsUpdate = true;
@@ -4488,8 +4502,9 @@ function timp(m, t, vol) {
 /* la música se pide siempre de la misma dirección (la versión en la que se subieron las pistas), no de la de cada publicación:
    así el celular la guarda una vez y no hay que bajar 5 MB de nuevo con cada versión del juego */
 /* el iPhone solo reproduce audio de servidores que entregan el archivo por partes (pedidos «Range»). El servidor del código no lo hace
-   y por eso la pista fallaba en iOS; jsDelivr sí, así que la música se pide de ahí */
-const MUS_AT = 'https://cdn.jsdelivr.net/gh/galessandrodale93-pixel/tras-sus-pasos-modelos@8486cfe4c000666f3fd90929600833d8034b6e58/app/walk3d.js';
+   y por eso la pista fallaba en iOS. Desde el 26/12 sale de Cloudflare (Worker tsp-assets), que sí lo hace; jsDelivr queda de respaldo */
+const MUS_AT = 'https://tsp-assets.galessandrodale-93.workers.dev/app/walk3d.js', MUS_RES = 'https://cdn.jsdelivr.net/gh/galessandrodale93-pixel/tras-sus-pasos-modelos@8486cfe4c000666f3fd90929600833d8034b6e58/';
+const musOtra = (u, n) => n % 2 ? u : u.replace('https://tsp-assets.galessandrodale-93.workers.dev/', MUS_RES);
 const MUS = window.MUS_URLS || {
   // Hero, exploración: «The Road Beyond the Ruins» (elegida por Gui), en bucle con fundido de 3 s
   hero: [new URL('./music/hero_exploracion.mp3', MUS_AT).href],
@@ -4516,7 +4531,7 @@ function musLoop(url) {
 function musFail(t) {
   if (t.wait) return; t.err = (t.err || 0) + 1; t.ok = false; /* reintenta siempre, sin rendirse */
   t.wait = setTimeout(() => { t.wait = 0; [t.a, t.b].forEach(e => { if (e) { try { e.pause(); } catch (er) {} } });
-    const u = t.err <= 2 ? t.list[0] : t.list[0] + (t.list[0].includes('?') ? '&' : '?') + 'r=' + Date.now(), a = auEl(u); /* los primeros reintentos aprovechan lo que ya bajó */ auVol(a, 0); a.onerror = () => musFail(t); a.addEventListener('playing', () => { t.err = 0; });
+    const u0 = musOtra(t.list[0], t.err), u = t.err <= 2 ? u0 : u0 + (u0.includes('?') ? '&' : '?') + 'r=' + Date.now(), a = auEl(u); /* los primeros reintentos aprovechan lo que ya bajó */ auVol(a, 0); a.onerror = () => musFail(t); a.addEventListener('playing', () => { t.err = 0; });
     t.a = a; t.b = null; t.cur = 'a'; t.xf = false; t.primed = false; t.lt = -1; t.lc = 0; t.ok = true; musGesture(); }, Math.min(15000, 2500 * t.err));
 }
 const canPlay = t => t.primed || (!IOS && navigator.userActivation && navigator.userActivation.hasBeenActive);
@@ -10431,7 +10446,7 @@ function loop(now) {
   const root = S.root, mn = root && root.closest('main'); if (!root || root.hidden || (mn && mn.hidden) || document.hidden) { S.last = 0; return; }
   // con un minijuego abierto el mundo 3D no se dibuja: toda la máquina queda para el minijuego
   const arc = S.arcEl || (S.arcEl = document.getElementById('arcade')); if (arc && !arc.hidden) { S.last = 0; return; }
-  const raw = now - (S.last || now), t = now / 1000, dt = Math.max(0, Math.min(.05, raw / 1000)); S.last = now; S.t = t; S.renderer.info.reset(); if (raw > 0 && raw < 1500) qFrame(Math.min(raw, 250));
+  const raw = now - (S.last || now), t = now / 1000, dt = Math.max(0, Math.min(.05, raw / 1000)); S.last = now; S.t = t; const q0 = performance.now(); S.renderer.info.reset(); if (raw > 0 && raw < 1500) qFrame(Math.min(raw, 250));
   /* en los celulares que van justos, los controles que no se ven (brújula, misiones, cercanía de lugares, terreno lejano) se reparten: la mitad en un cuadro y la mitad en el otro, con el tiempo acumulado */
   let tA = dt, tB = dt; if (QUAL.lv === 0 && ahK()) { S.tAc = (S.tAc || 0) + dt; S.tBc = (S.tBc || 0) + dt; if ((S.par = !S.par)) { tA = Math.min(.1, S.tAc); S.tAc = 0; tB = 0; } else { tB = Math.min(.1, S.tBc); S.tBc = 0; tA = 0; } }
   const PF = PROF.on, p0 = PF ? performance.now() : 0; freeWalk(dt); refresh(); const p1 = PF ? performance.now() : 0; const ZZ = PF && PROF.on ? {} : null; if (ZZ) { const T = (k, f) => { const q = performance.now(); try { f(); } catch (e) {} const dd = performance.now() - q; ZZ['z_' + k] = (ZZ['z_' + k] || 0) + dd; const MX = PROF.mx || (PROF.mx = {}); if (dd > (MX[k] || 0)) MX[k] = dd; }; T('ph', () => phTick(dt)); T('pasto', () => { PG.cellT = 0; PG.cellN = 0; pgTick(dt); if (PG.cellN) { const MX = PROF.mx || (PROF.mx = {}); if (PG.cellT > (MX.pastoCeldas || 0)) { MX.pastoCeldas = PG.cellT; MX.pastoCeldasN = PG.cellN * 10; } } }); T('afuera', () => olTick(dt)); T('franjas', () => gtbTick(dt)); T('alb', () => albTick(dt)); T('huerta', () => hueTick(dt)); T('niebla', () => fogTick(dt)); T('vida', () => lifeTick(dt, t)); T('flora', () => floraTick(dt)); T('mini', () => miniTick(dt)); T('brujula', () => compassTick(dt)); T('bolsillo', () => pocketTick(dt)); T('pos', () => posTick(dt)); T('pueblos', () => vilTick(dt)); T('obra', () => bldTick(dt, t)); T('espuma', () => foamTick(t)); T('alba', () => dawnTick(dt)); T('animales', () => anTick(dt)); } else { phTick(dt); try { pgTick(dt); } catch (e) {} if (tA) try { olTick(tA); } catch (e) {} try { gtbTick(dt); } catch (e) {} try { albTick(dt); } catch (e) {} try { hueTick(dt); } catch (e) {} try { fogTick(dt); } catch (e) {} try { lifeTick(dt, t); } catch (e) {} floraTick(dt); miniTick(dt); if (tA) compassTick(tA); pocketTick(dt); posTick(dt); vilTick(dt); try { bldTick(dt, t); } catch (e) {} foamTick(t); dawnTick(dt); try { anTick(dt); } catch (e) {} } const p2 = PF ? performance.now() : 0; waterTick(dt, t); ambTick(dt, t); const p3 = PF ? performance.now() : 0; animAvatar(S.av, t, (S.moving || S.freeMoving) && !(S.jy > .02), dt); applyPose(S.av, t, dt); poseTick(dt); const p4 = PF ? performance.now() : 0;
@@ -10455,7 +10470,7 @@ function loop(now) {
   if (S.flies) { S.flies.visible = false; S.flies.material.opacity = .6 + Math.sin(t * 3) * .3; S.flies.rotation.y = Math.sin(t * .05) * .02; }
   cineTick(dt); if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
-  const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
+  const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; qRealFin(q0); QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
   idle(dt); if (tB) misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} if (tB) { crowdTick(); try { ladosTick(); } catch (e) {} roomTick(tB); } survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
   if (PF) { const p7 = performance.now(); PROF.add(Object.assign({ mov: p1 - p0, zonas: p2 - p1, agua_fuego: p3 - p2, avatar: p4 - p3, escena: p5 - p4, render: p6 - p5, npc_misiones: p7 - p6 }, ZZ || {})); }
 }
