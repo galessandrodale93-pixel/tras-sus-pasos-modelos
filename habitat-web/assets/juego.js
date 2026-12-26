@@ -56,7 +56,7 @@
       '</div>';
 
     out += '<div class="kj-grid">' +
-      card('El cierre del pase', 'Quienes llegaron a las 6 horas gratis o terminaron la etapa 6, y qué hicieron después.',
+      card('El cierre del pase', 'Quienes llegaron a las 5 horas gratis o terminaron la etapa 5 (hasta el 26/12 eran 6 y 6), y qué hicieron después.',
         '<div class="kj-big"><div><b>' + num(P.llegaron) + '</b><span>llegaron al cierre</span></div><div><b>' + num(P.pagaron) + '</b><span>pagaron (' + pct(P.pagaron, P.llegaron) + ')</span></div><div><b>' + (P.pagaron ? hs(P.horasHastaPagarMed) : '–') + '</b><span>tardan en pagar (mediana)</span></div><div><b>' + num(P.pagaronEn24h) + '</b><span>pagaron el mismo día</span></div><div><b>' + num(P.dejaron) + '</b><span>no volvieron en 7 días</span></div><div><b>' + num(P.esperando) + '</b><span>volvieron hace poco, sin pagar</span></div><div><b>' + String(P.vistasProm).replace('.', ',') + '</b><span>veces que ven el cartel</span></div></div>') +
       card('Hasta dónde llegan', 'Jugadores que llegaron a cada etapa.', rows(D.embudo)) +
       card('Niveles', 'Nivel más alto de cada jugador.', rows(D.niveles)) +
