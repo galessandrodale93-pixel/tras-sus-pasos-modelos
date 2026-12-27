@@ -10559,8 +10559,13 @@ function idle(dt) {
     HV.v.set(S.av.position.x, S.av.position.y + 2.35, S.av.position.z).project(S.camera); /* sobre la cabeza también en lomas y escaleras */
     const r = S.root.getBoundingClientRect(), x = (HV.v.x + 1) / 2 * r.width, y = (1 - HV.v.y) / 2 * r.height;
     const w = S.think.firstChild.offsetWidth, cx = Math.max(30, Math.min(x, r.width - w - 4));
-    let yy = y; { let ob = 1e9; for (const q of [S.hint && S.hint.classList.contains('on') ? S.hint : null, document.querySelector('#v3go button'), document.querySelector('.v3surv .sv-do')]) { if (!q || !q.offsetParent) continue; const b = q.getBoundingClientRect(); if (b.height && b.right > x - 20 && b.left < x + w + 20) ob = Math.min(ob, b.top - r.top); } if (yy > ob - 8) yy = ob - 8; } /* la nube nunca pisa la ayuda ni los botones de abajo */
-    { const bh = S.think.firstChild.offsetHeight || 0; let ot = 0; document.querySelectorAll('.v3comp, .v3comp ~ *, .sv-warn, #v3bagw').forEach(q => { if (!q.offsetParent) return; const b = q.getBoundingClientRect(); if (b.height && b.top < r.height * .35 && b.right > cx - 10 && b.left < cx + w + 10) ot = Math.max(ot, b.bottom - r.top); }); if (ot && yy - bh < ot + 6) yy = ot + 6 + bh; } /* ni la brújula ni los avisos de arriba */
+    /* la nube no pisa carteles ni botones: arriba queda debajo del último cartel, abajo queda encima de la ayuda y, si no entra, no se muestra.
+       (offsetParent da siempre null en lo que está fijo en la pantalla: por eso la brújula y «Tu próximo paso» nunca se tenían en cuenta) */
+    const bh = (S.think.firstChild.offsetHeight || 0) + 34, V = q => q.offsetParent || topVis(q), cruza = b => b.width && b.height && b.right > cx - 26 + r.left && b.left < cx + w + r.left; let yy = y, ob = 1e9, ot = 0;
+    document.querySelectorAll(BAN_BOT.join(',') + ', #v3go button, .v3surv .sv-do').forEach(q => { const b = q.getBoundingClientRect(); if (cruza(b) && b.top - r.top > r.height * .4 && V(q)) ob = Math.min(ob, b.top - r.top); }); if (yy > ob - 8) yy = ob - 8;
+    document.querySelectorAll(BAN_TOP.join(',') + ', .sv-warn, #v3bagw').forEach(q => { const b = q.getBoundingClientRect(); if (cruza(b) && b.top - r.top < r.height * .4 && V(q)) ot = Math.max(ot, b.bottom - r.top); }); if (yy - bh < ot + 8) yy = ot + 8 + bh;
+    let no = yy > ob - 4; if (!no) for (const q of document.querySelectorAll(TOPS.obs)) { const b = q.getBoundingClientRect(); if (cruza(b) && b.top < yy + r.top && b.bottom > yy - bh + r.top && V(q)) { no = true; break; } }
+    S.think.style.visibility = no ? 'hidden' : '';
     S.think.style.transform = `translate(${Math.round(cx)}px,${Math.round(yy)}px)`;
   }
 }
