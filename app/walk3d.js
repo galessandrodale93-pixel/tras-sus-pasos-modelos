@@ -1844,7 +1844,7 @@ function podaRender(dt) {
   const sc = S.scene; if (!PODA.on) { S.renderer.render(sc, S.camera); return; }
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled || !S.renderer.shadowMap.needsUpdate) { /* en los cuadros que rehacen sombras hace falta también lo de atrás */ const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
-    for (const o of L) { const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
+    for (const o of L) { const bb = o.userData.terrain && o.geometry && o.geometry.boundingBox; if (bb && !F.intersectsBox(bb)) continue; /* las franjas del suelo son largas y finas: la esfera dejaba pasar las que la cámara no ve */ const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
   if (!S.ordOk) { S.ordOk = 1; S.renderer.setOpaqueSort(ordDib); }
   if (PREC.on) try { V = precFiltra(V); } catch (e) { PREC.on = false; r2log('preparar dibujos: ' + e.message); }
   sc.children = V; const W = PODA.W || []; for (const w of W) { w[2] = w[0].children; w[0].children = w[1]; }
