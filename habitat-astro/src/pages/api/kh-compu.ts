@@ -12,6 +12,8 @@
 // POST { k:'entrar', email, clave }  (el juego: ingresar con mail y contraseña sin salir del programa)
 //      → { listo:true, llave, socio, email } o { error, msg }. La contraseña va directo a Wix por una conexión cifrada:
 //      acá no se guarda ni se anota. Con 8 intentos fallidos en 15 minutos para el mismo mail, hay que esperar.
+//      Con «personaje» (rama, apodo, edad y avatar en base64, lo que se jugó sin cuenta), se crea en la misma cuenta y vuelve
+//      «perfil»; si la cuenta ya tenía uno de esa rama no se crea otro: el juego pregunta con cuál sigue. «vincular» también lo acepta.
 // POST { k:'registrar', email, clave }  (crear la cuenta desde el juego)  → lo mismo que «entrar»
 // POST { k:'recuperar', email }           (olvidé la contraseña)            → { ok:true, msg }: Wix manda el mail con el enlace
 // POST { k:'quien' }          (el juego, con x-kh-compu: <llave>)        → { socio, email }
@@ -55,6 +57,43 @@ async function perfilDe(id: string, socio: string) {
   return pf && pf._owner === socio ? pf : null;
 }
 
+/** El personaje que viaja con el ingreso (base64 para URL): { r: rama, a: apodo, e: edad, v: avatar } */
+function personajeDe(v: unknown) {
+  const s = String(v || "");
+  if (!/^[A-Za-z0-9_-]{4,3000}$/.test(s)) return null;
+  try {
+    const b = s.replace(/-/g, "+").replace(/_/g, "/");
+    const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (x) => x.charCodeAt(0))));
+    const rama = c && (c.r === "kids" || c.r === "ados") ? String(c.r) : "", apodo = txt(c && c.a, 18).trim();
+    return rama && apodo ? { rama, apodo, edad: c.e, avatar: JSON.stringify(c.v || {}) } : null;
+  } catch { return null; }
+}
+
+/** Lo crea con la sesión del socio (no con permisos de administrador): así el personaje es suyo. Devuelve su id o "" */
+async function crearPersonaje(token: string, p: { rama: string; apodo: string; edad: unknown; avatar: unknown }) {
+  let av = "{}";
+  try { av = JSON.stringify(JSON.parse(txt(p.avatar, 2000) || "{}")); } catch { av = "{}"; }
+  const r = await fetch("https://www.wixapis.com/wix-data/v2/items", {
+    method: "POST",
+    headers: { authorization: token, "Content-Type": "application/json" },
+    body: JSON.stringify({ dataCollectionId: "Perfiles", dataItem: { data: { apodo: p.apodo, rama: p.rama, edad: Math.min(18, Math.max(6, Math.round(Number(p.edad) || (p.rama === "kids" ? 9 : 14)))), avatar: av, estado: "{}", puntos: 0, etapas: 0, medallas: 0 } } }),
+  });
+  if (!r.ok) { console.error("kh-compu crear", r.status, (await r.text()).slice(0, 300)); return ""; }
+  const perfil = String((((await r.json()) as any).dataItem || {}).id || "");
+  return ID.test(perfil) ? perfil : "";
+}
+
+/** Lo jugado sin cuenta pasa a la cuenta, solo si no tenía otro de esa rama. Nunca frena el ingreso */
+async function guardarJugado(token: string, socio: string, v: unknown) {
+  const p = personajeDe(v);
+  if (!p || !token) return "";
+  try {
+    const ya = (await q("Perfiles").eq("_owner", socio).limit(MAX_PERFILES + 1).find()).items as Record<string, any>[];
+    if (ya.length >= MAX_PERFILES || ya.some((x) => (x.rama === "kids" ? "kids" : "ados") === p.rama)) return "";
+    return await crearPersonaje(token, p);
+  } catch (e) { console.error("kh-compu jugado", e); return ""; }
+}
+
 /** Cambia solo los campos pedidos (el dueño y lo demás quedan); falla si el personaje ya no es de ese socio */
 async function parchar(id: string, socio: string, campos: Record<string, unknown>) {
   const body = {
@@ -95,7 +134,7 @@ async function wixPost(url: string, body: unknown, tk?: string) {
 }
 
 /** Comprueba mail y contraseña con Wix (los mismos pasos que la página Ingresar) y devuelve el socio */
-async function entrarConClave(email: string, clave: string, nueva = false): Promise<{ id: string; email: string } | { error: string; msg: string; fallo?: boolean }> {
+async function entrarConClave(email: string, clave: string, nueva = false): Promise<{ id: string; email: string; token?: string } | { error: string; msg: string; fallo?: boolean }> {
   const v = (await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "anonymous" })).j.access_token as string;
   if (!v) return { error: "servidor", msg: "No pudimos entrar. Probá de nuevo en un ratito." };
   const l = await wixPost("/_api/iam/authentication/v2/" + (nueva ? "register" : "login"), { loginId: { email }, password: clave }, v);
@@ -125,7 +164,7 @@ async function entrarConClave(email: string, clave: string, nueva = false): Prom
     const t = await wixPost("/oauth2/token", { clientId: CLIENTE, grantType: "authorization_code", code: codigo, codeVerifier: ver, redirectUri: VUELTA });
     if (t.j.access_token) {
       const yo = await socioDe(String(t.j.access_token));
-      if (yo) return yo;
+      if (yo) return { ...yo, token: String(t.j.access_token) };
     }
   }
   console.error("kh-compu entrar: sin socio", s.status, codigo ? "con codigo" : "sin codigo");
@@ -189,8 +228,9 @@ export const POST: APIRoute = async ({ request }) => {
       if (!N.test(n)) return json({ error: "numero", msg: "Ese enlace no es válido. Volvé a tocar «Ingresar» en el juego." }, 400);
       const yo = await socioWix(request);
       if (!yo) return json({ error: "cuenta", msg: "Tu sesión venció. Volvé a entrar con tu cuenta." }, 401);
-      await save(COL, { _id: "n-" + (await huella(n)), title: yo.email, socio: yo.id, alta: new Date().toISOString() } as any);
-      return json({ ok: true, email: yo.email });
+      const perfil = x.personaje ? await guardarJugado(request.headers.get("x-habitat-auth") || "", yo.id, x.personaje) : "";
+      await save(COL, { _id: "n-" + (await huella(n)), title: yo.email, socio: yo.id, alta: new Date().toISOString(), ...(perfil ? { perfil } : {}) } as any);
+      return json({ ok: true, email: yo.email, perfil });
     }
     if (k === "recuperar") {
       const email = txt(x.email, 120).trim().toLowerCase();
@@ -219,7 +259,8 @@ export const POST: APIRoute = async ({ request }) => {
       if (f) await rem(COL, fid).catch(() => {});
       const llave = azar(32), hoy = new Date().toISOString();
       await save(COL, { _id: "t-" + (await huella(llave)), title: yo.email, socio: yo.id, email: yo.email, alta: hoy, ult: hoy } as any);
-      return json({ listo: true, llave, socio: yo.id, email: yo.email });
+      const perfil = x.personaje ? await guardarJugado(yo.token || "", yo.id, x.personaje) : "";
+      return json({ listo: true, llave, socio: yo.id, email: yo.email, perfil });
     }
     if (k === "crear") {
       const n = String(x.n || "");
@@ -234,17 +275,8 @@ export const POST: APIRoute = async ({ request }) => {
       if (!rama || !apodo) return json({ error: "datos", msg: "Faltan el apodo o la rama del personaje." }, 400);
       const ya = await q("Perfiles").eq("_owner", yo.id).limit(MAX_PERFILES + 1).find();
       if (ya.items.length >= MAX_PERFILES) return json({ error: "muchos", msg: "Tu cuenta ya tiene " + MAX_PERFILES + " personajes. Elegí uno de esos desde el juego." }, 400);
-      let av = "{}";
-      try { av = JSON.stringify(JSON.parse(txt(x.avatar, 2000) || "{}")); } catch { av = "{}"; }
-      /* se crea con la sesión del socio (no con permisos de administrador): así el personaje es suyo */
-      const r = await fetch("https://www.wixapis.com/wix-data/v2/items", {
-        method: "POST",
-        headers: { authorization: request.headers.get("x-habitat-auth") || "", "Content-Type": "application/json" },
-        body: JSON.stringify({ dataCollectionId: "Perfiles", dataItem: { data: { apodo, rama, edad: Math.min(18, Math.max(6, Math.round(Number(x.edad) || (rama === "kids" ? 9 : 14)))), avatar: av, estado: "{}", puntos: 0, etapas: 0, medallas: 0 } } }),
-      });
-      if (!r.ok) { console.error("kh-compu crear", r.status, (await r.text()).slice(0, 300)); return json({ error: "crear", msg: "No pudimos crear el personaje. Probá de nuevo." }, 502); }
-      const perfil = String((((await r.json()) as any).dataItem || {}).id || "");
-      if (!ID.test(perfil)) return json({ error: "crear" }, 502);
+      const perfil = await crearPersonaje(request.headers.get("x-habitat-auth") || "", { rama, apodo, edad: x.edad, avatar: x.avatar });
+      if (!perfil) return json({ error: "crear", msg: "No pudimos crear el personaje. Probá de nuevo." }, 502);
       const { _createdDate, _updatedDate, _owner, ...y } = (await uno(nid)) || it; // releído: el juego pudo haber guardado la llave mientras tanto
       await save(COL, { ...y, perfil } as any);
       return json({ ok: true, perfil });

@@ -81,11 +81,11 @@ A.api('GET','/members/v1/members/my').then(function(j){
     o.onclick=function(){try{localStorage.removeItem('habitat:mtok');}catch(e){}(con==='facebook'?A.loginFacebook():A.loginGoogle());};}
   b.onclick=function(){b.disabled=true;b.textContent='Conectando…';msg('');
     var tk='';try{tk=JSON.parse(localStorage.getItem('habitat:mtok')).a;}catch(e){}
-    fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify({k:'vincular',n:n})})
+    fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify(con&&cr?{k:'vincular',n:n,personaje:cs}:{k:'vincular',n:n})})
       .then(function(r){return r.json().catch(function(){return {};}).then(function(x){return {ok:r.ok,x:x};});})
-      .then(function(r){if(r.ok&&r.x.ok&&cr){return fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify({k:'crear',n:n,rama:cr.r,apodo:cr.a,edad:cr.e||0,avatar:JSON.stringify(cr.v||{})})})
+      .then(function(r){if(r.ok&&r.x.ok&&cr&&!con){return fetch('/api/kh-compu',{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':tk},body:JSON.stringify({k:'crear',n:n,rama:cr.r,apodo:cr.a,edad:cr.e||0,avatar:JSON.stringify(cr.v||{})})})
           .then(function(r2){return r2.json().catch(function(){return {};}).then(function(x2){return x2&&x2.ok?r:{ok:false,x:{msg:(x2&&x2.msg)||'El juego quedó conectado, pero no pudimos guardar tu personaje. Probá de nuevo desde el juego.'}};});});}return r;})
-      .then(function(r){if(r.ok&&r.x.ok){try{sessionStorage.removeItem('kh:compu');sessionStorage.removeItem('kh:compuC');}catch(e){}b.hidden=true;$('cpTxt').textContent=cr?'¡Listo! «'+cr.a+'» ya está en tu cuenta. Volvé al juego: en unos segundos aparece conectado.':'¡Listo! Ya podés volver al juego: en unos segundos aparece conectado.';msg(con?'Esta ventana se cierra sola.':'Podés cerrar esta página.',true);if(con){try{sessionStorage.removeItem('kh:compuCon');}catch(e){}setTimeout(function(){window.close();},2500);}}
+      .then(function(r){if(r.ok&&r.x.ok){try{sessionStorage.removeItem('kh:compu');sessionStorage.removeItem('kh:compuC');}catch(e){}b.hidden=true;$('cpTxt').textContent=cr&&(!con||r.x.perfil)?'¡Listo! «'+cr.a+'» ya está en tu cuenta. Volvé al juego: en unos segundos aparece conectado.':'¡Listo! Ya podés volver al juego: en unos segundos aparece conectado.';msg(con?'Esta ventana se cierra sola.':'Podés cerrar esta página.',true);if(con){try{sessionStorage.removeItem('kh:compuCon');}catch(e){}setTimeout(function(){window.close();},2500);}}
         else{b.disabled=false;b.textContent='Conectar el juego';msg(r.x.msg||'No pudimos conectar el juego. Probá de nuevo desde el juego.');}})
       .catch(function(){b.disabled=false;b.textContent='Conectar el juego';msg('No pudimos conectar el juego. Revisá la conexión.');});
   };
