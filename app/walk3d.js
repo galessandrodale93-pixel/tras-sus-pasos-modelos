@@ -10559,6 +10559,7 @@ function idle(dt) {
     HV.v.set(S.av.position.x, S.av.position.y + 2.35, S.av.position.z).project(S.camera); /* sobre la cabeza también en lomas y escaleras */
     const r = S.root.getBoundingClientRect(), x = (HV.v.x + 1) / 2 * r.width, y = (1 - HV.v.y) / 2 * r.height;
     const w = S.think.firstChild.offsetWidth, cx = Math.max(30, Math.min(x, r.width - w - 4));
+    try { topStack(); } catch (e) {} /* primero se acomodan los carteles (un aviso recién salido todavía no está en su lugar) */
     /* la nube no pisa carteles ni botones: arriba queda debajo del último cartel, abajo queda encima de la ayuda y, si no entra, no se muestra.
        (offsetParent da siempre null en lo que está fijo en la pantalla: por eso la brújula y «Tu próximo paso» nunca se tenían en cuenta) */
     const bh = (S.think.firstChild.offsetHeight || 0) + 34, V = q => q.offsetParent || topVis(q), cruza = b => b.width && b.height && b.right > cx - 26 + r.left && b.left < cx + w + r.left; let yy = y, ob = 1e9, ot = 0;

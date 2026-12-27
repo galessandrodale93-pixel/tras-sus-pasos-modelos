@@ -26,7 +26,7 @@ FOTO="""(async([que,on,yaw])=>{const S=__dbg.S(),I=W3._i(),R=S.renderer,cam=S.ca
 import base64
 async def go():
   global DBG
-  if 'podaRender' not in DBG: DBG=DBG+', podaRender'
+  if 'podaRender' not in DBG: DBG=DBG+', podaRender, TRL'
   sal,que=sys.argv[1:3]; os.makedirs(sal,exist_ok=True)
   async with async_playwright() as p:
     for conf in sys.argv[3:]:
@@ -46,10 +46,21 @@ async def go():
         print('bloques, triángulos',r)
       for lug in (os.environ.get('SITIOS') or 'Inicio,Camino30,Jordán').split(','):
         N={'Jordán':'Río Jordán','Belén':'Belén'}.get(lug)
-        if N: await pg.evaluate("""([n])=>{const S=__dbg.S(),p=S.pois.find(q=>q.name===n),a=S.av.position,r=p.k==='river',x=r?p.pts[Math.floor(p.pts.length/2)][0]-7:p.x;a.x=x;a.z=p.z-13;a.y=S.W.hAt(a.x,a.z);S.gy=null;S.yaw=0;S.camYaw=0;S.camOk=0;}""",[N])
+        if lug=='Cumbre': await pg.evaluate("(()=>{const S=__dbg.S(),e=__dbg.TRL.ends.find(q=>q.k==='cima'),a=S.av.position;a.x=e.x;a.z=e.z;a.y=S.W.hAt(e.x,e.z);S.gy=null;S.camYaw=0;S.camOk=0;})()")
+        elif N: await pg.evaluate("""([n])=>{const S=__dbg.S(),p=S.pois.find(q=>q.name===n),a=S.av.position,r=p.k==='river',x=r?p.pts[Math.floor(p.pts.length/2)][0]-7:p.x;a.x=x;a.z=p.z-13;a.y=S.W.hAt(a.x,a.z);S.gy=null;S.yaw=0;S.camYaw=0;S.camOk=0;}""",[N])
         else: await pg.evaluate("""([x,z])=>{const S=__dbg.S(),a=S.av.position;a.x=x;a.z=z;a.y=S.W.hAt(a.x,a.z);S.gy=null;S.camYaw=0;S.camOk=0;}""",[sp[0],sp[1]-(30 if lug=='Camino30' else 0)])
         await pg.evaluate(ADELANTAR);await pg.evaluate("window.__raf=window.requestAnimationFrame;window.__hold=[];window.requestAnimationFrame=cb=>{__hold.push(cb);return 0;}");await pg.wait_for_timeout(1500)
         for _ in range(int(os.environ.get('CALENTAR','0'))): await pg.evaluate(FOTO,['nada',True,0])
+        if os.environ.get('SALTO'):  # llega a cada rumbo de un salto y compara el PRIMER cuadro con el cambio contra el mismo rumbo sin el cambio
+          def im(q): return np.frombuffer(base64.b64decode(q[2]),np.uint8).reshape(q[1],q[0],4)[:,:,:3].astype(int)
+          for vuelta in (0,1,2):
+            for yaw in range(0,360,30):
+              a=await pg.evaluate(FOTO,[que,True,yaw])
+              if vuelta<2: continue
+              b1=await pg.evaluate(FOTO,[que,False,yaw]);b2=await pg.evaluate(FOTO,[que,False,yaw])
+              print(conf,lug,yaw,'salto control',int((abs(im(b1)-im(b2)).max(2)>3).sum()),'distintos',int((abs(im(a)-im(b1)).max(2)>3).sum()),'con',a[3],'sin',b1[3],flush=True)
+          await pg.evaluate("window.requestAnimationFrame=window.__raf;__hold.forEach(cb=>{if(typeof cb==='function')requestAnimationFrame(cb)});1")
+          continue
         for yaw in range(0,int(os.environ.get('HASTA','360')),30):
           f=[]
           # calentar una vez (texturas y programas), y después: sin, sin (control), con
