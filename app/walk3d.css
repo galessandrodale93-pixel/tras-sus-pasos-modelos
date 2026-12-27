@@ -2169,7 +2169,7 @@ body.ent #players .loading,body.ent #players .empty{padding:14px 20px;border-rad
 .qj{display:flex;flex-direction:column;align-items:center;gap:7px;width:128px;padding:4px 0;border:0;background:none;color:#fff;font:inherit;cursor:pointer;text-shadow:0 1px 6px #140B26,0 0 14px rgba(20,11,38,.8)}
 .qj-c{display:grid;place-items:center;width:100px;height:100px;border-radius:50%;overflow:hidden;background:#CBE6FF;border:4px solid #fff;box-shadow:0 0 0 3px #7CC4FF,0 10px 26px rgba(8,3,20,.5);transition:transform .16s}
 .qj:hover .qj-c,.qj:focus-visible .qj-c{transform:scale(1.07)}.qj:focus-visible{outline:none}.qj:focus-visible .qj-c{box-shadow:0 0 0 5px #F3CD72}
-.qj-c svg{width:100%;height:100%}.qj-c u{text-decoration:none;font:400 46px/1 Nunito,system-ui,sans-serif}
+.qj-c svg,.qj-c img{width:100%;height:100%;display:block;object-fit:cover}.qj-c u{text-decoration:none;font:400 46px/1 Nunito,system-ui,sans-serif}
 .qj.hero .qj-c{background:radial-gradient(circle at 50% 30%,#9A6234,#2A1438);border-color:#8A6430;box-shadow:0 0 0 3px #E3B54E,0 10px 26px rgba(8,3,20,.55)}
 .qj.mas .qj-c{background:rgba(27,15,48,.55);border:2px dashed #F4ECFF;box-shadow:none}.qj.kids .qj-c u{color:#2E4CB0}
 .qj b{font-size:17px;line-height:1.15}.qj.kids b{font-family:"Baloo 2",Nunito,sans-serif;font-size:19px}.qj.hero b{font-family:"Cinzel",Georgia,serif;letter-spacing:.03em}.qj[data-inv] b{font:800 14px/1.2 Nunito,system-ui,sans-serif;letter-spacing:0}

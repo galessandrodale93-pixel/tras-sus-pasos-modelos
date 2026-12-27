@@ -8916,7 +8916,9 @@ function skCloneShared(src) {
   return n;
 }
 const H3_BASE = window.H3_BASE || new URL('../hero/', import.meta.url).href;
-async function heroLoad() {
+/* una sola carga a la vez: la pantalla de creación y el mundo la comparten */
+let H3P = null; const heroLoad = () => H3P || (H3P = heroLoad0().finally(() => { H3P = null; }));
+async function heroLoad0() {
   if (H3.ok || H3.fail) return;
   /* los personajes se intentan bajar hasta 3 veces (a los 2 y 5 s) antes de usar las figuras simples: un corte de red ya no deja a toda la gente con el aspecto viejo */
   for (let k = 0; k < 3 && !H3.ok; k++) { await heroLoad1(k === 2); if (!H3.ok && k < 2) { H3.fail = false; await new Promise(r => setTimeout(r, k ? 5000 : 2000)); } }
@@ -8927,7 +8929,7 @@ async function heroLoad1(ultimo) {
     const ld = u => new Promise((r, j) => L.load((ABASE ? ABASE + 'hero/' : H3_BASE) + u, r, undefined, j));
     const [m, f, an] = await Promise.race([Promise.all([ld(qEarly() >= 3 && !coarseM ? 'hero_m_hd.glb' : 'hero_m.glb'), ld(qEarly() >= 3 && !coarseM ? 'hero_f2_hd.glb' : 'hero_f2.glb'), ld('hero_anims.glb')]), new Promise((_, j) => setTimeout(() => j(new Error('tiempo')), window.H3_TO || 45000))]);
     H3.skClone = skCloneShared; const all = gl => { const r = new THREE.Group(); gl.scenes.forEach(x => r.add(x)); return r; }; H3.sex.m = h3Template(all(m)); H3.sex.f = h3Template(all(f));
-    H3.clips = Object.fromEntries(an.animations.map(c => [c.name, c]));
+    H3.clips = Object.fromEntries(an.animations.map(c => [c.name, c])); H3.base = true; /* con esto ya se puede dibujar un personaje: el resto son movimientos del mundo */
     const xl = f => new Promise((r, j) => L.load(new URL('../hero/' + f, import.meta.url).href, r, undefined, j)).then(ex => ex.animations.forEach(c => { if (!H3.clips[c.name] && !/dance/i.test(c.name)) H3.clips[c.name] = c; })).catch(e2 => console.warn('hero3d extra', f, e2));
     buildStep('animaciones'); await withTO(Promise.all([xl('hero_anims2.glb'), xl('hero_anims3.glb')]), 25000, 'animaciones').catch(e => console.warn('hero3d extra', e));
     H3.ok = true; try { danceBuild(); } catch (e) { console.warn('bailes', e); }
@@ -10600,21 +10602,22 @@ async function show3d(on) {
 /* vista previa del personaje en la pantalla de creación: el mismo modelo 3D del juego, girando, y una foto de la cara para los íconos */
 export async function avatarPreview(host, getLook) {
   if (!THREE) { if (!loading) loading = import(THREE_URL); THREE = await loading; }
-  await heroLoad(); if (!H3.ok) return null;
+  if (!H3.ok && !H3.base) { const c = heroLoad(); await Promise.race([c, new Promise(q => { const t = setInterval(() => { if (H3.base || !H3P) { clearInterval(t); q(); } }, 60); })]); } if (!H3.ok && !H3.base) return null;
   const cv = document.createElement('canvas'); cv.className = 'av3d'; host.appendChild(cv);
   const low = qEarly() <= 0, r = new THREE.WebGLRenderer({ canvas: cv, antialias: !low, alpha: true, preserveDrawingBuffer: true });
   r.setPixelRatio(Math.min(low ? 1 : 2, devicePixelRatio || 1)); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
   const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#FFF4E2', '#6E5E4E', 2.9)); const dl = new THREE.DirectionalLight('#FFFFFF', 2.2); dl.position.set(1.5, 3, 2.5); sc.add(dl); const rim = new THREE.DirectionalLight('#FFD9A0', 1.2); rim.position.set(-2, 2, -2); sc.add(rim);
-  const cam = new THREE.PerspectiveCamera(28, 1, .05, 30), clk = new THREE.Clock(); let av = null, key = '', alive = true, yaw = .35, spin = 1, drag = null, h = 1.7;
-  const fit = () => { h = 1.75 * av.scale.y * (av.userData.h3.headS ? 1.12 : 1); cam.position.set(0, h * .58, h * 2.05); cam.lookAt(0, h * .52, 0); };
+  const cam = new THREE.PerspectiveCamera(28, 1, .05, 30), clk = new THREE.Clock(); let av = null, key = '', alive = true, yaw = 0, spin = 1, drag = null, giro = 0;
+  /* entra siempre de cuerpo entero: se mide dónde queda la cabeza de este personaje y se deja lugar abajo para la ayuda */
+  const fit = () => { const u = av.userData.h3, p = new THREE.Vector3(), k = av.scale.y; if (u.headS && u.bones.Head) u.bones.Head.scale.setScalar(u.headS); if (u.kidP) kidApply(u); av.updateMatrixWorld(true); u.bones.Head.getWorldPosition(p); const alto = p.y + .27 * k * (u.headS || 1) + .05, vis = Math.max(alto / .87, 1.3 * av.scale.x / cam.aspect), y = -.05 - .085 * vis + vis / 2, d = vis / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, y + .06, d + .25 * k); cam.lookAt(0, y, 0); };
   const set = () => { const look = Object.assign({}, getLook(), { gear: {}, ins: [], glow: 0 }); delete look.face; const k = JSON.stringify(look); if (k === key) return; key = k; if (av) sc.remove(av); av = buildHero3(look); const u = av.userData.h3; if (u.lamp) u.lamp.visible = false; av.rotation.y = yaw; sc.add(av); fit(); };
   cv.addEventListener('pointerdown', e => { drag = e.clientX; spin = 0; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (drag == null) return; yaw += (e.clientX - drag) * .012; drag = e.clientX; });
   cv.addEventListener('pointerup', () => { drag = null; setTimeout(() => { if (drag == null) spin = 1; }, 2500); });
   const loop = () => {
     if (!alive) return; if (!cv.isConnected || host.closest('[hidden]')) { stop(); return; } requestAnimationFrame(loop);
-    const w = host.clientWidth, hh = host.clientHeight; if (w && hh && (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(hh * r.getPixelRatio()))) { r.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
-    const dt = Math.min(.05, clk.getDelta()); yaw += dt * .45 * spin; if (av) { const u = av.userData.h3; av.rotation.y = yaw; u.mixer.update(dt); if (u.headS && u.bones.Head) u.bones.Head.scale.setScalar(u.headS); if (u.kidP) kidApply(u); } r.render(sc, cam);
+    const w = host.clientWidth, hh = host.clientHeight; if (w && hh && (cv.width !== Math.round(w * r.getPixelRatio()) || cv.height !== Math.round(hh * r.getPixelRatio()))) { r.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); if (av) fit(); }
+    const dt = Math.min(.05, clk.getDelta()); if (spin) { giro += dt; yaw += (Math.sin(giro * .7) * .55 - yaw) * Math.min(1, dt * 2.5); } /* se mueve de lado a lado y siempre se le ve la cara */ if (av) { const u = av.userData.h3; av.rotation.y = yaw; u.mixer.update(dt); if (u.headS && u.bones.Head) u.bones.Head.scale.setScalar(u.headS); if (u.kidP) kidApply(u); } r.render(sc, cam);
   };
   const stop = () => { alive = false; try { r.dispose(); r.forceContextLoss(); } catch (e) {} cv.remove(); }; /* soltar el contexto de video enseguida: en iPhone cada uno ocupa memoria aparte */
   // foto de la cara (cuadrada, chica) para el perfil y el HUD

@@ -2861,8 +2861,8 @@ function jugarLibre(b){if(invitadoFrena(b)){pedirCuenta(b);return;}startDemo(b);
 /* sin cuenta: Kids o Hero, y «Ya tengo cuenta» */
 function entradaLibre(){
   sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
-  const g=b=>b==='kids'?{g:'chica',age:9,skin:'#E6B691',hair:'#2A1B14',outfit:'#FF8A2B'}:{g:'chico',age:14,skin:'#E6B691',hair:'#2A1B14',outfit:'#2FAE7C'};
-  $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(g(b))}</svg></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
+  const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
+  $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
   $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;jugarLibre(quiere);});
   $('#profNote').textContent='Empezá sin cuenta: tu avance se guarda después de la primera parada.';profPie('Ya tengo cuenta',()=>openAuth());
 }
@@ -3087,7 +3087,7 @@ const cGoT=()=>llevar?'Seguir el camino':'Empezar el camino';
 const ageNote=a=>a<13?'Personaje niño · juegos más tranquilos':a<16?'Personaje adolescente · juegos a velocidad media':'Personaje adolescente grande · juegos más rápidos';
 function openCreate(edit){
   editing=edit;const p=edit&&P(),R=BR[branch];
-  draft=p?{...p.avatar,skin:skinFix(p.avatar&&p.avatar.skin)}:{g:'chica',age:R.def,skin:SKINS[2],hair:HAIRS[1],outfit:OUTFITS[0]};
+  draft=p?{...p.avatar,skin:skinFix(p.avatar&&p.avatar.skin)}:{g:llevar&&branch==='ados'?'chico':'chica',age:R.def,skin:SKINS[2],hair:HAIRS[1],outfit:OUTFITS[0]};
   draft={hs:'a',beard:'0',eye:EYES[0],ht:'n',bd:'n',...draft};delete draft.face;creatorFields();
   draft.age=Math.min(R.max,Math.max(R.min,draft.age));
   const ag=$('#cAge'),libre=!p&&!llevar;ag.min=libre?BR.kids.min:R.min;ag.max=libre?BR.ados.max:R.max;ag.value=draft.age;
@@ -3107,14 +3107,14 @@ function creatorFields(){
 <div class="field"><span>Ojos</span><div class="swatches" data-k="eye"></div></div>
 <div class="field"><span>Altura</span>${seg3('ht',[['b','Más bajo'],['n','Normal'],['a','Más alto']])}</div>
 <div class="field"><span>Contextura</span>${seg3('bd',[['d','Delgado'],['n','Normal'],['r','Robusto']])}</div>`);
-  const pv=c.querySelector('.preview');if(pv&&!pv.querySelector('.pv3')){pv.insertAdjacentHTML('beforeend','<div class="pv3" aria-hidden="true"></div><small class="pv3-tip" hidden>Arrastrá para girarlo</small>');}
-  const st=document.createElement('style');st.textContent='#createView .preview{position:relative;min-height:260px}#createView .pv3{position:absolute;inset:0}#createView .pv3 canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}#createView .preview.on3d svg{visibility:hidden}#createView .pv3-tip{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;opacity:.6}';document.head.appendChild(st);
+  const pv=c.querySelector('.preview');if(pv&&!pv.querySelector('.pv3')){pv.insertAdjacentHTML('beforeend','<div class="pv3" aria-hidden="true"></div><div class="pv3-esp" role="status"><i></i><span>Preparando tu personaje…</span></div><small class="pv3-tip" hidden>Arrastrá para girarlo</small>');}
+  const st=document.createElement('style');st.textContent='#createView .preview{position:relative;min-height:clamp(240px,42vh,360px)}#createView .pv3{position:absolute;inset:0}#createView .pv3 canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}#createView .preview svg{visibility:hidden}#createView .preview.sin3d svg{visibility:visible}#createView .pv3-esp{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;font-weight:700;font-size:14px;opacity:.75}#createView .on3d .pv3-esp,#createView .sin3d .pv3-esp{display:none}#createView .pv3-esp i{width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-top-color:transparent;animation:pv3g 1s linear infinite}@keyframes pv3g{to{transform:rotate(1turn)}}#createView .pv3-tip{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;opacity:.6}';document.head.appendChild(st);
 }
 let PV=null;
 async function pv3Start(){
   const pv=document.querySelector('#createView .preview'),host=pv&&pv.querySelector('.pv3');if(!host)return;
-  if(PV){PV.stop();PV=null;}pv.classList.remove('on3d');
-  try{const m=await import(new URL('./walk3d.js',import.meta.url).href);const r=await m.avatarPreview(host,()=>draft);if(!r)return;if($('#createView').hidden){r.stop();return;}PV=r;pv.classList.add('on3d');const tip=pv.querySelector('.pv3-tip');if(tip)tip.hidden=false;}catch(e){console.warn('vista previa 3D',e);}
+  if(PV){PV.stop();PV=null;}pv.classList.remove('on3d','sin3d');const sin=()=>pv.classList.add('sin3d');/* el dibujo queda solo si el 3D no pudo cargar */
+  try{const m=await import(new URL('./walk3d.js',import.meta.url).href);const r=await m.avatarPreview(host,()=>draft);if(!r){sin();return;}if($('#createView').hidden){r.stop();return;}PV=r;pv.classList.add('on3d');const tip=pv.querySelector('.pv3-tip');if(tip)tip.hidden=false;}catch(e){console.warn('vista previa 3D',e);sin();}
 }
 function paintCreate(){
   document.querySelectorAll('.seg,.swatches').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(draft[g.dataset.k]===b.dataset.v))));
