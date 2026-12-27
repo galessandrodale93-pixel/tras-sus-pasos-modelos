@@ -767,10 +767,12 @@ function olFar(HW) {
     for (; j < j1; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -X2 + i * ST, z = za + j * ST, h = olFarH(HW, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
       P.set([x, h - 1.2, z], k * 3); U.set([x / 16, z / 16], k * 2); const wr = mt * sstep(8, 30, h) * .8, wy = Math.max(.25 + no * .3, mt * .5), wg = (1 - wr) * (1 - wy * .9), tt = wg + wy + wr || 1; SP.set([wg / tt, wy / tt, 0, wr / tt], k * 4); const v = .84 + no * .24; C.set([v, v, v], k * 3); }
     if (j <= NZ) { setTimeout(step, 30); return; }
-    const I = [], core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
-    for (let jj = 0; jj < NZ; jj++) for (let i = 0; i < NX; i++) { const a = jj * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1, xa = -X2 + i * ST, za2 = za + jj * ST; if (core(xa, za2) && core(xa + ST, za2) && core(xa, za2 + ST) && core(xa + ST, za2 + ST)) continue; I.push(a, c, b, b, c, d); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('splat', new THREE.BufferAttribute(SP, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, OL.mat); m.userData.terrain = 1; m.userData.keep = 1; m.renderOrder = -1; S.scene.add(m); OL.far = m; };
+    const BL = new Map(), core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
+    for (let jj = 0; jj < NZ; jj++) for (let i = 0; i < NX; i++) { const a = jj * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1, xa = -X2 + i * ST, za2 = za + jj * ST; if (core(xa, za2) && core(xa + ST, za2) && core(xa, za2 + ST) && core(xa + ST, za2 + ST)) continue; const q = (jj >> 4) * 4096 + (i >> 4); let L = BL.get(q); if (!L) BL.set(q, L = []); L.push(a, c, b, b, c, d); }
+    const I = []; BL.forEach(L => { for (const k of L) I.push(k); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('splat', new THREE.BufferAttribute(SP, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
+    /* en bloques de 384 m que comparten puntos y normales: entera eran 45.792 triángulos en cada cuadro aunque la cámara viera unos 3.000 */
+    OL.far = []; const V = new THREE.Vector3(), at = g.attributes; BL.forEach(L => { const sg = new THREE.BufferGeometry(), bb = new THREE.Box3(); for (const n in at) sg.setAttribute(n, at[n]); sg.setIndex(L); for (const k of L) bb.expandByPoint(V.fromBufferAttribute(at.position, k)); sg.boundingBox = bb; sg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(sg, OL.mat); m.userData.terrain = 1; m.userData.keep = 1; m.userData.monte = 1; /* que el ahorro no lo saque: desde la cumbre se ve hasta el borde */ m.renderOrder = -1; m.matrixAutoUpdate = false; m.updateMatrix(); S.scene.add(m); OL.far.push(m); }); };
   OL.far = 1; setTimeout(step, 1500);
 }
 function olKey(s, i, j) { return s + ':' + i + ':' + j; }
