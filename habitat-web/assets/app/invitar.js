@@ -1,8 +1,9 @@
 /* Tiempo con Dios: invita a crear la cuenta después de algo que vale la pena guardar (un tiempo con Él, una oración, un versículo).
+   También después de 4 minutos de uso, entre por donde entre: la cuenta (hb-uso) se comparte con la biblioteca. Se usa en Deeperoom y en la Biblia.
    Nunca durante un tiempo en curso. Como mucho 3 veces y con 5 días en el medio, contando también las de la biblioteca (misma memoria: hb-cta). */
 (function () {
   var A = window.HabitatAuth; if (!A || A.loggedIn()) return;
-  var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, K = 'hb-cta';
+  var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, K = 'hb-cta', AC = /biblia/.test(location.pathname) ? '/biblia.html' : '/intimidad.html';
   var cuenta = function () { return ls('habitat:tiempos', []).length + ls('habitat:pororar', []).length; }, antes = cuenta(), calma = 0;
   var st = document.createElement('style');
   st.textContent = '#hbCu{border:0;border-radius:22px;padding:26px 22px 16px;width:min(400px,calc(100vw - 28px));max-height:94dvh;overflow:auto;background:var(--paper);color:var(--ink);text-align:center}#hbCu::backdrop{background:rgba(10,26,22,.72)}#hbCu>div{display:grid;gap:10px}#hbCu img{width:64px;height:64px;border-radius:50%;margin:0 auto}#hbCu h3{font:500 1.9rem/1.1 var(--serif);margin:4px 0 0}#hbCu p{margin:0 0 8px;color:var(--muted);font:400 1rem/1.6 var(--sans)}' +
@@ -15,15 +16,16 @@
     D.addEventListener('close', function () { D.remove(); });
     D.addEventListener('click', function (e) {
       if (e.target === D) return D.close(); var b = e.target.closest('[data-k]'); if (!b) return; var k = b.dataset.k; if (!k) return D.close();
-      try { sessionStorage.setItem('habitat:ret', '/intimidad.html'); } catch (x) {}
-      if (k === 'in' || k === 'crear') { location.href = '/ingresar.html?ret=%2Fintimidad.html' + (k === 'crear' ? '&crear=1' : ''); return; }
+      try { sessionStorage.setItem('habitat:ret', AC); } catch (x) {}
+      if (k === 'in' || k === 'crear') { location.href = '/ingresar.html?ret=' + encodeURIComponent(AC) + (k === 'crear' ? '&crear=1' : ''); return; }
       b.disabled = true; (k === 'google' ? A.loginGoogle() : A.loginFacebook()).catch(function () { b.disabled = false; D.querySelector('[role=alert]').textContent = 'No pudimos abrirlo. Probá de nuevo o usá tu mail.'; });
     });
     D.showModal();
   }
   setInterval(function () {
     var n = cuenta(), c = ls(K, { n: 0, v: 0, d: 0 });
-    if (n > antes) { c.n += 3; try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {} calma = 0; } antes = n;
+    var uso = 0; if (!document.hidden) try { uso = +(sessionStorage.getItem('hb-uso') || 0) + 1; if (uso <= 240) sessionStorage.setItem('hb-uso', uso); } catch (e) {}
+    if (n > antes || uso === 240) { c.n += 3; try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {} calma = 0; } antes = n;
     if (c.n < 3 || c.v >= 3 || Date.now() - c.d < 432e6) return;
     if (document.hidden || localStorage.getItem('habitat:corre') || document.querySelector('dialog[open],.ap-m,.rc-l,#djN,.dv-p') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) { calma = 0; return; }
     if (++calma < 3) return;
