@@ -23,7 +23,7 @@ exec(compile(src, SRC, 'exec'))
 if os.environ.get('REPO_JUEGO'):
     REPO = os.path.abspath(os.environ['REPO_JUEGO']); PUB = os.path.join(REPO, 'habitat-juego', 'public')
 
-LUG = [('Belén', 'Belén'), ('Mar de Galilea', 'Galilea'), ('Río Jordán', 'Jordán'), ('Templo de Jerusalén', 'Jerusalén'),
+LUG = [('@inicio', 'Inicio'), ('Belén', 'Belén'), ('Mar de Galilea', 'Galilea'), ('Río Jordán', 'Jordán'), ('Templo de Jerusalén', 'Jerusalén'),
        ('Getsemaní', 'Getsemaní'), ('El Gólgota', 'Gólgota')]
 CORR = {'Getsemaní': (-8, -6), 'Mar de Galilea': (0, -13)}  # dónde se para el jugador respecto del centro (por defecto 0, -13): en Getsemaní a -13 queda contra la pirca
 if os.environ.get('LUGARES'): LUG = [l for l in LUG + [('Campos de los pastores', 'Pastores')] if l[1] in os.environ['LUGARES'].split(',')]
@@ -113,9 +113,12 @@ async def una(p, conf, sal):
         res['entro'] = await entrar1(pg, rama); res['segundosEntrar'] = round(time.time() - t0); print(conf, 'entró', res['entro'], res['segundosEntrar'], flush=True); await pg.evaluate(APAGAR)
         if os.environ.get('AHORRO'): await pg.evaluate('W3.ahSet(' + os.environ['AHORRO'] + ')')
         for _ in range(4): await pg.evaluate(LIMPIAR); await pg.wait_for_timeout(1200)
+        ini = await pg.evaluate("[__dbg.S().av.position.x,__dbg.S().av.position.z]")
         for nom, corto in LUG:
             await pg.evaluate(LIMPIAR)
-            await pg.evaluate("""([n,C])=>{const S=__dbg.S(),p=S.pois.find(q=>q.name===n);const a=S.av.position,x=p.k==='river'?p.pts[Math.floor(p.pts.length/2)][0]:p.x,z=p.z;a.x=x+(p.k==='river'?-7:C[0]);a.z=z+C[1];a.y=S.W.hAt(a.x,a.z);S.gy=null;S.yaw=0;S.camYaw=0;S.camPitch=.32;S.camDist=S.hx?5:4.4;S.camOk=0;}""", [nom, list(CORR.get(nom, (0, -13)))])
+            if nom == '@inicio':  # donde empieza todo jugador nuevo: ahí pasa casi toda partida real
+                await pg.evaluate("([x,z])=>{const S=__dbg.S(),a=S.av.position;a.x=x;a.z=z;a.y=S.W.hAt(x,z);S.gy=null;S.camYaw=0;S.camPitch=.32;S.camOk=0;}", ini)
+            else: await pg.evaluate("""([n,C])=>{const S=__dbg.S(),p=S.pois.find(q=>q.name===n);const a=S.av.position,x=p.k==='river'?p.pts[Math.floor(p.pts.length/2)][0]:p.x,z=p.z;a.x=x+(p.k==='river'?-7:C[0]);a.z=z+C[1];a.y=S.W.hAt(a.x,a.z);S.gy=null;S.yaw=0;S.camYaw=0;S.camPitch=.32;S.camDist=S.hx?5:4.4;S.camOk=0;}""", [nom, list(CORR.get(nom, (0, -13)))])
             ad = [await pg.evaluate(ADELANTAR)]; await pg.wait_for_timeout(1500)
             for _ in range(2): await pg.evaluate(LIMPIAR); await pg.wait_for_timeout(700)
             r = await pg.evaluate(MEDIR); r['adelanto'] = ad; r['carteles'] = await pg.evaluate(CARTELES)
