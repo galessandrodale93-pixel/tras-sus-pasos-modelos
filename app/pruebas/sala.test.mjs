@@ -47,7 +47,7 @@ test('el Ranking dibuja sin código lo que escribe otra cuenta', () => {
   assert.ok(D.headBox({ face: 'data:image/jpeg;base64,/9j/AAA=' }).includes('/9j/AAA=')); assert.ok(D.avatarSVG({ hair: '#E7C680' }).includes('#E7C680')); assert.ok(D.headBox(null));
 });
 test('salir a la portada, cambiar de jugador o de rama cierra todo', () => {
-  for (const f of ['function landing(b){salirDeSala();', 'function goHome(){salirDeSala();', 'async function loadProfiles(){\n  salirDeSala();']) assert.ok(J.includes(f), f);
+  for (const f of ['function landing(b){salirDeSala();', 'function goHome(b){salirDeSala();', 'async function loadProfiles(){\n  salirDeSala();']) assert.ok(J.includes(f), f);
   const dog = []; let p = { id: 'a' }, br = 'kids', sale = 0; const MP = { code: 'X' }; const F = new Function('MP', 'G', 'TALK', 'VOZ', 'mpUI', 'vozFin', 'mpLeave', 'setInterval', de(W, 'const sesDe =', 'function mpLeave(silent)'));
   F(MP, () => ({ P: () => p, get branch() { return br; } }), {}, {}, () => {}, () => {}, () => { sale++; }, f => dog.push(f)); const t = dog[0]; t(); t(); assert.equal(sale, 0); br = 'ados'; t(); assert.equal(sale, 1); br = 'kids'; t(); assert.equal(sale, 1); p = null; t(); assert.equal(sale, 2);
 });
