@@ -2138,7 +2138,7 @@ body[data-branch=ados] #contactView .help{color:#DCCDAA}
 body[data-branch=ados] #contactView form input:-webkit-autofill{-webkit-text-fill-color:#F5E9CF;box-shadow:0 0 0 60px #1B1812 inset}
 /* ===== La entrada única (cuenta y «¿Quién juega hoy?»): la misma escena, el mismo marco y los mismos colores que el juego de la compu ===== */
 body.ent{background:#140B26!important}
-body.ent::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(18,9,36,.2),rgba(18,9,36,.36)),url(ui/entrada-ancha.webp) center/cover no-repeat}
+body.ent::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(18,9,36,.2),rgba(18,9,36,.36)),url(ui/entrada-escena.webp) center/cover no-repeat}
 @media (max-aspect-ratio:1/1){body.ent::before{background:linear-gradient(rgba(18,9,36,.2),rgba(18,9,36,.4)),url(ui/entrada-alta.webp) center/cover no-repeat}}
 body.ent #authView::before{display:none}
 body.ent #authView,body.ent #profilesView{width:100%;max-width:none;min-height:100vh;min-height:100dvh;margin:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));color:#F4ECFF}
