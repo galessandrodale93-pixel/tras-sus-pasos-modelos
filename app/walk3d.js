@@ -9089,12 +9089,12 @@ function h3dress(o, av, c) {
     const tc = av.outfit ? new THREE.Color(av.outfit).lerp(new THREE.Color('#C9BBA0'), .45).getStyle() : NPC_TUNIC[Math.floor(h * NPC_TUNIC.length)];
     tun = { c: tc, c2: h2 < .3 ? NPC_TUNIC[Math.floor(h3 * NPC_TUNIC.length)] : null, pat: h2 < .3 ? 'clavi' : null, len: fem ? .05 : .17 + h3 * .07, belt: ['#3A2A1C', '#5A3A22', '#7A2E22', '#6E5A44'][Math.floor(h2 * 4)] };
     if (0) man = { c: NPC_MANTO[Math.floor(h3 * NPC_MANTO.length)], c2: '#C9B48A', len: fem ? .12 : .5, tassels: !fem };
-    san = { c: ['#7A5232', '#5A3A22', '#8E6A44'][Math.floor(h * 3)], high: h3 > .7 }; body.material = body.material.clone(); body.material.color.set(tc); try { h3cloth(body.material, false, h3skinTex(c.skinC, tc)); } catch (e) {} o.traverse(m => { if (m.isSkinnedMesh && H3_PART.arms.test(m.name)) { m.material = m.material.clone(); if (/Regular|Superhero/i.test(m.material.name || '')) { m.material.color.copy(c.skinC); return; } m.material.color.set(tc); try { h3cloth(m.material, false, h3skinTex(c.skinC, tc)); } catch (e) {} } });
+    san = { c: ['#7A5232', '#5A3A22', '#8E6A44'][Math.floor(h * 3)], high: h3 > .7 }; body.material = body.material.clone(); body.material.color.set(tc); try { h3cloth(body.material, false, h3skinTex(c.skinC, tc)); } catch (e) {} o.traverse(m => { if (m.isSkinnedMesh && H3_PART.arms.test(m.name)) { m.material = m.material.clone(); if (/Regular|Superhero/i.test(m.material.name || '')) { m.material.color.copy(c.skinA); return; } m.material.color.set(tc); try { h3cloth(m.material, false, h3skinTex(c.skinC, tc)); } catch (e) {} } });
   } else { const sh = it('shirt'), pa = it('pants'), bo = it('boots'), tc = sh ? (sh.t && sh.t !== 'plain' && sh.t !== 'stripes' && sh.t !== 'seamless' ? sh.t : sh.c) : (c.tint.body || '#D9CBB0');
     tun = { c: (H3_GEAR[(D.shirt || {}).id] || {}).t || (sh && sh.c) || c.tint.body || '#D9CBB0', c2: sh && sh.c2, pat: sh ? (sh.rb ? 'rb' : sh.t === 'stripes' ? 'clavi' : sh.t === 'seamless' ? 'hem' : null) : null, len: fem ? .05 : .18, belt: sh && rare(sh) ? '#6A4A1E' : '#3A2A1C', glow: sh && rare(sh) === 'l' ? '#5A4410' : null };
     if (0) man = { c: pa.c, c2: pa.c2 || new THREE.Color(pa.c).multiplyScalar(.6).getStyle(), len: fem ? .12 : .5, glow: rare(pa) === 'l' ? '#6A4A10' : rare(pa) === 'e' ? '#3A2808' : null };
     san = { c: bo ? bo.c : '#7A5232', high: bo ? !!(bo.hi || /doradas/.test(bo.id)) : false, metal: bo && bo.id === 'doradas' ? .5 : 0, glow: bo && bo.id === 'evangelio' ? '#8A6A1A' : null }; }
-  if (!c.npc && !D.shirt) o.traverse(m => { if (m.isSkinnedMesh && (H3_PART.body.test(m.name) || H3_PART.arms.test(m.name))) { m.material = m.material.clone(); if (/Regular|Superhero/i.test(m.material.name || '')) { m.material.color.copy(c.skinC); return; } m.material.color.set(tun.c); try { h3cloth(m.material, false, h3skinTex(c.skinC, tun.c)); } catch (e) {} } });
+  if (!c.npc && !D.shirt) o.traverse(m => { if (m.isSkinnedMesh && (H3_PART.body.test(m.name) || H3_PART.arms.test(m.name))) { m.material = m.material.clone(); if (/Regular|Superhero/i.test(m.material.name || '')) { m.material.color.copy(c.skinA); return; } m.material.color.set(tun.c); try { h3cloth(m.material, false, h3skinTex(c.skinC, tun.c)); } catch (e) {} } });
   const made = []; try { made.push(h3tunic(body, B, tun)); } catch (e) { console.warn('túnica', e); }
   o.traverse(m => { if (m.isSkinnedMesh && H3_PART.body.test(m.name)) try { h3clipBelow(m, B.P.pelvis.y + B.H * .15); } catch (e) { console.warn('faldón', e); } });
   if (made.length) o.traverse(m => { if (m.isSkinnedMesh && m.skeleton.bones.some(b => b.name === 'pelvis') && /Superhero|Regular/i.test((m.material && m.material.name) || '') && !H3_PART.arms.test(m.name)) try { h3tapa(m, B, B.fy + B.H * (tun.len + .1), B.P.pelvis.y + B.H * .3); } catch (e) { console.warn('tapa', e); } });
@@ -9162,7 +9162,7 @@ function buildHero3(av) {
   const tint = { body: (hx(D.shirt) || {}).t || (npc && av.outfit ? new THREE.Color(av.outfit).lerp(new THREE.Color('#FFFFFF'), av.tintK ?? .35).getStyle() : null), legs: (hx(D.pants) || {}).t, feet: (hx(D.boots) || {}).t, bracer: (hx(D.gloves) || {}).t, hood: (hx(D.hat) || {}).hood };
   const kid = G().branch !== 'ados'; if (kid && !tint.body && av.outfit) tint.body = new THREE.Color(av.outfit).lerp(new THREE.Color('#FFFFFF'), npc ? .45 : .12).getStyle();
   const hood = !!(hx(D.hat) || {}).hood, hatProc = D.hat && !hood ? D.hat : null, gray = /^#(9|A|B|C|D)/i.test(av.hair || ''), drop = [];
-  const skinC = new THREE.Color(skinFix(av.skin)).multiplyScalar(1.12), piel = (r, g, b) => { const c = new THREE.Color(skinFix(av.skin)); return c.setRGB(c.r * r, c.g * g, c.b * b); }, skinF = piel(1.74, 3.21, 6.97), skinM = piel(1.75, 3.1, 5.2) /* medido sobre la cara ya dibujada con los 8 tonos: con esto la piel de la mujer y la del varón quedan del tono elegido (antes ella salía amarilla y él, muy rojizo) */, hairC = new THREE.Color(av.hair || '#2A1B14').multiplyScalar(1.15);
+  const piel = (r, g, b) => { const c = new THREE.Color(skinFix(av.skin)); return c.setRGB(c.r * r, c.g * g, c.b * b); }, skinF = piel(1.74, 3.21, 6.97), skinM = piel(1.75, 3.1, 5.2), skinA = sx === 'f' ? skinF : piel(1.5, 2.35, 3.5) /* brazos y manos: tienen su propia textura, más rojiza */, skinC = piel(.77, .67, .55) /* pies y piel lisa, sin textura: el mismo tono que la cara */ /* medido sobre la cara ya dibujada con los 8 tonos: con esto la piel de la mujer y la del varón quedan del tono elegido (antes ella salía amarilla y él, muy rojizo) */, hairC = new THREE.Color(av.hair || '#2A1B14').multiplyScalar(1.15);
   const recolor = (m, c, opt) => { m.material = m.material.clone(); m.material.color.set(c); if (opt && opt.metal) { m.material.metalness = opt.metal; m.material.roughness = .4; } if (opt && opt.glow) { m.material.emissive = new THREE.Color(opt.glow); m.material.emissiveIntensity = .6; } if (opt && opt.cloth) h3cloth(m.material, opt.rb); };
   o.traverse(m => {
     if (!m.isSkinnedMesh) return; const n = m.name, mn = (m.material && m.material.name) || '';
@@ -9180,7 +9180,7 @@ function buildHero3(av) {
       keep = isBeard ? (sx === 'm' && (npc ? gray : (av.beard === '1' && !kid))) : (n.startsWith(def) && !hood && !(hatProc && hatProc.t !== 'straw'));
     }
     if (!keep) { drop.push(m); return; }
-    if (/Regular|Superhero/i.test(mn)) recolor(m, /Female/i.test(mn) ? skinF : skinM); /* la textura de piel de mujer ya viene rojiza: se le baja el tono para que no se vea colorada */
+    if (/Regular|Superhero/i.test(mn)) recolor(m, /Female/i.test(mn) ? skinF : /Regular/i.test(mn) ? skinA : skinM); /* la textura de piel de mujer ya viene rojiza: se le baja el tono para que no se vea colorada */
     else if (/Hair/i.test(mn)) recolor(m, hairC);
     else if (part === 'arms' && tint.body) recolor(m, tint.body, Object.assign({ cloth: 1 }, hx(D.shirt)));
     else if (part && tint[part]) recolor(m, tint[part], Object.assign({ cloth: 1 }, hx({ body: D.shirt, legs: D.pants, feet: D.boots, bracer: D.gloves, hood: D.hat }[part])));
@@ -9189,7 +9189,7 @@ function buildHero3(av) {
   });
   drop.forEach(m => m.parent.remove(m));
   /* ropa de la época para todos (avatar y gente): túnica con cinto, manto y sandalias; las piernas quedan descalzas bajo la túnica */
-  try { h3dress(o, av, { npc, sx, kid, D, tint, skinC }); } catch (e) { console.warn('ropa de época', e); }
+  try { h3dress(o, av, { npc, sx, kid, D, tint, skinC, skinA }); } catch (e) { console.warn('ropa de época', e); }
   let bones = {}; o.traverse(b => { if (b.isBone) bones[b.name] = b; });
   if (kid && !npc) kidBody(bones, sx);
   if (hatProc) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(tpl.hatM); bones.Head.add(g); const k = new THREE.Group(); k.scale.setScalar(.95); g.add(k);
