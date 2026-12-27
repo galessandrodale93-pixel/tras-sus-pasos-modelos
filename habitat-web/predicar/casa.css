@@ -174,3 +174,5 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 #esg .ci16{display:inline;padding:0;color:var(--br);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:0;background:none;border:0;font:inherit!important;font-weight:600!important}
 #esg .ve16{margin:0 0 16px;padding:14px 16px;border-inline-start:3px solid var(--gold);background:#fff;border-radius:0 14px 14px 0;font:500 20px/1.45 var(--se);color:var(--ink)}#esg .ve16 cite{display:block;margin-top:6px;font:600 14px var(--sa);color:var(--br)}
 #esg .ng16{display:flex;gap:12px;align-items:center;min-height:48px;cursor:pointer}#esg .ng16 input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:#d9b878}
+
+.qd27{font:500 15px/1.45 var(--sa);color:#7a5a1c;margin:4px 0 16px;padding:10px 14px;border-left:3px solid #b8904f;background:rgba(184,144,79,.1);border-radius:0 10px 10px 0}

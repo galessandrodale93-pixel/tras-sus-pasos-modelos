@@ -1,4 +1,4 @@
-// Esdras, el guía de la biblioteca de estudio bíblico (Claude Haiku). Abierto a todos y sin límite de preguntas por persona.
+// Esdras, el guía de la biblioteca de estudio bíblico (Claude Haiku). Abierto a todos, con 20 preguntas por persona cada 4 días (lib/esdrasTope).
 // Las instrucciones son de Habitat y viven en una colección privada de Wix (EsdrasGuia); las herramientas, acá. El navegador busca en la biblioteca y devuelve lo que encontró.
 // La clave la carga la dirección en el gestor de claves de Wix (ESDRAS_API_KEY); nunca está en el código ni llega al navegador.
 // El gasto lo limita el saldo cargado en la cuenta. Sin clave o sin saldo, la página sigue con las preguntas preparadas.
@@ -8,6 +8,7 @@ import { HERRAMIENTAS } from "../../lib/esdrasHerramientas";
 import { ajena, clave, frenar, json } from "../../lib/esdrasBase";
 import { q as busca } from "../../lib/sem";
 import { anotar } from "../../lib/esdrasRegistro";
+import { choco, estado, lleno, sumar, uso } from "../../lib/esdrasTope";
 
 const MODELO = "claude-haiku-5-5";
 const VUELTAS = 6; // cuántas veces puede ir a buscar antes de responder
@@ -61,7 +62,7 @@ export function charla(x: Record<string, unknown>): Anthropic.MessageParam[] | n
 // GET: si Esdras puede responder preguntas nuevas (hay clave). No dice nada más.
 export const GET: APIRoute = async () => json({ listo: !!(await clave()) && !!(await guia()) });
 
-// POST { q, mat, hist, pasos, modo: "predica" desde Preacheroom, ng: 1 si la persona eligió que no se guarde } → { texto } | { pide: [{ id, name, input }], a }
+// POST { q, mat, hist, pasos, modo: "predica" desde Preacheroom, ng: 1 si la persona eligió que no se guarde, ap: número del aparato } + x-habitat-auth si hay cuenta → { texto, quedan, vuelve } | { motivo: "tope", vuelve } | { pide: [{ id, name, input }], a }
 export const POST: APIRoute = async ({ request }) => {
   if (ajena(request)) return json({ motivo: "origen" }, 403);
   const crudo = await request.text().catch(() => "");
@@ -74,9 +75,10 @@ export const POST: APIRoute = async ({ request }) => {
   if (!pasos && muchas(request)) return json({ motivo: "despacio" }, 429);
   const key = await clave();
   if (!key) return json({ motivo: "sin_clave" }, 503);
-  const GUIA = await guia();
+  const [GUIA, U] = await Promise.all([guia(), uso(request, x.ap, key)]);
   const predica = x.modo === "predica", MODO = predica ? await guia("predica") : "";
   if (!GUIA || predica && !MODO) return json({ motivo: "sin_clave" }, 503); // sin sus instrucciones no contesta nada
+  if (lleno(U, pasos > 0)) { if (!pasos) await choco(U!); return json({ motivo: "tope", ...estado(U) }, 429); }
   try {
     const r = await new Anthropic({ apiKey: key, timeout: 45_000, maxRetries: 1 }).messages.create({
       model: MODELO,
@@ -87,12 +89,13 @@ export const POST: APIRoute = async ({ request }) => {
       tool_choice: { type: pasos >= VUELTAS ? "none" : "auto" },
       messages: M,
     });
-    if (r.stop_reason === "refusal") return json({ texto: "Eso no lo puedo responder. ¿Miramos un pasaje juntos?" });
+    if (!pasos) await sumar(U); // una pregunta cuenta una vez, aunque Esdras vaya varias veces a la biblioteca
+    if (r.stop_reason === "refusal") return json({ texto: "Eso no lo puedo responder. ¿Miramos un pasaje juntos?", ...estado(U) });
     const usos = r.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     if (r.stop_reason === "tool_use" && usos.length) return json({ pide: usos.map((u) => ({ id: u.id, name: u.name, input: u.input })), a: r.content });
     const texto = r.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
     if (texto && !x.ng) await anotar(txt(x.q, 2000), texto, Array.isArray(x.hist) && x.hist.length > 0);
-    return texto ? json({ texto }) : json({ motivo: "vacio" }, 502);
+    return texto ? json({ texto, ...estado(U) }) : json({ motivo: "vacio" }, 502);
   } catch (e) {
     const err = e as { status?: number; message?: string };
     console.error("esdras", err.status, String(err.message || "").slice(0, 200));
