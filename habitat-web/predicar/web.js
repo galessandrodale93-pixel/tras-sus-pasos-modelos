@@ -1,0 +1,23 @@
+// Lo que Preacheroom comparte con el resto de la web: la cuenta, la invitación a crearla y los datos de quien predica
+const conCta=()=>{try{return !!JSON.parse(localStorage.getItem('habitat:mtok')||'null')}catch(e){return false}};
+const GOO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.900 20-20c0-1.300-.1-2.400-.4-3.500z"/><path fill="#FF3D00" d="M6.300 14.700l6.600 4.800C14.700 15.100 19 12 24 12c3.100 0 5.800 1.200 7.900 3l5.700-5.700C34 6.100 29.300 4 24 4 16.300 4 9.700 8.300 6.300 14.700z"/><path fill="#4CAF50" d="M24 44c5.200 0 9.900-2 13.400-5.200l-6.200-5.200C29.200 35.100 26.700 36 24 36c-5.200 0-9.600-3.300-11.300-8l-6.500 5C9.500 39.600 16.200 44 24 44z"/><path fill="#1976D2" d="M43.600 20.500H42V20H24v8h11.300c-.8 2.200-2.200 4.200-4.100 5.600l6.200 5.200C37 39.200 44 34 44 24c0-1.300-.1-2.400-.4-3.500z"/></svg>',FBK='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.900 11.900v-8.400H7.100V12h3V9.400c0-3 1.800-4.700 4.500-4.700 1.300 0 2.700.2 2.700.2v3h-1.500c-1.500 0-2 .9-2 1.900V12h3.300l-.5 3.500h-2.800v8.400A12 12 0 0 0 24 12z"/></svg>';
+const botCta=()=>`<div class="cta0"><label><input type="checkbox" data-nov><span>Quiero recibir novedades de Habitat por mail. Es opcional.</span></label><button type="button" class="gz" data-a="cta" data-k="google">${GOO}Continuar con Google</button><button type="button" class="gz" data-a="cta" data-k="facebook">${FBK}Continuar con Facebook</button><button type="button" class="b g" data-a="cta" data-k="crear">Usar mi mail</button><p role="alert"></p><p class="ya0c">¿Ya tenés cuenta? <button type="button" class="lk" data-a="cta" data-k="in">Ingresar</button></p></div>`;
+const AW={cta:async(d,b)=>{const H=window.HabitatAuth,no=()=>{b.disabled=false;const p=b.closest('.cta0').querySelector('[role=alert]');p.textContent='No pudimos abrirlo. Probá de nuevo o usá tu mail.'};if(!H)return no();
+ H.novedades(!!b.closest('.cta0').querySelector('[data-nov]').checked);save();
+ try{sessionStorage.setItem('habitat:ret','/preacheroom.html');sessionStorage.setItem('pr-vuelve',JSON.stringify({v:S.v,sig:S.sig??null}))}catch(e){}
+ if(d.k==='in'||d.k==='crear'){location.href='/ingresar.html?ret=%2Fpreacheroom.html'+(d.k==='crear'?'&crear=1':'');return}
+ b.disabled=true;try{await(d.k==='google'?H.loginGoogle():H.loginFacebook())}catch(e){no()}},
+ing:()=>abre('Tu cuenta',`<p style="margin-top:14px">Con tu cuenta de Habitat, tus prédicas, tu cuaderno y tus lecciones quedan guardados, y los encontrás en cualquier dispositivo. Es gratis.</p>${botCta()}`)};
+// datos de quien predica: van y vuelven con su sesión
+const conDatos=async(m,b)=>{await HabitatAuth.api('GET','/members/v1/members/my');const t=JSON.parse(localStorage.getItem('habitat:mtok')||'{}').a;const r=await fetch('/api/predicador',{method:m,headers:{'Content-Type':'application/json','x-habitat-auth':t||''},body:b?JSON.stringify(b):undefined});if(!r.ok)throw Error(r.status);return r.json()};
+// la invitación: como en Deeperoom y Everoom, después de algo que vale la pena guardar o de 4 minutos de uso. Comparte la memoria con ellos: 3 veces como mucho, con 5 días en el medio
+const arranca0=()=>{const VC='hb-cta',cu=()=>chis().length+reco().length+cuantas()+lee(KM,[]).length+(S.idea.trim()?1:0);let an=cu(),ca=0;
+window.valio=()=>{if(conCta())return;const c=lee(VC,{n:0,v:0,d:0});c.n++;pon(VC,c)};
+if(conCta()){if(!lee(KP,{}).esta)conDatos('GET').then(r=>{pon(KP,{...r.datos});if(['reg','mis'].includes(S.v))quieto()}).catch(()=>{});return}
+if(lee(KP,{}).mail)localStorage.removeItem(KP);
+setInterval(()=>{if(conCta())return;const n=cu(),c=lee(VC,{n:0,v:0,d:0});let u=0;if(!document.hidden)try{u=+(sessionStorage.getItem('hb-uso')||0)+1;if(u<=240)sessionStorage.setItem('hb-uso',u)}catch(e){}
+if(n>an||u===240){c.n+=3;pon(VC,c);ca=0}an=n;if(c.n<3||c.v>=3||Date.now()-c.d<432e6)return;
+if(document.hidden||!ho.hidden||document.querySelector('#gui,#esg')||['reg','lec'].includes(S.v)||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)){ca=0;return}
+if(++ca<5)return;c.n=0;c.v++;c.d=Date.now();pon(VC,c);AW.ing();ho.querySelector('h3').textContent='Que no se te pierda nada'},1000)};
+document.addEventListener('preacheroom:datos',()=>{if(window.toma0)toma0()});
+addEventListener('hashchange',()=>{const v={preparar:'prep',aprender:'apr',cuaderno:'cua',predicas:'rec',libros:'estante'}[location.hash.slice(1)];if(v){history.replaceState(null,'',location.pathname);go(v)}});

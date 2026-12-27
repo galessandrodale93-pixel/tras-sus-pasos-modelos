@@ -107,6 +107,11 @@
     },
     async logout() {
       set(KM, null);
+      // lo de Preacheroom que ya estaba en una cuenta se aparta, para que nadie más lo vea en este dispositivo; vuelve cuando esa persona ingresa (predicar/cuenta.js)
+      try {
+        var s = get('habitat:sinc-pr'), V = {}, L = Object.keys(localStorage).filter(function (k) { return /^taller-(predicador|predicas|cuaderno|recorrido|aprende|hojas|perfil)-1$/.test(k) || k === 'habitat:sinc-pr'; });
+        if (s && s.o) { L.forEach(function (k) { V[k] = localStorage.getItem(k); }); localStorage.setItem('habitat:depr:' + s.o, JSON.stringify(V)); L.forEach(function (k) { localStorage.removeItem(k); }); }
+      } catch (e) {}
       try {
         var r = await post('/_api/redirects-api/v1/redirect-session', { logout: { clientId: CLIENT }, callbacks: { postFlowUrl: location.origin + '/index.html' } }, await visitor());
         location.href = r.redirectSession.fullUrl; return;

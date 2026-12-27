@@ -16,13 +16,16 @@ const NOMBRES = new Set(HERRAMIENTAS.map((h) => h.name));
 
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v : "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max);
 
-// las instrucciones, con una copia en memoria por cinco minutos
-let copia = { t: 0, x: "" };
-async function guia() {
-  if (copia.x && Date.now() - copia.t < 300_000) return copia.x;
-  try { const x = txt(((await busca("EsdrasGuia").eq("_id", "guia").limit(1).find()).items[0] as { texto?: string })?.texto, 60_000); if (x) copia = { t: Date.now(), x }; } catch (e) { console.error("esdras guía", e); }
-  return copia.x;
+// las instrucciones, con una copia en memoria por cinco minutos. «guia» vale siempre; «predica» se suma cuando preguntan desde Preacheroom
+const copias: Record<string, { t: number; x: string }> = {};
+async function guia(id: "guia" | "predica" = "guia") {
+  const c = copias[id] || (copias[id] = { t: 0, x: "" });
+  if (c.x && Date.now() - c.t < 300_000) return c.x;
+  try { const x = txt(((await busca("EsdrasGuia").eq("_id", id).limit(1).find()).items[0] as { texto?: string })?.texto, 60_000); if (x) copias[id] = { t: Date.now(), x }; } catch (e) { console.error("esdras guía", e); }
+  return copias[id].x;
 }
+// lo que la página de Preacheroom sabe buscar
+const EN_PREDICA = new Set(["buscar_versiculos", "leer_pasaje", "palabra_original", "estudiar_versiculo"]);
 
 const muchas = frenar(POR_MINUTO);
 
@@ -58,7 +61,7 @@ export function charla(x: Record<string, unknown>): Anthropic.MessageParam[] | n
 // GET: si Esdras puede responder preguntas nuevas (hay clave). No dice nada más.
 export const GET: APIRoute = async () => json({ listo: !!(await clave()) && !!(await guia()) });
 
-// POST { q, mat, hist, pasos, ng: 1 si la persona eligió que no se guarde } → { texto } | { pide: [{ id, name, input }], a }
+// POST { q, mat, hist, pasos, modo: "predica" desde Preacheroom, ng: 1 si la persona eligió que no se guarde } → { texto } | { pide: [{ id, name, input }], a }
 export const POST: APIRoute = async ({ request }) => {
   if (ajena(request)) return json({ motivo: "origen" }, 403);
   const crudo = await request.text().catch(() => "");
@@ -72,14 +75,15 @@ export const POST: APIRoute = async ({ request }) => {
   const key = await clave();
   if (!key) return json({ motivo: "sin_clave" }, 503);
   const GUIA = await guia();
-  if (!GUIA) return json({ motivo: "sin_clave" }, 503); // sin sus instrucciones no contesta nada
+  const predica = x.modo === "predica", MODO = predica ? await guia("predica") : "";
+  if (!GUIA || predica && !MODO) return json({ motivo: "sin_clave" }, 503); // sin sus instrucciones no contesta nada
   try {
     const r = await new Anthropic({ apiKey: key, timeout: 45_000, maxRetries: 1 }).messages.create({
       model: MODELO,
       max_tokens: 3000,
       output_config: { effort: "low" },
-      system: [{ type: "text", text: GUIA, cache_control: { type: "ephemeral" } }],
-      tools: HERRAMIENTAS as Anthropic.Tool[],
+      system: predica ? [{ type: "text", text: GUIA }, { type: "text", text: MODO, cache_control: { type: "ephemeral" } }] : [{ type: "text", text: GUIA, cache_control: { type: "ephemeral" } }],
+      tools: (predica ? HERRAMIENTAS.filter((h) => EN_PREDICA.has(h.name)) : HERRAMIENTAS) as Anthropic.Tool[],
       tool_choice: { type: pasos >= VUELTAS ? "none" : "auto" },
       messages: M,
     });

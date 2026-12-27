@@ -362,5 +362,5 @@ section[id]{scroll-margin-top:140px}
 
 /* Heaven Rooms en el menú: el nombre de cada espacio y qué es */
 .hrs>div{display:grid;align-content:start}.dd-m a.hr{display:grid;gap:3px}.dd-m a.hr b{font:600 1.22rem/1.1 var(--serif)}.dd-m a.hr small{font-size:.82rem;opacity:.72}
-@media (min-width:1181px){.dd:hover .hrs,.dd:focus-within .hrs{display:grid;grid-template-columns:repeat(2,minmax(214px,auto))}.hrs>div+div{border-left:1px solid var(--line);margin-left:8px;padding-left:8px}}
+@media (min-width:1181px){.dd:hover .hrs,.dd:focus-within .hrs{display:grid;grid-template-columns:repeat(3,minmax(206px,auto))}.hrs>div+div{border-left:1px solid var(--line);margin-left:8px;padding-left:8px}}
 @media (max-width:1180px){.hrs>div+div{border-top:1px solid rgba(246,240,228,.14);margin-top:8px;padding-top:10px}}

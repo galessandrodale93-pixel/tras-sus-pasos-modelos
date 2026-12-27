@@ -20,4 +20,10 @@ test("la pregunta se guarda sin nada de la persona, y solo si no pidió lo contr
 test("si guardar falla, Esdras responde igual", async () => { claves(K); da = ok([{ type: "text", text: "x" }]); DB.EsdrasPreguntas = null; assert.equal((await pide({ q: "¿Quién fue Rut?" })).status, 200); });
 test("tacha datos y conserva las citas", () => { assert.equal(tachar("Juan 3:16 y 1 Reyes 19:11-13, en 586 a. C."), "Juan 3:16 y 1 Reyes 19:11-13, en 586 a. C."); assert.equal(tachar("soy @pepe_1 www.x.com"), "soy [usuario] [enlace]"); assert.ok(seGuarda("¿Qué es jésed?")); assert.ok(!seGuarda("quiero morir")); });
 test("a los 90 días se borran", async () => { claves(K); DB.EsdrasPreguntas = [{ _id: "a", fecha: "2026-01-01" }, { _id: "b", fecha: "2026-12-20" }]; assert.equal(await vencidas("2026-12-26"), 1); assert.deepEqual(DB.EsdrasPreguntas.map((x: any) => x._id), ["b"]); });
+test("desde Preacheroom suma su modo y ofrece solo lo que la página sabe buscar", async () => {
+  claves(K); da = ok([{ type: "text", text: "x" }]); DB.EsdrasGuia.push({ _id: "predica", texto: "MODO INVENTADO" });
+  assert.equal((await pide({ q: "¿Cómo cierro mi prédica?", modo: "predica" })).status, 200);
+  const b = va.at(-1).b; assert.deepEqual(b.system.map((y: any) => y.text), ["INSTRUCCIONES INVENTADAS", "MODO INVENTADO"]); assert.deepEqual(b.tools.map((y: any) => y.name).sort(), ["buscar_versiculos", "estudiar_versiculo", "leer_pasaje", "palabra_original"]);
+  await pide({ q: "hola" }); assert.equal(va.at(-1).b.system.length, 1); assert.ok(va.at(-1).b.tools.length > 4);
+});
 test.after(() => { globalThis.fetch = real; });
