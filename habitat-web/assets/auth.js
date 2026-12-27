@@ -52,7 +52,21 @@
     location.href = r.redirectSession.fullUrl;
   }
 
+  /* Cuenta nueva: desde qué espacio llegó y si marcó «Quiero recibir novedades». Se avisa al volver del ingreso; el servidor descarta las cuentas que ya existían. */
+  function origen() {
+    var r = '', kh = false; try { r = sessionStorage.getItem('habitat:ret') || window.__ret || ''; kh = !!sessionStorage.getItem('kh:compuCon'); } catch (e) {}
+    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/preacheroom/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
+  }
+  function alta() {
+    try {
+      var x = get('habitat:alta') || {}; set('habitat:alta', null);
+      fetch('/api/cuenta-origen', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'x-habitat-auth': get(KM).a }, body: JSON.stringify({ origen: origen(), novedades: !!x.n && now() - x.t < 3600 }) }).catch(function () {});
+    } catch (e) {}
+  }
+
   var H = {
+    origen: origen,
+    novedades: function (si) { set('habitat:alta', si ? { n: 1, t: now() } : null); },
     async loginEmail(email, password) {
       var r = await post('/_api/iam/authentication/v2/login', { loginId: { email: email }, password: password }, await visitor());
       if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
@@ -88,6 +102,7 @@
       var p = get(KP); set(KP, null);
       if (!p || p.s !== q.get('state')) throw new Error('state');
       set(KM, await token({ grantType: 'authorization_code', code: q.get('code'), codeVerifier: p.v, redirectUri: CB }));
+      alta();
       return true;
     },
     async logout() {
