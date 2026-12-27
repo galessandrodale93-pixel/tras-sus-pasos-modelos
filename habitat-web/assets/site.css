@@ -359,3 +359,8 @@ section[id]{scroll-margin-top:140px}
 .modo-play :is(.ap-t,.ap-av){display:none}
 @media(max-width:860px){.apps .wrap{grid-template-columns:1fr;grid-template-areas:"h" "f" "x"}.ap-h,.ap-x{justify-items:center;text-align:center}.ap-x p{margin-inline:auto}.ap-p{justify-content:center}.ap-f{height:540px;margin-top:22px;transition:height .8s cubic-bezier(.5,0,.2,1)}.apps.k .ap-f{height:220px}.ap-c{width:236px}.apps.k .ap-c{transform:translate(-50%,-50%) rotate(-90deg) scale(min(1,calc((100vw - 44px)/511px)))}.ap-s.k{width:493px;height:218px}.ap-t{width:100%;max-width:340px}.ap-t button{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){.ap-c,.ap-t i,.ap-s,.ap-s img,.ap-f{transition:none!important}}
+
+/* Heaven Rooms en el menú: el nombre de cada espacio y qué es */
+.hrs>div{display:grid;align-content:start}.dd-m a.hr{display:grid;gap:3px}.dd-m a.hr b{font:600 1.22rem/1.1 var(--serif)}.dd-m a.hr small{font-size:.82rem;opacity:.72}
+@media (min-width:1181px){.dd:hover .hrs,.dd:focus-within .hrs{display:grid;grid-template-columns:repeat(2,minmax(214px,auto))}.hrs>div+div{border-left:1px solid var(--line);margin-left:8px;padding-left:8px}}
+@media (max-width:1180px){.hrs>div+div{border-top:1px solid rgba(246,240,228,.14);margin-top:8px;padding-top:10px}}

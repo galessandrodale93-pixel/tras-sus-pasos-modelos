@@ -16,9 +16,9 @@
     'body:has(.rc-l) #hbSol{display:none}@media print{#hbSol,#hbLib{display:none}}';
   document.head.appendChild(st);
   var B = document.createElement('button'), A = document.createElement('div');
-  B.id = 'hbSol'; B.type = 'button'; B.setAttribute('aria-label', 'Andá a la biblioteca');
-  B.innerHTML = '<span>Andá a la biblioteca</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/></svg>';
-  A.id = 'hbLib'; A.setAttribute('aria-hidden', 'true'); A.innerHTML = '<div><div class="hj"></div><div class="lm"><span>Andá a la biblioteca</span></div></div>';
+  B.id = 'hbSol'; B.type = 'button'; B.setAttribute('aria-label', 'Everoom, la biblioteca');
+  B.innerHTML = '<span>Everoom</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/></svg>';
+  A.id = 'hbLib'; A.setAttribute('aria-hidden', 'true'); A.innerHTML = '<div><div class="hj"></div><div class="lm"><span>Everoom</span></div></div>';
   document.body.appendChild(B); document.body.appendChild(A);
   var D = A.firstChild, quieto = matchMedia('(prefers-reduced-motion:reduce)'), x = null, m = 0, yendo = 0;
   function ir(x0) {
