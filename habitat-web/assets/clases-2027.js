@@ -87,7 +87,7 @@
     escucha($('#c7V'));
   }
   // ---- el equipo de los sábados
-  var PU = [['limpieza', 'Limpieza y sillas'], ['audio', 'Audio y diapositivas'], ['presencial', 'Asistencia presencial'], ['zoom', 'Zoom y asistencia online']], HT = { Liderazgo: '10 a 12:30', 'Adoración': '14 a 16:30' }, QUIEN = '';
+  var PU = [['sala', 'Limpieza y asistencia presencial'], ['audio', 'Audio y diapositivas'], ['zoom', 'Zoom y asistencia online']], HT = { Liderazgo: '10 a 12:30', 'Adoración': '14 a 16:30' }, QUIEN = '';
   function pila(n) { return String(n || '').trim().split(' ')[0]; }
   function equipo() { var M = {}; (D.turnos || []).forEach(function (t) { PU.forEach(function (p) { if (t[p[0]]) (M[t[p[0]]] = M[t[p[0]]] || []).push({ t: t, p: p }); }); }); return M; }
   // lo que conviene mirar de un turno: gente que ese día da clase o que quedó mañana y tarde

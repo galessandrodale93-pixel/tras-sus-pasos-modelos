@@ -47,6 +47,7 @@
 <p class="mt-k">Materiales del equipo</p>
 <h1>Tutoriales y playbooks</h1>
 <p class="mt-l">Dónde está cada cosa en la web, el Campus y los paneles, y cómo se usa. Tocá un tutorial para abrirlo o descargarlo.</p>
+<div id="mtCap" hidden><h2 class="mt-h">Para servir los sábados</h2><div class="mt-list"><a class="mt-it mt-g" href="/capacitacion.html"><span class="mt-n">✓</span><span><b>Capacitación del equipo</b><small>Audio y diapositivas, limpieza y sillas, y las dos asistencias: qué hacer antes, durante y después de cada clase.</small></span><span class="mt-go">VER</span></a></div></div>
 <h2 class="mt-h">Para todo el equipo</h2>
 <div class="mt-list"><a class="mt-it" href="/materiales/0-como-se-usan-los-paneles.pdf" target="_blank" rel="noopener"><span class="mt-n">1</span><span><b>Cómo se usan los paneles</b><small>El encabezado, las pestañas, elegir tocando, las personas y los avisos: lo que todos los paneles tienen igual.</small></span><span class="mt-go">PDF</span></a><a class="mt-it" href="/materiales/1-la-web-y-el-campus.pdf" target="_blank" rel="noopener"><span class="mt-n">2</span><span><b>La web y el Campus</b><small>Cómo se entra, qué ve cada alumno y cómo se usa cada herramienta del Campus.</small></span><span class="mt-go">PDF</span></a><a class="mt-it" href="/materiales/3-mi-servicio-voluntarios.pdf" target="_blank" rel="noopener"><span class="mt-n">3</span><span><b>Mi servicio · voluntarios</b><small>Turnos, asistencia, avisos en el teléfono y el equipo del mes.</small></span><span class="mt-go">PDF</span></a><a class="mt-it" href="/materiales/5-panel-de-profesores.pdf" target="_blank" rel="noopener"><span class="mt-n">4</span><span><b>Panel de profesores</b><small>Las clases de cada profe, su material, la reflexión y lo que se llevaron los alumnos.</small></span><span class="mt-go">PDF</span></a><a class="mt-it" href="/materiales/2-panel-de-tutores.pdf" target="_blank" rel="noopener"><span class="mt-n">5</span><span><b>Panel de tutores</b><small>La quincena, el semáforo, la ficha de cada alumno, pasar lista, tiempo de mesa, exámenes y TP.</small></span><span class="mt-go">PDF</span></a></div>
 <h2 class="mt-h">Dirección y áreas</h2>
@@ -66,5 +67,6 @@
 <div class="bt"><span>© <span id="yr">2026</span> Habitat · Centro de Formación Ministerial</span><span><a href="/privacidad.html">Política de privacidad</a></span><span>Hecho con amor para Su presencia</span></div>
 </div></footer>
 <script src="/assets/site.js"></script>
-<script src="/assets/escudo.js"></script></body>
+<script src="/assets/escudo.js"></script>
+<script>/* la capacitación aparece cuando la dirección se la abre a esa persona */(function(){var k='';try{k=JSON.parse(localStorage.getItem('habitat:mtok')).a;}catch(e){}if(k)fetch('/api/capacitacion',{headers:{'x-habitat-auth':k}}).then(function(r){if(r.ok)document.getElementById('mtCap').hidden=false;}).catch(function(){});})();</script></body>
 </html>

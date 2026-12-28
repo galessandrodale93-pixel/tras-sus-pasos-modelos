@@ -56,7 +56,7 @@ export async function pasaA(c: Clase, fecha: string, d: Dir): Promise<string> {
 }
 
 // ---- el equipo de los sábados: una persona por puesto en cada turno (PlanTurnos). Es propuesta: no pasa a Mi servicio ni manda avisos.
-export const PUESTOS = ["limpieza", "audio", "presencial", "zoom"] as const;
+export const PUESTOS = ["sala", "audio", "zoom"] as const;
 export type Turno = { _id: string; fecha: string; programa: string; ultimo?: string } & Record<(typeof PUESTOS)[number], string>;
 export const selloT = (t: Turno) => PUESTOS.map((p) => t[p] || "").join("|");
 export async function guardaTurno(id: string, visto: string, nuevo: Record<string, string>, d: Dir): Promise<string> {

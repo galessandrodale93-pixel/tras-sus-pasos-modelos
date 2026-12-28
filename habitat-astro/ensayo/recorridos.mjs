@@ -85,6 +85,18 @@ test("Clases 2027: un «está bien» vale hasta que alguien cambia la clase, y l
   r = await mueve("Zarza", "2027-04-30"); assert.equal(de("Zarza").fecha, "2027-04-30"); assert.equal(mio(de("Zarza")).estado, "ok");
   r = await mueve("Campamento", "2027-10-10"); assert.equal(de("Campamento").fecha, "2027-10-10");
   // el equipo de los sábados: se cambia un puesto, nadie queda en dos a la vez y la versión vieja no pisa
-  const tu = () => r.j.turnos.find((x) => x._id === "2027-03-20-lid"), t0 = tu(), pone = (c) => va("direccion", "clases-2027", { op: "turno", id: t0._id, sello: t0.sello, limpieza: t0.limpieza, audio: t0.audio, presencial: t0.presencial, zoom: t0.zoom, ...c });
+  const tu = () => r.j.turnos.find((x) => x._id === "2027-03-20-lid"), t0 = tu(), pone = (c) => va("direccion", "clases-2027", { op: "turno", id: t0._id, sello: t0.sello, sala: t0.sala, audio: t0.audio, zoom: t0.zoom, ...c });
   assert.equal((await pone({ audio: t0.zoom })).s, 409); r = await pone({ audio: "Bruno" }); assert.equal(tu().audio, "Bruno"); assert.equal((await pone({ audio: "Nora" })).s, 409);
+});
+
+test("Capacitación: la dirección decide quién la ve, y cada guía edita solo lo que enseña", async () => {
+  let r = await va("voluntario", "capacitacion"); const m = (id) => r.j.modulos.find((x) => x._id === id); assert.equal(r.s, 200); assert.equal(m("audio").edita, true); assert.equal(m("sala").edita, false);
+  assert.equal((await va("tutor", "capacitacion")).s, 403); assert.equal((await va("alumno", "capacitacion")).s, 403);
+  const v = m("audio").antes; r = await va("voluntario", "capacitacion", { op: "pasos", id: "audio", bloque: "antes", antes: v, texto: "Uno\n\n  Dos  " }); assert.equal(m("audio").antes, "Uno\nDos");
+  assert.equal((await va("voluntario", "capacitacion", { op: "pasos", id: "audio", bloque: "antes", antes: v, texto: "x" })).s, 409);
+  assert.equal((await va("voluntario", "capacitacion", { op: "pasos", id: "sala", bloque: "antes", antes: "Ventilá", texto: "x" })).s, 403);
+  r = await va("voluntario", "capacitacion", { op: "estado", id: "audio", quien: "walter", e: 2 }); assert.equal(m("audio").aprende[0].e, 2);
+  assert.equal((await va("voluntario", "capacitacion", { op: "ver", ver: "equipo" })).s, 403);
+  await va("direccion", "capacitacion", { op: "ver", ver: "direccion" }); assert.equal((await va("voluntario", "capacitacion")).s, 403);
+  await va("direccion", "capacitacion", { op: "ver", ver: "equipo" }); assert.equal((await va("tutor", "capacitacion")).s, 200);
 });
