@@ -30,10 +30,11 @@
     return h;
   }
   function vPlan() {
-    var F = []; D.modulos.forEach(function (m) { m.aprende.forEach(function (a) { F.push([a, m]); }); }); var ok = F.filter(function (x) { return x[0].e === 2; }).length;
+    // una fila por persona, con cómo viene en cada parte
+    var P = [], ok = 0, tot = 0; D.modulos.forEach(function (m, i) { m.aprende.forEach(function (a) { var p = P.find(function (x) { return x.id === a.id; }); if (!p) P.push(p = { id: a.id, n: a.n, e: [] }); p.e[i] = a.e; tot++; if (a.e === 2) ok++; }); }); P.sort(function (a, b) { return a.n.localeCompare(b.n, 'es'); });
     return (D.yo.dir ? '<div class="tt-card cp-v"><p>Quién la ve</p>' + Object.keys(VER).map(function (k) { return '<button type="button" class="tt-pill' + (D.ver === k ? ' on' : '') + '" data-v="' + k + '" aria-pressed="' + (D.ver === k) + '">' + VER[k] + '</button>'; }).join('') + '</div>' : '') +
       D.plan.map(function (e) { return '<section class="tt-card cp-b"><div class="cp-bh"><h3>' + esc(e.title) + '</h3></div><p style="margin:0 0 8px;color:var(--muted)">' + esc(e.resumen) + '</p><ul class="cp-l">' + lin(e.antes).map(function (x) { var i = x.indexOf(' · '); return '<li>' + (i > 0 && i < 8 ? '<b>' + esc(x.slice(0, i)) + '</b> · ' + esc(x.slice(i + 3)) : esc(x)) + '</li>'; }).join('') + '</ul></section>'; }).join('') +
-      (F.length ? '<section class="tt-card cp-b"><div class="cp-bh"><h3>Cómo vienen</h3><small>' + ok + ' de ' + F.length + ' listos</small></div>' + F.map(function (x) { return '<div class="cp-a"><b>' + esc(x[0].n) + '</b><span>' + esc(x[1].title) + '</span><em class="s' + x[0].e + '">' + esc(D.estados[x[0].e]) + '</em></div>'; }).join('') + '</section>' : '');
+      (P.length ? '<section class="tt-card cp-b"><div class="cp-bh"><h3>Cómo vienen</h3><small>' + ok + ' de ' + tot + '</small></div>' + P.map(function (p) { return '<div class="cp-a cp-m"><b>' + esc(p.n) + '</b>' + D.modulos.map(function (m, i) { var e = p.e[i]; return '<em class="s' + (e == null ? 'g' : e) + '" aria-label="' + esc(m.title + ': ' + (e == null ? 'la enseña' : D.estados[e])) + '">' + esc(m.title.split(' ')[0]) + (e == null ? ' ★' : e === 2 ? ' ✓' : e === 1 ? ' …' : '') + '</em>'; }).join('') + '</div>'; }).join('') + '<p class="tt-tip" style="margin:8px 0 0">★ la enseña · … lo practicó · ✓ ya puede servir</p></section>' : '');
   }
   function pinta() {
     var TT = [['plan', 'Los encuentros']].concat(D.modulos.map(function (m) { return [m._id, m.title]; })); if (!TT.some(function (t) { return t[0] === TAB; })) TAB = 'plan';
