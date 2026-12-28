@@ -3,7 +3,7 @@
 import { deCorreo } from "./cuenta";
 import { q, save, todos } from "./sem";
 
-export const BLOQUES = ["antes", "durante", "despues", "fallas", "completar"] as const;
+export const BLOQUES = ["antes", "config", "durante", "despues", "fallas", "completar"] as const;
 export const ESTADOS = ["Por aprender", "Lo practicó", "Ya puede servir"];
 export type Aprendiz = { id: string; n: string; e: number };
 export type Modulo = { _id: string; tipo: string; title: string; orden: string; guia: string; guiaId: string; resumen: string; aprende: string; ultimo: string } & Record<(typeof BLOQUES)[number], string>;

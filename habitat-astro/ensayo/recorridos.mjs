@@ -94,6 +94,7 @@ test("Capacitación: la dirección decide quién la ve, y cada guía edita solo 
   assert.equal((await va("tutor", "capacitacion")).s, 403); assert.equal((await va("alumno", "capacitacion")).s, 403);
   const v = m("audio").antes; r = await va("voluntario", "capacitacion", { op: "pasos", id: "audio", bloque: "antes", antes: v, texto: "Uno\n\n  Dos  " }); assert.equal(m("audio").antes, "Uno\nDos");
   assert.equal((await va("voluntario", "capacitacion", { op: "pasos", id: "audio", bloque: "antes", antes: v, texto: "x" })).s, 409);
+  r = await va("voluntario", "capacitacion", { op: "pasos", id: "audio", bloque: "config", antes: "", texto: "Elegí la placa" }); assert.equal(m("audio").config, "Elegí la placa");
   assert.equal((await va("voluntario", "capacitacion", { op: "pasos", id: "sala", bloque: "antes", antes: "Ventilá", texto: "x" })).s, 403);
   r = await va("voluntario", "capacitacion", { op: "estado", id: "audio", quien: "walter", e: 2 }); assert.equal(m("audio").aprende[0].e, 2);
   assert.equal((await va("voluntario", "capacitacion", { op: "ver", ver: "equipo" })).s, 403);

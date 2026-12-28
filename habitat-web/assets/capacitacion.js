@@ -1,7 +1,7 @@
 /* Capacitación del equipo: cada servicio con sus pasos para ir tildando, quién lo enseña y cómo va cada persona que aprende. */
 (function () {
   var A = window.HabitatAuth || window.HabAuth, U = window.HabUI, D = null, TAB = '', EDIT = '';
-  var BL = [['antes', 'Antes de la clase'], ['durante', 'Durante la clase'], ['despues', 'Al terminar']], VER = { direccion: 'Solo la dirección', guias: 'También quienes enseñan', equipo: 'Todo el equipo' };
+  var BL = [['antes', 'Antes de la clase'], ['config', 'Configurar y probar el sonido'], ['durante', 'Durante la clase'], ['despues', 'Al terminar']], VER = { direccion: 'Solo la dirección', guias: 'También quienes enseñan', equipo: 'Todo el equipo' };
   var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function toast(t) { var e = $('#ttToast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 4000); }
@@ -20,7 +20,7 @@
   function vModulo(m) {
     var h = '<div class="cp-top"><div><h2>' + esc(m.title) + '</h2><p>' + esc(m.resumen) + '</p></div><div class="cp-g">' + U.av(m.guia) + '<span><small>Te enseña</small><b>' + esc(m.guia) + '</b></span></div></div>';
     BL.forEach(function (b) {
-      var L = lin(m[b[0]]), n = L.filter(function (x) { return T[m._id + '|' + x]; }).length; if (!L.length && !m.edita) return;
+      var L = lin(m[b[0]]), n = L.filter(function (x) { return T[m._id + '|' + x]; }).length; if (!L.length && (!m.edita || b[0] === 'config')) return;
       h += '<section class="tt-card cp-b"><div class="cp-bh"><h3>' + b[1] + '</h3>' + (bEd(m, b[0]) || '<small>' + n + ' de ' + L.length + '</small>') + '</div>' + (EDIT === b[0] ? editor(m, b[0]) : L.map(function (x) { var on = !!T[m._id + '|' + x]; return '<button type="button" class="cp-p' + (on ? ' on' : '') + '" data-p="' + esc(x) + '" aria-pressed="' + on + '"><i>✓</i><span>' + esc(x) + '</span></button>'; }).join('')) + '</section>';
     });
     if (lin(m.fallas).length || m.edita) h += '<section class="tt-card cp-b"><div class="cp-bh"><h3>Si algo falla</h3>' + bEd(m, 'fallas') + '</div>' + (EDIT === 'fallas' ? editor(m, 'fallas') : '<ul class="cp-l">' + lin(m.fallas).map(function (x) { var i = x.indexOf(': '); return '<li>' + (i > 0 ? '<b>' + esc(x.slice(0, i)) + ':</b> ' + esc(x.slice(i + 2)) : esc(x)) + '</li>'; }).join('') + '</ul>') + '</section>';
