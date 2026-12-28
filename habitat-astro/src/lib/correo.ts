@@ -32,7 +32,7 @@ async function porGmail(body: Transmision) {
   return new Response(JSON.stringify({ via: "gmail", ...j }), { status: j.ok ? 200 : 502, headers: { "Content-Type": "application/json" } });
 }
 
-// Qué clase de mail es, por su asunto. Al tablero de envíos va solo esto: nunca el asunto, el nombre ni la dirección.
+// Qué clase de mail es, por su asunto. Al tablero de envíos va solo esto, nunca el asunto ni el nombre. La dirección va aparte, para la ficha de esa persona en el CRM de Habitat.
 const CLASES: [RegExp, string][] = [
   [/cumple/i, "Cumpleaños"],
   [/libro/i, "Libro Asombro"],
@@ -52,12 +52,12 @@ export const claseMail = (asunto: string) => CLASES.find(([r]) => r.test(asunto)
 // Avisa al tablero de envíos (Glow, de Candlestick) que salió un mail, o que no pudo salir. La llave está en TutConfig "glowAviso".
 // Si el tablero no contesta en dos segundos se sigue de largo: el mail ya salió y no depende de esto.
 let llave = "", mirada = 0;
-async function avisarGlow(que: string, ok: boolean) {
+export async function aCandlestick(b: Record<string, unknown>, ms = 2000): Promise<boolean> {
   try {
     if (Date.now() - mirada > 300000) { llave = (await valor("glowAviso")).trim(); mirada = Date.now(); }
-    if (!llave) return;
-    await fetch("https://candlestick-agentes.galessandrodale-93.workers.dev/glow-pub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "mail", t: llave, que, ok }), signal: AbortSignal.timeout(2000) });
-  } catch { /* el tablero no frena ningún mail */ }
+    if (!llave) return false;
+    return (await fetch("https://candlestick-agentes.galessandrodale-93.workers.dev/glow-pub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...b, t: llave }), signal: AbortSignal.timeout(ms) })).ok;
+  } catch { return false; /* el tablero no frena ningún mail */ }
 }
 
 /** Manda un mail. Los avisos de la edición a Cris (porGmailSolo = true) salen siempre por Gmail
@@ -68,6 +68,7 @@ export async function enviarTransmision(body: unknown, porGmailSolo = false): Pr
     return g || new Response(JSON.stringify({ via: "gmail", ok: false, error: "sin gmailWebhook o sin respuesta" }), { status: 502, headers: { "Content-Type": "application/json" } });
   }
   const r = await fetchAuth(WIX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  await avisarGlow(claseMail((body as Transmision)?.emailTransmission?.emailSubject || ""), r.ok);
+  const t = (body as Transmision)?.emailTransmission;
+  await aCandlestick({ op: "mail", que: claseMail(t?.emailSubject || ""), ok: r.ok, a: (t?.toRecipients || []).map((x) => x.emailAddress).slice(0, 100) });
   return r;
 }
