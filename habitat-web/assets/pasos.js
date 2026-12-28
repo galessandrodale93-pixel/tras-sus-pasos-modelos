@@ -11,7 +11,7 @@
       try { tes = localStorage.getItem('tsp:tester') === '1'; visto = localStorage.getItem('kh:visto') === '1'; localStorage.setItem('kh:visto', '1'); } catch (e) {}
       var ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
       v = {
-        id: 'v' + ahora().toString(36) + Math.random().toString(36).slice(2, 10), t0: ahora(), u: ahora(), n: 0, max: 0, p: {}, pct: 0, rama: '', baja: false, err: '',
+        id: 'v' + ahora().toString(36) + Math.random().toString(36).slice(2, 10), t0: ahora(), u: ahora(), n: 0, max: 0, p: {}, pct: 0, rama: '', baja: false, err: '', cam: [],
         ap: /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) || ipad ? 'iPhone' : /Mobile/i.test(ua) ? 'Otro celular' : 'Computadora',
         de: m ? m[1] : /^mail\.|outlook|\.live\.com$/.test(ref) ? 'mail' : /instagram/.test(ref) ? 'instagram' : /facebook|fb\./.test(ref) ? 'facebook' : /whatsapp|wa\.me/.test(ref) ? 'whatsapp' : /google|bing|duckduckgo/.test(ref) ? 'buscador' : /habitat-cfm\.org$/.test(ref) ? 'habitat' : ref ? 'otra web' : 'directo',
         app: /FBAN|FBAV|Instagram|GSA\/|; wv\)/.test(ua), vuelve: visto, tester: tes || !!navigator.webdriver || /[?&](prueba|tester)=/.test(q)
@@ -21,12 +21,14 @@
     var ult = '';
     function manda() {
       v.u = ahora(); v.n++; guarda();
-      var b = JSON.stringify({ id: v.id, t0: v.t0, n: v.n, max: v.max, p: v.p, pct: v.pct, rama: v.rama, baja: v.baja, err: v.err, ap: v.ap, de: v.de, app: v.app, vuelve: v.vuelve, tester: v.tester, seg: Math.round((v.u - v.t0) / 1000), acostado: innerWidth > innerHeight });
+      var b = JSON.stringify({ id: v.id, t0: v.t0, n: v.n, max: v.max, p: v.p, pct: v.pct, rama: v.rama, baja: v.baja, err: v.err, cam: (v.cam || []).join('>'), ap: v.ap, de: v.de, app: v.app, vuelve: v.vuelve, tester: v.tester, seg: Math.round((v.u - v.t0) / 1000), acostado: innerWidth > innerHeight });
       try { fetch('/api/kh-pasos', { method: 'POST', body: b, headers: { 'Content-Type': 'text/plain' }, keepalive: true, credentials: 'omit' }).catch(function () {}); } catch (e) {}
       ult = firma();
     }
-    function firma() { return [v.max, v.baja, v.err, v.rama, v.pct].join('|'); }
+    function firma() { return [v.max, v.baja, v.err, v.rama, v.pct, (v.cam || []).join()].join('|'); }
     function paso(k) { if (v.p[k] != null) return false; v.p[k] = Math.round((ahora() - v.t0) / 1000); if (k > v.max) v.max = k; return true; }
+    // el recorrido por las pantallas del juego: solo palabras fijas («quien», «toca-hero», «guarda», «guarda-google»…), nunca lo que alguien escribe
+    window.khMarca = function (k) { try { k = String(k).replace(/[^a-z-]/g, '').slice(0, 20); var c = v.cam = v.cam || []; if (!k || c[c.length - 1] === k || c.length >= 24) return; c.push(k); manda(); } catch (e) {} };
     // al irse queda anotado hasta dónde llegó (por ejemplo, el porcentaje de la bajada)
     function sale() { if (firma() !== ult) manda(); }
     addEventListener('pagehide', sale); document.addEventListener('visibilitychange', function () { if (document.hidden) sale(); });
@@ -42,6 +44,7 @@
     }
 
     if (paso(3)) manda();
+    (window.khCola || []).splice(0).forEach(window.khMarca);
     var visible = 0, antes = ahora(), reloj = setInterval(function () {
       try {
         var b = document.body.classList, ya = ahora(), d = Math.min(3000, ya - antes), nuevo = false; antes = ya;
