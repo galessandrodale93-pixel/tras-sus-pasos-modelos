@@ -464,10 +464,14 @@ function pintOut(want) {
   for (const T of OL.tiles.values()) { const d = Math.hypot(T.cx - a.x, T.cz - a.z);
     if (T.pm && (!want || d > R0 + 80)) { T.m.material = OL.mat; T.pm.userData.tex.dispose(); T.pm.dispose(); T.pm = null; T.ps = 0; }
     if (want && F && !T.ps && d < R0 && d < bd && F[T.s + '_' + T.i + '_' + T.j]) { bd = d; best = T; } }
-  if (best && PINT.busy < 2) { const T = best; T.ps = 1; PINT.busy++; PINT.t = .08; new THREE.TextureLoader().load(pintDir() + 'f/' + T.s + '_' + T.i + '_' + T.j + '.webp', t => { PINT.busy--; if (!S || T.dead) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; T.pm = pintMat(t, T.B.x0 - 1, T.B.z0 - 1, T.B.x1 - T.B.x0 + 2, T.B.z1 - T.B.z0 + 2); T.m.material = T.pm; }, undefined, () => { PINT.busy--; }); }
+  if (best && PINT.busy < 2) { const T = best; T.ps = 1; PINT.busy++; PINT.t = .08; new THREE.TextureLoader().load(pintDir() + 'f/' + T.s + '_' + T.i + '_' + T.j + '.webp', t => { PINT.busy--; if (!S || T.dead) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; T.pm = pintMat(t, T.B.x0 - 1, T.B.z0 - 1, T.B.x1 - T.B.x0 + 2, T.B.z1 - T.B.z0 + 2); T.m.material = T.pm; }, undefined, () => { PINT.busy--; reintentar(T.pf = T.pf || 0, () => { if (T.ps === 1 && !T.pm && !T.dead) T.ps = 0; }); T.pf++; }); }
 }
 const pintDir = () => new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/', import.meta.url).href;
-function pintMan() { PINT.man = { k: {} }; fetch(pintDir() + 'franjas.json').then(r => r.ok ? r.json() : null).then(j => { if (j) PINT.man = j; }).catch(() => {}); }
+/* si la red falla se vuelve a pedir a los 3, 9, 27 y 60 s; sin conexión se espera a que vuelva. Antes, una sola falla dejaba el piso caro toda la partida */
+const REINT = [3, 9, 27, 60];
+function reintentar(n, f) { if (n < REINT.length) setTimeout(() => { if (navigator.onLine === false) addEventListener('online', f, { once: true }); else f(); }, REINT[n] * 1000); }
+function pintMan(n = 0) { if (!n) PINT.man = { k: {} }; const mio = PINT.man; /* si se rearma el mundo o se cambia de modo, esta lista ya no sirve */
+  fetch(pintDir() + 'franjas.json').then(r => { if (!r.ok) throw new Error('franjas ' + r.status); return r.json(); }).then(j => { if (j && PINT.man === mio) PINT.man = j; }).catch(() => { if (PINT.man === mio) reintentar(n, () => { if (PINT.man === mio) pintMan(n + 1); }); }); }
 /* ---------- agua de verdad: Mar de Galilea y río Jordán (oleaje, reflejo según el ángulo, espuma en la orilla y corriente) ---------- */
 const MED = [[1046, -2160], [1040, -2290], [1046, -2420]], MED_R = 180; /* tres círculos grandes: la costa queda casi recta */
 const WATER = { basins: [], river: null, uT: { value: 0 }, WL: -.05, RL: -.12, nm: null, env: null, mats: [] };
@@ -4282,10 +4286,6 @@ function wpSync() {
   let el = document.getElementById('v3wp'); if (!el) { el = document.createElement('div'); el.id = 'v3wp'; el.className = 'v3mis v3wp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3l7 16-7-4-7 4Z" fill="currentColor"/></svg></i><span></span><button aria-label="Quitar destino">✕</button>'; document.body.appendChild(el); el.querySelector('button').onclick = () => { if (S.wp && S.wp.auto) { KG.off = S.wp.auto; KG.till = now0() + 120000; } S.wp = null; wpSync(); }; }
   el.hidden = !S.wp;
 }
-function wpTick(t) {
-  if (!S || !S.wp || !S.wpArrow) return; const a = S.av.position, dx = S.wp.x - a.x, dz = S.wp.z - a.z, d = Math.hypot(dx, dz);
-  if (d < 3 && !S.wp.auto) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
-  const ang = Math.atan2(dx, dz); flechaPiso(S.wpArrow, a, ang, t); S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
 /* la flecha del piso sigue la pendiente (acostada siempre plana, en las subidas quedaba enterrada): se mira el suelo en la base, el medio, la punta
    y las alas, se inclina hasta 35° (también de costado) y se levanta lo justo para que ninguna parte quede abajo. En el agua va plana, sobre la superficie */
 function flechaPiso(o, a, ang, t) {
@@ -4295,6 +4295,10 @@ function flechaPiso(o, a, ang, t) {
   if (seg) { k = v.k + (k - v.k) * .2; m = v.m + (m - v.m) * .2; } if (Math.abs(k) + Math.abs(m) < .001) k = m = 0; v.k = k; v.m = m; v.n = n;
   o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan(k), ang, Math.atan(m)); const y = Math.max(...P.map(([f, l, g]) => g - f * k - l * m)); o.position.set(a.x + sx * 2.4, (agua ? Math.min(y, WATER.RL + .25) : y) + .12 + Math.sin(t * 4) * .03, a.z + sz * 2.4);
 }
+function wpTick(t) {
+  if (!S || !S.wp || !S.wpArrow) return; const a = S.av.position, dx = S.wp.x - a.x, dz = S.wp.z - a.z, d = Math.hypot(dx, dz);
+  if (d < 3 && !S.wp.auto) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
+  const ang = Math.atan2(dx, dz); flechaPiso(S.wpArrow, a, ang, t); S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
   S.wpObj.userData.ring.scale.setScalar(1 + (t % 1.5) * .4); S.wpObj.userData.ring.material.opacity = .9 - (t % 1.5) * .5;
   const el = document.getElementById('v3wp'); if (el) { const C = S.yaw + S.camYaw, xs = dx * -Math.cos(C) + dz * Math.sin(C), ys = dx * Math.sin(C) + dz * Math.cos(C); el.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; el.children[1].textContent = `${S.wp.name} · ${Math.round(d)} pasos`; }
 }
