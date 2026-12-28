@@ -1026,6 +1026,11 @@ body[data-branch="kids"] .kh-pill b{color:#FFD25E}
   body.v3on .v3rot div{display:grid;justify-items:center;gap:10px}
   body.v3on .v3rot svg{animation:v3rot 2.2s ease-in-out infinite}
   body.v3on .v3rot b{font:600 24px "Cinzel",Georgia,serif}
+  body.v3on .v3rot .rt-c{margin:14px 0 0;width:min(260px,70vw);display:grid;gap:8px}
+  body.v3on .v3rot .rt-c[hidden]{display:none}
+  body.v3on .v3rot .rt-c s{display:block;height:8px;border-radius:4px;overflow:hidden;background:rgba(255,231,166,.18)}
+  body.v3on .v3rot .rt-c i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#C98F2C,#FFE08A);transform:translateX(-100%)}
+  body.v3on .v3rot .rt-c small{font-weight:700;font-size:13px;color:#FFE7A6}
   body.v3on .v3rot span{font-weight:700;font-size:15px;color:#F3E6CC;max-width:260px}
 }
 @keyframes v3rot{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
