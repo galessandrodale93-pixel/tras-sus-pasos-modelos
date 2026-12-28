@@ -52,7 +52,7 @@ const HRMG=[
 // deja listas las piezas del pasaje de la prédica abierta
 const poneP=p=>{if(p===PJ||p&&PJ&&refP(p)===refP(PJ)&&V.length===(p.t||V15).length)return;PJ=p||null;const j=!p||esJ15(p);
  V.splice(0,V.length,...(j?V15:p.t));EXE.splice(0,EXE.length,...(j?EXE15:EXEG));HRM.splice(0,HRM.length,...(j?HRM15:HRMG));
- for(const k in HER)delete HER[k];if(j)Object.assign(HER,HER15);else for(const k in HERG)HER[k]={n:HERG[k].n,i:HERG[k].i,l:[],trae:HERG[k].trae};for(const k in HERC)HER[k]={...HERC[k],l:[]};HER.ejem={...HERX.ejem,l:[]}};
+ for(const k in HER)delete HER[k];if(j)Object.assign(HER,HER15);else for(const k in HERG)HER[k]={n:HERG[k].n,i:HERG[k].i,l:[],trae:HERG[k].trae};for(const k in HERC)HER[k]={...HERC[k],l:[]};for(const k in HERX)HER[k]={...HERX[k],l:HERX[k].trae?[]:HERX[k].l}};
 // ---- elegir el pasaje
 const PRU=['Juan 15:1-8','Salmos 23','Lucas 15:11-32','Filipenses 2:1-11','Isaías 40:27-31'];
 // si venía leyendo en Everoom, se ofrece ese capítulo
