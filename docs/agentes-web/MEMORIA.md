@@ -19,6 +19,14 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - **Casi toda partida real pasa en el camino del inicio**, y ese lugar no se medía. Ya está en `medir.py` («Inicio»). Ahí el terreno con el material caro era lo más pesado: 35 % de los triángulos en Hero.
 - Los cuatro cambios juntos, Inicio en celular flojo: Hero 342.741 → 264.451 triángulos (−23 %), Kids 353.889 → 278.579 (−21 %), con los mismos dibujos. Sin errores de consola. **Nada probado en un celular real.**
 
+## Ronda 3 · 28/12/2026 (base da9bb788, en línea desde las 22:17 del 27/12)
+
+- **Android 7 días: 42 partidas, mediana 35, 15 debajo de 25. Los 7 anteriores: 24, mediana 13,5, 18 debajo.** Desde el 25/12 a las 18:18: 20 partidas, mediana 44,5, 5 debajo (13, 20, 20, 21 y 23).
+- Desde lo publicado el 27/12 a las 04:58: 6 partidas, mediana 43, 2 debajo de 25. Muy pocas. El moto g17 (Mali-G52 MC2, 4 GB) dio 20 y 30; el 14/12 el mismo modelo dio 10. El Redmi 12 (Mali-G52 MC2) dio 21. Kids en un Adreno 710: 56 a 59.
+- Las lentas de ahora son primeras partidas de 1 a 1,5 minutos en el Inicio, con la mitad de las muestras lentas. La adaptación de calidad tarda unos 10 s (simulada), así que no lo explica sola. Sospecha sin demostrar: la carga con el jugador ya adentro.
+- `fps` en `KhStats` es la mediana de las muestras, no el valor final.
+- **En la rama, sin publicar, los tres aceptados por Control:** túnica azul (`640f99db`), flecha del piso (`bd6ffc67`) y reintento del suelo pintado (`83f21a1b`). Pasaron las pruebas de código, `celular`, `guiakidscel`, `kids` y `kidscurso` (tarda 6 minutos: no ponerle un tope menor). **Nada probado en un celular real.**
+
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
@@ -27,6 +35,9 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Funcionó
 
+- **Kids sin cuenta parecía sin ropa.** La túnica naranja, que el juego aclara, tenía el tono de la piel. Pasó a azul, y la foto de la entrada se rehízo con el mismo rostro y encuadre. Azul menos rojo en la falda: Belén −104 → 28, Gólgota −152 → 6. De noche se ve gris lavanda. Para rehacer la foto alcanza con `avatarPreview` y una cámara de 320 px.
+- **Flecha del piso enterrada en las subidas (guía principal de Kids desde el 27/12).** Ahora sigue la pendiente de frente y de costado y se levanta lo justo. `flecha.py`: 32 de 32 casos bien en Inicio, Belén, Getsemaní y Gólgota, en los dos modos. Inclinarla solo de frente no alcanzó: en laderas de costado un ala flotaba 75 cm. Queda la orilla del Jordán, donde roza la barranca (Kids 2 de 8, Hero 3 de 8; antes en Kids 8 de 8).
+- **Una falla de red dejaba el piso caro toda la partida.** La lista del suelo pintado y las parcelas de afuera se vuelven a pedir a los 3, 9, 27 y 60 s, y sin conexión esperan. `cortes.py`: con dos cortes quedan 4 franjas y 6 parcelas, igual que sin cortes; antes, 0. Son fallas poco frecuentes: el guardado de archivos ya prueba varios servidores.
 - **Getsemaní negro en celular (Hero y Kids).** El suelo pintado trae la sombra de mediodía de los olivos y de noche quedaba en cero. Primer intento, aclarar solo la imagen: no alcanzó (72 % seguía negro), porque el tinte de la noche también es muy bajo. Segundo, un mínimo de luz de luna en el resultado, solo de noche: el piso pasa de 1 a 11-15 (de 255) sin tocar la tumba ni el Gólgota.
 - **«(E)» en los botones del celular (Hero y Kids).** Se quitó con pantalla táctil; en la computadora sigue. De paso, en inglés y portugués algunos de esos botones ya se traducen.
 - **Tierra lejana en bloques.** Era una sola pieza de 45.792 triángulos dibujada entera siempre. En bloques de 384 m que comparten puntos y normales quedan unos 3.500. Imagen idéntica en 12 rumbos, también desde la cumbre. Cuesta 5 a 10 dibujos más (unos 15 en el Jordán, 38 en la cumbre). Necesita `monte: 1`, o el ahorro la borra desde la cumbre.
@@ -37,12 +48,18 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 ## Falló
 
 - **El cartel de ayuda pisa el botón de comer (Hero) y el álbum (Kids).** Sumar esos botones a los obstáculos los libera, pero la ayuda sube 22 px y en Kids, con el cartel de la estación y un relato abiertos, el relato queda encimado con «Tu próximo paso». Volvió atrás. Para volver a probar: acomodar los tres carteles juntos y medir cartel contra cartel, no solo contra botones; los botones sueltos son `.v3surv .sv-btn`, `.v3kalb` y `.v3kbld`.
+- **Prueba rara: mirar a los cuatro lados detrás de la sala, antes de jugar**, para que el primer giro no prepare cosas nuevas. Se pedía 50 % menos y no llegó: programas 7 y 7 → 5 y 5 en Hero, 10 y 8 → 9 y 6 en Kids; texturas 22 y 34 → 24 y 29, y 23 y 22 → 17 y 17. Casi todo lo nuevo llega por descarga después de entrar, no por girar. Nunca se guardó en la rama.
 - **Prueba rara: gente hasta 30 m en vez de 40 en los más ahogados (ahorro 2 y 3).** Hero baja 5,6 % de los dibujos y Kids 3,1 %; la vara pedía 5 % en los dos.
 
 ## Pendientes, con causa vista en el código
 
 - Franjas a más de 190 m con un cuarto de los triángulos: quedaría cerca de 20.000 menos en el Inicio. Cambia la imagen: antes hay que medir el error de altura máximo con el cañón y la cantera, y mirar el salto a 174 y 191 m.
-- **Primera candidata de la próxima ronda.** Fallas de red que duran toda la partida: si `franjas.json` falla una vez, no se vuelve a pedir y el piso queda con el material caro. Lo mismo con las parcelas, los cargadores y las plantas. Pide una prueba con cortes simulados.
+- **Primera candidata de la próxima ronda:** en Kids, al flotar quieta en agua honda no se la ve (Galilea). El cuerpo se hunde 1,3 m para todos y el personaje de Kids mide menos. Hay que escalar también los límites de caminar hundido, solo para el jugador, y dejar Hero idéntico.
+- Kids: con la flecha puesta no se ve «Tu próximo paso», y ahí viven el Adviento y el desafío del día. Idea: que tocar el cartel de la flecha abra la lista, sin que la ✕ también la abra.
+- Las bandas de plantas que vienen vacías por una falla de red no se rearman (`phBuild` marca la banda antes de bajar), y los animales se piden una sola vez. Reintentar por especie y no hacer aparecer una roca encima del jugador.
+- El suelo pintado no está en la descarga de la sala: la primera vez llega jugando. Sumar solo las franjas del modo elegido serían unos 0,6 MB. Medir antes si ayuda en el primer minuto.
+- Anotar en la estadística el ahorro, la resolución y la versión: hoy no se sabe si un aparato lento llegó al ahorro máximo.
+- Kids de noche: nubes casi blancas sobre cielo oscuro en Getsemaní.
 - La ayuda ocupa casi todo el ancho y tapa al personaje. Es lo que más molesta a un jugador nuevo: en el Inicio tapa comer y construir unos 9 segundos.
 - La sombra redonda pide cuatro alturas por persona en cada cuadro; se podría guardar la pendiente un rato. Sin medir.
 - Las estadísticas no guardan qué versión tenía el jugador: por eso el antes y después se calcula por la hora.
@@ -51,6 +68,8 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 - La prueba «celular» de `tools/e2e` dio una vez «renderer de null» al preparar las texturas (línea que no se tocó). Repetida pasó, con los cambios y con la versión en línea. Aparece con la máquina cargada; si vuelve, mirar si el mundo se cerró mientras cargaba.
 
+- **Los triángulos y dibujos de «Inicio» no sirven solos para decidir.** Con el mismo código dieron 287 a 355 mil (Hero flojo) y 256 a 297 dibujos (Kids bueno). Es el primer lugar y las plantas se arman según el tiempo. Siempre repetir de a pares, base y cambio, uno detrás del otro. El −23 % de la ronda 2 en Inicio tiene ese margen; el ahorro medido con `giro.py` sí vale.
+- `medir.py` fuerza el cartel «Desafío de hoy»: verlo en una foto no prueba que salga en el juego.
 - Para un cambio «sin pérdida», `giro.py` compara con y sin el cambio en la misma sesión congelada. Hay que calentar 20 cuadros: la gente de lejos se simplifica de a poco y daba 60 píxeles distintos que no eran del cambio.
 - `inst:/` en el desglose son sobre todo matas y pasto de relleno, porque en la nube faltan los paquetes comprados. No optimizarlo con esos números.
 - El contenedor se detiene cuando no hay un comando en curso: las mediciones largas avanzan solo mientras se espera.

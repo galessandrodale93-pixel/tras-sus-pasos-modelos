@@ -2,7 +2,7 @@
 """Cortes de red simulados en el suelo pintado. Uso: python3 docs/agentes-web/cortes.py kids-flojo:corte2 hero-flojo:sin kids-flojo:siempre kids-flojo:offline ...
   sin     sin cortes · corte2   fallan los 2 primeros pedidos de la lista y el primero de cada parcela de afuera
   siempre la lista falla siempre: cuenta pedidos en 125 s · offline  la primera falla y el aparato queda sin conexión 40 s
-Da franjas y parcelas pintadas a los 30 s de la primera falla, y cuántas veces se pidió la lista. REPO_JUEGO=/otra/copia mide otra versión · FOTOS=carpeta"""
+Da franjas y parcelas pintadas a los 30 s de la primera falla, y cuántas veces se pidió la lista. REPO_JUEGO=/otra/copia mide otra versión · FOTOS=carpeta · SOLO_INICIO=1 no va a las parcelas"""
 import sys, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'medir.py')
 src = open(R, encoding='utf-8').read(); src = src[:src.rfind("if __name__ == '__main__'")]
@@ -36,12 +36,12 @@ async def caso(p, que):
         espera = 30 - (time.time() - t0[0]) if t0[0] else 0
         if espera > 0: await pg.wait_for_timeout(int(espera * 1000))
     await pg.evaluate(ADELANTAR); r.update(await pg.evaluate(CUENTA)); r['pedidosLista'] = len(ped); r['cuando'] = ped; r['errores'] = errs
-    if modo in ('sin', 'corte2'):  # una parcela pintada de las tierras de afuera
+    if modo in ('sin', 'corte2') and not os.environ.get('SOLO_INICIO'):  # una parcela pintada de las tierras de afuera
         r['parcelaElegida'] = await pg.evaluate("(()=>{const f=__dbg.PINT.man&&__dbg.PINT.man.f;if(!f)return '';const L=Object.keys(f),k=L.sort()[L.length>>1],[s,i,j]=k.split('_').map(Number),O=__dbg.OL,x0=s>0?O.X1+i*O.T:-O.X1-(i+1)*O.T,z1=O.Z1-j*O.TZ,S=__dbg.S(),a=S.av.position;a.x=x0+O.T/2;a.z=z1-O.TZ/2;a.y=S.W.hAt(a.x,a.z);S.gy=null;return k;})()")
         for _ in range(2): await pg.evaluate(ADELANTAR); await pg.wait_for_timeout(8000)
         await pg.evaluate(ADELANTAR); q = await pg.evaluate(CUENTA); r['parcelas'], r['trabadas'], r['fallaron'] = q['parcelas'], q['trabadas'], len(parc)
     if os.environ.get('FOTOS'):
-        os.makedirs(os.environ['FOTOS'], exist_ok=True); await pg.evaluate("(()=>{const S=__dbg.S();S.renderer.render=window.__R;const t=performance.now();S.last=t-33;W3.loop(t);})()"); await pg.screenshot(path=os.path.join(os.environ['FOTOS'], f'{conf}-{modo}.jpg'), type='jpeg', quality=82, timeout=120000)
+        os.makedirs(os.environ['FOTOS'], exist_ok=True); await pg.evaluate(LIMPIAR); await pg.evaluate("(()=>{const S=__dbg.S();S.renderer.render=window.__R;const t=performance.now();S.last=t-33;W3.loop(t);})()"); await pg.screenshot(path=os.path.join(os.environ['FOTOS'], f'{conf}-{modo}.jpg'), type='jpeg', quality=82, timeout=120000)
     print(que, en, json.dumps(r, ensure_ascii=False), flush=True); await b.close()
 async def solo():
     async with async_playwright() as p:
