@@ -1,9 +1,9 @@
 // Clases 2027 (solo la dirección).
-// GET → clases, quién revisó cada una y el plazo · POST { op: ok | cambio | editar | permutar | fecha }
+// GET → clases, quién revisó cada una y el plazo · POST { op: ok | cambio | editar | permutar | fecha | turno }
 import type { APIRoute } from "astro";
 import { emailDe, json, s } from "../../lib/profe";
 import { q } from "../../lib/sem";
-import { clase, desvota, esEncuentro, guarda, panel, pasaA, permuta, sello, seMueve, seRevisa, vota, type Clase, type Dir } from "../../lib/clases27";
+import { clase, desvota, esEncuentro, guarda, guardaTurno, panel, pasaA, PUESTOS, permuta, sello, seMueve, seRevisa, vota, type Clase, type Dir } from "../../lib/clases27";
 
 const NO = "Esta propuesta la ve solo la dirección.";
 async function director(request: Request): Promise<Dir | null> {
@@ -33,6 +33,10 @@ export const POST: APIRoute = async ({ request }) => {
         if (x.si === false) await desvota(c, yo); else await vota(c, yo, "ok");
       }
       return json({ ok: true, aviso: viejas ? VIEJA : "", ...(await panel(yo)) });
+    }
+    if (op === "turno") {
+      const mal = await guardaTurno(s(x.id, 60), String(x.sello), Object.fromEntries(PUESTOS.map((p) => [p, s(x[p], 60)])), yo);
+      return mal ? json({ error: mal, ...(await panel(yo)) }, 409) : json({ ok: true, ...(await panel(yo)) });
     }
     const c = await clase(s(x.id, 60)); if (!c) return json({ error: "No encontramos esa clase." }, 404);
     if (sello(c) !== String(x.sello)) return json({ error: VIEJA, ...(await panel(yo)) }, 409);

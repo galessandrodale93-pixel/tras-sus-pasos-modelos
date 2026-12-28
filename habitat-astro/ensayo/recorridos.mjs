@@ -84,4 +84,7 @@ test("Clases 2027: un «está bien» vale hasta que alguien cambia la clase, y l
   assert.equal((await mueve("Zarza", "2027-04-22")).s, 400); assert.equal((await mueve("Zarza", "2027-04-16")).s, 400); assert.equal((await mueve("Tema uno", "2027-04-30")).s, 400);
   r = await mueve("Zarza", "2027-04-30"); assert.equal(de("Zarza").fecha, "2027-04-30"); assert.equal(mio(de("Zarza")).estado, "ok");
   r = await mueve("Campamento", "2027-10-10"); assert.equal(de("Campamento").fecha, "2027-10-10");
+  // el equipo de los sábados: se cambia un puesto, nadie queda en dos a la vez y la versión vieja no pisa
+  const tu = () => r.j.turnos.find((x) => x._id === "2027-03-20-lid"), t0 = tu(), pone = (c) => va("direccion", "clases-2027", { op: "turno", id: t0._id, sello: t0.sello, limpieza: t0.limpieza, audio: t0.audio, presencial: t0.presencial, zoom: t0.zoom, ...c });
+  assert.equal((await pone({ audio: t0.zoom })).s, 409); r = await pone({ audio: "Bruno" }); assert.equal(tu().audio, "Bruno"); assert.equal((await pone({ audio: "Nora" })).s, 409);
 });

@@ -55,11 +55,27 @@ export async function pasaA(c: Clase, fecha: string, d: Dir): Promise<string> {
   return "";
 }
 
+// ---- el equipo de los sábados: una persona por puesto en cada turno (PlanTurnos). Es propuesta: no pasa a Mi servicio ni manda avisos.
+export const PUESTOS = ["limpieza", "audio", "presencial", "zoom"] as const;
+export type Turno = { _id: string; fecha: string; programa: string; ultimo?: string } & Record<(typeof PUESTOS)[number], string>;
+export const selloT = (t: Turno) => PUESTOS.map((p) => t[p] || "").join("|");
+export async function guardaTurno(id: string, visto: string, nuevo: Record<string, string>, d: Dir): Promise<string> {
+  const T = await todos<Turno>("PlanTurnos"), t = T.find((x) => x._id === id); if (!t) return "No encontramos ese turno.";
+  if (selloT(t) !== visto) return "Alguien cambió este turno recién. Ya te lo mostramos al día: miralo y probá de nuevo.";
+  const n = { ...limpio(t as unknown as Record<string, unknown>) } as unknown as Turno, cambios: string[] = [];
+  for (const p of PUESTOS) if ((nuevo[p] || "") !== (t[p] || "")) { cambios.push(`${t[p] || "nadie"} → ${nuevo[p] || "nadie"}`); n[p] = nuevo[p] || ""; }
+  if (!cambios.length) return "No cambiaste nada.";
+  const G = PUESTOS.map((p) => n[p]).filter(Boolean), rep = G.find((x, i) => G.indexOf(x) !== i); if (rep) return `${rep} quedó en dos puestos a la vez.`;
+  n.ultimo = `${String(d.title || "").split(/\s+/)[0]} · ${cambios.join(", ")}`.slice(0, 200);
+  await save("PlanTurnos", n as unknown as Record<string, unknown>); return "";
+}
+
 export async function panel(yo: Dir) {
-  const [cs, vs, ds] = await Promise.all([todos<Clase>("PlanClases"), todos<Voto>("PlanVotos"), directores()]);
+  const [cs, vs, ds, ts] = await Promise.all([todos<Clase>("PlanClases"), todos<Voto>("PlanVotos"), directores(), todos<Turno>("PlanTurnos")]);
   const S = new Map(cs.map((c) => [c._id, sello(c)]));
   return {
     me: yo._id, directores: ds, hasta: HASTA,
+    turnos: ts.map((t) => ({ ...limpio(t as unknown as Record<string, unknown>), sello: selloT(t) })),
     clases: cs.map((c) => ({ ...limpio(c as unknown as Record<string, unknown>), revisa: seRevisa(c), encuentro: esEncuentro(c), mueve: seMueve(c), sello: sello(c) })).sort((a, b) => String((a as unknown as Clase).fecha).localeCompare(String((b as unknown as Clase).fecha))),
     votos: vs.filter((v) => v.sello && S.has(v.claseId)).map((v) => ({ claseId: v.claseId, por: v.por, estado: v.estado, comentario: v.comentario || "", fecha: v.fecha, vale: v.sello === S.get(v.claseId) })),
   };

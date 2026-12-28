@@ -86,6 +86,44 @@
     $('#c7V').innerHTML = Object.keys(G).sort().map(function (k) { return '<h2 class="c7-h">' + ML[+k.slice(5) - 1] + '</h2><div class="tt-card c7-m" style="padding-top:6px">' + G[k].sort(function (a, b) { return a.fecha.localeCompare(b.fecha) || PROGS.indexOf(a.programa) - PROGS.indexOf(b.programa); }).map(function (c) { return fila(c, true); }).join('') + '</div>'; }).join('');
     escucha($('#c7V'));
   }
+  // ---- el equipo de los sábados
+  var PU = [['limpieza', 'Limpieza y sillas'], ['audio', 'Audio y diapositivas'], ['presencial', 'Asistencia presencial'], ['zoom', 'Zoom y asistencia online']], HT = { Liderazgo: '10 a 12:30', 'Adoración': '14 a 16:30' }, QUIEN = '';
+  function pila(n) { return String(n || '').trim().split(' ')[0]; }
+  function equipo() { var M = {}; (D.turnos || []).forEach(function (t) { PU.forEach(function (p) { if (t[p[0]]) (M[t[p[0]]] = M[t[p[0]]] || []).push({ t: t, p: p }); }); }); return M; }
+  // lo que conviene mirar de un turno: gente que ese día da clase o que quedó mañana y tarde
+  function choques(t) {
+    var N = PU.map(function (p) { return t[p[0]]; }), o = [];
+    PU.forEach(function (p) { if (!t[p[0]]) o.push('Falta alguien en ' + p[1].toLowerCase()); });
+    N.filter(Boolean).forEach(function (n) {
+      if (D.clases.some(function (c) { return c.fecha === t.fecha && (c.tipo === 'Clase' || c.tipo === 'Intro') && gente(c.profe).some(function (g) { return pila(g) === pila(n); }); })) o.push(n + ' da clase ese día');
+      if (D.turnos.some(function (x) { return x.fecha === t.fecha && x._id !== t._id && PU.some(function (p) { return x[p[0]] === n; }); })) o.push(n + ' está a la mañana y a la tarde');
+    }); return o;
+  }
+  function vEquipo() {
+    var M = equipo(), N = Object.keys(M).sort(function (a, b) { return a.localeCompare(b, 'es'); }), G = {};
+    if (!N.length) { $('#c7V').innerHTML = '<p class="tt-empty">Todavía no hay turnos cargados.</p>'; return; }
+    if (!M[QUIEN]) QUIEN = '';
+    D.turnos.forEach(function (t) { (G[t.fecha] = G[t.fecha] || []).push(t); });
+    var h = '<p class="tt-tip" style="margin:0 0 12px">' + N.length + ' personas. Elegí un nombre para ver sus sábados, o tocá un turno para cambiarlo.</p><div class="c7-f"><button type="button" class="tt-pill' + (QUIEN ? '' : ' on') + '" data-q="" aria-pressed="' + !QUIEN + '">Todos</button>' + N.map(function (n) { return '<button type="button" class="tt-pill' + (QUIEN === n ? ' on' : '') + '" data-q="' + esc(n) + '" aria-pressed="' + (QUIEN === n) + '">' + esc(n) + ' · ' + M[n].length + '</button>'; }).join('') + '</div>', mes = '';
+    if (QUIEN) h += '<div class="tt-card c7-e"><p style="margin:0">' + PU.map(function (p) { var k = M[QUIEN].filter(function (x) { return x.p === p; }).length; return k ? '<b>' + k + '</b> ' + p[1].toLowerCase() : ''; }).filter(Boolean).join(' · ') + '</p></div>';
+    Object.keys(G).sort().forEach(function (f) {
+      var L = G[f].sort(function (a, b) { return PROGS.indexOf(a.programa) - PROGS.indexOf(b.programa); }), S = {}; L.forEach(function (t) { PU.forEach(function (p) { S[t[p[0]]] = 1; }); }); if (QUIEN && !S[QUIEN]) return;
+      if (f.slice(0, 7) !== mes) { mes = f.slice(0, 7); h += '<h2 class="c7-h">' + ML[+mes.slice(5) - 1] + '</h2>'; }
+      if (QUIEN) L = L.filter(function (t) { return PU.some(function (p) { return t[p[0]] === QUIEN; }); });
+      h += '<section class="tt-card c7-e"><div class="c7-eh">' + fecha({ fecha: f }) + '<p>' + (QUIEN ? esc(PU.filter(function (p) { return L[0][p[0]] === QUIEN; }).map(function (p) { return p[1]; }).join('')) : 'Descansan: ' + esc(N.filter(function (n) { return !S[n]; }).join(', '))) + '</p></div><div class="c7-ts">' + L.map(function (t) {
+        return '<button type="button" class="c7-t" data-tu="' + esc(t._id) + '"><b>' + esc(t.programa) + ' · ' + HT[t.programa] + '</b>' + PU.map(function (p) { return '<span><small>' + p[1] + '</small>' + esc(t[p[0]] || 'Falta') + '</span>'; }).join('') + choques(t).map(function (c) { return '<em>' + esc(c) + '</em>'; }).join('') + '</button>'; }).join('') + '</div></section>';
+    });
+    $('#c7V').innerHTML = h;
+    $$('[data-q]').forEach(function (b) { b.onclick = function () { QUIEN = b.dataset.q; vEquipo(); }; }); $$('[data-tu]').forEach(function (b) { b.onclick = function () { abreTurno(b.dataset.tu); }; });
+  }
+  function abreTurno(id) {
+    var t = D.turnos.find(function (x) { return x._id === id; }), N = Object.keys(equipo()).sort(function (a, b) { return a.localeCompare(b, 'es'); }); ULT = null;
+    $('#drBody').innerHTML = '<div><p class="tt-lbl">Sábado ' + corta(t.fecha) + ' · ' + HT[t.programa] + '</p><h2 id="drName">' + esc(t.programa) + '</h2>' + (t.ultimo ? '<p class="tt-tip" style="margin:8px 0 0">Último cambio: ' + esc(t.ultimo) + '</p>' : '') + '</div><form class="tt-card c7-bx c7-fm" id="c7T">' + PU.map(function (p) { return '<label>' + p[1] + '<select name="' + p[0] + '" data-nopill><option value="">Sin definir</option>' + N.map(function (n) { return '<option' + (n === t[p[0]] ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>'; }).join('') + '<p class="tt-tip" id="c7W" aria-live="polite"></p><button class="tt-btn">Guardar</button></form>';
+    $('#ttDrawer').hidden = false; document.body.style.overflow = 'hidden'; $('.tt-dr').scrollTop = 0; $('.tt-x').focus();
+    var F = $('#c7T'), lee = function () { var o = { _id: t._id, fecha: t.fecha }; PU.forEach(function (p) { o[p[0]] = F[p[0]].value; }); return o; };
+    F.oninput = function () { $('#c7W').textContent = choques(lee()).join('. '); }; F.oninput();
+    F.onsubmit = function (e) { e.preventDefault(); var o = lee(); o.op = 'turno'; o.id = t._id; o.sello = t.sello; manda(o, $('button', F), 'Turno guardado ✓').then(function (r) { if (r) cierra(); }); };
+  }
   // ---- una clase
   function cierra() { $('#ttDrawer').hidden = true; document.body.style.overflow = ''; if (ULT) { var e = document.querySelector('[data-ab="' + ULT + '"]'); if (e) e.focus({ preventScroll: true }); ULT = null; } }
   function abre(id) {
@@ -113,7 +151,7 @@
   function pinta() {
     var n = revisables().filter(function (c) { return pide(c) || vacio(c); }).length + dobles().length;
     $$('#ttTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === TAB); if (b.dataset.t === 'resolver') b.textContent = 'Para resolver' + (n ? ' · ' + n : ''); });
-    var y = scrollY; ({ revisar: vRevisar, resolver: vResolver, profes: vProfes, calendario: vCalendario })[TAB](); scrollTo({ top: y, behavior: 'instant' });
+    var y = scrollY; ({ revisar: vRevisar, resolver: vResolver, profes: vProfes, calendario: vCalendario, equipo: vEquipo })[TAB](); scrollTo({ top: y, behavior: 'instant' });
   }
   $$('#ttTabs button').forEach(function (b) { b.onclick = function () { TAB = b.dataset.t; try { history.replaceState(null, '', '#' + TAB); } catch (e) {} pinta(); var t = $('.tt-top').offsetHeight; if (scrollY > t) scrollTo({ top: t - 92, behavior: 'instant' }); }; });
   $$('#ttDrawer [data-x]').forEach(function (b) { b.onclick = cierra; }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#ttDrawer').hidden) cierra(); });
