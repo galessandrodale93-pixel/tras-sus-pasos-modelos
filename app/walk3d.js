@@ -7714,10 +7714,16 @@ function guiaGoals() {
 /* ---------- Kids · el arranque: cada vez que se entra, un juego corto en el mismo mundo (y otro distinto a pocos pasos) ----------
    Rota en cada entrada, en orden y sin azar: la próxima entrada siempre empieza con otro. Nunca se pierde: lo que falta viene solo. */
 const ARRS = {
-  corderos: { ic: '🐑', t: '¡Se escaparon los corderos!', s: 'Corré y alcanzalos', n: 5, T: 32, fin: '¡Juntaste el rebaño!', cor: '¡Juegan con vos!' },
-  estrellas: { ic: '⭐', t: '¡Están cayendo estrellas!', s: 'Corré hasta la luz del piso', n: 10, T: 34, fin: '¡Cuánta luz!', cor: '¡Te siguen las estrellas!' },
-  panes: { ic: '🥖', t: '¡Pan para todos!', s: 'Tocá una canasta y lanzá el pan', n: 8, T: 34, fin: '¡Alcanzó para todos!', cor: '¡Llevás la canasta llena!' },
+  corderos: { ic: '🐑', t: '¡Se escaparon los corderos!', s: 'Corré y alcanzalos', n: 5, T: 32, fin: '¡Juntaste el rebaño!', cor: '¡Juegan con vos!',
+    v: '¡Se escaparon los corderos! Corré y alcanzalos.', ay: 'Acercate a un cordero y viene con vos.', vf: '¡Juntaste el rebaño! Los corderos juegan con vos.' },
+  estrellas: { ic: '⭐', t: '¡Están cayendo estrellas!', s: 'Corré hasta la luz del piso', n: 10, T: 34, fin: '¡Cuánta luz!', cor: '¡Te siguen las estrellas!',
+    v: '¡Están cayendo estrellas! Corré hasta la luz del piso.', ay: 'Buscá el círculo de luz en el piso y parate ahí.', vf: '¡Cuánta luz! Las estrellas te siguen.' },
+  panes: { ic: '🥖', t: '¡Pan para todos!', s: 'Tocá una canasta y lanzá el pan', n: 8, T: 34, fin: '¡Alcanzó para todos!', cor: '¡Llevás la canasta llena!',
+    v: '¡Pan para todos! Tocá una canasta y lanzá el pan.', ay: 'Tocá una canasta y el pan sale volando.', vf: '¡Alcanzó para todos! Llevás la canasta llena.' },
 };
+/* la voz del narrador dice todo lo que hay que hacer: muchos todavía no leen */
+const ARR_OTRO = '¡Hay otro juego muy cerca! Seguí la flecha del piso.', ARR_SIGUE = '¡Muy bien! Ahora seguí la flecha del piso, que la aventura continúa.';
+function arrVoz(t, cola) { try { G().vo(t, 'narrador', cola ? { queue: 1 } : undefined); } catch (e) {} }
 const ARR_ORD = ['corderos', 'estrellas', 'panes'];
 const ARR = { need: 1, on: null, mk: null, seg: [], ready: 0, luego: 0 };
 function arrP() { const p = G().P(); if (!p.arr || typeof p.arr !== 'object') p.arr = { i: 0, d: 0, n: 0 }; return p.arr; }
@@ -7753,7 +7759,7 @@ function arrEmpieza(k) {
   if (k === 'corderos') for (let i = 0; i < 5; i++) { const an = y0 + (i - 2) * .42, p = arrPt(an, 5.5 + (i % 3) * 1.6), g = arrCordero(), r = arrAro(.62, '#FFF0B0'); r.position.y = .04; g.add(r); g.position.set(p[0], arrY(p[0], p[1]), p[1]); g.rotation.y = an; arrPon(g); J.o.push({ g, r, h: an, i, ok: 0, by: 0 }); }
   if (k === 'panes') { J.cx = a.x + Math.sin(y0) * 7; J.cz = a.z + Math.cos(y0) * 7; for (let i = 0; i < 3; i++) { const g = arrCanasta(), r = arrAro(.95); r.position.y = .05; g.add(r); g.scale.setScalar(1.35); arrPon(g); J.o.push({ g, r, i, n: 0 }); } J.v = []; }
   if (k === 'estrellas') J.sig = .5;
-  arrHud(); try { h3do(['M_Cheering', 'M_Thankful'], 1.2); } catch (e) {} arrSon(0); if (k === 'corderos') arrBala(J.o[2].g.position);
+  ARR.cont = 0; arrVoz(ARRS[k].v); arrHud(); try { h3do(['M_Cheering', 'M_Thankful'], 1.2); } catch (e) {} arrSon(0); if (k === 'corderos') arrBala(J.o[2].g.position);
 }
 function arrBala(p) { try { AU.ctx && sndBleat(p.x, p.z, .12); } catch (e) {} }
 function arrSuma(x, y, z, col) { const J = ARR.on; if (!J) return; J.c++; J.ult = J.t; arrSon(J.c); fxBurst(x, y, z, col || '#FFD25E', 9, 2.2, .34); arrHud(); if (J.c >= ARRS[J.k].n) J.fin = J.t + .7; }
@@ -7788,13 +7794,14 @@ function arrTap(ray) { const J = ARR.on; if (!J || J.k !== 'panes' || !guiaReady
 function arrSeg(borra) { if (borra) { ARR.seg.forEach(q => arrQuita(q.g)); ARR.seg = []; } }
 function arrFin(salta) {
   const J = ARR.on; if (!J) return; const d = ARRS[J.k], q = arrP(), g = G(); ARR.on = null; (J.v || []).forEach(b => arrQuita(b.g)); J.o.forEach(o => { o.r && arrQuita(o.r); if (salta || J.k !== 'corderos') arrQuita(o.g); }); arrHud();
-  if (salta) { ARR.par = null; ARR.luego = 0; return; }
+  if (salta) { ARR.par = null; ARR.luego = 0; try { g.voStop(); } catch (e) {} return; }
+  arrVoz(d.vf);
   const a = S.av.position, T = performance.now() + 70000; if (J.k === 'corderos') J.o.forEach((o, i) => ARR.seg.push({ g: o.g, i, k: 'fila', T })); else if (J.k === 'estrellas') for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(arrGeo().star, arrGeo().mStar); m.scale.setScalar(.24); arrPon(m); ARR.seg.push({ g: m, i, k: 'orbita', T }); } else { const m = arrCanasta(true); m.scale.setScalar(.62); m.position.set(a.x, a.y, a.z); arrPon(m); ARR.seg.push({ g: m, i: 3, k: 'fila', T }); }
   /* los puntos cuentan en las tres primeras entradas del día; después se juega igual, por diversión */
   const pts = q.n <= 3 ? 10 : 0; if (pts) { const p = g.P(); p.bonus = (p.bonus || 0) + pts; } g.save(); try { g.refreshHud && g.refreshHud(); } catch (e) {}
   document.body.classList.add('v3arrOn'); setTimeout(() => { if (!ARR.on) document.body.classList.remove('v3arrOn'); }, 3300);
   misPop(d.fin, pts ? '+100 puntos · ' + d.cor : d.cor); try { tone3d(); h3do(['M_Cheering', 'M_Clapping'], 2.6); } catch (e) {} for (let i = 0; i < 4; i++) setTimeout(() => { if (S && S.av) { const b = S.av.position; fxBurst(b.x + Math.sin(i * 1.6) * 1.1, b.y + 1.6, b.z + Math.cos(i * 1.6) * 1.1, ['#FFD25E', '#7FC8F5', '#F59AB5', '#9BE08A'][i], 8, 2.6, .36); } }, i * 170);
-  ARR.par = ARR.par && ARR.par[1] ? [null, ARR.par[1]] : null; if (ARR.par) { ARR.luego = 4; ARR.sig = ARR.par[1]; ARR.par = null; } else ARR.sig = null;
+  ARR.par = ARR.par && ARR.par[1] ? [null, ARR.par[1]] : null; if (ARR.par) { ARR.luego = 4; ARR.sig = ARR.par[1]; ARR.par = null; } else { ARR.sig = null; ARR.cont = 4.6; }
 }
 /* si se vuelve a entrar a mitad de un juego, no queda nada suelto del anterior */
 function arrLimpia() { const J = ARR.on; if (!J) return; (J.v || []).forEach(b => arrQuita(b.g)); J.o.forEach(o => { o.r && arrQuita(o.r); arrQuita(o.g); }); ARR.on = null; }
@@ -7802,7 +7809,7 @@ function arrMkQuita() { if (ARR.mk) arrQuita(ARR.mk.g); return null; }
 /* el segundo juego espera a pocos pasos, del lado de la historia */
 function arrMarca(k) {
   const a = S.av.position, d = kGuiaDest(), an = d ? Math.atan2(d.x - a.x, d.z - a.z) : S.yaw, r = d ? Math.min(11, Math.max(6, Math.hypot(d.x - a.x, d.z - a.z) - 4)) : 9, p = arrPt(an, r), g = new THREE.Group(), l = textSprite(ARRS[k].ic, false); l.scale.multiplyScalar(.55); l.position.y = 1.7;
-  const b = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.5, .9, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE3A0', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide })), 9); b.position.y = 4.5; const r0 = arrAro(1.5); r0.position.y = .06; g.add(l, b, r0); g.position.set(p[0], arrY(p[0], p[1]), p[1]); arrPon(g); ARR.mk = { g, l, r: r0, k, x: p[0], z: p[1], t: 0, esc: S.scene };
+  const b = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.5, .9, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE3A0', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide })), 9); b.position.y = 4.5; const r0 = arrAro(1.5); r0.position.y = .06; g.add(l, b, r0); g.position.set(p[0], arrY(p[0], p[1]), p[1]); arrPon(g); arrVoz(ARR_OTRO, true); ARR.mk = { g, l, r: r0, k, x: p[0], z: p[1], t: 0, esc: S.scene };
 }
 /* deja listos los dibujos de los tres juegos mientras se espera, así el primer cuadro no se traba */
 function arrCalienta() { const g = new THREE.Group(); g.add(new THREE.Mesh(arrGeo().star, arrGeo().mStar), arrCanasta(true), arrAro(1), arrCordero()); S.renderer.compile(g, S.camera, S.scene); }
@@ -7812,10 +7819,15 @@ function arrTick(dt, t) {
   const T = performance.now(); ARR.seg = ARR.seg.filter(q => { if (q.g.parent !== S.scene) return false; if (T > q.T) { fxBurst(q.g.position.x, q.g.position.y + .4, q.g.position.z, '#FFF0C0', 5, 1.2, .25); arrQuita(q.g); return false; } if (q.k === 'fila') arrSigue(q.g, q.i, dt, 1.5); else { const a = S.av.position, w = t * 1.7 + q.i * 1.2566; q.g.position.set(a.x + Math.sin(w) * .85, a.y + 2.05 + Math.sin(t * 2.3 + q.i) * .14, a.z + Math.cos(w) * .85); q.g.rotation.y = t * 3; } return true; });
   const listo = guiaReady() && !S.pocket && !S.walking && !S.swim && !(typeof BLD !== 'undefined' && BLD.on) && !document.getElementById('v3reveal') && !document.querySelector('.lvup');
   const hud = document.getElementById('v3arr'); if (hud && ARR.on) hud.classList.toggle('esp', !listo); if (!listo) { ARR.ready = 0; return; }
-  if (ARR.need) { ARR.ready += dt; if (ARR.ready < .9) return; if (!ARR.pre) { ARR.pre = 1; ARR.preT = 0; try { arrCalienta(); } catch (e) {} try { anOne('sheep').then(() => { ARR.pre = 2; }, () => { ARR.pre = 2; }); } catch (e) { ARR.pre = 2; } } if (ARR.pre === 1 && (ARR.preT += dt) < 5) return; /* el modelo del cordero, listo antes de empezar */ ARR.need = 0; const ip = iniP(); if (!ip.fin || MP.peer || MP.code) return; /* quien recién llega ya tiene su primer camino */
+  if (ARR.need) { ARR.ready += dt; if (ARR.ready < .9) return; if (!ARR.pre) { ARR.pre = 1; ARR.preT = 0; try { arrCalienta(); } catch (e) {} try { const L = arrPar(arrP().i || 0).map(k => ARRS[k]); if (iniP().fin && !MP.peer && !MP.code) G().voPre([L[0].v, L[0].vf, L[0].ay, ARR_OTRO, L[1].v, L[1].vf, L[1].ay, ARR_SIGUE]); } catch (e) {} try { anOne('sheep').then(() => { ARR.pre = 2; }, () => { ARR.pre = 2; }); } catch (e) { ARR.pre = 2; } } if (ARR.pre === 1 && (ARR.preT += dt) < 5) return; /* el modelo del cordero, listo antes de empezar */ ARR.need = 0; const ip = iniP(); if (!ip.fin || MP.peer || MP.code) return; /* quien recién llega ya tiene su primer camino */
     const q = arrP(), hoy = vday(); if (q.d !== hoy) { q.d = hoy; q.n = 0; } q.n++; ARR.par = arrPar(q.i || 0); q.i = (q.i || 0) + 1; G().save(); arrEmpieza(ARR.par[0]); return; }
   if (ARR.cam && !ARR.on) { const v = Math.min(1, dt * 2); S.camDist += (ARR.cam - S.camDist) * v; if (Math.abs(ARR.cam - S.camDist) < .05) ARR.cam = 0; }
-  const J = ARR.on; if (J) { J.t += dt; if (J.t < 2.5) S.camDist += (4.6 - S.camDist) * Math.min(1, dt * 2.6); if (J.fin ? J.t > J.fin : J.t > ARRS[J.k].T) { arrFin(); return; } if (J.k === 'corderos') arrCorderos(J, dt); else if (J.k === 'estrellas') arrEstrellas(J, dt); else arrPanes(J, dt); arrHud(); return; }
+  const J = ARR.on; if (J) { J.t += dt; if (J.t < 2.5) S.camDist += (4.6 - S.camDist) * Math.min(1, dt * 2.6); if (J.fin ? J.t > J.fin : J.t > ARRS[J.k].T) { arrFin(); return; } if (J.k === 'corderos') arrCorderos(J, dt); else if (J.k === 'estrellas') arrEstrellas(J, dt); else arrPanes(J, dt);
+    /* si pasan unos segundos sin acertar, la voz explica cómo (dos veces como mucho) */
+    if (ARR.on === J && !J.fin && (J.nay || 0) < 2 && J.t - Math.max(J.ult, J.tay || 0) > 8.5) { J.tay = J.t; J.nay = (J.nay || 0) + 1; arrVoz(ARRS[J.k].ay, true); }
+    arrHud(); return; }
+  /* al terminar el último, la voz lo lleva de vuelta a la historia */
+  if (ARR.cont && (ARR.cont -= dt) <= 0) { ARR.cont = 0; if (!S.misGoal && kGuiaDest()) arrVoz(ARR_SIGUE, true); }
   if (ARR.sig && (ARR.luego -= dt) <= 0 && !ARR.mk) { arrMarca(ARR.sig); ARR.sig = null; }
   const M = ARR.mk; if (M) { M.t += dt; M.l.position.y = 1.7 + Math.sin(t * 3) * .14; M.r.scale.setScalar(1.4 + Math.sin(t * 4) * .15); const a = S.av.position; if (Math.hypot(M.x - a.x, M.z - a.z) < 2.3) arrEmpieza(M.k); else if (M.t > 45 || Math.hypot(M.x - a.x, M.z - a.z) > 24 || (S.misGoal && !S.misGoal.cap)) ARR.mk = arrMkQuita(); /* si eligió otra cosa, no insiste */ }
 }

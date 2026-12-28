@@ -141,9 +141,11 @@ KIDSCURSO = COMUN + r"""
 
 ARRANQUE = COMUN + r"""
       /* cada entrada empieza con un juego distinto, se puede jugar, termina en premio y ofrece otro cerca */
-      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);if(!c)todo=false;};
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);console.log('·· '+L[L.length-1]);if(!c)todo=false;};
       const esp=async(f,n=80)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(250);}return false;};
-      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async n=>{window.__foto&&await window.__foto(n);};
+      /* sin placa de video cada cuadro tarda: se dibuja solo cada tanto para que el tiempo del juego avance parejo */
+      const rr=S.renderer.render.bind(S.renderer); let dib=0; S.renderer.render=(...x)=>{ if(performance.now()>dib||window.__dib){ rr(...x); dib=performance.now()+4000; } }; { let n=0,t0=performance.now(); await new Promise(r=>{ const q=()=>{ if(++n>=12) return r(); requestAnimationFrame(q); }; requestAnimationFrame(q); }); console.log('·· cuadros por segundo en la prueba: '+(12000/(performance.now()-t0)).toFixed(1)); }
+      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async n=>{window.__dib=1; await W(1500); window.__foto&&await window.__foto(n); window.__dib=0;};
       p.inicio={fin:1,g:1,l:1,s:1}; g.REGIONS.forEach(R=>{p.cam=p.cam||{};p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});}); p.puertaVista=Object.assign({},p.puertaVista,{oveja:1,posada:1}); S.misSkip='*'; document.getElementById('v3sheet').hidden=true;
       const ps=[0,1,2,3].map(i=>d.arrPar(i)); ok(new Set(ps.slice(0,3).map(x=>x[0])).size===3&&ps[3][0]===ps[0][0]&&ps.every(x=>x[0]!==x[1]),'rota: '+ps.map(x=>x.join(' y ')).join(' | '));
       p.arr={i:0,d:0,n:0}; if(A.on)d.arrFin(true);
@@ -157,6 +159,26 @@ ARRANQUE = COMUN + r"""
       await esp(()=>S.wp&&S.wp.auto&&!/Otro/.test(S.wp.name)); ok(S.wp&&S.wp.auto,'después vuelve la flecha de la historia: '+(S.wp&&S.wp.name));
       /* sin tocar nada también termina */
       p.arr.i=0; A.need=1; await esp(()=>A.on); if(A.on){ A.on.t=19; } const f=await esp(()=>!A.on,500); ok(f,'sin moverse, los corderos vienen solos y termina'); A.need=0;
+      return {ok:todo,d:L.join(' · ')};"""
+
+ARRANQUEVOZ = COMUN + r"""
+      /* el narrador dice la consigna, la ayuda, el festejo, el segundo juego y cómo seguir; y suena de verdad */
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);console.log('·· '+L[L.length-1]);if(!c)todo=false;};
+      const esp=async(f,n=80)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(250);}return false;};
+      /* sin placa de video cada cuadro tarda: se dibuja solo cada tanto para que el tiempo del juego avance parejo */
+      const rr=S.renderer.render.bind(S.renderer); let dib=0; S.renderer.render=(...x)=>{ if(performance.now()>dib||window.__dib){ rr(...x); dib=performance.now()+4000; } }; { let n=0,t0=performance.now(); await new Promise(r=>{ const q=()=>{ if(++n>=12) return r(); requestAnimationFrame(q); }; requestAnimationFrame(q); }); console.log('·· cuadros por segundo en la prueba: '+(12000/(performance.now()-t0)).toFixed(1)); }
+      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async n=>{window.__dib=1; await W(1500); window.__foto&&await window.__foto(n); window.__dib=0;};
+      p.inicio={fin:1,g:1,l:1,s:1}; g.REGIONS.forEach(R=>{p.cam=p.cam||{};p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});}); p.puertaVista=Object.assign({},p.puertaVista,{oveja:1,posada:1}); S.misSkip='*'; document.getElementById('v3sheet').hidden=true;
+      const antes=new Set(g.voState().log); /* sin un toque previo el navegador no da sonido: lo anterior no cuenta */ const voz=[],son=new Set(),mal=new Set(); let ult='',cort=0,plays=[]; const oye=setInterval(()=>{ const v=g.voState(); if(v.cur&&v.cur!==ult) voz.push(v.cur); ult=v.cur||''; v.log.forEach(x=>{ if(/^play /.test(x)) son.add(x.slice(5)); if(/^(err|rej|tts) /.test(x)&&!/AbortError/.test(x)&&!antes.has(x)) mal.add(x); }); },40);
+      dispatchEvent(new PointerEvent('pointerdown')); dispatchEvent(new PointerEvent('pointerup')); await W(1500);
+      const dijo=async(re,t)=>{ const e=await esp(()=>voz.some(x=>re.test(x)),240); ok(e,'dice '+t); await esp(()=>g.voCalla(),60); };
+      if(A.on)d.arrFin(true); p.arr={i:0,d:0,n:0};
+      const R={corderos:[/escaparon/,/Acercate a un cordero/,/rebaño/],panes:[/Pan para todos/,/sale volando/,/Alcanzó/],estrellas:[/cayendo/,/círculo de luz/,/Cuánta luz/]};
+      A.mk&&(A.mk.g.parent&&A.mk.g.parent.remove(A.mk.g),A.mk=null); A.sig=null; A.need=1;
+      const uno=async k=>{ await esp(()=>A.on,240); ok(A.on&&A.on.k===k,'empieza '+k); await dijo(R[k][0],'la consigna de '+k); if(A.on){ A.on.t=Math.max(A.on.t,9); await dijo(R[k][1],'la ayuda de '+k); } if(A.on) A.on.fin=.01; await dijo(R[k][2],'el festejo de '+k); };
+      await uno('corderos'); await dijo(/otro juego/,'que hay otro juego'); await esp(()=>A.mk,120); if(A.mk) tp(A.mk.x,A.mk.z); await uno('estrellas'); await dijo(/aventura continúa/,'que siga la flecha');
+      ok(S.wp&&S.wp.auto,'y la flecha está: '+(S.wp&&S.wp.name)); A.need=1; await uno('panes'); d.arrFin(true); clearInterval(oye);
+      ok(voz.filter(x=>/aventura continúa/.test(x)).length===1,'no repite la despedida'); ok(son.size>=11&&!mal.size,'suenan '+son.size+' grabaciones'+(mal.size?' · con problema: '+[...mal].join(', '):''));
       return {ok:todo,d:L.join(' · ')};"""
 
 META = COMUN + """
@@ -659,7 +681,7 @@ CELU = {
 }
 
 
-KIDSCELU = {'arranque': ('Kids: cada entrada empieza con un juego distinto', ARRANQUE), 'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
+KIDSCELU = {'arranquevoz': ('Kids: el narrador dice qué hacer en cada juego de entrada', ARRANQUEVOZ), 'arranque': ('Kids: cada entrada empieza con un juego distinto', ARRANQUE), 'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
     'kidscurso': ('Kids: las 9 etapas de punta a punta, siempre con un próximo paso', KIDSCURSO)}
 
 
@@ -682,6 +704,7 @@ async def correr(b, nombre, rama, pruebas, movil, elegidas, res):
         # solo cuentan los errores del código del juego; los de scripts de afuera (que en la prueba no cargan) se anotan aparte
         (errores if re.search(r'/app/|/kh/|jugar\.html', st) else ajenos).append(str(e)[:200] + ' @ ' + (re.findall(r'(\S+\.(?:js|html)):(\d+)', st)[:1] or [''])[0].__str__())
     ajenos = []; pg.on('pageerror', err)
+    pg.on('console', lambda m: print('   ' + m.text, flush=True) if m.text.startswith('··') else None)  # avance de las pruebas largas
     t0 = time.time(); ok = False
     try: ok = await entrar(pg, rama); print(f'  entró a {nombre}: {ok} ({time.time() - t0:.0f} s)', flush=True)
     except Exception as e: errores.append('entrar: ' + str(e)[:200])
