@@ -4285,7 +4285,16 @@ function wpSync() {
 function wpTick(t) {
   if (!S || !S.wp || !S.wpArrow) return; const a = S.av.position, dx = S.wp.x - a.x, dz = S.wp.z - a.z, d = Math.hypot(dx, dz);
   if (d < 3 && !S.wp.auto) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
-  const ang = Math.atan2(dx, dz); S.wpArrow.position.set(a.x + Math.sin(ang) * 2.4, a.y + .12 + Math.sin(t * 4) * .03, a.z + Math.cos(ang) * 2.4); S.wpArrow.rotation.y = ang; S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
+  const ang = Math.atan2(dx, dz); flechaPiso(S.wpArrow, a, ang, t); S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
+/* la flecha del piso sigue la pendiente (acostada siempre plana, en las subidas quedaba enterrada): se mira el suelo en la base, el medio, la punta
+   y las alas, se inclina hasta 35° (también de costado) y se levanta lo justo para que ninguna parte quede abajo. En el agua va plana, sobre la superficie */
+function flechaPiso(o, a, ang, t) {
+  const sx = Math.sin(ang), sz = Math.cos(ang), gy = S.gy == null ? a.y : S.gy, agua = !S.pocket && (S.swim || S.barcaW || gy < WATER.RL - .1), n = performance.now(), v = o.userData, seg = n - (v.n || 0) < 400;
+  const P = [[1.5, .3], [1.5, -.3], [2.4, 0], [2.6, .83], [2.6, -.83], [3.75, 0]].map(([f, l]) => { const g = groundAt(a.x + sx * f + sz * l, a.z + sz * f - sx * l, gy); return [f - 2.4, l, S.pocket ? g : Math.max(WATER.RL, g)]; });
+  let k = 0, m = 0; if (!agua) { k = (P[5][2] - (P[0][2] + P[1][2]) / 2) / 2.25; m = (P[3][2] - P[4][2]) / 1.66; const q = Math.hypot(k, m); if (q > .7) { k *= .7 / q; m *= .7 / q; } }
+  if (seg) { k = v.k + (k - v.k) * .2; m = v.m + (m - v.m) * .2; } if (Math.abs(k) + Math.abs(m) < .001) k = m = 0; v.k = k; v.m = m; v.n = n;
+  o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan(k), ang, Math.atan(m)); const y = Math.max(...P.map(([f, l, g]) => g - f * k - l * m)); o.position.set(a.x + sx * 2.4, (agua ? Math.min(y, WATER.RL + .25) : y) + .12 + Math.sin(t * 4) * .03, a.z + sz * 2.4);
+}
   S.wpObj.userData.ring.scale.setScalar(1 + (t % 1.5) * .4); S.wpObj.userData.ring.material.opacity = .9 - (t % 1.5) * .5;
   const el = document.getElementById('v3wp'); if (el) { const C = S.yaw + S.camYaw, xs = dx * -Math.cos(C) + dz * Math.sin(C), ys = dx * Math.sin(C) + dz * Math.cos(C); el.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; el.children[1].textContent = `${S.wp.name} · ${Math.round(d)} pasos`; }
 }
