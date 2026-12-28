@@ -24,7 +24,7 @@ OUT = os.path.join(AQUI, 'salida')
 # funciones internas que las pruebas necesitan ver (se agregan al final de walk3d.js solo acá)
 DBG = ('QUAL, bldStart, bldP, bldAct, poseEnd, hueP, kmP, kMarket, BLD, bldTarget, openMission, jueLock, jueLit, jueGoal, jueTick, jueOpen, MAT, kNear, kAct, kidsTick, repLv, vilGiftOpen, vilFamCheck, repP, price, frCheck, perksHtml, POSES, poseMenu, epReqTxt, '
        'WATER, OL, epAdvance, epPlace, epHTML, BK, BREADS, bkOpen, bkStart, bkTick, bkP, bkTier, bkNear, Z7, chopList, epStep, epP, EPIC, '
-       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, KG, kGuiaTick, kGuiaDest, examReq, loreFalta, loreDo, etapaPend, autoEnter, misTick, openCapture, puertaHecha, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
+       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, KG, INI, ARR, ARRS, arrPar, arrTap, arrLanza, arrFin, arrP, kGuiaTick, kGuiaDest, examReq, loreFalta, loreDo, etapaPend, autoEnter, misTick, openCapture, puertaHecha, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
 
 
 def local(url):
@@ -69,7 +69,7 @@ async def entrar(pg, rama):
 
 
 # ───────────── las pruebas: cada una es JavaScript que devuelve {ok, d} ─────────────
-COMUN = "const d=__dbg;try{d.CINE.on=false;}catch(e){}try{const gp=d.guiaP();['go','obj','do','ham','mis','t_bag','t_map','t_eat','t_craft','t_fan','t_glow'].forEach(k=>gp[k]=1);d.GUIA.cur=null;}catch(e){}document.body.classList.remove('v3talk');document.querySelectorAll('#v3sheet,.sheet').forEach(e=>e.hidden=true);document.body.classList.remove('v3cine');const S=d.S(),s=d.svP?d.svP():null,tp=(x,z)=>S.av.position.set(x,S.W.hAt(x,z),z),tick=(n,dt)=>{for(let i=0;i<n;i++)d.t7Tick(dt||1)};"
+COMUN = "const d=__dbg;try{d.ARR.need=0;d.ARR.sig=null;d.ARR.on&&d.arrFin(true);d.ARR.mk&&(d.ARR.mk.g.parent.remove(d.ARR.mk.g),d.ARR.mk=null);d.S().wp=null;}catch(e){}try{d.CINE.on=false;}catch(e){}try{const gp=d.guiaP();['go','obj','do','ham','mis','t_bag','t_map','t_eat','t_craft','t_fan','t_glow'].forEach(k=>gp[k]=1);d.GUIA.cur=null;}catch(e){}document.body.classList.remove('v3talk');document.querySelectorAll('#v3sheet,.sheet').forEach(e=>e.hidden=true);document.body.classList.remove('v3cine');const S=d.S(),s=d.svP?d.svP():null,tp=(x,z)=>S.av.position.set(x,S.W.hAt(x,z),z),tick=(n,dt)=>{for(let i=0;i<n;i++)d.t7Tick(dt||1)};"
 
 GUIA = COMUN + """
       try{const pp=window.GAME.P();pp.inicio={fin:1};pp.cam=pp.cam||{};window.GAME.REGIONS.forEach(R=>{pp.cam[R.id]=Object.assign({},pp.cam[R.id],{ann:1});});document.getElementById('v3sheet').hidden=true;}catch(e){} /* las pistas esperan a que termine «Tu primer camino» */
@@ -138,6 +138,26 @@ KIDSCURSO = COMUN + r"""
         mal.push('destino sin nada: '+q.name); break; }
       g.arrive=arr; cerrar(); const fin=g.REGIONS.filter(R=>p.regions[R.id]&&p.regions[R.id].complete).length;
       return {ok:!mal.length&&fin===g.REGIONS.length,d:`${n} pasos seguidos con la guía · etapas completas: ${fin} de ${g.REGIONS.length} · paradas: ${Object.keys(p.done).length} · problemas: ${[...new Set(mal)].slice(0,14).join(' | ')||'ninguno'} · dice: ${dice.join(' → ')}`};"""
+
+ARRANQUE = COMUN + r"""
+      /* cada entrada empieza con un juego distinto, se puede jugar, termina en premio y ofrece otro cerca */
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);if(!c)todo=false;};
+      const esp=async(f,n=80)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(250);}return false;};
+      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async n=>{window.__foto&&await window.__foto(n);};
+      p.inicio={fin:1,g:1,l:1,s:1}; g.REGIONS.forEach(R=>{p.cam=p.cam||{};p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});}); p.puertaVista=Object.assign({},p.puertaVista,{oveja:1,posada:1}); S.misSkip='*'; document.getElementById('v3sheet').hidden=true;
+      const ps=[0,1,2,3].map(i=>d.arrPar(i)); ok(new Set(ps.slice(0,3).map(x=>x[0])).size===3&&ps[3][0]===ps[0][0]&&ps.every(x=>x[0]!==x[1]),'rota: '+ps.map(x=>x.join(' y ')).join(' | '));
+      p.arr={i:0,d:0,n:0}; if(A.on)d.arrFin(true);
+      const juega=async k=>{ const t0=Date.now(); while(A.on&&A.on.k===k&&Date.now()-t0<150000){ document.querySelectorAll('.lvup').forEach(e=>e.remove()); document.getElementById('v3sheet').hidden=true; const J=A.on; if(k==='panes'){ const q=J.o[J.c%3].g.position; d.arrLanza(q.x,q.z); } else { const o=J.o.find(q=>!q.ok); if(o){ const a=S.av.position,x=k==='corderos'?o.g.position.x:o.x,z=k==='corderos'?o.g.position.z:o.z,dx=x-a.x,dz=z-a.z,q=Math.hypot(dx,dz)||1,v=Math.min(q,1.1); tp(a.x+dx/q*v,a.z+dz/q*v); } } await W(120); } };
+      for(const [i,k] of ['corderos','panes','estrellas'].entries()){ if(A.on)d.arrFin(true); A.mk&&(A.mk.g.parent&&A.mk.g.parent.remove(A.mk.g),A.mk=null); A.sig=null; tp(S.av.position.x,S.av.position.z); A.need=1;
+        const e=await esp(()=>A.on,120); ok(e&&A.on.k===k,'entrada '+(i+1)+' empieza con '+k); if(!e) break; await W(2500); ok(!hud().hidden&&document.getElementById('v3sheet').hidden,'se ve el cartel del juego y ninguna ventana'); await foto('arr-'+k);
+        const b0=p.bonus||0; let c=0; const t0=A.on.t; await juega(k); await esp(()=>!A.on,60); ok(!A.on&&A.seg.length>0,'termina con premio que acompaña ('+A.seg.length+')'); ok((p.bonus||0)-b0===10,'+100 puntos'); await W(1200); await foto('arr-'+k+'-fin');
+        const m=await esp(()=>A.mk,120); ok(m&&A.mk.k===d.arrPar(i)[1],'aparece otro juego cerca: '+(m?A.mk.k+' a '+Math.round(Math.hypot(A.mk.x-S.av.position.x,A.mk.z-S.av.position.z))+' pasos':'no')); }
+      if(A.mk){ await esp(()=>/Otro juego/.test((document.getElementById('v3wp')||{}).textContent||'')); ok(/Otro juego/.test((document.getElementById('v3wp')||{}).textContent||''),'la flecha lleva al segundo juego'); await foto('arr-segundo'); tp(A.mk.x,A.mk.z); await esp(()=>A.on); ok(!!A.on,'al llegar empieza'); }
+      if(A.on){ hud().querySelector('button').click(); await W(300); ok(!A.on&&hud().hidden,'con ✕ se saltea'); }
+      await esp(()=>S.wp&&S.wp.auto&&!/Otro/.test(S.wp.name)); ok(S.wp&&S.wp.auto,'después vuelve la flecha de la historia: '+(S.wp&&S.wp.name));
+      /* sin tocar nada también termina */
+      p.arr.i=0; A.need=1; await esp(()=>A.on); if(A.on){ A.on.t=19; } const f=await esp(()=>!A.on,500); ok(f,'sin moverse, los corderos vienen solos y termina'); A.need=0;
+      return {ok:todo,d:L.join(' · ')};"""
 
 META = COMUN + """
       const m=d.metaP(); m.g=['ora','saluda','camina']; m.c={}; m.ok=0; m.cal=5; m.vueltas=0; const own=d.gearState().own, gi=own.indexOf('cam7'); if(gi>=0) own.splice(gi,1);
@@ -639,7 +659,7 @@ CELU = {
 }
 
 
-KIDSCELU = {'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
+KIDSCELU = {'arranque': ('Kids: cada entrada empieza con un juego distinto', ARRANQUE), 'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
     'kidscurso': ('Kids: las 9 etapas de punta a punta, siempre con un próximo paso', KIDSCURSO)}
 
 

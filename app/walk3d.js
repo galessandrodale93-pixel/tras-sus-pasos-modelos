@@ -1837,7 +1837,7 @@ function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
   for (let i = 0; i < V.length; i++) { const o = V[i]; let va = true; if (!(o === S.av || o.isLight || o.isCamera || PREC.ok.get(o) === o.children.length)) { const u = o.userData || {};
-      if (u.terrain || u.wm || u.hero || u.h3 || u.crowd) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
+      if (u.terrain || u.wm || u.hero || u.h3 || u.crowd || u.arr) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
         else if (precListo(o)) PREC.ok.set(o, o.children.length); else { va = false; if (pid < 2) { pid++; const q = { t: now, fin: 0 }; PREC.pe.set(o, q); (PREC.L = PREC.L || []).push([o, q]); } } } }
     if (!va && !sal) sal = V.slice(0, i); else if (va && sal) sal.push(o); }
   return sal || V;
@@ -1900,7 +1900,7 @@ const QD = { auto: 'El juego elige según tu aparato y se ajusta solo mientras j
 /* aviso: el juego bajó la calidad al mínimo por el aparato (pedido de Gui). Sale una vez por día, o en el momento si baja mientras se juega */
 const QAV = { t: 0, hecho: false, ult: -1 };
 function qAviso(dt) {
-  if (QAV.hecho || !S || CRASH) return; let solo = QUAL.mode === 'auto'; try { solo = solo || (QUAL.mode === 'bajo' && localStorage.getItem('tsp:qcr') === '1'); } catch (e) {} if (!solo) return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
+  if (QAV.hecho || !S || CRASH || (!S.hx && (ARR.need || ARR.on || ARR.mk || ARR.sig))) return; let solo = QUAL.mode === 'auto'; try { solo = solo || (QUAL.mode === 'bajo' && localStorage.getItem('tsp:qcr') === '1'); } catch (e) {} if (!solo) return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
   if (sheetUp() || CINE.on || !document.body.classList.contains('v3on') || (GUIA && GUIA.cur) || document.querySelector('.khp')) return; if ((QAV.t += dt) < (QAV.ult === 1 ? 2 : 9)) return;
   const dia = new Date().toDateString(); try { if (QAV.ult !== 1 && localStorage.getItem('tsp:avcal') === dia) { QAV.hecho = true; return; } localStorage.setItem('tsp:avcal', dia); } catch (e) {} QAV.hecho = true;
   const ap = matchMedia('(pointer: coarse)').matches ? 'este celular' : 'esta computadora', d = document.createElement('div'); d.className = 'v3cal' + (S.hx ? '' : ' kid'); d.setAttribute('role', 'status');
@@ -2766,7 +2766,7 @@ function misTick(t) {
     const mn = !cap && S.misMin === d.id; ui.classList.toggle('min', mn); if (mn) { ui.firstChild.style.visibility = ''; ui.onclick = () => { S.misMin = null; }; }
   } else if (!ui.hidden) ui.hidden = true;
   if (sheetUp() || S.walking) return;
-  if (!act || misCap(act.d)) for (const id in S.mis) { const m = S.mis[id]; if (p.missions[id] || !misOpen(m, p)) continue; const dd = d2(m.gp); if (dd < 2.6) { if (S.misSkip !== id) { S.joy.x = 0; S.joy.y = 0; if (m === act) { S.misSkip = id; openCapture(m); } else openMission(m); } } else if (S.misSkip === id && dd > 9) S.misSkip = null; }
+  if ((!act || misCap(act.d)) && !ARR.on) for (const id in S.mis) { const m = S.mis[id]; if (p.missions[id] || !misOpen(m, p)) continue; const dd = d2(m.gp); if (dd < 2.6) { if (S.misSkip !== id) { S.joy.x = 0; S.joy.y = 0; if (m === act) { S.misSkip = id; openCapture(m); } else openMission(m); } } else if (S.misSkip === id && dd > 9) S.misSkip = null; }
 }
 
 /* ---------- mundo abierto: lugares para explorar y mapa general ---------- */
@@ -7711,6 +7711,114 @@ function guiaGoals() {
   else out.push({ ic: '🗺️', t: 'Explorá el mapa', sub: 'Abrí el mapa y tocá un lugar: una flecha en el piso te lleva.', b: 'Mapa', fn: () => openMap() });
   return out;
 }
+/* ---------- Kids · el arranque: cada vez que se entra, un juego corto en el mismo mundo (y otro distinto a pocos pasos) ----------
+   Rota en cada entrada, en orden y sin azar: la próxima entrada siempre empieza con otro. Nunca se pierde: lo que falta viene solo. */
+const ARRS = {
+  corderos: { ic: '🐑', t: '¡Se escaparon los corderos!', s: 'Corré y alcanzalos', n: 5, T: 32, fin: '¡Juntaste el rebaño!', cor: '¡Juegan con vos!' },
+  estrellas: { ic: '⭐', t: '¡Están cayendo estrellas!', s: 'Corré hasta la luz del piso', n: 10, T: 34, fin: '¡Cuánta luz!', cor: '¡Te siguen las estrellas!' },
+  panes: { ic: '🥖', t: '¡Pan para todos!', s: 'Tocá una canasta y lanzá el pan', n: 8, T: 34, fin: '¡Alcanzó para todos!', cor: '¡Llevás la canasta llena!' },
+};
+const ARR_ORD = ['corderos', 'estrellas', 'panes'];
+const ARR = { need: 1, on: null, mk: null, seg: [], ready: 0, luego: 0 };
+function arrP() { const p = G().P(); if (!p.arr || typeof p.arr !== 'object') p.arr = { i: 0, d: 0, n: 0 }; return p.arr; }
+/* entrada 1: corderos y estrellas · 2: panes y corderos · 3: estrellas y panes · y vuelve a empezar */
+function arrPar(i) { const n = ARR_ORD.length; return [ARR_ORD[(i * 2) % n], ARR_ORD[(i * 2 + 1) % n]]; }
+function arrLibre(x, z) { return Math.abs(x) < XW - 14 && z < 4 && z > frontier() + 2 && !blockedAt(x, z) && waterWet(x, z, null) < .04; }
+function arrY(x, z) { return Math.max(S.W.hAt(x, z), floorH(x, z)); }
+function arrPt(ang, r) { const a = S.av.position; for (let k = 0; k < 12; k++) { const g = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .35, q = r * (1 - k * .04), x = a.x + Math.sin(g) * q, z = a.z + Math.cos(g) * q; if (arrLibre(x, z)) return [x, z]; } return [a.x + Math.sin(ang) * 2, a.z + Math.cos(ang) * 2]; }
+function arrSon(n) { try { const A = fxCtx(), v = mixV('sfx'); [0, 7].forEach((h, i) => { const o = A.createOscillator(), q = A.createGain(), t = A.currentTime + i * .07; o.type = 'triangle'; o.frequency.value = 523 * Math.pow(2, ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n)] + h) / 12); q.gain.setValueAtTime(.0001, t); q.gain.exponentialRampToValueAtTime(Math.max(.0002, .16 * v), t + .015); q.gain.exponentialRampToValueAtTime(.0001, t + .28); o.connect(q); q.connect(AU.sfx || A.destination); o.start(t); o.stop(t + .3); }); } catch (e) {} }
+function arrHud() {
+  let el = document.getElementById('v3arr'); if (!el) { el = document.createElement('div'); el.id = 'v3arr'; el.innerHTML = '<i></i><div><b></b><small></small><u><s></s></u></div><em></em><button aria-label="Saltar el juego">✕</button>'; el.hidden = true; document.body.appendChild(el); el.querySelector('button').onclick = () => arrFin(true); }
+  const J = ARR.on; el.hidden = !J; document.body.classList.toggle('v3arrOn', !!J); if (!J) return; const d = ARRS[J.k], q = (s, v) => { const e = el.querySelector(s); if (e.textContent !== v) { e.textContent = v; return e; } };
+  q('i', d.ic); q('b', d.t); q('small', d.s); const c = q('em', J.c + ' / ' + d.n); if (c && J.c) { c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } el.querySelector('s').style.width = Math.max(0, 100 - J.t / d.T * 100).toFixed(1) + '%';
+}
+let _arrG = null;
+function arrGeo() {
+  if (_arrG) return _arrG; const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .2 : .46, a = i / 10 * 6.2832 + Math.PI / 2; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } sh.closePath();
+  const star = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: true, bevelThickness: .05, bevelSize: .05, bevelSegments: 2 }); star.center();
+  const pan = new THREE.SphereGeometry(.2, 14, 10); pan.scale(1.5, .75, 1); const pts = [[.34, 0], [.42, .1], [.5, .3], [.56, .5], [.52, .52], [.46, .32], [.38, .1], [0, .08]].map(p => new THREE.Vector2(p[0], p[1]));
+  return _arrG = { star, pan, can: new THREE.LatheGeometry(pts, 22), asa: new THREE.TorusGeometry(.52, .035, 6, 24, Math.PI), aro: new THREE.RingGeometry(.75, 1, 36),
+    mStar: new THREE.MeshStandardMaterial({ color: '#FFD45A', emissive: new THREE.Color('#E89A1C'), emissiveIntensity: .75, roughness: .35 }), mPan: new THREE.MeshStandardMaterial({ color: '#C98A45', roughness: .85 }), mCan: new THREE.MeshStandardMaterial({ color: '#B4803F', roughness: .95, side: THREE.DoubleSide }) };
+}
+function arrAro(r, col) { const m = new THREE.Mesh(arrGeo().aro, new THREE.MeshBasicMaterial({ color: col || '#FFC83A', transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.scale.setScalar(r); return m; }
+/* siempre hay un cordero a la vista: la figura simple hasta que baja el modelo detallado (con mala conexión, antes no se veía nada) */
+function arrCordero() { const w = new THREE.Group(), g = misMesh({ k: 'sheep' }), ve = () => { if (!g.userData.real) g.children.forEach(c => { c.visible = true; }); }; g.scale.setScalar(.85); w.add(g); setTimeout(ve, 0); setTimeout(ve, 30); setTimeout(ve, 400); return w; }
+function arrCanasta(llena) { const q = arrGeo(), g = new THREE.Group(), c = new THREE.Mesh(q.can, q.mCan), a = new THREE.Mesh(q.asa, q.mCan); a.position.y = .5; g.add(c, a); g.userData.p = [0, 1, 2, 3].map(i => { const b = new THREE.Mesh(q.pan, q.mPan); b.position.set(Math.cos(i * 1.7) * .2, .34 + i * .06, Math.sin(i * 1.7) * .2); b.rotation.y = i * 1.3; b.visible = !!llena; g.add(b); return b; }); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+/* se ven desde el primer cuadro: no esperan la preparación de los objetos nuevos */
+function arrPon(...L) { L.forEach(o => { o.userData.arr = 1; S.scene.add(o); }); }
+function arrQuita(o) { if (!o) return; o.parent && o.parent.remove(o); }
+/* arma el juego alrededor del jugador, siempre delante de donde mira */
+function arrEmpieza(k) {
+  arrLimpia(); ARR.cam = ARR.cam || S.camDist; const a = S.av.position, y0 = S.yaw + S.camYaw, J = ARR.on = { k, t: 0, c: 0, o: [], y0, esc: S.scene, ult: 0, x0: a.x, z0: a.z }; ARR.mk = arrMkQuita(); arrSeg(true); S.wp && S.wp.auto && (S.wp = null, wpSync());
+  if (k === 'corderos') for (let i = 0; i < 5; i++) { const an = y0 + (i - 2) * .42, p = arrPt(an, 5.5 + (i % 3) * 1.6), g = arrCordero(), r = arrAro(.62, '#FFF0B0'); r.position.y = .04; g.add(r); g.position.set(p[0], arrY(p[0], p[1]), p[1]); g.rotation.y = an; arrPon(g); J.o.push({ g, r, h: an, i, ok: 0, by: 0 }); }
+  if (k === 'panes') { J.cx = a.x + Math.sin(y0) * 7; J.cz = a.z + Math.cos(y0) * 7; for (let i = 0; i < 3; i++) { const g = arrCanasta(), r = arrAro(.95); r.position.y = .05; g.add(r); g.scale.setScalar(1.35); arrPon(g); J.o.push({ g, r, i, n: 0 }); } J.v = []; }
+  if (k === 'estrellas') J.sig = .5;
+  arrHud(); try { h3do(['M_Cheering', 'M_Thankful'], 1.2); } catch (e) {} arrSon(0); if (k === 'corderos') arrBala(J.o[2].g.position);
+}
+function arrBala(p) { try { AU.ctx && sndBleat(p.x, p.z, .12); } catch (e) {} }
+function arrSuma(x, y, z, col) { const J = ARR.on; if (!J) return; J.c++; J.ult = J.t; arrSon(J.c); fxBurst(x, y, z, col || '#FFD25E', 9, 2.2, .34); arrHud(); if (J.c >= ARRS[J.k].n) J.fin = J.t + .7; }
+const arrAng = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; return a + d * k; };
+function arrSigue(o, i, dt, dist) { /* acompaña adelante y a los costados, donde la cámara lo ve */ const a = S.av.position, an = S.yaw + (i % 2 ? 1 : -1) * (1.15 - Math.floor(i / 2) * .34), rr = dist + .35 + Math.floor(i / 2) * .75, tx = a.x + Math.sin(an) * rr, tz = a.z + Math.cos(an) * rr, p = o.position, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d > .35) { const v = Math.min(d, Math.max(1.2, d * 1.9) * dt); p.x += dx / d * v; p.z += dz / d * v; o.rotation.y = arrAng(o.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 8)); o.userData.sal = (o.userData.sal || 0) + dt * 11; } p.y = arrY(p.x, p.z) + (d > .35 ? Math.abs(Math.sin(o.userData.sal || 0)) * .16 : 0); }
+function arrCorderos(J, dt) {
+  const a = S.av.position; J.o.forEach((q, n) => { const p = q.g.position; if (q.ok) { arrSigue(q.g, q.ord, dt, 1.5); return; }
+    const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), solo = J.t > 21 + n * 1.6; q.r.material.opacity = .55 + Math.sin(J.t * 6 + n) * .25;
+    if (d < 1.75) { q.ok = 1; q.ord = J.c; q.g.remove(q.r); arrBala(p); arrSuma(p.x, p.y + .7, p.z, '#FFD25E'); return; }
+    let h, v; if (solo) { h = Math.atan2(-dx, -dz); v = 4.4; } else { const casa = Math.hypot(p.x - J.x0, p.z - J.z0) > 13; h = casa ? Math.atan2(J.x0 - p.x, J.z0 - p.z) + .7 : d < 5 ? Math.atan2(dx, dz) + Math.sin(J.t * 1.7 + n * 2) * .8 : q.h + Math.sin(J.t * .9 + n * 1.3) * 1.1; v = d < 5 ? 2.7 : 1.5; if (J.t < 1.2) { h = q.h; v = 4.2; } }
+    let nx = p.x + Math.sin(h) * v * dt, nz = p.z + Math.cos(h) * v * dt; if (!solo && !arrLibre(nx, nz)) { q.h += 1.9; nx = p.x; nz = p.z; } q.g.rotation.y = arrAng(q.g.rotation.y, h, Math.min(1, dt * 7)); q.s = (q.s || n) + dt * (5 + v * 2.4); p.set(nx, arrY(nx, nz) + Math.abs(Math.sin(q.s)) * .24, nz); });
+}
+function arrEstrellas(J, dt) {
+  const a = S.av.position, G0 = arrGeo(); J.sig -= dt; const vivas = J.o.filter(q => !q.ok).length;
+  if (J.sig <= 0 && J.c + vivas < ARRS.estrellas.n && vivas < 4) { const i = J.nn = (J.nn || 0) + 1, p = arrPt(J.y0 + Math.sin(i * 2.4) * 1.25, 3.2 + (i * 1.7) % 4.2), g = new THREE.Mesh(G0.star, G0.mStar), r = arrAro(1.15), l = glowSpr('#FFE9A8', 1.5, .6); g.add(l); g.scale.setScalar(1.25); r.position.set(p[0], arrY(p[0], p[1]) + .07, p[1]); g.position.set(p[0] + Math.sin(J.y0) * 24, r.position.y + 6, p[1] + Math.cos(J.y0) * 24); arrPon(g, r); J.o.push({ g, r, fx: Math.sin(S.yaw + S.camYaw + Math.sin(i * 1.9) * .5) * 24, fz: Math.cos(S.yaw + S.camYaw + Math.sin(i * 1.9) * .5) * 24, x: p[0], z: p[1], y: r.position.y, t: 0, ok: 0 }); J.sig = i < 3 ? 1 : 1.5; }
+  J.o.forEach(q => { if (q.ok) return; q.t += dt; const k = Math.min(1, q.t / 2.1), b = k < 1 ? 0 : Math.abs(Math.sin((q.t - 2.1) * 3.4)) * .32; q.g.position.set(q.x + q.fx * (1 - k), q.y + .75 + 4.6 * (1 - k) + Math.sin(k * Math.PI) * 1.1 + b, q.z + q.fz * (1 - k)); q.g.rotation.y += dt * 3.4; q.g.scale.setScalar(1.25 + (1 - k) * 1.3); if (k < 1 && (q.es = (q.es || 0) + dt) > .09) { q.es = 0; fxBurst(q.g.position.x, q.g.position.y, q.g.position.z, '#FFE08A', 1, .2, .42); } q.r.scale.setScalar(1.15 + .5 * (1 - k)); q.r.material.opacity = .55 + .4 * k;
+    let d = Math.hypot(q.x - a.x, q.z - a.z); if (q.t > 9 || J.t > 30) { const v = Math.min(1, dt * 3); q.x += (a.x - q.x) * v; q.z += (a.z - q.z) * v; } /* la que quedó lejos viene sola */
+    if (d < 1.7 && k > .86) { q.ok = 1; arrQuita(q.r); arrQuita(q.g); arrSuma(q.g.position.x, q.g.position.y, q.g.position.z, '#FFD25E'); } });
+}
+function arrPanes(J, dt) {
+  const w = Math.cos(J.y0), u = -Math.sin(J.y0), n = ARRS.panes.n;
+  J.o.forEach((q, i) => { const e = Math.min(1, Math.max(0, (J.t - i * .18) / .6)), s = Math.sin(J.t * (.75 + i * .16) + i * 2.1) * (2.1 + i * .5), r = (i - 1) * 1.9, x = J.cx + w * s + Math.sin(J.y0) * r, z = J.cz + u * s + Math.cos(J.y0) * r; q.g.position.set(x, arrY(x, z) + (1 - e) * 7 + Math.abs(Math.sin(J.t * 5 + i)) * .12 + Math.max(0, .3 - (J.t - (q.hit || -9))) * 1.2, z); q.r.material.opacity = .5 + Math.sin(J.t * 6 + i) * .25; q.g.rotation.y = J.t * .8 + i; });
+  J.v = J.v.filter(b => { b.t += dt; const k = Math.min(1, b.t / .5); b.g.position.set(b.a[0] + (b.b[0] - b.a[0]) * k, b.a[1] + (b.b[1] - b.a[1]) * k + Math.sin(k * Math.PI) * 2.1, b.a[2] + (b.b[2] - b.a[2]) * k); b.g.rotation.x += dt * 11; if (k < 1) return true; let m = null, md = 1.5; J.o.forEach(q => { const d = Math.hypot(q.g.position.x - b.b[0], q.g.position.z - b.b[2]); if (d < md) { md = d; m = q; } }); arrQuita(b.g); if (m && J.c < n) { m.hit = J.t; const v = m.g.userData.p.find(e => !e.visible); if (v) v.visible = true; arrSuma(m.g.position.x, m.g.position.y + .8, m.g.position.z, '#FFC46B'); } else fxBurst(b.b[0], b.b[1], b.b[2], '#D9C09A', 3, .8, .2); return false; });
+  /* si no toca, una mano ayuda: cada tanto sale un pan solo hacia la canasta más cercana */
+  if (J.t > 11 && J.t - Math.max(J.ult, J.tiro || 0) > 3.2 && J.c < n) { const q = J.o[J.c % 3].g.position; arrLanza(q.x, q.z); }
+}
+function arrLanza(x, z) { const J = ARR.on; if (!J || J.k !== 'panes' || J.fin || J.v.length > 3 || J.t - (J.tiro || -1) < .18) return; const a = S.av.position, d = Math.hypot(x - a.x, z - a.z); if (d > 15) return; J.tiro = J.t; const g = new THREE.Mesh(arrGeo().pan, arrGeo().mPan); g.scale.setScalar(1.25); arrPon(g); J.v.push({ g, t: 0, a: [a.x, a.y + 1.3, a.z], b: [x, arrY(x, z) + .5, z] }); try { h3do(['M_Throw', 'Throw', 'M_Pushing'], .6); } catch (e) {} }
+/* un toque en la pantalla durante «Pan para todos»: el pan va adonde se tocó, con ayuda de puntería */
+function arrTap(ray) { const J = ARR.on; if (!J || J.k !== 'panes' || !guiaReady()) return false; let m = null, md = .16; const o = ray.ray.origin, v = ray.ray.direction; J.o.forEach(q => { const p = q.g.position, dx = p.x - o.x, dy = p.y + .5 - o.y, dz = p.z - o.z, l = Math.hypot(dx, dy, dz) || 1, an = Math.acos(Math.min(1, (dx * v.x + dy * v.y + dz * v.z) / l)); if (an < md) { md = an; m = q; } });
+  if (m) { arrLanza(m.g.position.x, m.g.position.z); return true; } const y = arrY(J.cx, J.cz); if (v.y > -.02) return true; const k = (y - o.y) / v.y; arrLanza(o.x + v.x * k, o.z + v.z * k); return true; }
+/* lo ganado acompaña un rato: los corderos en fila, las estrellas alrededor o la canasta llena */
+function arrSeg(borra) { if (borra) { ARR.seg.forEach(q => arrQuita(q.g)); ARR.seg = []; } }
+function arrFin(salta) {
+  const J = ARR.on; if (!J) return; const d = ARRS[J.k], q = arrP(), g = G(); ARR.on = null; (J.v || []).forEach(b => arrQuita(b.g)); J.o.forEach(o => { o.r && arrQuita(o.r); if (salta || J.k !== 'corderos') arrQuita(o.g); }); arrHud();
+  if (salta) { ARR.par = null; ARR.luego = 0; return; }
+  const a = S.av.position, T = performance.now() + 70000; if (J.k === 'corderos') J.o.forEach((o, i) => ARR.seg.push({ g: o.g, i, k: 'fila', T })); else if (J.k === 'estrellas') for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(arrGeo().star, arrGeo().mStar); m.scale.setScalar(.24); arrPon(m); ARR.seg.push({ g: m, i, k: 'orbita', T }); } else { const m = arrCanasta(true); m.scale.setScalar(.62); m.position.set(a.x, a.y, a.z); arrPon(m); ARR.seg.push({ g: m, i: 3, k: 'fila', T }); }
+  /* los puntos cuentan en las tres primeras entradas del día; después se juega igual, por diversión */
+  const pts = q.n <= 3 ? 10 : 0; if (pts) { const p = g.P(); p.bonus = (p.bonus || 0) + pts; } g.save(); try { g.refreshHud && g.refreshHud(); } catch (e) {}
+  document.body.classList.add('v3arrOn'); setTimeout(() => { if (!ARR.on) document.body.classList.remove('v3arrOn'); }, 3300);
+  misPop(d.fin, pts ? '+100 puntos · ' + d.cor : d.cor); try { tone3d(); h3do(['M_Cheering', 'M_Clapping'], 2.6); } catch (e) {} for (let i = 0; i < 4; i++) setTimeout(() => { if (S && S.av) { const b = S.av.position; fxBurst(b.x + Math.sin(i * 1.6) * 1.1, b.y + 1.6, b.z + Math.cos(i * 1.6) * 1.1, ['#FFD25E', '#7FC8F5', '#F59AB5', '#9BE08A'][i], 8, 2.6, .36); } }, i * 170);
+  ARR.par = ARR.par && ARR.par[1] ? [null, ARR.par[1]] : null; if (ARR.par) { ARR.luego = 4; ARR.sig = ARR.par[1]; ARR.par = null; } else ARR.sig = null;
+}
+/* si se vuelve a entrar a mitad de un juego, no queda nada suelto del anterior */
+function arrLimpia() { const J = ARR.on; if (!J) return; (J.v || []).forEach(b => arrQuita(b.g)); J.o.forEach(o => { o.r && arrQuita(o.r); arrQuita(o.g); }); ARR.on = null; }
+function arrMkQuita() { if (ARR.mk) arrQuita(ARR.mk.g); return null; }
+/* el segundo juego espera a pocos pasos, del lado de la historia */
+function arrMarca(k) {
+  const a = S.av.position, d = kGuiaDest(), an = d ? Math.atan2(d.x - a.x, d.z - a.z) : S.yaw, r = d ? Math.min(11, Math.max(6, Math.hypot(d.x - a.x, d.z - a.z) - 4)) : 9, p = arrPt(an, r), g = new THREE.Group(), l = textSprite(ARRS[k].ic, false); l.scale.multiplyScalar(.55); l.position.y = 1.7;
+  const b = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.5, .9, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#FFE3A0', transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide })), 9); b.position.y = 4.5; const r0 = arrAro(1.5); r0.position.y = .06; g.add(l, b, r0); g.position.set(p[0], arrY(p[0], p[1]), p[1]); arrPon(g); ARR.mk = { g, l, r: r0, k, x: p[0], z: p[1], t: 0, esc: S.scene };
+}
+/* deja listos los dibujos de los tres juegos mientras se espera, así el primer cuadro no se traba */
+function arrCalienta() { const g = new THREE.Group(); g.add(new THREE.Mesh(arrGeo().star, arrGeo().mStar), arrCanasta(true), arrAro(1), arrCordero()); S.renderer.compile(g, S.camera, S.scene); }
+function arrTick(dt, t) {
+  if (!S || S.hx || !S.av) return; const lb = document.body.classList.contains('v3lb'); if (lb) { ARR.need = 1; ARR.ready = 0; }
+  if (ARR.on && ARR.on.esc !== S.scene) { ARR.on = null; ARR.seg = []; arrHud(); } if (ARR.mk && ARR.mk.esc !== S.scene) ARR.mk = null;
+  const T = performance.now(); ARR.seg = ARR.seg.filter(q => { if (q.g.parent !== S.scene) return false; if (T > q.T) { fxBurst(q.g.position.x, q.g.position.y + .4, q.g.position.z, '#FFF0C0', 5, 1.2, .25); arrQuita(q.g); return false; } if (q.k === 'fila') arrSigue(q.g, q.i, dt, 1.5); else { const a = S.av.position, w = t * 1.7 + q.i * 1.2566; q.g.position.set(a.x + Math.sin(w) * .85, a.y + 2.05 + Math.sin(t * 2.3 + q.i) * .14, a.z + Math.cos(w) * .85); q.g.rotation.y = t * 3; } return true; });
+  const listo = guiaReady() && !S.pocket && !S.walking && !S.swim && !(typeof BLD !== 'undefined' && BLD.on) && !document.getElementById('v3reveal') && !document.querySelector('.lvup');
+  const hud = document.getElementById('v3arr'); if (hud && ARR.on) hud.classList.toggle('esp', !listo); if (!listo) { ARR.ready = 0; return; }
+  if (ARR.need) { ARR.ready += dt; if (ARR.ready < .9) return; if (!ARR.pre) { ARR.pre = 1; ARR.preT = 0; try { arrCalienta(); } catch (e) {} try { anOne('sheep').then(() => { ARR.pre = 2; }, () => { ARR.pre = 2; }); } catch (e) { ARR.pre = 2; } } if (ARR.pre === 1 && (ARR.preT += dt) < 5) return; /* el modelo del cordero, listo antes de empezar */ ARR.need = 0; const ip = iniP(); if (!ip.fin || MP.peer || MP.code) return; /* quien recién llega ya tiene su primer camino */
+    const q = arrP(), hoy = vday(); if (q.d !== hoy) { q.d = hoy; q.n = 0; } q.n++; ARR.par = arrPar(q.i || 0); q.i = (q.i || 0) + 1; G().save(); arrEmpieza(ARR.par[0]); return; }
+  if (ARR.cam && !ARR.on) { const v = Math.min(1, dt * 2); S.camDist += (ARR.cam - S.camDist) * v; if (Math.abs(ARR.cam - S.camDist) < .05) ARR.cam = 0; }
+  const J = ARR.on; if (J) { J.t += dt; if (J.t < 2.5) S.camDist += (4.6 - S.camDist) * Math.min(1, dt * 2.6); if (J.fin ? J.t > J.fin : J.t > ARRS[J.k].T) { arrFin(); return; } if (J.k === 'corderos') arrCorderos(J, dt); else if (J.k === 'estrellas') arrEstrellas(J, dt); else arrPanes(J, dt); arrHud(); return; }
+  if (ARR.sig && (ARR.luego -= dt) <= 0 && !ARR.mk) { arrMarca(ARR.sig); ARR.sig = null; }
+  const M = ARR.mk; if (M) { M.t += dt; M.l.position.y = 1.7 + Math.sin(t * 3) * .14; M.r.scale.setScalar(1.4 + Math.sin(t * 4) * .15); const a = S.av.position; if (Math.hypot(M.x - a.x, M.z - a.z) < 2.3) arrEmpieza(M.k); else if (M.t > 45 || Math.hypot(M.x - a.x, M.z - a.z) > 24 || (S.misGoal && !S.misGoal.cap)) ARR.mk = arrMkQuita(); /* si eligió otra cosa, no insiste */ }
+}
 /* Kids: la flecha del piso marca sola lo que sigue (la misión que lleva, quien lo necesita o la próxima parada). Al personaje no lo mueve nadie.
    Si el jugador eligió otro destino en el mapa, ese manda; si cierra la flecha con ✕, vuelve a los dos minutos o cuando cambia lo que sigue. */
 const KG = { off: '', till: 0 };
@@ -7722,7 +7830,7 @@ function kGuiaDest() {
   const id = nodeActive(), k = id && S.markers[id]; return k ? { x: k.position.x, z: k.position.z, name: kParada(g.NODES[id]) } : null;
 }
 function kGuiaTick() {
-  if (S.hx || !iniP().fin || S.pocket || (S.wp && !S.wp.auto)) return; const d = kGuiaDest(), w = S.wp;
+  if (S.hx || !iniP().fin || S.pocket || (S.wp && !S.wp.auto)) return; const d = ARR.on || ARR.sig ? null : ARR.mk ? { x: ARR.mk.x, z: ARR.mk.z, name: '¡Otro juego! ' + ARRS[ARR.mk.k].ic } : kGuiaDest(), w = S.wp;
   if (!d) { if (w) { S.wp = null; wpSync(); } return; }
   const key = d.name + Math.round(d.x) + ',' + Math.round(d.z); if (w && w.auto === key) return; if (KG.off === key && now0() < KG.till) { if (w) { S.wp = null; wpSync(); } return; }
   S.wp = { x: d.x, z: d.z, name: d.name, auto: key }; wpSync();
@@ -7757,6 +7865,7 @@ function guiaTick(dt) {
   if (!ok) { if (GUIA.cur) { GUIA.el.classList.remove('on'); GUIA.ring.hidden = true; GUIA.until += dt * 1000; } return; }
   if (GUIA.cur) { GUIA.el.classList.add('on'); guiaRing(); if (performance.now() > GUIA.until) guiaHide(); }
   GUIA.gT -= dt; if (GUIA.gT <= 0) { GUIA.gT = 1; try { kGuiaTick(); } catch (e) {} GUIA.goals = guiaGoals(); const top = GUIA.goals[0], bt = chip.querySelector('b'); if (top && bt.textContent !== top.t) bt.textContent = top.t; }
+  if (!S.hx && (ARR.on || ARR.mk || ARR.sig)) return; /* mientras juega el arranque no aparece ningún aviso ni resumen */
   GUIA.play = (GUIA.play || 0) + dt;
   if (!GUIA.hT || now0() > GUIA.hT) { GUIA.hT = now0() + 30000; try { histTick(); if (!GUIA.rc && GUIA.play > 25 && !CINE.on) { GUIA.rc = 1; const r = recapDue(); G().save(); if (r) setTimeout(() => { if (!sheetUp()) recapShow(r[0], r[1]); else GUIA.rc = 0; }, 400); } } catch (e) { console.warn('historial', e); } }
   if (!NOTI.sync || NOTI.sync !== notiHoy()) { NOTI.sync = notiHoy(); notiSync(); notiJugue(); try { navigator.clearAppBadge && navigator.clearAppBadge().catch(() => {}); } catch (e) {} }
@@ -10485,6 +10594,7 @@ function etapaPend() { const g = G(), p = g.P(); return g.REGIONS.findIndex(R =>
 function gatePend(r) { return r >= 0 ? G().REGIONS[r].id + '-gate' : null; }
 function sheetUp() { const v = document.getElementById('v3sheet'); return CINE.on || (v && !v.hidden) || !!document.querySelector('.sheet:not([hidden])') || !document.getElementById('arcade').hidden; }
 function autoEnter() {
+  if (ARR.on) return; /* con un juego de arranque en marcha, las paradas esperan */
   const g = G(), p = g.P(), a = S.av.position, pri = !S.hx || (p.inicio && !p.inicio.fin && !p.inicio.s) ? (!S.hx && gatePend(etapaPend()) || nodeActive()) : null; let best = null, bd = .95 * .95;
   if (pri && S.markers[pri] && pri !== S.onStop) { const m = S.markers[pri]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 < 3.4 * 3.4) best = pri; }
   for (const id in S.markers) { const m = S.markers[id], d = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2; if (d < bd) { bd = d; best = id; } }
@@ -10560,7 +10670,7 @@ function wireInput() {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
     const was = down; down = null; if (!was || drag > 8) return;
     const r = cv.getBoundingClientRect(); v.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(v, S.camera); if (BLD.on) { bldTap(ray); return; } const here = G().P().pos, hits = ray.intersectObjects(Object.values(S.markers).filter(m => m.userData.id !== here), true);
+    ray.setFromCamera(v, S.camera); if (BLD.on) { bldTap(ray); return; } if (arrTap(ray)) return; const here = G().P().pos, hits = ray.intersectObjects(Object.values(S.markers).filter(m => m.userData.id !== here), true);
     if (hits.length) { let o = hits[0].object; while (o && !o.userData.id) o = o.parent; if (o) { wpOrGo(o.userData.id); return; } }
     /* tocar el suelo ya no lleva al personaje caminando solo: se camina con el joystick o las flechas */
   };
@@ -10595,7 +10705,7 @@ function loop(now) {
   cineTick(dt); if (INI.fly) try { iniCam(dt); } catch (e) { INI.fly = null; document.body.classList.remove('v3toma'); } if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; qRealFin(q0); QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
-  idle(dt); if (tB) misTick(t); voiceTick(dt); wpTick(t); mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} if (tB) { crowdTick(); try { ladosTick(); } catch (e) {} roomTick(tB); } survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
+  idle(dt); if (tB) misTick(t); voiceTick(dt); wpTick(t); try { arrTick(dt, t); } catch (e) { if (!ARR.er) { ARR.er = 1; console.warn('arranque', e); } } mpTick(t, dt); try { legTick(dt); } catch (e) {} dayTick(dt); seasonTick(dt); gearDropTick(dt, t); doorTick(t); try { wanderTick(dt); } catch (e) {} try { campoTick(dt); } catch (e) {} try { fxTick(dt); } catch (e) {} h3npcTick(dt); try { crowdLiveTick(dt); } catch (e) {} if (tB) { crowdTick(); try { ladosTick(); } catch (e) {} roomTick(tB); } survTick(dt, t); try { kidsTick(dt); } catch (e) {} prayTogetherTick(dt); axVerse(dt);
   if (PF) { const p7 = performance.now(); PROF.add(Object.assign({ mov: p1 - p0, zonas: p2 - p1, agua_fuego: p3 - p2, avatar: p4 - p3, escena: p5 - p4, render: p6 - p5, npc_misiones: p7 - p6 }, ZZ || {})); }
 }
 
