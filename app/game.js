@@ -2852,7 +2852,10 @@ const onLanding=()=>['hubView','homeView','adosView'].some(v=>$('#'+v).hidden===
    y la edad del personaje dice si va a Kids o a Hero. «quiere» guarda por cuál de los dos vino (para proponer la edad al crear). */
 let quiere=null;
 function sinRama(){branch=null;delete document.body.dataset.branch;}
-function play(b){quiere=b;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(!b)entradaLibre();else if(conCuenta()&&!TESTER())openAuth();else jugarLibre(b);}
+/* ¿vino desde la app de Habitat? Queda anotado en esta pestaña */
+function deApp(){try{const a=new URLSearchParams(location.search).get('app'),S=sessionStorage;if(a==='habitat'){S.setItem('kh-hab','1');S.setItem('kh-play','1');}else if(a==='web'){S.removeItem('kh-hab');S.removeItem('kh-play');}return S.getItem('kh-hab')==='1';}catch(e){return false;}}
+function entrarDeApp(){openAuth();motivo('Entrá con tu cuenta de Habitat o creá una. Empezás a jugar gratis.');}
+function play(b){quiere=b;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(deApp())entrarDeApp();else if(!b)entradaLibre();else if(conCuenta()&&!TESTER())openAuth();else jugarLibre(b);}
 /* desde el 27/12/2026 la primera parada se juega sin cuenta y la cuenta se pide justo después (muroCuenta): el 26/12, pidiéndola en la puerta,
    pasaba menos de 1 de cada 5. Los aparatos de prueba (?tester=…) siguen sin cuenta todo el camino. */
 const primeraHecha=p=>!!p&&Object.keys(p.done||{}).length>0;
@@ -2875,7 +2878,7 @@ const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
 function salirDeSala(){try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
-function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala)openAuth(true);else entradaLibre();}
+function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(deApp())entrarDeApp();else if(sala)openAuth(true);else entradaLibre();}
 function goBack(){goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Caminante',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#5B8DEF'/* con la túnica naranja, aclarada, la nena de Kids parecía sin ropa */}};profiles=[current];enterMap();}
 function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
@@ -2948,7 +2951,7 @@ function authMode(id){const su=id==='fSignup';$('#social').hidden=id==='fVerify'
 /* lo propio de la entrada: el logo, el idioma y conocer más. Se agrega una sola vez */
 function entradaArma(){const v=$('#authView');if(v.dataset.ent)return;v.dataset.ent='1';
   v.insertAdjacentHTML('afterbegin','<div class="ent-logo"><img src="https://www.habitat-cfm.org/kh/logo-kh.webp" alt="Kids &amp; Hero" width="1200" height="181"><small>Un entrenamiento de Habitat para chicos y adolescentes</small></div>');
-  v.insertAdjacentHTML('beforeend','<div class="ent-pie"><button type="button" class="ent-v">← Volver</button><div class="ent-lang" data-notr>'+Object.entries(I18N.SUP).map(([k,n])=>'<button type="button" data-lang="'+k+'"'+(k===I18N.LANG?' class="on"':'')+'>'+n+'</button>').join('')+'</div><a href="https://www.habitat-cfm.org/kids-hero.html">Conocé Kids &amp; Hero →</a></div>');
+  v.insertAdjacentHTML('beforeend','<div class="ent-pie"><button type="button" class="ent-v">← Volver</button><div class="ent-lang" data-notr>'+Object.entries(I18N.SUP).map(([k,n])=>'<button type="button" data-lang="'+k+'"'+(k===I18N.LANG?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+(deApp()?'':'<a href="https://www.habitat-cfm.org/kids-hero.html">Conocé Kids &amp; Hero →</a>')+'</div>');
   v.querySelector('.ent-v').onclick=()=>{try{sessionStorage.removeItem('kh:sigue');sessionStorage.removeItem('tsp:join');}catch(e){}goBack();};
   v.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{if(b.dataset.lang!==I18N.LANG)I18N.setLang(b.dataset.lang);});}
 document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>showForm(t.dataset.tab==='login'?'fLogin':'fSignup'));
@@ -3193,7 +3196,10 @@ tspTitle();
 const KH_TEST=(()=>{try{const q=new URLSearchParams(location.search).get('khprueba');if(q==='1')sessionStorage.setItem('khprueba','1');if(q==='0')sessionStorage.removeItem('khprueba');return sessionStorage.getItem('khprueba')==='1';}catch(e){return false;}})();
 /* app de Google Play: sus reglas no dejan cobrar lo digital por afuera ni mostrar dónde se paga. Adentro de la app no hay precio ni botón de
    Pagar: quien ya tiene el pase entra con su cuenta y juega todo. En la web sigue todo igual. */
-const KH_PLAY=(()=>{try{const a=new URLSearchParams(location.search).get('app');if(a==='android'||/^android-app:\/\/org\.habitatcfm/.test(document.referrer))sessionStorage.setItem('kh-play','1');return sessionStorage.getItem('kh-play')==='1';}catch(e){return false;}})();
+/* desde la app de Habitat (?app=habitat) se juega en el navegador con la cuenta desde el principio, y al terminar el tramo gratis el enlace para
+   seguir llega por mail (kh-sigue). El mail abre con ?app=web, que vuelve a la web de siempre. deApp() está arriba, junto a play(). */
+const KH_HAB=deApp();
+const KH_PLAY=(()=>{try{if(KH_HAB)return true;const a=new URLSearchParams(location.search).get('app');if(a==='android'||/^android-app:\/\/org\.habitatcfm/.test(document.referrer))sessionStorage.setItem('kh-play','1');return sessionStorage.getItem('kh-play')==='1';}catch(e){return false;}})();
 const KH_API='https://www.habitat-cfm.org/api/kh-pase',KH_FREE=KH_TEST?6e4:5*36e5,KH_STAGE='milagros',
   KH_PASES=[{k:'individual',n:'Individual',p:'$7.000',d:'1 jugador'},{k:'familia',n:'Familia',p:'$12.000',d:'hasta 3 jugadores'}],
   KH_WA='https://wa.me/5491171637995?text='+encodeURIComponent('¡Hola! Quiero consultar por el pase de Kids & Hero para mi iglesia. Somos de la iglesia: ');
@@ -3225,7 +3231,7 @@ function khEval(){const p=current;if(!p||KH.activo===true)return;const ex=p.exam
   p.kh={cap:totalRaw(p),maxR:khMaxR(p),at:Date.now()};if(!p.khc)p.khc={at:Date.now(),n:0};save();try{refreshHud();}catch(e){}khPill();KH.want='lock';if(!khBusy()){KH.want=null;khShow('lock');}}
 /* aviso único, una hora antes del límite o al llegar a la etapa 5: sin precio, con calma */
 function khAviso(p){if(p.khAv||p.demo&&KH_TESTER||khBusy())return;const falta=KH_FREE-(p.playMs||0),ult=REGIONS.findIndex(r=>r.id===KH_STAGE),et=curRegion()>=ult;if(falta>(KH_TEST?3e4:36e5)&&!et)return;p.khAv=Date.now();save();
-  toast(branch!=='ados'?'¡Ya casi terminás la parte gratis! Contale a tu familia: con el pase la aventura sigue, y todo lo que hiciste queda guardado.':'Te queda el último tramo gratis. Después seguís con el pase, y todo lo que avanzaste queda guardado.');}
+  toast(KH_HAB?(branch!=='ados'?'¡Ya casi terminás la parte gratis! Todo lo que hiciste queda guardado.':'Te queda el último tramo gratis. Todo lo que avanzaste queda guardado.'):branch!=='ados'?'¡Ya casi terminás la parte gratis! Contale a tu familia: con el pase la aventura sigue, y todo lo que hiciste queda guardado.':'Te queda el último tramo gratis. Después seguís con el pase, y todo lo que avanzaste queda guardado.');}
 function khBlocks(n){const p=current;return !!(n&&n.r!=null&&khLocked(p)&&n.r>p.kh.maxR);}
 function khPill(){let el=document.getElementById('khPill');const on=!!current&&khLocked()&&!onLanding()&&!document.querySelector('.v3lobby');if(!on){if(el)el.remove();return;}
   if(!el){el=document.createElement('button');el.id='khPill';el.className='kh-pill';el.onclick=()=>khShow('pill');document.body.appendChild(el);}
@@ -3255,7 +3261,16 @@ function guestWho(){if(document.querySelector('.khp'))return;const kid=branch!==
   d.innerHTML=`<div class="kh-in"><button class="kh-x" aria-label="Cerrar">✕</button><small>Cambiar de jugador</small><h3>Estás jugando como invitado</h3><p>${kid?'Con una cuenta, cada chico de la familia tiene su propio personaje y su camino queda guardado.':'Con una cuenta, cada uno tiene su propio personaje y tu avance queda guardado en la nube.'}</p><div class="kh-act"><button class="kh-go kh-login">Ingresar</button></div><button class="kh-later">Seguir jugando</button></div>`;
   document.body.appendChild(d);const close=()=>d.remove();d.querySelector('.kh-x').onclick=close;d.querySelector('.kh-later').onclick=close;
   d.querySelector('.kh-login').onclick=()=>{close();pushCloud();khLoginGo(kid?'Elegí quién juega o creá un personaje nuevo.':'Elegí tu personaje o creá uno nuevo.');};}
-function khShow(kind){if(document.querySelector('.khp'))return;const p=current;if(!p)return;KH.shown=true;const kid=branch!=='ados',w=khWaiting(p),ri=p.kh?p.kh.maxR:curRegion(),R=REGIONS[Math.min(ri,REGIONS.length-1)],nx=REGIONS[ri+1];
+/* fin del tramo gratis para quien vino desde la app de Habitat: sin precio ni dónde se paga. El enlace llega por mail a su cuenta */
+async function khSigue(d){const o=d.querySelector('.kh-mail'),kid=branch!=='ados';let j=null;const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{const r=await fetch(KH_API.replace('kh-pase','kh-sigue'),{method:'POST',headers:{'Content-Type':'text/plain','x-habitat-auth':await accessToken()},body:JSON.stringify({perfil:khPf(),rama:kid?'kids':'hero'}),signal:c.signal});j=await r.json();}catch(e){}clearTimeout(t);
+  if(j&&j.activo){d.remove();khOlvida(khUid());khCheck(true);return;}
+  if(j&&j.ok)try{localStorage.setItem('kh-pago:'+khUid(),String(Date.now()));}catch(e){}/* si activa el pase desde el mail, al volver se nota enseguida */
+  o.textContent=j&&j.ok?(kid?'Le mandamos un mail a tu familia para que puedas seguir la aventura.':'Te mandamos un mail para que puedas seguir tu camino.'):'No pudimos mandarte el mail. Escribinos a info@habitat-cfm.org y te ayudamos a seguir.';}
+function khFinApp(p){const kid=branch!=='ados',d=document.createElement('div'),w=khWaiting(p);if(p.khc){p.khc.n=(p.khc.n||0)+1;p.khc.ult=Date.now();save();setTimeout(()=>{try{ksSend(true);}catch(e){}},300);}
+  d.className='khp hard'+(kid?' kid':' hx');d.innerHTML=`<div class="kh-in" role="dialog" aria-modal="true" aria-label="Terminaste tu tiempo gratis"><small>Kids &amp; Hero</small><h3>¡Terminaste tu tiempo gratis!</h3><p>${kid?'Tu camino y tus puntos quedan guardados.':'Tu avance, tu nivel y tus puntos quedan guardados.'} Cuando vuelvas, seguís justo donde quedaste.</p>${w>0?`<p class="kh-wait">⭐ Tenés <b>${w}</b> puntos esperando.</p>`:''}<p class="kh-mail" role="status" style="margin:10px 0 14px;font-weight:700">Un momento…</p><div class="kh-act"><button class="kh-go kh-home">Volver al inicio</button></div></div>`;
+  document.body.appendChild(d);d.querySelector('.kh-home').onclick=()=>khHome(d);khSigue(d);}
+function khShow(kind){if(document.querySelector('.khp'))return;const p=current;if(!p)return;if(KH_HAB&&khLocked(p)&&khUid()&&!p.demo){KH.shown=true;khFinApp(p);return;}KH.shown=true;const kid=branch!=='ados',w=khWaiting(p),ri=p.kh?p.kh.maxR:curRegion(),R=REGIONS[Math.min(ri,REGIONS.length-1)],nx=REGIONS[ri+1];
   const lv=lvOf(total(p)),hrs=Math.floor((p.playMs||0)/36e5),hTxt=hrs>=1?` · ${hrs} ${hrs===1?'hora':'horas'} de camino`:'';
   const hard=khLocked(p),d=document.createElement('div');if(hard&&p.khc){p.khc.n=(p.khc.n||0)+1;p.khc.ult=Date.now();save();setTimeout(()=>{try{ksSend(true);}catch(e){}},300);}d.className='khp'+(kid?' kid':' hx')+(hard?' hard':'');
   const head=kind==='etapa'&&!hard?(kid?`¡${esc(nx?nx.name:'La próxima etapa')} te espera!`:`${esc(nx?nx.name:'La próxima etapa')} está cerrada`):(kid?`¡Qué lindo camino hiciste, ${esc(p.name)}!`:`Llegaste hasta ${esc(R?R.name:'acá')}`);
