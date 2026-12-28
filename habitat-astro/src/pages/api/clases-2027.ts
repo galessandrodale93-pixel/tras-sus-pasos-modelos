@@ -1,9 +1,9 @@
 // Clases 2027 (solo la dirección).
-// GET → clases, quién revisó cada una y el plazo · POST { op: ok | cambio | editar | permutar }
+// GET → clases, quién revisó cada una y el plazo · POST { op: ok | cambio | editar | permutar | fecha }
 import type { APIRoute } from "astro";
 import { emailDe, json, s } from "../../lib/profe";
 import { q } from "../../lib/sem";
-import { clase, desvota, guarda, panel, permuta, sello, seMueve, seRevisa, vota, type Clase, type Dir } from "../../lib/clases27";
+import { clase, desvota, esEncuentro, guarda, panel, pasaA, permuta, sello, seMueve, seRevisa, vota, type Clase, type Dir } from "../../lib/clases27";
 
 const NO = "Esta propuesta la ve solo la dirección.";
 async function director(request: Request): Promise<Dir | null> {
@@ -50,6 +50,9 @@ export const POST: APIRoute = async ({ request }) => {
     } else if (op === "permutar") {
       const b = await clase(s(x.con, 60)); if (!b || b._id === c._id || b.programa !== c.programa || !seMueve(c) || !seMueve(b)) return json({ error: "Elegí otra fecha del mismo programa." }, 400);
       await permuta(c, b, yo);
+    } else if (op === "fecha") {
+      if (!esEncuentro(c)) return json({ error: "Las clases se intercambian con otra fecha." }, 400);
+      const mal = await pasaA(c, s(x.fecha, 10), yo); if (mal) return json({ error: mal }, 400);
     } else return json({ error: "No entendimos el pedido." }, 400);
     return json({ ok: true, ...(await panel(yo)) });
   } catch (e) { console.error("clases-2027 POST", e); return json({ error: "No se guardó. Probá de nuevo." }, 500); }

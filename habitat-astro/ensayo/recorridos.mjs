@@ -79,4 +79,9 @@ test("Clases 2027: un «está bien» vale hasta que alguien cambia la clase, y l
   const u = de("Tema uno"), d = de("Tema dos"); r = await va("direccion", "clases-2027", { op: "permutar", id: u._id, sello: u.sello, con: d._id });
   assert.equal(de("Tema uno").fecha, d.fecha); assert.equal(de("Tema dos").fecha, u.fecha); assert.equal(de("Tema dos").profe, "Nadia Nueva");
   assert.equal((await va("direccion", "clases-2027", { op: "permutar", id: de("Tema uno")._id, sello: de("Tema uno").sello, con: de("Tema tres")._id })).s, 400);
+  // Zarza y Selah: siempre viernes y nunca dos seguidos; el campamento va a cualquier día
+  const mueve = (t, fecha) => va("direccion", "clases-2027", { op: "fecha", id: de(t)._id, sello: de(t).sello, fecha });
+  assert.equal((await mueve("Zarza", "2027-04-22")).s, 400); assert.equal((await mueve("Zarza", "2027-04-16")).s, 400); assert.equal((await mueve("Tema uno", "2027-04-30")).s, 400);
+  r = await mueve("Zarza", "2027-04-30"); assert.equal(de("Zarza").fecha, "2027-04-30"); assert.equal(mio(de("Zarza")).estado, "ok");
+  r = await mueve("Campamento", "2027-10-10"); assert.equal(de("Campamento").fecha, "2027-10-10");
 });

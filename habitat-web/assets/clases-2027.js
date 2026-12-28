@@ -1,7 +1,8 @@
 /* Clases 2027 (dirección): los tres revisan la misma propuesta, marcan lo que está bien, piden cambios o cambian el profe, el tema o la fecha. */
 (function () {
   var A = window.HabitatAuth || window.HabAuth, U = window.HabUI, D = null, TAB = 'revisar', PR = 'Liderazgo', FALTA = false, ULT = null;
-  var HOR = { Liderazgo: 'Sábados de 10 a 12:30', 'Adoración': 'Sábados de 14 a 16:30', Eckballo: 'Jueves 19:30, por Zoom' }, PROGS = ['Liderazgo', 'Adoración', 'Eckballo'];
+  var HOR = { Liderazgo: 'Sábados de 10 a 12:30', 'Adoración': 'Sábados de 14 a 16:30', Eckballo: 'Jueves 19:30, por Zoom', Encuentros: 'Zarza y Selah van siempre un viernes, con al menos un viernes libre en el medio' }, PROGS = ['Liderazgo', 'Adoración', 'Eckballo', 'Encuentros'];
+  var DS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   var MS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], ML = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -25,7 +26,8 @@
   function revisables(p) { return D.clases.filter(function (c) { return c.revisa && (!p || c.programa === p); }); }
   function lista(c) { return !vacio(c) && D.directores.every(function (d) { var v = voto(c, d._id); return v && v.estado === 'ok'; }); }
   function pide(c) { return votos(c).some(function (v) { return v.vale && v.estado === 'cambio'; }); }
-  function vacio(c) { return !c.profe || /a definir/i.test(c.profe); }
+  function dia(f) { return DS[new Date(f + 'T12:00:00Z').getUTCDay()]; }
+  function vacio(c) { if (c.encuentro) return false; return !c.profe || /a definir/i.test(c.profe); }
   function gente(t) { t = String(t || '').trim(); if (!t || /a definir/i.test(t)) return []; if (/^pastores/i.test(t)) return [t]; return t.split(/\s*,\s*|\s+y\s+/).filter(Boolean); }
   function dias() { return Math.round((Date.parse(D.hasta + 'T12:00:00Z') - Date.parse(new Date(Date.now() - 108e5).toISOString().slice(0, 10) + 'T12:00:00Z')) / 864e5); }
   function sel(L) { return L.map(function (c) { return { id: c._id, sello: c.sello }; }); }
@@ -36,7 +38,7 @@
   function fila(c, prog) {
     if (!c.revisa) return '<div class="c7-r q">' + fecha(c) + '<p>' + (prog ? esc(c.programa) + ' · ' : '') + esc(c.title) + (c.nota ? ' · ' + esc(c.nota) : '') + '</p><span></span></div>';
     var v = voto(c, D.me), k = v ? (v.estado === 'ok' ? 'on' : 'ch') : '';
-    return '<div class="c7-r">' + fecha(c) + '<button type="button" class="c7-b" data-ab="' + esc(c._id) + '"><b>' + esc(c.title) + '</b><span>' + esc(c.profe || 'Sin profe') + (c.yaDio === 'si' ? ' <small>· ya dio el tema</small>' : '') + '</span>' + (prog || c.nota ? '<small>' + esc([prog ? c.programa : '', c.nota].filter(Boolean).join(' · ')) + '</small>' : '') + estados(c) + '</button>' +
+    return '<div class="c7-r">' + fecha(c) + '<button type="button" class="c7-b" data-ab="' + esc(c._id) + '"><b>' + esc(c.title) + '</b><span>' + (c.encuentro ? dia(c.fecha) + (c.profe ? ' · ' + esc(c.profe) : '') : esc(c.profe || 'Sin profe')) + (c.yaDio === 'si' ? ' <small>· ya dio el tema</small>' : '') + '</span>' + (prog || c.nota ? '<small>' + esc([prog ? c.programa : '', c.nota].filter(Boolean).join(' · ')) + '</small>' : '') + estados(c) + '</button>' +
       '<button type="button" class="c7-ok ' + k + '" data-ok="' + esc(c._id) + '" aria-pressed="' + (k === 'on') + '" aria-label="' + (k === 'on' ? 'Quitar mi «está bien» de ' : 'Está bien: ') + esc(c.title) + '">' + (k === 'ch' ? '✎' : '✓') + '</button></div>';
   }
   function escucha(R) {
@@ -46,7 +48,7 @@
   // ---- revisar
   function avance() {
     var R = revisables(), n = R.filter(lista).length, d = dias(), pc = R.length ? Math.round(n / R.length * 100) : 0;
-    return '<div class="tt-card c7-pr"><div class="tt-ring" style="--p:' + pc + '"><span>' + pc + '%</span></div><div><h2>' + (n === R.length ? '¡Las confirmaron todas!' : n + ' de ' + R.length + ' confirmadas') + '</h2><p>' + (n === R.length ? 'Ya se le puede mandar la propuesta a cada profe.' : 'Una clase se confirma cuando tiene profe y los ' + D.directores.length + ' marcan que está bien. ' + (d > 1 ? 'Quedan ' + d + ' días, hasta el ' + corta(D.hasta) + '.' : d === 1 ? 'Queda 1 día.' : d === 0 ? 'Hoy es el último día.' : 'El plazo era el ' + corta(D.hasta) + '.')) + '</p></div><div class="c7-ds">' +
+    return '<div class="tt-card c7-pr"><div class="tt-ring" style="--p:' + pc + '"><span>' + pc + '%</span></div><div><h2>' + (n === R.length ? '¡Las confirmaron todas!' : n + ' de ' + R.length + ' confirmadas') + '</h2><p>' + (n === R.length ? 'Ya se le puede mandar la propuesta a cada profe.' : 'Cada fecha se confirma cuando los ' + D.directores.length + ' marcan que está bien. Las clases, además, necesitan profe. ' + (d > 1 ? 'Quedan ' + d + ' días, hasta el ' + corta(D.hasta) + '.' : d === 1 ? 'Queda 1 día.' : d === 0 ? 'Hoy es el último día.' : 'El plazo era el ' + corta(D.hasta) + '.')) + '</p></div><div class="c7-ds">' +
       D.directores.map(function (x) { var k = R.filter(function (c) { return voto(c, x._id); }).length; return '<div>' + U.av(x.title) + '<span><b>' + esc(nom(x._id)) + '</b><small>miró ' + k + ' de ' + R.length + '</small></span></div>'; }).join('') + '</div></div>';
   }
   function vRevisar() {
@@ -56,9 +58,9 @@
       var F = g.L.filter(function (c) { return c.revisa && !voto(c, D.me); }), V = FALTA ? F : g.L; if (!V.length) return '';
       return '<section class="tt-card c7-m"><div class="c7-mh"><div><h3>' + esc(g.n || PR) + '</h3><small>' + corta(g.L[0].fecha) + (g.L.length > 1 ? ' al ' + corta(g.L[g.L.length - 1].fecha) : '') + '</small></div>' + (F.length > 1 ? '<button type="button" class="tt-btn s" data-todo="' + i + '">Están bien las ' + F.length + '</button>' : '') + '</div>' + V.map(function (c) { return fila(c); }).join('') + '</section>';
     }).join('');
-    $('#c7V').innerHTML = avance() + '<div class="c7-f">' + PROGS.map(function (p) { var n = revisables(p).filter(function (c) { return !voto(c, D.me); }).length; return '<button type="button" class="tt-pill' + (p === PR ? ' on' : '') + '" data-p="' + p + '" aria-pressed="' + (p === PR) + '">' + p + (n ? ' · ' + n : ' ✓') + '</button>'; }).join('') + '<button type="button" class="tt-pill' + (FALTA ? ' on' : '') + '" id="c7F" aria-pressed="' + FALTA + '">Lo que me falta mirar</button></div><p class="tt-tip" style="margin:0 0 14px">' + HOR[PR] + '. Tocá ✓ si está bien, o tocá la clase para comentar o cambiarla.</p>' + (h || '<p class="tt-empty">Ya miraste todo ' + esc(PR) + ' 🙌🏽</p>');
+    $('#c7V').innerHTML = avance() + '<div class="c7-f">' + PROGS.map(function (p) { var n = revisables(p).filter(function (c) { return !voto(c, D.me); }).length; return '<button type="button" class="tt-pill' + (p === PR ? ' on' : '') + '" data-p="' + p + '" aria-pressed="' + (p === PR) + '">' + p + (n ? ' · ' + n : ' ✓') + '</button>'; }).join('') + '<button type="button" class="tt-pill' + (FALTA ? ' on' : '') + '" id="c7F" aria-pressed="' + FALTA + '">Lo que me falta mirar</button></div><p class="tt-tip" style="margin:0 0 14px">' + HOR[PR] + '. Tocá ✓ si está bien, o tocá ' + (PR === 'Encuentros' ? 'la fecha' : 'la clase') + ' para comentar o cambiarla.</p>' + (h || '<p class="tt-empty">Ya miraste todo ' + esc(PR) + ' 🙌🏽</p>');
     $$('[data-p]').forEach(function (b) { b.onclick = function () { PR = b.dataset.p; vRevisar(); }; }); $('#c7F').onclick = function () { FALTA = !FALTA; vRevisar(); };
-    $$('[data-todo]').forEach(function (b) { b.onclick = function () { var F = G[b.dataset.todo].L.filter(function (c) { return c.revisa && !voto(c, D.me); }); manda({ op: 'ok', clases: sel(F) }, b, F.length + ' clases marcadas ✓'); }; });
+    $$('[data-todo]').forEach(function (b) { b.onclick = function () { var F = G[b.dataset.todo].L.filter(function (c) { return c.revisa && !voto(c, D.me); }); manda({ op: 'ok', clases: sel(F) }, b, F.length + (PR === 'Encuentros' ? ' fechas marcadas ✓' : ' clases marcadas ✓')); }; });
     escucha($('#c7V'));
   }
   // ---- para resolver
@@ -89,17 +91,24 @@
   function abre(id) {
     var c = por(id), V = votos(c), mio = voto(c, D.me), NP = {}; D.clases.forEach(function (x) { gente(x.profe).forEach(function (n) { NP[n] = 1; }); });
     var otras = D.clases.filter(function (x) { return x.programa === c.programa && x.mueve && x._id !== c._id; }); ULT = id;
-    $('#drBody').innerHTML = '<div><p class="tt-lbl">' + esc(c.programa + ' · ' + corta(c.fecha) + (c.modulo ? ' · ' + c.modulo : '')) + '</p><h2 id="drName">' + esc(c.title) + '</h2><p style="margin:6px 0 0">' + esc(c.profe || 'Sin profe') + '</p>' + estados(c) + (c.ultimo ? '<p class="tt-tip" style="margin:8px 0 0">Último cambio: ' + esc(c.ultimo) + '</p>' : '') + '</div>' +
+    $('#drBody').innerHTML = '<div><p class="tt-lbl">' + esc(c.programa + ' · ' + corta(c.fecha) + (c.modulo ? ' · ' + c.modulo : '')) + '</p><h2 id="drName">' + esc(c.title) + '</h2><p style="margin:6px 0 0">' + esc(c.encuentro ? dia(c.fecha) + (c.profe ? ' · ' + c.profe : '') : c.profe || 'Sin profe') + '</p>' + (c.nota ? '<p class="tt-tip" style="margin:4px 0 0">' + esc(c.nota) + '</p>' : '') + estados(c) + (c.ultimo ? '<p class="tt-tip" style="margin:8px 0 0">Último cambio: ' + esc(c.ultimo) + '</p>' : '') + '</div>' +
       '<button type="button" class="tt-btn' + (mio && mio.estado === 'ok' ? ' s' : '') + '" id="c7Ok">' + (mio && mio.estado === 'ok' ? 'Quitar mi «está bien»' : 'Está bien ✓') + '</button>' +
       '<form class="tt-card c7-bx c7-fm" id="c7C"><h3>Comentar</h3><label>¿Qué cambiarías?<textarea name="t" maxlength="600">' + esc(mio && mio.estado === 'cambio' ? mio.comentario : '') + '</textarea></label><button class="tt-btn s">Pedir el cambio</button>' + V.filter(function (v) { return v.comentario; }).map(function (v) { return '<p class="c7-q"><small>' + esc(nom(v.por)) + (v.vale ? '' : ' · antes del último cambio') + '</small>' + esc(v.comentario) + '</p>'; }).join('') + '</form>' +
-      '<form class="tt-card c7-bx c7-fm" id="c7E"><h3>Cambiarla ahora</h3><label>Profe<input name="profe" list="c7N" maxlength="120" autocomplete="off" value="' + esc(c.profe) + '"></label><datalist id="c7N">' + Object.keys(NP).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><label>Tema<input name="title" maxlength="160" value="' + esc(c.title) + '"></label><p class="tt-tip">Los demás van a tener que mirarla de nuevo.</p><button class="tt-btn s">Guardar</button></form>' +
-      (c.mueve ? '<form class="tt-card c7-bx c7-fm" id="c7P"><h3>Cambiar la fecha</h3><label>Intercambiar con<select name="con" data-nopill><option value="">Elegí la otra fecha</option>' + otras.map(function (x) { return '<option value="' + esc(x._id) + '">' + corta(x.fecha) + ' · ' + esc(x.title) + '</option>'; }).join('') + '</select></label><button class="tt-btn s">Intercambiar</button></form>' : '');
+      '<form class="tt-card c7-bx c7-fm" id="c7E"><h3>Cambiarla ahora</h3><label>' + (c.encuentro ? 'Quién está a cargo (si ya saben)' : 'Profe') + '<input name="profe" list="c7N" maxlength="120" autocomplete="off" value="' + esc(c.profe) + '"></label><datalist id="c7N">' + Object.keys(NP).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><label>' + (c.encuentro ? 'Nombre' : 'Tema') + '<input name="title" maxlength="160" value="' + esc(c.title) + '"></label><p class="tt-tip">Los demás van a tener que mirarla de nuevo.</p><button class="tt-btn s">Guardar</button></form>' +
+      (c.mueve ? '<form class="tt-card c7-bx c7-fm" id="c7P"><h3>Cambiar la fecha</h3><label>Intercambiar con<select name="con" data-nopill><option value="">Elegí la otra fecha</option>' + otras.map(function (x) { return '<option value="' + esc(x._id) + '">' + corta(x.fecha) + ' · ' + esc(x.title) + '</option>'; }).join('') + '</select></label><button class="tt-btn s">Intercambiar</button></form>' : '') +
+      (c.encuentro ? '<form class="tt-card c7-bx c7-fm" id="c7F2"><h3>Cambiar la fecha</h3><label>Nueva fecha<input type="date" name="fecha" min="2027-01-01" max="2027-12-31" value="' + esc(c.fecha) + '"></label><p class="tt-tip" id="c7Q" aria-live="polite"></p><button class="tt-btn s">Cambiar la fecha</button></form>' : '');
     $('#ttDrawer').hidden = false; document.body.style.overflow = 'hidden'; $('.tt-dr').scrollTop = 0; $('.tt-x').focus();
     var va = function (b, bt, ok) { b.id = c._id; b.sello = c.sello; manda(b, bt, ok).then(function (r) { if (r) cierra(); }); };
     $('#c7Ok').onclick = function () { var q = !!(mio && mio.estado === 'ok'); manda({ op: 'ok', si: !q, clases: sel([c]) }, this, q ? 'Quedó sin marcar.' : '¡Está bien! ✓').then(function (r) { if (r) cierra(); }); };
     $('#c7C').onsubmit = function (e) { e.preventDefault(); va({ op: 'cambio', comentario: this.t.value.trim() }, $('button', this), 'Cambio pedido. Lo ven los demás.'); };
-    $('#c7E').onsubmit = function (e) { e.preventDefault(); va({ op: 'editar', title: this.title.value.trim(), profe: this.profe.value.trim() }, $('button', this), 'Clase actualizada ✓'); };
+    $('#c7E').onsubmit = function (e) { e.preventDefault(); va({ op: 'editar', title: this.title.value.trim(), profe: this.profe.value.trim() }, $('button', this), 'Guardado ✓'); };
     var P = $('#c7P'); if (P) P.onsubmit = function (e) { e.preventDefault(); if (!this.con.value) { toast('Elegí con qué fecha la intercambiás.'); return; } va({ op: 'permutar', con: this.con.value }, $('button', this), 'Fechas intercambiadas ✓'); };
+    var F2 = $('#c7F2'); if (F2) {
+      // qué más hay esa semana, antes de guardar
+      var ve = function () { var f = F2.fecha.value; if (!f) { $('#c7Q').textContent = ''; return; } var L = D.clases.filter(function (x) { return x._id !== c._id && x.tipo !== 'Receso' && x.tipo !== 'Libre' && Math.abs(Date.parse(x.fecha) - Date.parse(f)) <= 2 * 864e5; }); $('#c7Q').textContent = dia(f) + ' ' + corta(f) + '. ' + (L.length ? 'Cerca hay: ' + L.map(function (x) { return x.title + ' (' + (x.encuentro ? '' : x.programa + ', ') + corta(x.fecha) + ')'; }).join('; ') + '.' : 'No hay nada más esos días.'); };
+      F2.fecha.oninput = ve; ve();
+      F2.onsubmit = function (e) { e.preventDefault(); va({ op: 'fecha', fecha: this.fecha.value }, $('button', this), 'Fecha cambiada ✓'); };
+    }
   }
   function pinta() {
     var n = revisables().filter(function (c) { return pide(c) || vacio(c); }).length + dobles().length;
@@ -112,7 +121,7 @@
     if (!A.loggedIn()) { try { sessionStorage.setItem('habitat:ret', '/clases-2027.html' + location.hash); } catch (e) {} location.replace('/ingresar.html'); return; }
     try { await api('GET'); } catch (e) { $('#ttHola').textContent = e.status === 403 ? 'Esta propuesta es de la dirección' : 'No se pudo cargar'; $('#ttWho').textContent = e.status === 403 ? 'La ven solo los directores de Habitat.' : 'Revisá tu conexión y recargá la página.'; $('#ttTabs').hidden = true; $('#c7V').innerHTML = ''; return; }
     var h = location.hash.slice(1); if ($('#ttTabs [data-t="' + h + '"]')) TAB = h;
-    var f = revisables().filter(function (c) { return !voto(c, D.me); }).length; $('#ttHola').textContent = 'Hola, ' + nom(D.me); $('#ttWho').textContent = f ? 'Te falta mirar ' + f + (f === 1 ? ' clase' : ' clases') : 'Ya miraste todas las clases';
+    var f = revisables().filter(function (c) { return !voto(c, D.me); }).length; $('#ttHola').textContent = 'Hola, ' + nom(D.me); $('#ttWho').textContent = f ? 'Te falta mirar ' + f + (f === 1 ? ' fecha' : ' fechas') : 'Ya miraste todo';
     pinta();
     // al volver a la pestaña trae lo que cambiaron los demás
     document.addEventListener('visibilitychange', function () { if (!document.hidden && $('#ttDrawer').hidden) api('GET').then(pinta).catch(function () {}); });

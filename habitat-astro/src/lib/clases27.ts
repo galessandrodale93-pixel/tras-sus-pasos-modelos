@@ -9,8 +9,9 @@ export type Dir = { _id: string; title?: string };
 
 /** Lo que cada uno aprobó. Si cambia la fecha, el tema o el profe, los «está bien» anteriores dejan de valer y hay que mirarla de nuevo. */
 export const sello = (c: Clase) => [c.fecha, c.modulo || "", c.title, c.profe || ""].join("|");
-export const seRevisa = (c: Clase) => c.tipo === "Clase" || c.tipo === "Intro";
-export const seMueve = (c: Clase) => seRevisa(c) || c.tipo === "Libre" || c.tipo === "Examen";
+export const esEncuentro = (c: Clase) => c.tipo === "Encuentro"; // Zarza, Selah, Noche de Avivamiento, campamento
+export const seRevisa = (c: Clase) => c.tipo === "Clase" || c.tipo === "Intro" || esEncuentro(c);
+export const seMueve = (c: Clase) => !esEncuentro(c) && seRevisa(c) || c.tipo === "Libre" || c.tipo === "Examen";
 const ahora = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16);
 const limpio = <T extends Record<string, unknown>>(x: T) => { const { _createdDate, _updatedDate, _owner, ...y } = x; return y as T; };
 
@@ -38,12 +39,28 @@ export async function permuta(a: Clase, b: Clase, d: Dir) {
   for (const c of [na, nb]) if (seRevisa(c)) await vota(c, d, "ok");
 }
 
+const dia = (f: string) => new Date(f + "T12:00:00Z").getUTCDay(), corta = (f: string) => +f.slice(8, 10) + "/" + +f.slice(5, 7);
+/** Los encuentros van a cualquier fecha libre, con dos reglas: Zarza, Selah y la Noche de Avivamiento son siempre viernes, y nunca dos viernes seguidos. */
+export async function pasaA(c: Clase, fecha: string, d: Dir): Promise<string> {
+  if (!/^2027-\d{2}-\d{2}$/.test(fecha) || new Date(fecha + "T12:00:00Z").toISOString().slice(0, 10) !== fecha) return "Elegí una fecha de 2027.";
+  if (fecha === c.fecha) return "Ya está en esa fecha.";
+  const deViernes = (m = "") => /^(Zarza|Selah|Noche)/.test(m);
+  if (deViernes(c.modulo)) {
+    if (dia(fecha) !== 5) return `El ${corta(fecha)} no es viernes. ${c.title} va siempre un viernes.`;
+    const cerca = (await todos<Clase>("PlanClases")).find((x) => esEncuentro(x) && x._id !== c._id && deViernes(x.modulo) && Math.abs(Date.parse(x.fecha) - Date.parse(fecha)) < 14 * 864e5);
+    if (cerca) return `Quedaría seguido con ${cerca.title} del ${corta(cerca.fecha)}. Dejá al menos un viernes libre en el medio.`;
+  }
+  // la nota habla de la fecha anterior: se va con ella
+  await vota(await guarda({ ...c, fecha, nota: "" }, d, `fecha: ${corta(c.fecha)} → ${corta(fecha)}`), d, "ok");
+  return "";
+}
+
 export async function panel(yo: Dir) {
   const [cs, vs, ds] = await Promise.all([todos<Clase>("PlanClases"), todos<Voto>("PlanVotos"), directores()]);
   const S = new Map(cs.map((c) => [c._id, sello(c)]));
   return {
     me: yo._id, directores: ds, hasta: HASTA,
-    clases: cs.map((c) => ({ ...limpio(c as unknown as Record<string, unknown>), revisa: seRevisa(c), mueve: seMueve(c), sello: sello(c) })).sort((a, b) => String((a as unknown as Clase).fecha).localeCompare(String((b as unknown as Clase).fecha))),
+    clases: cs.map((c) => ({ ...limpio(c as unknown as Record<string, unknown>), revisa: seRevisa(c), encuentro: esEncuentro(c), mueve: seMueve(c), sello: sello(c) })).sort((a, b) => String((a as unknown as Clase).fecha).localeCompare(String((b as unknown as Clase).fecha))),
     votos: vs.filter((v) => v.sello && S.has(v.claseId)).map((v) => ({ claseId: v.claseId, por: v.por, estado: v.estado, comentario: v.comentario || "", fecha: v.fecha, vale: v.sello === S.get(v.claseId) })),
   };
 }
