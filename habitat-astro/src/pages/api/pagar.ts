@@ -2,6 +2,7 @@
 import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
+import { abrir } from "../../lib/planTres";
 import { firma, MESES_RE, preferencia, type AlumnoPago } from "../../lib/pagoCuota";
 
 const q = auth.elevate(items.query);
@@ -9,6 +10,8 @@ const pagina = (t: string) => new Response(`<!doctype html><meta charset="utf-8"
 
 export const GET: APIRoute = async ({ url }) => {
   try {
+    // plan de 3 cuotas con débito automático: ?plan=<código>
+    if (url.searchParams.has("plan")) { const r = await abrir(String(url.searchParams.get("plan"))); return r.url ? new Response(null, { status: 302, headers: { Location: r.url, "Cache-Control": "no-store" } }) : pagina(r.aviso || ""); }
     const a = String(url.searchParams.get("a") || "").slice(0, 80), m = String(url.searchParams.get("m") || ""), s = String(url.searchParams.get("s") || "");
     // &t=<total>: monto fijo acordado; va dentro de la firma, así nadie lo puede cambiar
     const t = /^\d{3,7}$/.test(String(url.searchParams.get("t") || "")) ? Number(url.searchParams.get("t")) : 0;

@@ -17,6 +17,7 @@ import { zarzaDiario } from "../../lib/zarza";
 import { especialesSemana, materialDiario } from "../../lib/material";
 import { cobranzaDiario, cobranzaReabre } from "../../lib/cobranza";
 import { cobranzaLinks } from "../../lib/cobranzaLinks";
+import { planTres } from "../../lib/planTres";
 import { equipoDiario } from "../../lib/equipoFin";
 import { cumpleDiario } from "../../lib/cumple";
 import { enviarTransmision } from "../../lib/correo";
@@ -128,6 +129,8 @@ export const GET: APIRoute = async ({ url }) => {
     // links de pago personales a alumnos y mensajes a tutores (lo pide la dirección): ?links=prueba|enviar
     // solo con TutConfig «cobranzaLinks» = «<modo>-<hoy>»; la respuesta trae solo cantidades
     if (url.searchParams.has("links")) return json({ ok: true, hoy, ...(await cobranzaLinks(String(url.searchParams.get("links")), new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), remitente)) });
+    // plan de 3 cuotas con débito automático (lo pide la dirección): ?plan3=prueba|enviar, con el permiso y la lista del día en TutConfig «planTres»
+    if (url.searchParams.has("plan3")) return json({ ok: true, hoy, ...(await planTres(String(url.searchParams.get("plan3")), new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), remitente)) });
     if (url.searchParams.get("semana") === "1") {
       // el resumen semanal sale el domingo (hora de Argentina) y cubre del lunes siguiente al domingo; si el domingo no salió, el lunes todavía sirve
       const dia = new Date(hoy + "T12:00:00Z").getUTCDay();

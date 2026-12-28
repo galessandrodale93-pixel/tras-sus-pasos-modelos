@@ -11,6 +11,7 @@ import { cicloDe, impagos, type Plan, type Cobro } from "./fin";
 import { libroDesdeIngreso } from "./libro";
 import { leerRef } from "./cursoAlta";
 import { altaPorPago } from "./pagoCurso";
+import { codigoDe, cubiertos, leer as leerPlan } from "./planTres";
 
 const getSecret = auth.elevate(secrets.getSecretValue);
 const rem = auth.elevate(items.remove);
@@ -127,13 +128,17 @@ export async function registrarPago(pg: Pago, ctx?: { pag: Pagador[]; al: Alumno
   const ref = /^cuota\|([^|]+)\|(\d{4}-\d{2}(?:,\d{4}-\d{2})*)$/.exec(String(pg.external_reference || ""));
   // pago de un curso desde la página de pago (external_reference «curso|programa|socio|precio»)
   const cur = !!leerRef(pg.external_reference);
-  const c = cur && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cursos online", alumnoId: "", key: clavePagador(pg) } : ref && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cuota de alumno (MP)", alumnoId: ref[1], key: clavePagador(pg) } : prev && prev.tipo !== "Por clasificar" && !revisar ? { tipo: prev.tipo, alumnoId: prev.alumnoId || "", key: prev.pagador || clavePagador(pg) } : deOtra ? { tipo: "Transferencia entre cuentas propias", alumnoId: "", key: clavePagador(pg) } : await clasificar(pg, ctx);
+  // cobro de un plan de 3 cuotas: el código viene en la descripción (si no viene, se busca en la suscripción)
+  let desc = String(pg.description || "");
+  if (!codigoDe(desc) && esSuscripcion(pg) && pg.metadata && pg.metadata.preapproval_id) { const s = await token(c0).then((t) => mp("/preapproval/" + encodeURIComponent(String(pg.metadata.preapproval_id)), t)).catch(() => null); if (s && codigoDe(s.reason)) desc = String(s.reason); }
+  const pl = codigoDe(desc) ? await leerPlan(codigoDe(desc)) : null;
+  const c = cur && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cursos online", alumnoId: "", key: clavePagador(pg) } : pl && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cuota de alumno (MP)", alumnoId: pl.alumnoId, key: clavePagador(pg) } : ref && (!prev || prev.tipo === "Por clasificar") ? { tipo: "Cuota de alumno (MP)", alumnoId: ref[1], key: clavePagador(pg) } : prev && prev.tipo !== "Por clasificar" && !revisar ? { tipo: prev.tipo, alumnoId: prev.alumnoId || "", key: prev.pagador || clavePagador(pg) } : deOtra ? { tipo: "Transferencia entre cuentas propias", alumnoId: "", key: clavePagador(pg) } : await clasificar(pg, ctx);
   const fecha = fechaAR(pg.date_approved || pg.date_created || new Date().toISOString());
-  const it: Ingreso = { _id, title: anonima(pg) && prev && prev.title && !/@|^sin nombre$/i.test(prev.title) ? prev.title : nombrePagador(pg), email: emailPagador(pg), fecha, mes: fecha.slice(0, 7), monto: Number(pg.transaction_amount) || 0, neto: Number((pg.transaction_details || {}).net_received_amount) || 0, tipo: c.tipo, origen: c0 === 1 ? "Mercado Pago" : "Mercado Pago (cuenta " + c0 + ")", alumnoId: c.alumnoId, pagador: c.key, descripcion: ((esSuscripcion(pg) ? "Suscripción · " : "") + String(pg.description || "")).slice(0, 300), estado: pg.status, nota: (prev && prev.nota) || "", por: prev && prev.por && !revisar ? prev.por : "Mercado Pago" };
+  const it: Ingreso = { _id, title: anonima(pg) && prev && prev.title && !/@|^sin nombre$/i.test(prev.title) ? prev.title : nombrePagador(pg), email: emailPagador(pg), fecha, mes: fecha.slice(0, 7), monto: Number(pg.transaction_amount) || 0, neto: Number((pg.transaction_details || {}).net_received_amount) || 0, tipo: c.tipo, origen: c0 === 1 ? "Mercado Pago" : "Mercado Pago (cuenta " + c0 + ")", alumnoId: c.alumnoId, pagador: c.key, descripcion: ((esSuscripcion(pg) ? "Suscripción · " : "") + desc).slice(0, 300), estado: pg.status, nota: (prev && prev.nota) || "", por: prev && prev.por && !revisar ? prev.por : "Mercado Pago" };
   // habilita el curso una sola vez (queda anotado en la nota del ingreso); si ese día no se pudo, la revisión de cada media hora lo reintenta
   if (cur && !/curso (inscripto|avisado)/i.test(it.nota || "")) { const que = await altaPorPago(pg).catch((e) => { console.error("curso mp", e); return ""; }); if (que) it.nota = [it.nota, "Curso " + que].filter(Boolean).join(" · "); }
   await guardar("FinIngresos", it as unknown as Record<string, unknown>);
-  if ((!prev || revisar) && !cur) {
+  if ((!prev || revisar) && !cur && !pl) {
     const lb = await libroDesdeIngreso(it).catch((e) => { console.error("libro mp", e); return null; });
     if (lb && lb.auto && it.tipo !== "Libros") { it.tipo = "Libros"; it.alumnoId = ""; await guardar("FinIngresos", it as unknown as Record<string, unknown>); }
   }
@@ -194,6 +199,14 @@ async function traerCuenta(dias: number, tk: string, ctx: { pag: Pagador[]; al: 
 // Se aplica al mes impago más viejo; si está todo pago, al mes del pago. Con varias escuelas lo asigna Finanzas a mano.
 export async function cuotaDesdeIngreso(it: Ingreso, mesRef = "") {
   if (it.tipo !== "Cuota de alumno (MP)" || !it.alumnoId) return "";
+  // plan de 3 cuotas: cada mes se anota pago recién cuando los cobros del plan lo cubren
+  const cod = codigoDe(it.descripcion), pl = cod ? await leerPlan(cod) : null;
+  if (pl) {
+    const k = ((await q("FinIngresos").eq("alumnoId", it.alumnoId).limit(1000).find()).items as unknown as Ingreso[]).filter((x) => codigoDe(x.descripcion) === cod && x.tipo === it.tipo).length;
+    const L = pl.meses.slice(0, cubiertos(k, pl.meses.length)), out: string[] = [];
+    for (const m of L) out.push(await cuotaDesdeIngreso({ ...it, _id: "plan3-" + cod + "-" + m, descripcion: "", monto: Math.round(pl.total / pl.meses.length) }, m));
+    return out.filter(Boolean).join(",");
+  }
   // link de varios meses («2026-09,2026-10»): el pago se reparte en partes iguales, un cobro por mes
   if (mesRef.includes(",")) {
     const L = mesRef.split(",").filter(Boolean);
