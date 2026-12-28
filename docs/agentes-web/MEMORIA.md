@@ -25,12 +25,13 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - Desde lo publicado el 27/12 a las 04:58: 6 partidas, mediana 43, 2 debajo de 25. Muy pocas. El moto g17 (Mali-G52 MC2, 4 GB) dio 20 y 30; el 14/12 el mismo modelo dio 10. El Redmi 12 (Mali-G52 MC2) dio 21. Kids en un Adreno 710: 56 a 59.
 - Las lentas de ahora son primeras partidas de 1 a 1,5 minutos en el Inicio, con la mitad de las muestras lentas. La adaptación de calidad tarda unos 10 s (simulada), así que no lo explica sola. Sospecha sin demostrar: la carga con el jugador ya adentro.
 - `fps` en `KhStats` es la mediana de las muestras, no el valor final.
-- **En la rama, sin publicar, los tres aceptados por Control:** túnica azul (`640f99db`), flecha del piso (`bd6ffc67`) y reintento del suelo pintado (`83f21a1b`). Pasaron las pruebas de código, `celular`, `guiakidscel`, `kids` y `kidscurso` (tarda 6 minutos: no ponerle un tope menor). **Nada probado en un celular real.**
+- **Los tres aceptados por Control, publicados el 28/12 (ver «Publicado»):** túnica azul (`640f99db`), flecha del piso (`bd6ffc67`) y reintento del suelo pintado (`83f21a1b`). Pasaron las pruebas de código, `celular`, `guiakidscel`, `kids` y `kidscurso` (tarda 6 minutos: no ponerle un tope menor). **Nada probado en un celular real.**
 
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - 27/12/2026, 04:58, con el sí de Gui: suelo más liviano, globo de pensamiento y manchas del Jordán (`329b3c9c` en `carga-viva`). Vuelta atrás: `1e1286fd`. En la próxima ronda, comparar las partidas de antes y después de esa hora, sobre todo Mali-G57 de 2 a 4 GB en el camino del inicio.
+- 28/12/2026, 08:20, con el sí de Gui: túnica azul de Kids, flecha que sigue la pendiente y suelo pintado que se vuelve a pedir (`5df5eeeb` en `carga-viva`). Vuelta atrás: `da9bb788`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - Trampa al publicar: si otra conversación sube un cambio en el mismo minuto, los dos avisos se pisan y la versión no queda en «probadas» aunque todo diga que pasó. Mirar la lista y, si falta, repetir solo el paso «avisar». Nunca escribir la lista a mano.
 
 ## Funcionó
