@@ -114,7 +114,7 @@ const VAC2=new Set('señor dios jesus padre hijo hombre mujer persona pueblo dia
 function raizC(t){return new Set((lin2(t).match(/[a-zñ]{3,}/g)||[]).filter(x=>!VAC2.has(x)&&!/^(del|los|las|una|uno|con|por|que|para|como|sus|este|esta|entre|sobre|antiguo|nuevo|testamento)$/.test(x)).map(x=>x.replace(/(es|s)$/,'')))}
 function lin2(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
 // Dónde va cada herramienta: en la misma pregunta que ayuda a responder
-const BQ={exe:[['libro','inicio','notas'],['capi','alred'],['genero'],['palabra'],['conec'],['notas','ver','cosas','epoca']],her:[['notas'],['cosas','ver','epoca','libro'],['textos'],['textos'],['eve']]};
+const BQ={exe:[['libro','inicio','notas'],['capi','alred'],['genero'],['palabra'],['conec'],['notas','ver','cosas','epoca']],her:[['notas','ejem'],['cosas','ver','epoca','libro'],['textos'],['textos'],['eve']]};
 const BE={exe:[r=>`¿Quién habla en ${r}, a quién y en qué momento?`,r=>`¿Qué viene antes y después de ${r}, y cómo ayuda a leerlo?`,r=>`¿Qué tipo de texto es ${r}, y cómo se lee?`,r=>`¿Qué palabras pesan más en ${r}?`,r=>`¿Cómo se conectan las frases de ${r}?`,r=>`¿Qué entendieron los primeros que escucharon ${r}?`],
 her:[r=>`¿Qué comparte la gente de hoy con los primeros que escucharon ${r}?`,r=>`¿Qué costumbres de ${r} conviene explicar hoy?`,r=>`¿Qué verdad de ${r} vale en todo tiempo y lugar?`,r=>`¿Qué otros pasajes ayudan a entender ${r}?`,r=>`¿En qué puntos de ${r} hay miradas distintas entre los cristianos?`]};
 const icB=x=>`<svg viewBox="0 0 24 24" aria-hidden="true">${x}</svg>`,LIC='<path d="M12 6.500C9.500 4.700 6.500 4.300 3 4.500v14c3.500-.2 6.500.2 9 2 2.500-1.800 5.500-2.200 9-2v-14c-3.500-.2-6.500.2-9 2zM12 6.500v14"/>';
