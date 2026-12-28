@@ -71,3 +71,4 @@ const LIB=[
 ["Jamieson, Fausset y Brown","Comentario",5,"#3a3355","Breve y directo.","Para una consulta rápida.",2],
 ["Keil y Delitzsch","Comentario",5,"#2f6f6a","Estudio del Antiguo Testamento desde el hebreo.","Para ir a fondo en un pasaje del Antiguo Testamento.",2]];
 const EST=["En la lista para traducir","Ya podés ver su bosquejo de Juan 15","Ya está en Everoom","Completo, en español"];
+const estL=i=>LEE[i]?(LEE[i].e?"Completo, en español":"Sus primeras 50 páginas, en español"):EST[LIB[i][6]];
