@@ -95,7 +95,7 @@ GUIAKIDS = COMUN + r"""
       const cartel=()=>{const e=document.querySelector('#v3wp');return e&&!e.hidden?e.children[1].textContent:''}, hoja=()=>document.querySelector('#v3sheet'), cerrar=()=>{hoja().hidden=true;document.querySelectorAll('.lvup').forEach(e=>e.remove());};
       const esp=async(f,n=40)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(500);}return false;};
       const R0=g.REGIONS[0].id,n1=R0+'-n1'; p.inicio={fin:1,g:1,l:1,s:1}; p.cam=p.cam||{}; g.REGIONS.forEach(R=>{p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});});
-      S.freeMoving=false; S.walking=false; S.wp=null; p.missions={}; p.mact=null; p.puertaVista={posada:1}; cerrar();
+      S.freeMoving=false; S.walking=false; S.wp=null; p.kord=1; p.missions={}; p.mact=null; p.puertaVista={posada:1}; cerrar();
       if(!g.isDone(n1)){ await esp(()=>/Nazaret/.test(cartel())); ok(/Nazaret/.test(cartel()),'sin tocar nada, la flecha lleva a Nazaret: «'+cartel()+'»'); }
       p.done[n1]=p.done[n1]||{pts:10,ok:1}; p.pos=n1; if(!p.visited.includes(n1))p.visited.push(n1);
       /* lo que le pasó a la nena: aceptó grabar el Salmo 23 y quedó sin nada más para hacer */
@@ -118,7 +118,7 @@ GUIAKIDS = COMUN + r"""
 KIDSCURSO = COMUN + r"""
       /* el curso entero, momento por momento: en cada uno tiene que haber un «qué sigue», y seguirlo tiene que llevar hasta el final */
       const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),mal=[],dice=[];const cerrar=()=>{document.getElementById('v3sheet').hidden=true;document.querySelectorAll('.lvup,.exam').forEach(e=>e.remove());};
-      p.inicio={fin:1,g:1,l:1,s:1}; p.done={}; p.missions={}; p.visited=['start']; p.pos='start'; p.regions={}; p.exams={}; p.mact=null; p.dlore={}; p.puertaVista={}; Object.keys(d.MISSIONS).forEach(()=>{});
+      p.inicio={fin:1,g:1,l:1,s:1}; p.done={}; p.missions={}; p.visited=['start']; p.pos='start'; p.regions={}; p.exams={}; p.mact=null; p.dlore={}; p.puertaVista={}; p.kord=2; Object.keys(d.MISSIONS).forEach(()=>{});
       const arr=g.arrive, llega=[]; g.arrive=id=>{llega.push(id);const n=g.NODES[id]; if(n.kind!=='ch'&&!p.visited.includes(id))p.visited.push(id);};
       const orig=S.av.position.clone(); let n=0, ult='', rep=0; S.wp=null;
       for(;n<400;n++){ if(n%12===0) await W(30); cerrar(); S.misGoal=null; p.missions.leer23||0; try{d.CINE.on=false;}catch(e){} S.misSkip='*'; d.misTick(n); cerrar();
@@ -288,7 +288,7 @@ PUERTAS = COMUN + """
       const G_=window.GAME, P=G_.P(), L=[], ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);return !!c;}; let todo=true;
       const keep={done:{...P.done},missions:{...(P.missions||{})},visited:[...P.visited],pos:P.pos};
       try {
-        P.done={}; P.missions={}; P.visited=['start']; P.pos='start';
+        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.kord=1; /* el orden de quien ya venía jugando; el nuevo de Kids lo recorre «kidscurso» */
         const R=G_.REGIONS[0].id, n=k=>R+'-'+k;
         P.done[n('n1')]={s:1}; P.pos=n('n1');
         todo&=ok(!G_.reachable(n('n2')),'después de la parada 1, la 2 espera una misión');
@@ -317,13 +317,14 @@ PUERTAS = COMUN + """
 
 
 JUEGOS3 = COMUN + """
+      window.GAME.P().kord=1;
       const G_=window.GAME, P=G_.P(), L=[], ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);return !!c;}; let todo=true;
       const keep={done:{...P.done},missions:{...(P.missions||{})},visited:[...P.visited],pos:P.pos,mat:JSON.parse(JSON.stringify(P.mat||{}))};
       try {
         for(let i=0;i<40&&!(d.MAT.jue&&d.MAT.jue.length);i++) await new Promise(r=>setTimeout(r,500));
         const J=d.MAT.jue||[], tipos=J.map(e=>e.d.type).join(',');
         todo&=ok(J.filter(e=>e.d.r<=2).length===3,'los tres puestos de las etapas I a III: '+tipos);
-        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.mat=P.mat||{}; P.mat.jue={};
+        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.kord=1; /* el orden de quien ya venía jugando; el nuevo de Kids lo recorre «kidscurso» */ P.mat=P.mat||{}; P.mat.jue={};
         const R0=G_.REGIONS[0].id, e0=J.find(e=>e.d.r===0); d.jueLit(e0);
         todo&=ok(d.jueLock(e0.d)&&!e0.open&&e0.lk.visible&&!e0.ring.visible,'al empezar, la carpa está con candado');
         S.av.position.set(e0.x,S.av.position.y,e0.z); d.jueOpen(e0); await new Promise(r=>setTimeout(r,300));
