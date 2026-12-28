@@ -1711,7 +1711,9 @@ body:has(#v3sheet:not([hidden])) #v3casi,body.v3talk #v3casi,body:not(.v3on) #v3
 .vil .cam-nar{font-style:italic;opacity:.92}
 /* arriba, un solo cartel de guía por vez: la flecha manda; si no hay flecha, la misión; si no, «Tu próximo paso» */
 body.v3on:has(#v3wp:not([hidden])) .v3mis:not(.v3wp),body.v3on:has(#v3wp:not([hidden])) .v3obj{display:none!important}
-body.v3on:has(.v3mis:not(.v3wp):not([hidden])) .v3obj{display:none!important}
+body.v3on:has(.v3mis:not(.v3wp):not(.cap):not([hidden])) .v3obj{display:none!important}
+/* grabar o sacar una foto es opcional: queda como un emblema redondo, sin ocupar el lugar de la guía */
+.v3mis.cap{padding:6px!important;gap:0!important}.v3mis.cap>span,.v3mis.cap .mis-x{display:none}.v3mis.cap i{visibility:visible!important;transform:none!important}.v3mis.cap i svg{display:none}.v3mis.cap i::before{content:'📜';font-size:17px;line-height:1}
 /* abajo: si aparece la acción del lugar (Saludar, Mirar…), el botón dorado del camino se corre de la vista */
 body.v3on:has(.v3surv:not([hidden]) .sv-do:not([hidden])) #v3go,body.v3on:has(#v3kids:not([hidden]) .sv-do:not([hidden])) #v3go{display:none}
 /* pistas más chicas en pantallas bajas (celular acostado) */

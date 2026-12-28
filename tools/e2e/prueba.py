@@ -24,7 +24,7 @@ OUT = os.path.join(AQUI, 'salida')
 # funciones internas que las pruebas necesitan ver (se agregan al final de walk3d.js solo acá)
 DBG = ('QUAL, bldStart, bldP, bldAct, poseEnd, hueP, kmP, kMarket, BLD, bldTarget, openMission, jueLock, jueLit, jueGoal, jueTick, jueOpen, MAT, kNear, kAct, kidsTick, repLv, vilGiftOpen, vilFamCheck, repP, price, frCheck, perksHtml, POSES, poseMenu, epReqTxt, '
        'WATER, OL, epAdvance, epPlace, epHTML, BK, BREADS, bkOpen, bkStart, bkTick, bkP, bkTier, bkNear, Z7, chopList, epStep, epP, EPIC, '
-       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
+       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, KG, kGuiaTick, kGuiaDest, examReq, loreFalta, loreDo, etapaPend, autoEnter, misTick, openCapture, puertaHecha, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
 
 
 def local(url):
@@ -73,6 +73,7 @@ COMUN = "const d=__dbg;try{d.CINE.on=false;}catch(e){}try{const gp=d.guiaP();['g
 
 GUIA = COMUN + """
       try{const pp=window.GAME.P();pp.inicio={fin:1};pp.cam=pp.cam||{};window.GAME.REGIONS.forEach(R=>{pp.cam[R.id]=Object.assign({},pp.cam[R.id],{ann:1});});document.getElementById('v3sheet').hidden=true;}catch(e){} /* las pistas esperan a que termine «Tu primer camino» */
+      if(!S.hx&&d.KG&&d.kGuiaDest()){ for(let i=0;i<20&&!(S.wp&&S.wp.auto);i++) await new Promise(r=>setTimeout(r,500)); const x=document.querySelector('#v3wp button'); x&&x.click(); } /* en Kids la flecha sale sola: se cierra para ver el botón */
       const gp=d.guiaP(); for(const k in gp) delete gp[k]; d.GUIA.cine=1; d.GUIA.last=0; d.GUIA.cur=null; S.walking=false; S.freeMoving=false; S.quiet=false; try{d.ui();}catch(e){}
       for(let i=0;i<25&&!d.GUIA.cur;i++) await new Promise(r=>setTimeout(r,700));
       d.GUIA.until=performance.now()+120000; await new Promise(r=>setTimeout(r,600));
@@ -87,6 +88,56 @@ GUIA = COMUN + """
       const bg=[...document.querySelectorAll('.cr-bag, .v3baghud, #v3bag')].find(vis); bg&&bg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await new Promise(r=>setTimeout(r,900)); const narra=/mochila/.test((document.querySelector('#toast')||{}).textContent||'');
       chip&&chip.click(); await new Promise(r=>setTimeout(r,500)); const rows=[...document.querySelectorAll('#v3sheet .gd-r b')].map(b=>b.textContent); document.getElementById('v3sheet').hidden=true;
       return {ok:!!k&&!!pz&&!!ring&&!tapa.length&&!ctapa.length&&rows.length>=2&&!!paso&&narra, d:`pista: ${k} · el narrador explica la mochila al tocarla: ${narra} · aro sobre el botón: ${!!ring} · la pista tapa: ${tapa.join(',')||'nada'} · «Tu próximo paso» tapa: ${ctapa.join(',')||'nada'} · dice: ${paso} · lista: ${rows.join(' / ')}`};"""
+
+GUIAKIDS = COMUN + r"""
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);if(!c)todo=false;};
+      const vis=q=>{const e=document.querySelector(q);if(!e)return false;const c=getComputedStyle(e),r=e.getBoundingClientRect();return !e.hidden&&c.display!=='none'&&r.width>0};
+      const cartel=()=>{const e=document.querySelector('#v3wp');return e&&!e.hidden?e.children[1].textContent:''}, hoja=()=>document.querySelector('#v3sheet'), cerrar=()=>{hoja().hidden=true;document.querySelectorAll('.lvup').forEach(e=>e.remove());};
+      const esp=async(f,n=40)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(500);}return false;};
+      const R0=g.REGIONS[0].id,n1=R0+'-n1'; p.inicio={fin:1,g:1,l:1,s:1}; p.cam=p.cam||{}; g.REGIONS.forEach(R=>{p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});});
+      S.freeMoving=false; S.walking=false; S.wp=null; p.missions={}; p.mact=null; p.puertaVista={posada:1}; cerrar();
+      if(!g.isDone(n1)){ await esp(()=>/Nazaret/.test(cartel())); ok(/Nazaret/.test(cartel()),'sin tocar nada, la flecha lleva a Nazaret: «'+cartel()+'»'); }
+      p.done[n1]=p.done[n1]||{pts:10,ok:1}; p.pos=n1; if(!p.visited.includes(n1))p.visited.push(n1);
+      /* lo que le pasó a la nena: aceptó grabar el Salmo 23 y quedó sin nada más para hacer */
+      p.mact={id:'leer23',has:true}; S.misSkip='leer23';
+      await esp(()=>/posadero/.test(cartel())); ok(/posadero/.test(cartel()),'con el Salmo 23 pendiente, la flecha lleva al posadero: «'+cartel()+'»');
+      const m=S.mis.posada; tp(m.gp[0]+1,m.gp[1]); await esp(()=>!hoja().hidden&&/posada/.test(hoja().textContent)); ok(/manta/.test(hoja().textContent)&&!hoja().hidden,'el posadero ofrece su misión');
+      const y=hoja().querySelector('.mis-yes'); y&&y.click(); await esp(()=>/manta/.test(cartel())); ok(p.mact&&p.mact.id==='posada'&&/José/.test(cartel()),'aceptada: «'+cartel()+'»');
+      window.__foto&&await window.__foto('guiakids-mision');
+      tp(m.tp[0]+.5,m.tp[1]); await esp(()=>p.missions.posada); ok(!!p.missions.posada,'le llevó la manta a José'); await W(500); cerrar();
+      await esp(()=>/parada: El camino/.test(cartel())); ok(/parada: El camino/.test(cartel()),'después, la próxima parada: «'+cartel()+'»');
+      /* cerrar la flecha con ✕ muestra «Tu próximo paso» con lo mismo */
+      document.querySelector('#v3wp button').click(); await W(2500); ok(vis('#v3obj')&&/parada: El camino/.test(document.querySelector('#v3obj b').textContent),'con ✕ queda «Tu próximo paso»: «'+document.querySelector('#v3obj b').textContent+'»');
+      /* con la lectura pendiente, «Tu próximo paso» sigue a la vista y la lectura se puede dejar */
+      p.mact={id:'leer23',has:true}; await W(2500); ok(vis('#v3obj')&&vis('.v3mis.cap'),'la lectura queda como un emblema y no tapa la guía'); window.__foto&&await window.__foto('guiakids-lectura');
+      document.querySelector('.v3mis.cap').click(); await W(400); const lt=hoja().querySelector('.cap-later'); ok(!!lt,'botón «Dejarla para otro momento»'); window.__foto&&await window.__foto('guiakids-dejar'); lt&&lt.click(); ok(!p.mact,'se dejó la lectura');
+      d.KG.till=0; await esp(()=>!!cartel()); ok(/parada: El camino/.test(cartel()),'la flecha vuelve sola');
+      { const g0=g.arrive; let v=0; g.arrive=()=>{v++;}; const M=S.markers[R0+'-n2'].position, mx=M.x, mz=M.z; S.onStop=null; tp(mx+3,mz); d.autoEnter(); const abre=v===1; let atrapa=false; for(let r=0;r<=4.8;r+=.2){ tp(mx+r,mz); d.autoEnter(); if(Math.abs(S.av.position.x-mx-r)>.01) atrapa=true; } const uno=v===1; tp(mx+6,mz); d.autoEnter(); tp(mx+3,mz); d.autoEnter(); g.arrive=g0; ok(abre,'la parada se abre al acercarse a 3 m'); ok(uno&&!atrapa,'al cerrarla y alejarse no lo atrapa'); ok(v===2,'al volver se abre otra vez'); }
+      return {ok:todo,d:L.join(' · ')};"""
+
+KIDSCURSO = COMUN + r"""
+      /* el curso entero, momento por momento: en cada uno tiene que haber un «qué sigue», y seguirlo tiene que llevar hasta el final */
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),mal=[],dice=[];const cerrar=()=>{document.getElementById('v3sheet').hidden=true;document.querySelectorAll('.lvup,.exam').forEach(e=>e.remove());};
+      p.inicio={fin:1,g:1,l:1,s:1}; p.done={}; p.missions={}; p.visited=['start']; p.pos='start'; p.regions={}; p.exams={}; p.mact=null; p.dlore={}; p.puertaVista={}; Object.keys(d.MISSIONS).forEach(()=>{});
+      const arr=g.arrive, llega=[]; g.arrive=id=>{llega.push(id);const n=g.NODES[id]; if(n.kind!=='ch'&&!p.visited.includes(id))p.visited.push(id);};
+      const orig=S.av.position.clone(); let n=0, ult='', rep=0; S.wp=null;
+      for(;n<400;n++){ if(n%12===0) await W(30); cerrar(); S.misGoal=null; p.missions.leer23||0; try{d.CINE.on=false;}catch(e){} S.misSkip='*'; d.misTick(n); cerrar();
+        if(!p.mact&&Object.keys(p.done).length){ const po=p.pos; for(const v of [Object.keys(p.done)[0],'start']){ p.pos=v; if(!d.kGuiaDest()&&!g.REGIONS.every(R=>p.regions[R.id]&&p.regions[R.id].complete)) mal.push('al volver a '+v+' se pierde, desde '+po); } p.pos=po; }
+        const q=d.kGuiaDest(); if(!q){ if(g.REGIONS.every(R=>p.regions[R.id]&&p.regions[R.id].complete)) break; mal.push('sin guía en '+p.pos+' · hechas '+Object.keys(p.done).length); break; }
+        const k=q.name.replace(/^Llegaste.*|^Tocá el botón.*/,'')+Math.round(q.x)+','+Math.round(q.z); rep=k===ult?rep+1:0; ult=k; if(rep>3){ mal.push('se repite: '+q.name+' en '+p.pos); break; }
+        /* ¿se puede llegar? algún punto libre cerca del destino */
+        let lib=false; for(let r=0;r<=2.2&&!lib;r+=.55) for(let a=0;a<12&&!lib;a++) lib=!d.blockedAt(q.x+Math.cos(a*.5236)*r,q.z+Math.sin(a*.5236)*r); if(!lib) mal.push('destino tapado: '+q.name);
+        if(n<14||/etapa|destello|último/.test(q.name)&&dice.length<34) dice.push(q.name);
+        tp(q.x,q.z);
+        if(p.mact){ const m=S.mis[p.mact.id]; if(m.d.kind==='act'){ if(!/tocá ⠿/.test(d.kGuiaDest().name)) mal.push('no explica cómo: '+m.d.id); d.misDone(m); } else if(m.d.kind==='record'||m.d.kind==='photo'){ d.misDone(m); } else { S.misSkip='*'; d.misTick(n+.5); if(p.mact&&!p.mact.has&&m.d.kind==='fetch') mal.push('no levanta: '+m.d.id); } continue; }
+        const ne=id=>S.markers[id]&&Math.hypot(S.markers[id].position.x-q.x,S.markers[id].position.z-q.z)<.1;
+        const mi=Object.values(S.mis).find(m=>!p.missions[m.d.id]&&Math.hypot(m.gp[0]-q.x,m.gp[1]-q.z)<.1&&/^Ayudá/.test(q.name));
+        if(mi){ if(!d.misOpen(mi,p)) await W(1100); if(!d.misOpen(mi,p)) mal.push('misión cerrada: '+mi.d.id); d.openMission(mi); const y=document.querySelector('#v3sheet .mis-yes'); y?y.click():mal.push('sin «Dale»: '+mi.d.id); continue; }
+        const lo=d.loreFalta(Math.max(0,d.etapaPend())).find(l=>Math.hypot(l.x-q.x,l.z-q.z)<.1); if(lo&&/destello|descubrir/.test(q.name)){ d.loreDo(lo); continue; }
+        const id=Object.keys(S.markers).find(ne); if(id){ S.onStop=null; const l0=llega.length; tp(q.x+2.4,q.z); d.autoEnter(); if(llega.length===l0) mal.push('acercarse no abre: '+id); const N=g.NODES[id]; if(N.kind==='ch') p.done[id]={s:1}; else if(/desafío/.test(q.name)){ const f=d.examReq(N.r,true).filter(x=>x.have<x.need); if(f.length) mal.push('desafío sin requisitos: '+id); p.regions[N.r===undefined?'':g.REGIONS[N.r].id]={complete:1}; } continue; }
+        mal.push('destino sin nada: '+q.name); break; }
+      g.arrive=arr; cerrar(); const fin=g.REGIONS.filter(R=>p.regions[R.id]&&p.regions[R.id].complete).length;
+      return {ok:!mal.length&&fin===g.REGIONS.length,d:`${n} pasos seguidos con la guía · etapas completas: ${fin} de ${g.REGIONS.length} · paradas: ${Object.keys(p.done).length} · problemas: ${[...new Set(mal)].slice(0,14).join(' | ')||'ninguno'} · dice: ${dice.join(' → ')}`};"""
 
 META = COMUN + """
       const m=d.metaP(); m.g=['ora','saluda','camina']; m.c={}; m.ok=0; m.cal=5; m.vueltas=0; const own=d.gearState().own, gi=own.indexOf('cam7'); if(gi>=0) own.splice(gi,1);
@@ -587,6 +638,10 @@ CELU = {
 }
 
 
+KIDSCELU = {'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
+    'kidscurso': ('Kids: las 9 etapas de punta a punta, siempre con un próximo paso', KIDSCURSO)}
+
+
 async def correr(b, nombre, rama, pruebas, movil, elegidas, res):
     pr = {k: v for k, v in pruebas.items() if not elegidas or k in elegidas}
     if not pr: return
@@ -597,6 +652,10 @@ async def correr(b, nombre, rama, pruebas, movil, elegidas, res):
         ctx = await b.new_context(viewport={'width': 1280, 'height': 720})
     await ctx.route('**/*', servir)
     pg = await ctx.new_page(); errores = []
+    async def foto(n):
+        try: await pg.screenshot(path=os.path.join(OUT, n + '.png'), timeout=90000)
+        except Exception: pass
+    await pg.expose_function('__foto', foto)
     def err(e):
         st = getattr(e, 'stack', '') or ''
         # solo cuentan los errores del código del juego; los de scripts de afuera (que en la prueba no cargan) se anotan aparte
@@ -632,6 +691,7 @@ async def main():
         await correr(b, 'Hero en compu', 'hero', HERO, False, elegidas, res)
         await correr(b, 'Hero en celular', 'hero', CELU, True, elegidas, res)
         await correr(b, 'Kids', 'kids', KIDS, False, elegidas, res)
+        await correr(b, 'Kids en celular', 'kids', KIDSCELU, True, elegidas, res)
         await b.close()
     bien = sum(1 for r in res if r[2])
     with open(os.path.join(OUT, 'informe.md'), 'w', encoding='utf-8') as f:

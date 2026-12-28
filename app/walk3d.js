@@ -2174,7 +2174,12 @@ function fanInit() {
 const MINI = { cv: null, t: 0 };
 // Hero: los hitos de cada etapa no van en fila sobre el camino; se reparten por la etapa (cerca del lugar que nombran) en suelo alcanzable.
 // El camino queda como guía: "Caminar a…" sigue el camino y después hace un tramo recto (verificado libre) hasta el hito.
-function nodeActive() { const g = G(), p = g.P(), cur = g.NODES[p.pos]; if (cur && cur.kind === 'ch' && !g.isDone(cur.id)) return cur.id; const L = nextList(); return L[0] || null; }
+function nodeActive() { const g = G(), p = g.P(), cur = g.NODES[p.pos]; if (cur && cur.kind === 'ch' && !g.isDone(cur.id)) return cur.id; const L = nextList(); if (!S || S.hx) { if (L[0]) return L[0]; } const q = sigue(); return q && !q.lock ? q.id : null; }
+/* lo que sigue en la historia, esté donde esté el jugador (antes dependía de la última parada pisada: al volver sobre una ya hecha, el juego se quedaba sin próximo paso) */
+function sigue() {
+  const g = G(), v = k => g.visited(k); for (const R of g.REGIONS) { const i = k => R.id + '-' + k; if (v(i('gate'))) continue;
+    for (const k of ['n1', 'n2', 'n3', 'fA', 'n4', 'n5', 'gate']) { let id = i(k); if (v(id) || (k === 'fA' && v(i('fB')))) continue; if (!g.NODES[id]) continue; return { id, lock: g.reachable(id) ? null : puertaLock(id) }; } } return null;
+}
 function scatterNodes(g, HW) {
   S.npos = {}; if (!S.hx || !HW) return; const used = [];
   const wet = (x, z) => { if (waterWet(x, z, null) > .06) return true; for (const B of WATER.basins) if (Math.hypot(x - B.x, z - B.z) < B.r * 1.3 + 1.5) return true; return false; };
@@ -2643,7 +2648,7 @@ function buildMissions(scene, g, hx, HW, rr) {
 const MIS_PUERTA = [['posada', 'oveja', 'adorar', 'leche'], ['taller', 'pozo', 'ana', 'clavos'], ['miel', 'tunica', 'orilla', 'odre'], ['cantaro', 'peces', 'lago', 'velaremendada'], ['canasta', 'amigos', 'soga', 'sopa'],
   ['perdida', 'semillas', 'moneda', 'mostaza'], ['viuda', 'cantaro2', 'cantarohombre', 'aceitelagar'], ['especias', 'cirene', 'lienzo', 'perfumes'], ['pez', 'emaus', 'corderos', 'lena']];
 const PUERTA_ANTES = ['n1', 'n2', 'n3', 'n4'], PUERTA_ABRE = { n2: 0, n3: 1, fA: 2, fB: 2, n5: 3 };
-const aQuien = n => ('a ' + String(n).replace(/^(El|La|Los|Las|Un|Una) /, m => m.toLowerCase())).replace(/^a el /, 'al ');
+const aQuien = n => ('a ' + String(n).replace(/^(El|La|Los|Las|Un|Una|Uno) /, m => m.toLowerCase())).replace(/^a el /, 'al ');
 const MIS_BY = {}; MISSIONS.forEach(d => { MIS_BY[d.id] = MIS_BY[d.id] || d; });
 function puertaDe(misId) { for (let r = 0; r < MIS_PUERTA.length; r++) { const i = MIS_PUERTA[r].indexOf(misId); if (i >= 0) return { r, i }; } return null; }
 /* ¿qué misión falta para abrir esta parada? (null si nada) */
@@ -2662,9 +2667,9 @@ function puertaTick() {
     setTimeout(() => { misPop('¡Se abrió una misión!', m.d.giver.name + ' te necesita'); svToast(`❗ ${m.d.giver.name} te necesita. Ayudalo y se abre la próxima parada.`, m.d.giver.name + ' te necesita. Ayudalo y se abre la próxima parada.'); }, 1800); break; }
 }
 function puertaGoal() {
-  if (!S || !S.mis || S.misGoal) return null; const g = G(), p = g.P(), cur = g.NODES[p.pos]; if (cur && cur.kind === 'ch' && !g.isDone(cur.id)) return null;
-  const nx = (g.ADJ[p.pos] || []).filter(id => !g.visited(id)), lk = nx.map(puertaLock).find(Boolean); if (!lk || nx.some(id => g.reachable(id))) return null; const m = S.mis[lk.mis]; if (!m) return null;
-  return { hot: 1, ic: '❗', t: 'Ayudá ' + aQuien(lk.who), sub: 'Su misión abre la próxima parada de la historia.', b: 'Ver camino', fn: () => guiaWp(m.gp[0], m.gp[1], lk.who) };
+  if (!S || !S.mis || (S.misGoal && !S.misGoal.cap)) return null; const g = G(), p = g.P(), cur = g.NODES[p.pos]; if (cur && cur.kind === 'ch' && !g.isDone(cur.id)) return null;
+  if (S.hx && nextList().length) return null; const q = sigue(), lk = q && q.lock; if (!lk) return null; const m = S.mis[lk.mis]; if (!m) return null;
+  return { hot: 1, ic: '❗', t: 'Ayudá ' + aQuien(lk.who), sub: 'Su misión abre la próxima parada de la historia.', b: 'Ver camino', fn: () => guiaWp(m.gp[0], m.gp[1], lk.who), gp: m.gp };
 }
 function puertaHecha(d) {
   const q = puertaDe(d.id); if (!q) return; const g = G(), R = g.REGIONS[q.r], ks = Object.keys(PUERTA_ABRE).filter(k => PUERTA_ABRE[k] === q.i), n = ks.map(k => g.NODES[R.id + '-' + k]).filter(Boolean);
@@ -2672,6 +2677,8 @@ function puertaHecha(d) {
   const j = q.i === 0 && (MAT.jue || []).find(e => e.d.r === q.r && !(matP().jue || {})[e.d.type]); if (j) setTimeout(() => { try { jueLit(j); svToast(`🧩 También se abrió un juego especial: «${j.d.title}». Buscá el puesto que brilla.`, `También se abrió un juego especial: ${j.d.title}. Buscá el puesto que brilla.`); } catch (e) {} }, 8200);
 }
 let S0 = null, S_poiPts = null;
+/* grabar un salmo o sacar una foto es opcional: mientras está pendiente no frena la historia ni las otras misiones */
+const misCap = d => !!d && (d.kind === 'record' || d.kind === 'photo');
 function misState() { const p = G().P(); p.missions = p.missions || {}; return p; }
 /* una misión se ofrece si su etapa está abierta y, si es parte de una cadena, cuando ya terminaste la anterior */
 function misOpen(m, p) { return regionOpen(m.d.r) && (!m.d.after || !!(p && p.missions && p.missions[m.d.after])) && puertaAbierta(m.d); }
@@ -2716,13 +2723,13 @@ function misTick(t) {
   const act = p.mact && S.mis[p.mact.id]; S.misGoal = null;
   if (act) {
     const d = act.d, has = p.mact.has; let goal, txt;
-    const cap = d.kind === 'record' || d.kind === 'photo';
+    const cap = misCap(d);
     if (cap) { goal = act.gp; txt = d.hint; }
     else if (d.kind === 'act') { goal = act.tp; txt = d.hint; }
     else if (d.kind === 'deliver') { goal = act.tp; txt = `Llevale ${d.item.name} a ${d.target.name}`; }
     else if (!has) { goal = act.pp; txt = `Buscá ${d.item.name}`; if (act.pick) { act.pick.visible = true; act.pick.rotation.y = t; } }
     else { goal = act.gp; txt = `Volvé con ${d.item.name}`; }
-    S.misGoal = { gp: goal, txt, who: d.giver.name };
+    S.misGoal = { gp: goal, txt, who: d.giver.name, cap, act: d.act, open: cap ? () => openCapture(act) : null };
     if (act.ring) { act.ring.visible = !cap && (d.kind !== 'fetch' || !has); act.ring.material.opacity = .45 + Math.sin(t * 4) * .25; }
     if (!sheetUp()) {
       if (d.kind === 'fetch' && !has && d2(act.pp) < 1.6) { p.mact.has = true; G().save(); misCarry(act, true); if (act.ring) act.ring.visible = false; misPop('Conseguiste', d.item.name.replace(/^(el|la) /, '').replace(/^./, c => c.toUpperCase())); }
@@ -2731,11 +2738,11 @@ function misTick(t) {
       else if (has && d2(goal) < 2.4) misDone(act);
     }
     const C = S.yaw + S.camYaw, dx = goal[0] - a.x, dz = goal[1] - a.z, xs = dx * -Math.cos(C) + dz * Math.sin(C), ys = dx * Math.sin(C) + dz * Math.cos(C);
-    ui.hidden = false; ui.lastChild.textContent = txt; ui.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; ui.firstChild.style.visibility = cap ? 'hidden' : ''; ui.classList.toggle('tap', cap); ui.onclick = cap ? () => openCapture(act) : null;
-    const mn = S.misMin === p.mact.id; ui.classList.toggle('min', mn); if (mn) { ui.firstChild.style.visibility = ''; ui.onclick = () => { S.misMin = null; }; }
+    ui.hidden = false; ui.lastChild.textContent = txt; ui.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; ui.firstChild.style.visibility = cap ? 'hidden' : ''; ui.classList.toggle('tap', cap); ui.classList.toggle('cap', cap); ui.onclick = cap ? () => openCapture(act) : null;
+    const mn = !cap && S.misMin === d.id; ui.classList.toggle('min', mn); if (mn) { ui.firstChild.style.visibility = ''; ui.onclick = () => { S.misMin = null; }; }
   } else if (!ui.hidden) ui.hidden = true;
   if (sheetUp() || S.walking) return;
-  if (!act) for (const id in S.mis) { const m = S.mis[id]; if (p.missions[id] || !misOpen(m, p)) continue; const dd = d2(m.gp); if (dd < 2.6) { if (S.misSkip !== id) { S.joy.x = 0; S.joy.y = 0; openMission(m); } } else if (S.misSkip === id && dd > 9) S.misSkip = null; }
+  if (!act || misCap(act.d)) for (const id in S.mis) { const m = S.mis[id]; if (p.missions[id] || !misOpen(m, p)) continue; const dd = d2(m.gp); if (dd < 2.6) { if (S.misSkip !== id) { S.joy.x = 0; S.joy.y = 0; if (m === act) { S.misSkip = id; openCapture(m); } else openMission(m); } } else if (S.misSkip === id && dd > 9) S.misSkip = null; }
 }
 
 /* ---------- mundo abierto: lugares para explorar y mapa general ---------- */
@@ -4272,12 +4279,12 @@ function wpSync() {
   if (!S.wpObj) { const g = new THREE.Group(); const beam = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.05, .16, 12, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#E8A070', transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: true })), 12); beam.position.y = 6; g.add(beam); const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.3, 40), new THREE.MeshBasicMaterial({ color: '#FF6A4A', transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .1; g.add(ring); g.userData.ring = ring; S.scene.add(g); S.wpObj = g;
     const sh = new THREE.Shape(); sh.moveTo(0, .9); sh.lineTo(.55, .1); sh.lineTo(.2, .1); sh.lineTo(.2, -.6); sh.lineTo(-.2, -.6); sh.lineTo(-.2, .1); sh.lineTo(-.55, .1); sh.closePath(); const ag = new THREE.ShapeGeometry(sh); ag.rotateX(Math.PI / 2); /* la punta mira a +Z, hacia donde apunta rotation.y = atan2(dx, dz) */ const ar = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); const ap = new THREE.Group(); ar.scale.setScalar(1.5); ap.add(ar); ar.position.z = 0; S.scene.add(ap); S.wpArrow = ap; }
   S.wpObj.visible = S.wpArrow.visible = !!S.wp; if (S.wp) S.wpObj.position.set(S.wp.x, yAt(S.wp.x, S.wp.z), S.wp.z);
-  let el = document.getElementById('v3wp'); if (!el) { el = document.createElement('div'); el.id = 'v3wp'; el.className = 'v3mis v3wp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3l7 16-7-4-7 4Z" fill="currentColor"/></svg></i><span></span><button aria-label="Quitar destino">✕</button>'; document.body.appendChild(el); el.querySelector('button').onclick = () => { S.wp = null; wpSync(); }; }
+  let el = document.getElementById('v3wp'); if (!el) { el = document.createElement('div'); el.id = 'v3wp'; el.className = 'v3mis v3wp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3l7 16-7-4-7 4Z" fill="currentColor"/></svg></i><span></span><button aria-label="Quitar destino">✕</button>'; document.body.appendChild(el); el.querySelector('button').onclick = () => { if (S.wp && S.wp.auto) { KG.off = S.wp.auto; KG.till = now0() + 120000; } S.wp = null; wpSync(); }; }
   el.hidden = !S.wp;
 }
 function wpTick(t) {
   if (!S || !S.wp || !S.wpArrow) return; const a = S.av.position, dx = S.wp.x - a.x, dz = S.wp.z - a.z, d = Math.hypot(dx, dz);
-  if (d < 3) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
+  if (d < 3 && !S.wp.auto) { G().toast('Llegaste a ' + S.wp.name + '.'); S.wp = null; wpSync(); return; }
   const ang = Math.atan2(dx, dz); S.wpArrow.position.set(a.x + Math.sin(ang) * 2.4, a.y + .12 + Math.sin(t * 4) * .03, a.z + Math.cos(ang) * 2.4); S.wpArrow.rotation.y = ang; S.wpArrow.children[0].material.opacity = document.body.classList.contains('v3talk') || document.body.classList.contains('v3cine') ? 0 : .6 + Math.sin(t * 4) * .3; /* la flecha no aparece en medio de una escena */
   S.wpObj.userData.ring.scale.setScalar(1 + (t % 1.5) * .4); S.wpObj.userData.ring.material.opacity = .9 - (t % 1.5) * .5;
   const el = document.getElementById('v3wp'); if (el) { const C = S.yaw + S.camYaw, xs = dx * -Math.cos(C) + dz * Math.sin(C), ys = dx * Math.sin(C) + dz * Math.cos(C); el.firstChild.style.transform = `rotate(${Math.atan2(xs, ys)}rad)`; el.children[1].textContent = `${S.wp.name} · ${Math.round(d)} pasos`; }
@@ -4828,13 +4835,14 @@ function capHow(kids) {
 function openCapture(m) {
   const el = document.getElementById('v3sheet'), d = m.d, kids = !S.hx; if (!el) return; S.joy.x = 0; S.joy.y = 0;
   const close = () => { el.hidden = true; if (el._rec && el._rec.state === 'recording') { el._rec.onstop = () => { AU.on = AU.wasOn; }; el._rec.stop(); } if (el._stream) { el._stream.getTracks().forEach(t => t.stop()); el._stream = null; } };
+  const later = () => { close(); const p = misState(); if (p.mact && p.mact.id === d.id) p.mact = null; S.misSkip = d.id; S.misGoal = null; G().save(); G().toast('Queda para otro momento. ' + d.giver.name + ' te espera con el signo ❗.'); };
   if (d.kind === 'record') {
     el.innerHTML = `<div class="bag-in mis-in cap"><div class="bag-h"><b>${esc(d.title)}</b><span>Lectura en voz alta · +${ptsV(MIS_PTS)} puntos</span><button class="bag-x" aria-label="Cerrar">✕</button></div>
       <p class="mis-ask">Abrí tu Biblia en <b>${esc(d.ref)}</b> y leelo completo en voz alta. Te vamos a pedir permiso para usar el micrófono.</p>
       <p class="cap-note">La grabación queda guardada solo en este ${kids ? 'aparato' : 'celular'}. Nadie más la escucha.</p>
       <div class="cap-rec"><span class="cap-dot"></span><b class="cap-t">0:00</b></div><audio class="cap-audio" controls hidden></audio><p class="cap-err" hidden></p>
-      <div class="mis-btns"><button class="mis-yes cap-go">🎙️ Empezar a grabar</button><button class="mis-no cap-save" hidden>Guardar</button></div></div>`;
-    el.hidden = false; el.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+      <div class="mis-btns"><button class="mis-yes cap-go">🎙️ Empezar a grabar</button><button class="mis-no cap-save" hidden>Guardar</button><button class="mis-no cap-later">Dejarla para otro momento</button></div></div>`;
+    el.hidden = false; el.querySelector('.bag-x').onclick = close; el.querySelector('.cap-later').onclick = later; el.onclick = e => { if (e.target === el) close(); };
     const go = el.querySelector('.cap-go'), save = el.querySelector('.cap-save'), tEl = el.querySelector('.cap-t'), au = el.querySelector('.cap-audio'), err = el.querySelector('.cap-err'), box = el.querySelector('.cap-rec');
     let rec = null, chunks = [], t0 = 0, tm = null, blob = null; const MIN = 25;
     const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -4854,8 +4862,8 @@ function openCapture(m) {
       <p class="cap-note">Te vamos a pedir permiso para usar la cámara. La foto queda guardada solo en este ${kids ? 'aparato' : 'celular'}.</p>
       <label class="cap-chk"><input type="checkbox" class="c1"> Le hablé de Jesús</label><label class="cap-chk"><input type="checkbox" class="c2"> Mi compañero o compañera aceptó sacarse la foto</label>
       <img class="cap-img" alt="Foto del testimonio" hidden><input type="file" accept="image/*" capture="user" class="cap-file" hidden><p class="cap-err" hidden></p>
-      <div class="mis-btns"><button class="mis-yes cap-go">📷 Abrir la cámara</button><button class="mis-no cap-save" hidden>Guardar</button></div></div>`;
-    el.hidden = false; el.querySelector('.bag-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+      <div class="mis-btns"><button class="mis-yes cap-go">📷 Abrir la cámara</button><button class="mis-no cap-save" hidden>Guardar</button><button class="mis-no cap-later">Dejarla para otro momento</button></div></div>`;
+    el.hidden = false; el.querySelector('.bag-x').onclick = close; el.querySelector('.cap-later').onclick = later; el.onclick = e => { if (e.target === el) close(); };
     const go = el.querySelector('.cap-go'), save = el.querySelector('.cap-save'), file = el.querySelector('.cap-file'), img = el.querySelector('.cap-img'), err = el.querySelector('.cap-err'), c1 = el.querySelector('.c1'), c2 = el.querySelector('.c2');
     let blob = null; const ready = () => { save.hidden = !blob; save.disabled = !(c1.checked && c2.checked); }; c1.onchange = c2.onchange = ready;
     go.onclick = () => { if (!c1.checked || !c2.checked) { err.hidden = false; err.textContent = 'Primero contale de Jesús y preguntale si está de acuerdo con la foto. Después marcá las dos casillas.'; return; } err.hidden = true; file.click(); };
@@ -7629,27 +7637,61 @@ const aLp = l => /^el /i.test(l) ? 'al ' + l.slice(3) : 'a ' + l;
 function nodeWp(id) { const m = S.markers && S.markers[id], n = G().NODES[id]; if (m) guiaWp(m.position.x, m.position.z, n ? n.label : 'Tu próxima parada'); }
 function guiaWp(x, z, name) { S.wp = { x, z, name }; try { wpSync(); } catch (e) {} }
 function guiaEpPlace(at) { const p = epPlace(at); if (p) { const o = OL_PLAN.find(q => q.id === at); return { x: p.x, z: p.z, n: o ? o.name : at === 'pier' ? 'El muelle de Magdala' : 'El horno de Belén' }; } const m = (Z7.stalls || []).find(m => m.shop === at); return m ? { x: m.x, z: m.z, n: SHOPS[at] ? SHOPS[at].name : '' } : null; }
+function nodeGoal() { const g = G(), id = nodeActive(); if (!id) return null; const n = g.NODES[id], here = id === g.P().pos; return { ic: '📖', t: here ? 'Entrá ' + aLp(n.label) : 'Caminá ' + aLp(n.label), sub: here ? 'Seguí la historia: te espera el pasaje y su desafío.' : 'Seguí la historia: es tu próxima parada. Te marco el camino con una flecha.', b: here ? 'Entrar' : 'Ver camino', fn: here ? () => go(id) : () => nodeWp(id) }; }
+function histGoal() {
+  if (S.misGoal && !S.misGoal.cap) return null; const d = kGuiaDest(), g = G(); if (!d) return null; const id = nodeActive();
+  if (id && id === g.P().pos) return nodeGoal();
+  return { hot: 1, ic: d.ic || '📖', t: d.name, sub: d.sub || 'Seguí la flecha del piso.', b: 'Ver camino', fn: () => { KG.off = ''; KG.till = 0; S.wp = null; kGuiaTick(); } };
+}
+/* cómo se nombra la próxima parada para un chico */
+function kParada(n) { if (!n) return 'Tu próxima parada'; if (n.kind === 'gate') { const N = G().REGIONS[n.r + 1]; return N ? 'Llegá al final de la etapa' : 'Llegá al final del camino'; } const l = n.label || ''; return /^(junto|rumbo|entre|lejos|al |de |hito|camino|un |una |orillas|patio|el camino)/i.test(l) ? 'Próxima parada: ' + l : 'Caminá ' + aLp(l).replace(/^a (La|Las|Los) /, (m, a) => 'a ' + a.toLowerCase() + ' '); }
+/* lo que falta para el desafío de la etapa: el destello sin descubrir más cercano, una misión abierta o el desafío mismo */
+function kEtapaDest(r) {
+  const g = G(), p = misState(), a = S.av.position, cerca = L => L.sort((u, v) => Math.hypot(u.x - a.x, u.z - a.z) - Math.hypot(v.x - a.x, v.z - a.z))[0], falta = examReq(r, true).filter(x => x.have < x.need);
+  const fl = falta.find(x => x.k === 'lore'); if (fl) { const l = cerca(loreFalta(r).slice()); if (l) { const n = fl.need - fl.have; return { x: l.x, z: l.z, ic: '✨', name: Math.hypot(l.x - a.x, l.z - a.z) < 3.2 ? 'Tocá el botón para descubrirlo' : n > 1 ? `Buscá ${n} destellos dorados` : 'Buscá 1 destello dorado', sub: 'Con eso se abre el desafío de la etapa.' }; } }
+  if (falta.some(x => x.k === 'mis')) { const L = Object.values(S.mis).filter(m => m.d.r === r && !p.missions[m.d.id] && !misCap(m.d) && misOpen(m, p)).map(m => ({ x: m.gp[0], z: m.gp[1], m })), q = cerca(L); if (q) return { x: q.x, z: q.z, ic: '❗', name: 'Ayudá ' + aQuien(q.m.d.giver.name), sub: 'Con eso se abre el desafío de la etapa.' }; }
+  if (!g.REGIONS[r + 1]) { const L = ['leer23', 'leer1', 'fotopastores', 'fotofelipe'].filter(k => S.mis[k] && !p.missions[k]).map(k => ({ x: S.mis[k].gp[0], z: S.mis[k].gp[1], m: S.mis[k] })), q = cerca(L); if (q) return { x: q.x, z: q.z, ic: '❗', name: 'Ayudá ' + aQuien(q.m.d.giver.name), sub: 'Es lo último que falta para terminar el recorrido.' }; }
+  const m = S.markers[gatePend(r)]; return m ? { x: m.position.x, z: m.position.z, ic: '🏆', name: 'Hacé el desafío de la etapa', sub: 'Ya tenés todo lo que hace falta.' } : null;
+}
 /* lo que conviene hacer ahora, en orden: comer si hace falta, la misión aceptada, las épicas empezadas y la historia */
 function guiaGoals() {
   const g = G(), out = [], hx = !!S.hx;
   try { if (svOn() && svP().sat < SV.WARN) out.push({ ic: '🍞', t: 'Comé algo', sub: 'Tu alimento está bajo. Tocá el plato para comer de tu mochila; si no tenés comida, cosechá o comprá pan en un puesto.', b: 'Comer', fn: () => svEat() }); } catch (e) {}
-  if (S.misGoal) { const m = S.misGoal; out.push({ ic: '⭐', t: m.txt, sub: 'Misión de ' + m.who + '.', b: 'Ver camino', fn: m.gp ? () => guiaWp(m.gp[0], m.gp[1], m.txt) : null }); }
+  if (S.misGoal && !S.misGoal.cap) { const m = S.misGoal; out.push({ ic: '⭐', t: m.txt, sub: 'Misión de ' + m.who + '.', b: 'Ver camino', fn: m.gp ? () => guiaWp(m.gp[0], m.gp[1], m.txt) : null }); }
   if (hx) try { for (const id in EPIC) { const st = epP()[id]; if (!st || st.done || !st.s) continue; const x = epStep(id); if (!x) continue; const pl = guiaEpPlace(x.sp.at);
     out.push({ ic: '✨', t: x.E.name, sub: `Misión épica · paso ${x.st.s + 1} de ${x.E.steps.length}` + (x.today ? (pl && pl.n ? ' · en ' + pl.n : '') : ' · sigue mañana: volvé otro día de juego'), b: 'Ver camino', fn: pl && x.today ? () => guiaWp(pl.x, pl.z, pl.n || x.E.name) : null }); } } catch (e) {}
+  if (!hx) try { const hg = histGoal(); if (hg) out.push(hg); } catch (e) {} /* en Kids la historia va primero: lo demás espera abajo */
   let am = []; try { am = amGoals(); am.filter(x => x.hot).forEach(x => out.push(x)); } catch (e) {}
   let adv = null; try { adv = advGoal(); if (adv && adv.hot) out.push(adv); } catch (e) {}
   try { const ig = iniGoal(); if (ig) out.unshift(ig); } catch (e) {}
   try { const cg2 = camGoal(); if (cg2) out.push(cg2); } catch (e) {}
-  try { const pg = puertaGoal(); if (pg) out.push(pg); } catch (e) {}
+  if (hx) try { const pg = puertaGoal(); if (pg) out.push(pg); } catch (e) {}
   try { const cg = casiGoal(); if (cg) out.push(cg); } catch (e) {}
   try { const jg = jueGoal(); if (jg) out.push(jg); } catch (e) {}
-  try { const id = nodeActive(); if (id) { const n = g.NODES[id], here = id === g.P().pos; out.push({ ic: '📖', t: here ? 'Entrá ' + aLp(n.label) : 'Caminá ' + aLp(n.label), sub: here ? 'Seguí la historia: te espera el pasaje y su desafío.' : 'Seguí la historia: es tu próxima parada. Te marco el camino con una flecha.', b: here ? 'Entrar' : 'Ver camino', fn: here ? () => go(id) : () => nodeWp(id) }); } } catch (e) {}
+  if (hx) try { const ng = nodeGoal(); if (ng) out.push(ng); } catch (e) {}
+  if (S.misGoal && S.misGoal.cap) out.push({ ic: '⭐', t: S.misGoal.txt.replace(' · tocá acá', ''), sub: 'Misión de ' + S.misGoal.who + '. Hacela cuando quieras.', b: 'Abrir', fn: S.misGoal.open });
   try { out.push(metaGoal()); } catch (e) {}
   am.filter(x => !x.hot).forEach(x => out.push(x));
   if (adv && !adv.hot) out.push(adv);
   if (hx) out.push({ ic: '🔨', t: 'Trabajá en un oficio', sub: 'Cerca de los pueblos hay campos, árboles, piedras y agua. Lo que juntás sirve para comer, vender y subir de nivel.', fn: null });
   else out.push({ ic: '🗺️', t: 'Explorá el mapa', sub: 'Abrí el mapa y tocá un lugar: una flecha en el piso te lleva.', b: 'Mapa', fn: () => openMap() });
   return out;
+}
+/* Kids: la flecha del piso marca sola lo que sigue (la misión que lleva, quien lo necesita o la próxima parada). Al personaje no lo mueve nadie.
+   Si el jugador eligió otro destino en el mapa, ese manda; si cierra la flecha con ✕, vuelve a los dos minutos o cuando cambia lo que sigue. */
+const KG = { off: '', till: 0 };
+function kGuiaDest() {
+  const g = G(), m = S.misGoal; if (m && !m.cap) { if (!m.gp) return null; const cerca = Math.hypot(m.gp[0] - S.av.position.x, m.gp[1] - S.av.position.z) < 3; return { x: m.gp[0], z: m.gp[1], name: cerca && m.act === 'pray' ? 'Llegaste: tocá ⠿ abajo a la derecha y después 🙏' : cerca && m.act === 'wave' ? 'Llegaste: tocá ⠿ abajo a la derecha y después 👋' : m.txt }; }
+  const cur = g.NODES[g.P().pos]; if (cur && cur.kind === 'ch' && !g.isDone(cur.id)) { const k = S.markers[cur.id]; return k ? { x: k.position.x, z: k.position.z, name: kParada(cur) } : null; }
+  const ep = etapaPend(); if (ep >= 0) { const d = kEtapaDest(ep); if (d) return d; }
+  const pg = puertaGoal(); if (pg) { return { x: pg.gp[0], z: pg.gp[1], name: pg.t, ic: '❗', sub: pg.sub }; }
+  const id = nodeActive(), k = id && S.markers[id]; return k ? { x: k.position.x, z: k.position.z, name: kParada(g.NODES[id]) } : null;
+}
+function kGuiaTick() {
+  if (S.hx || !iniP().fin || S.pocket || (S.wp && !S.wp.auto)) return; const d = kGuiaDest(), w = S.wp;
+  if (!d) { if (w) { S.wp = null; wpSync(); } return; }
+  const key = d.name + Math.round(d.x) + ',' + Math.round(d.z); if (w && w.auto === key) return; if (KG.off === key && now0() < KG.till) { if (w) { S.wp = null; wpSync(); } return; }
+  S.wp = { x: d.x, z: d.z, name: d.name, auto: key }; wpSync();
 }
 function guiaChip() {
   if (GUIA.chip && document.body.contains(GUIA.chip)) return GUIA.chip;
@@ -7680,7 +7722,7 @@ function guiaTick(dt) {
   if (!S || !S.av) return; if (S.lowm == null) { S.lowm = LOWMEM(); document.body.classList.toggle('lowmem', S.lowm); } TXS.t -= dt; if (S.lowm) try { txShrink(); } catch (e) {} const ok = guiaReady(), chip = guiaChip(); if (chip.hidden !== !ok) chip.hidden = !ok; /* escribirlo igual en cada cuadro rehacía estilos */
   if (!ok) { if (GUIA.cur) { GUIA.el.classList.remove('on'); GUIA.ring.hidden = true; GUIA.until += dt * 1000; } return; }
   if (GUIA.cur) { GUIA.el.classList.add('on'); guiaRing(); if (performance.now() > GUIA.until) guiaHide(); }
-  GUIA.gT -= dt; if (GUIA.gT <= 0) { GUIA.gT = 1; GUIA.goals = guiaGoals(); const top = GUIA.goals[0], bt = chip.querySelector('b'); if (top && bt.textContent !== top.t) bt.textContent = top.t; }
+  GUIA.gT -= dt; if (GUIA.gT <= 0) { GUIA.gT = 1; try { kGuiaTick(); } catch (e) {} GUIA.goals = guiaGoals(); const top = GUIA.goals[0], bt = chip.querySelector('b'); if (top && bt.textContent !== top.t) bt.textContent = top.t; }
   GUIA.play = (GUIA.play || 0) + dt;
   if (!GUIA.hT || now0() > GUIA.hT) { GUIA.hT = now0() + 30000; try { histTick(); if (!GUIA.rc && GUIA.play > 25 && !CINE.on) { GUIA.rc = 1; const r = recapDue(); G().save(); if (r) setTimeout(() => { if (!sheetUp()) recapShow(r[0], r[1]); else GUIA.rc = 0; }, 400); } } catch (e) { console.warn('historial', e); } }
   if (!NOTI.sync || NOTI.sync !== notiHoy()) { NOTI.sync = notiHoy(); notiSync(); notiJugue(); try { navigator.clearAppBadge && navigator.clearAppBadge().catch(() => {}); } catch (e) {} }
@@ -7756,7 +7798,7 @@ function casiList() {
   try { if (!hx) { const a = albP(); for (const pg of ALB_PAGES) { const L = ALB.filter(c => c.pg === pg[0]), f = L.filter(c => !a.have[c.id]).length; if (f > 0 && f <= 2 && L.length > 3) { add('alb' + pg[0], pg[1], `Te ${f === 1 ? 'falta 1 figurita' : 'faltan ' + f + ' figuritas'} para completar «${pg[2]}»`, 'Los sobres llegan con misiones, desafíos y regalos de amigos.', 1 - f / L.length); break; } } } } catch (e) {}
   try { const cur = g.NODES[p.pos], r = cur ? cur.r : null; if (r != null && g.REGIONS[r]) { const R = g.REGIONS[r].id, need = ['n1', 'n2', 'n3', ['fA', 'fB'], 'n4', 'n5'], fal = need.filter(k => Array.isArray(k) ? !k.some(x => g.isDone(R + '-' + x)) : !g.isDone(R + '-' + k));
     if (fal.length === 1) add('etapa' + R, '🏁', 'Te falta 1 parada para terminar la etapa ' + g.REGIONS[r].name, 'Después te espera el Desafío de la etapa.', 5 / 6); } } catch (e) {}
-  try { if (S && S.misGoal && S.misGoal.gp && S.av) { const m = S.misGoal, d = Math.hypot(m.gp[0] - S.av.position.x, m.gp[1] - S.av.position.z); if (d < 28) add('mis' + (misState().mact || {}).id, '⭐', '¡Ya casi terminás la misión!', m.txt, 1 - d / 60, () => guiaWp(m.gp[0], m.gp[1], m.txt), 'Ver camino'); } } catch (e) {}
+  try { if (S && S.misGoal && S.misGoal.gp && !S.misGoal.cap && S.av) { const m = S.misGoal, d = Math.hypot(m.gp[0] - S.av.position.x, m.gp[1] - S.av.position.z); if (d < 28) add('mis' + (misState().mact || {}).id, '⭐', '¡Ya casi terminás la misión!', m.txt, 1 - d / 60, () => guiaWp(m.gp[0], m.gp[1], m.txt), 'Ver camino'); } } catch (e) {}
   return out.sort((a, b) => b.k - a.k);
 }
 function casiTick(t) {
@@ -10404,16 +10446,19 @@ function poseOff() { if (POSE.cine) { POSE.cine = 0; cineRays(false); cineUI(fal
 function nearestPath(x, z) { let d = Infinity; for (const p of S.allPts) { const q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < d) d = q; } return Math.sqrt(d); }
 /* mundo abierto: se puede caminar por todo el terreno; las historias de cada etapa siguen en orden */
 function frontier() { return (S.zEnd ?? -1e9) + 10; }
+/* primera etapa con el final visitado y el desafío sin superar (-1 si no hay) */
+function etapaPend() { const g = G(), p = g.P(); return g.REGIONS.findIndex(R => (p.visited || []).includes(R.id + '-gate') && !((p.regions || {})[R.id] || {}).complete); }
+function gatePend(r) { return r >= 0 ? G().REGIONS[r].id + '-gate' : null; }
 function sheetUp() { const v = document.getElementById('v3sheet'); return CINE.on || (v && !v.hidden) || !!document.querySelector('.sheet:not([hidden])') || !document.getElementById('arcade').hidden; }
 function autoEnter() {
-  const g = G(), p = g.P(), a = S.av.position, pri = p.inicio && !p.inicio.fin && !p.inicio.s ? nodeActive() : null; let best = null, bd = .95 * .95;
+  const g = G(), p = g.P(), a = S.av.position, pri = !S.hx || (p.inicio && !p.inicio.fin && !p.inicio.s) ? (!S.hx && gatePend(etapaPend()) || nodeActive()) : null; let best = null, bd = .95 * .95;
   if (pri && S.markers[pri] && pri !== S.onStop) { const m = S.markers[pri]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 < 3.4 * 3.4) best = pri; }
   for (const id in S.markers) { const m = S.markers[id], d = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2; if (d < bd) { bd = d; best = id; } }
-  if (!best) { if (S.onStop) { const m = S.markers[S.onStop]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 > 2.4) S.onStop = null; } return; }
+  if (!best) { if (S.onStop) { const m = S.markers[S.onStop]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 > (S.onStop === pri ? 25 : 2.4)) S.onStop = null; } return; } /* la que se abre de lejos se vuelve a ofrecer recién al alejarse 5 m: si no, atrapaba al que la cerraba */
   if (best === S.onStop) return;
   S.onStop = best; const n = g.NODES[best];
   if (!g.reachable(best)) { if (performance.now() - (S.lockT || 0) > 8000) { S.lockT = performance.now(); g.toast('Podés recorrer este lugar. Su historia se abre cuando termines las anteriores.'); } return; }
-  const pending = n.kind === 'ch' ? !g.isDone(best) : !g.visited(best);
+  const pending = n.kind === 'ch' ? !g.isDone(best) : !g.visited(best) || (n.kind === 'gate' && !(((p.regions || {})[g.REGIONS[n.r].id] || {}).complete));
   if (!pending) { if (best !== p.pos) { p.pos = best; g.save(); S.sig = ''; } return; }
   S.joy.x = 0; S.joy.y = 0; S.keys = {}; const kn = document.querySelector('#v3joy i'); if (kn) kn.style.transform = '';
   const m = S.markers[best]; a.x = m.position.x; a.z = m.position.z; S.freeMoving = false;
@@ -14080,6 +14125,7 @@ addEventListener('keyup', e => { if ((e.key || '').toLowerCase() === 'e') axHold
 addEventListener('touchstart', () => document.body.classList.add('v3touch'), { once: true, passive: true });
 /* requisitos para rendir el examen de cada etapa: carteles descubiertos, misiones de la etapa y nivel (Hero). Kids pide la mitad y no pide nivel */
 const EXQ = { lore: [6, 7, 7, 4, 3, 2, 5, 5, 3], mis: [3, 3, 3, 2, 2, 2, 2, 2, 2], lv: [3, 5, 7, 9, 11, 13, 15, 17, 19] };
+function loreFalta(r) { const dl = dyP().dlore || {}, pz = S.pois || []; return (S.lore || []).filter(l => { if (!Array.isArray(l.info) || !l.info[0] || dl[l.info[0]] || l.act) return false; let b = null, bd = 1e9; for (const q of pz) { const d = (q.x - l.x) ** 2 + (q.z - l.z) ** 2; if (d < bd) { bd = d; b = q; } } return !!b && b.r === r; }); }
 function examReq(r, kids) { try { if (!S || !S.pois) return []; const pz = S.pois, regOf = (x, z) => { let b = null, bd = 1e9; for (const q of pz) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < bd) { bd = d; b = q; } } return b ? b.r : -1; };
   const dl = (dyP().dlore) || {}, lore = (S.lore || []).filter(l => Array.isArray(l.info) && l.info[0] && regOf(l.x, l.z) === r), seen = new Set(lore.filter(l => dl[l.info[0]]).map(l => l.info[0])), tot = new Set(lore.map(l => l.info[0])).size;
   const mp = misState().missions || {}, ms = MISSIONS.filter(d => d.r === r), mdone = ms.filter(d => mp[d.id]).length;
