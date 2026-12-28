@@ -1704,8 +1704,10 @@ async function lobby() {
         // después de dos intentos se puede entrar igual: lo que falte se pide al jugar (y se sigue bajando atrás)
         if (tries >= 2 && !U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); U.note.textContent += ' O entrá igual: el juego carga lo que falte mientras jugás.'; U.alt.onclick = () => { U.alt.hidden = U.go.hidden = true; U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); LOBBY.done = true; dlFetch(c, miss, () => {}).then(f => { if (!f.length) purge(); }).catch(() => {}); resolve(U); }; }
         return; }
-      LOBBY.done = true; purge(); U.prog(1, '¡Listo! Mundo guardado ✓'); U.note.textContent = 'Todo listo para jugar sin cortes.'; U.go.hidden = false; U.go.textContent = '¡Listo! Entrar'; U.go.classList.add('ready');
-      U.go.onclick = () => { U.go.hidden = true; U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); resolve(U); }; };
+      LOBBY.done = true; purge(); U.prog(1, '¡Listo! Mundo guardado ✓'); U.note.textContent = 'Todo listo: ya entrás.'; U.go.hidden = true;
+      /* 28/12 (Gui): al terminar la bajada se entra solo, sin tocar otra vez «Entrar» (3 de 10 se iban ahí). Si la pantalla está apagada o en otra pestaña, espera a que vuelva */
+      let fue = false; const $c = () => !MODO.pasa && MODO.k === 'amigos' && MODO.code.length < 6 && (MODO.code || (document.activeElement && document.activeElement.classList.contains('lb-code'))); /* si está por escribir el código de una sala, espera a que toque «Entrar» */ const entra = () => { if (fue || document.hidden) return; const inp = $c(); if (inp) { U.note.textContent = 'Todo listo para jugar sin cortes.'; U.go.hidden = false; U.go.textContent = '¡Listo! Entrar'; U.go.classList.add('ready'); U.go.onclick = () => { MODO.pasa = 1; entra(); }; return; } U.go.hidden = true; fue = true; document.removeEventListener('visibilitychange', entra); U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); resolve(U); };
+      document.addEventListener('visibilitychange', entra); setTimeout(entra, 900); };
     run();
   });
 }
