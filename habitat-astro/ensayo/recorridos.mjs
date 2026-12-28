@@ -9,7 +9,7 @@ before(async () => { await fetch(C + "/ensayo/cero"); });
 
 // Quién entra a cada panel. Si alguien suma una ruta de panel o cambia un permiso, acá se ve.
 const ROLES = ["", "alumno", "voluntario", "profe", "musico", "tutor", "raquel", "direccion"];
-const ENTRA = { tutor: ["tutor", "raquel", "direccion"], inscripciones: ["tutor", "raquel", "direccion"], finanzas: ["raquel", "direccion"], ingresos: ["raquel", "direccion"], sembradores: ["direccion"], "kh-stats": ["direccion"], vigia: ["direccion"], edicion: ["direccion"], oracion: ["voluntario", "direccion"] };
+const ENTRA = { tutor: ["tutor", "raquel", "direccion"], inscripciones: ["tutor", "raquel", "direccion"], finanzas: ["raquel", "direccion"], ingresos: ["raquel", "direccion"], sembradores: ["direccion"], "kh-stats": ["direccion"], vigia: ["direccion"], "clases-2027": ["direccion"], edicion: ["direccion"], oracion: ["voluntario", "direccion"] };
 for (const [ruta, L] of Object.entries(ENTRA)) test("quién entra a " + ruta, async () => { const si = []; for (const r of ROLES) { const x = await va(r, ruta); assert.ok(x.s < 500, `${r || "sin cuenta"} → ${x.s}`); if (x.s === 200 && x.j && !x.j.error) si.push(r); } assert.deepEqual(si.sort(), [...L].sort()); });
 test("sin permiso no se puede escribir en ningún panel", async () => {
   for (const ruta of ["tutor", "finanzas", "ingresos", "inscripciones", "sembradores", "lista", "edicion", "oracion"]) for (const r of ["", "alumno"]) for (const op of ["cobro", "alumno", "vol", "tutor", "plan", "borrar"]) { const x = await va(r, ruta, { op, id: "x", alumnoId: "ana-r-os", title: "x", monto: 1 }); assert.ok([400, 401, 403, 404, 405].includes(x.s), `${r || "sin cuenta"} ${ruta} ${op} → ${x.s}`); }
@@ -67,3 +67,16 @@ test("un mes entero de avisos, cada día dos veces: el segundo intento no manda 
   assert.deepEqual([...new Set(rep)], []); assert.ok(total > 10, "salieron " + total);
 });
 test("ninguna ruta se rompió ni quiso salir a internet", async () => { const p = await (await fetch(C + "/ensayo/parte")).json(); assert.deepEqual(p.fallas, []); assert.deepEqual(p.afuera, []); });
+
+test("Clases 2027: un «está bien» vale hasta que alguien cambia la clase, y las fechas se intercambian", async () => {
+  let r = await va("direccion", "clases-2027"); const de = (t) => r.j.clases.find((c) => c.title.startsWith(t)), mio = (c) => r.j.votos.find((v) => v.claseId === c._id && v.vale);
+  assert.equal((await va("tutor", "clases-2027", { op: "ok", clases: [{ id: de("Tema dos")._id, sello: de("Tema dos").sello }] })).s, 403);
+  const c0 = de("Tema dos"); r = await va("direccion", "clases-2027", { op: "ok", clases: [{ id: c0._id, sello: c0.sello }] }); assert.equal(mio(de("Tema dos")).estado, "ok");
+  r = await va("direccion", "clases-2027", { op: "cambio", id: c0._id, sello: c0.sello, comentario: "Probemos otro profe" }); assert.equal(mio(de("Tema dos")).estado, "cambio");
+  r = await va("direccion", "clases-2027", { op: "editar", id: c0._id, sello: c0.sello, title: "Tema dos", profe: "Nadia Nueva" }); assert.equal(de("Tema dos").profe, "Nadia Nueva"); assert.equal(mio(de("Tema dos")).estado, "ok");
+  // con la versión vieja de la clase no se guarda nada
+  assert.equal((await va("direccion", "clases-2027", { op: "editar", id: c0._id, sello: c0.sello, title: "x", profe: "y" })).s, 409);
+  const u = de("Tema uno"), d = de("Tema dos"); r = await va("direccion", "clases-2027", { op: "permutar", id: u._id, sello: u.sello, con: d._id });
+  assert.equal(de("Tema uno").fecha, d.fecha); assert.equal(de("Tema dos").fecha, u.fecha); assert.equal(de("Tema dos").profe, "Nadia Nueva");
+  assert.equal((await va("direccion", "clases-2027", { op: "permutar", id: de("Tema uno")._id, sello: de("Tema uno").sello, con: de("Tema tres")._id })).s, 400);
+});
