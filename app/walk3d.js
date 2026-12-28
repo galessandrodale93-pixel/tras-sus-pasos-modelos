@@ -7670,7 +7670,8 @@ const GUIA_PREG = [
 const guiaDef = k => GUIA_PISTAS[k] || GUIA_PREG.find(q => 'q_' + q.k === k);
 function guiaP() { const p = G().P(); p.guia = p.guia || {}; return p.guia; }
 function guiaVis(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { if (e.hidden) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue; const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight) return e; } return null; }
-function guiaReady() { const b = document.body.classList; if (!S || !b.contains('v3on') || b.contains('v3lb') || b.contains('v3talk') || b.contains('v3cine') || sheetUp()) return false; const v = document.getElementById('view3d'), m = document.getElementById('v3map'), mo = document.getElementById('v3more'); return !(v && v.hidden) && !(m && !m.hidden) && !(mo && !mo.hidden) && !document.getElementById('v3recap'); }
+const PARADO = matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:700px)'); /* con el cartel «Girá el celular» puesto nada arranca detrás */
+function guiaReady() { const b = document.body.classList; if (PARADO.matches || !S || !b.contains('v3on') || b.contains('v3lb') || b.contains('v3talk') || b.contains('v3cine') || sheetUp()) return false; const v = document.getElementById('view3d'), m = document.getElementById('v3map'), mo = document.getElementById('v3more'); return !(v && v.hidden) && !(m && !m.hidden) && !(mo && !mo.hidden) && !document.getElementById('v3recap'); }
 const aLp = l => /^el /i.test(l) ? 'al ' + l.slice(3) : 'a ' + l;
 function nodeWp(id) { const m = S.markers && S.markers[id], n = G().NODES[id]; if (m) guiaWp(m.position.x, m.position.z, n ? n.label : 'Tu próxima parada'); }
 function guiaWp(x, z, name) { S.wp = { x, z, name }; try { wpSync(); } catch (e) {} }
