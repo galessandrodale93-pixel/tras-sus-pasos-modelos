@@ -4,8 +4,8 @@
 (function () {
   var A = window.HabitatAuth; if (!A) return;
   var COL = 'AppIntimidad', SEP = '~', KS = 'habitat:sinc-pr';
-  var KA = 'taller-predicador-1', KM = 'taller-predicas-1', KC = 'taller-cuaderno-1', KT = 'taller-recorrido-1', KL = 'taller-aprende-1', KH = 'taller-hojas-1', KP = 'taller-perfil-1';
-  var CLAVES = [KA, KM, KC, KT, KL, KH], TODAS = CLAVES.concat(KP, KS);
+  var KA = 'taller-predicador-1', KM = 'taller-predicas-1', KC = 'taller-cuaderno-1', KT = 'taller-recorrido-1', KL = 'taller-aprende-1', KH = 'taller-hojas-1', KP = 'taller-perfil-1', KI = 'taller-iglesia-1';
+  var CLAVES = [KA, KM, KC, KT, KL, KH], TODAS = CLAVES.concat(KP, KI, KS);
   var VISTA = { v: 1, vio: 1, fs: 1, q: 1, dd: 1, vt: 1, vd: 1, org: 1, cu: 1, paso: 1, sig: 1, uso: 1 };// dónde está mirando: cambia en cada toque y no hace falta guardarlo
   var raw = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var get = function (k, d) { try { var v = JSON.parse(raw(k)); return v == null ? d : v; } catch (e) { return d; } };
