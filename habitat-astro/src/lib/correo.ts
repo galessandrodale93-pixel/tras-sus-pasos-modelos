@@ -44,6 +44,7 @@ const CLASES: [RegExp, string][] = [
   [/sembrador|siembra|testimonio|tu historia/i, "Sembradores y testimonios"],
   [/para editar|clase editada|video subido|plazo de \d|edici[oó]n de videos|clases de esta semana/i, "Edición de clases"],
   [/reporte del juego/i, "Reportes del juego"],
+  [/^kids & hero/i, "Kids & Hero"],
   [/enseñás en habitat|campus de habitat/i, "Profesores"],
   [/inscri|videollamada|curso|reuni[oó]n|entrevista|bienvenid/i, "Bienvenida al inscribirse"],
 ];
