@@ -190,3 +190,4 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 .bus img{flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover}.bus span{flex:1}
 .bus i{flex:none;width:8px;height:8px;border-top:2px solid var(--br);border-right:2px solid var(--br);transform:rotate(45deg)}
 .bus+textarea{margin-top:14px}.se .sup{margin:18px 0 0}.ta .x{white-space:pre-line}
+.im30{display:block;width:100%;max-height:420px;object-fit:contain;background:#0f1f1a;border-radius:14px;margin-bottom:12px}
