@@ -32,6 +32,34 @@ async function porGmail(body: Transmision) {
   return new Response(JSON.stringify({ via: "gmail", ...j }), { status: j.ok ? 200 : 502, headers: { "Content-Type": "application/json" } });
 }
 
+// Qué clase de mail es, por su asunto. Al tablero de envíos va solo esto: nunca el asunto, el nombre ni la dirección.
+const CLASES: [RegExp, string][] = [
+  [/cumple/i, "Cumpleaños"],
+  [/libro/i, "Libro Asombro"],
+  [/cuota|comprobante|finanzas|baja de/i, "Cuotas y comprobantes"],
+  [/material de la clase|esta semana en habitat/i, "Material de las clases"],
+  [/tomar lista|por marcar en la lista/i, "Asistencia"],
+  [/intercesi|tu servicio en habitat/i, "Intercesión y servicio"],
+  [/zarza/i, "Zarza"],
+  [/sembrador|siembra|testimonio|tu historia/i, "Sembradores y testimonios"],
+  [/para editar|clase editada|video subido|plazo de \d|edici[oó]n de videos|clases de esta semana/i, "Edición de clases"],
+  [/reporte del juego/i, "Reportes del juego"],
+  [/enseñás en habitat|campus de habitat/i, "Profesores"],
+  [/inscri|videollamada|curso|reuni[oó]n|entrevista|bienvenid/i, "Bienvenida al inscribirse"],
+];
+export const claseMail = (asunto: string) => CLASES.find(([r]) => r.test(asunto))?.[1] || "Otros avisos";
+
+// Avisa al tablero de envíos (Glow, de Candlestick) que salió un mail, o que no pudo salir. La llave está en TutConfig "glowAviso".
+// Si el tablero no contesta en dos segundos se sigue de largo: el mail ya salió y no depende de esto.
+let llave = "", mirada = 0;
+async function avisarGlow(que: string, ok: boolean) {
+  try {
+    if (Date.now() - mirada > 300000) { llave = (await valor("glowAviso")).trim(); mirada = Date.now(); }
+    if (!llave) return;
+    await fetch("https://candlestick-agentes.galessandrodale-93.workers.dev/glow-pub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "mail", t: llave, que, ok }), signal: AbortSignal.timeout(2000) });
+  } catch { /* el tablero no frena ningún mail */ }
+}
+
 /** Manda un mail. Los avisos de la edición a Cris (porGmailSolo = true) salen siempre por Gmail
  * (habitat.coye@gmail.com), sin pasar por Wix. El resto de los mails del sitio salen por Wix. */
 export async function enviarTransmision(body: unknown, porGmailSolo = false): Promise<Response> {
@@ -39,5 +67,7 @@ export async function enviarTransmision(body: unknown, porGmailSolo = false): Pr
     const g = await porGmail(body as Transmision).catch((e) => { console.error("No salió por Gmail", e); return null; });
     return g || new Response(JSON.stringify({ via: "gmail", ok: false, error: "sin gmailWebhook o sin respuesta" }), { status: 502, headers: { "Content-Type": "application/json" } });
   }
-  return fetchAuth(WIX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetchAuth(WIX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  await avisarGlow(claseMail((body as Transmision)?.emailTransmission?.emailSubject || ""), r.ok);
+  return r;
 }
