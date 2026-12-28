@@ -181,3 +181,12 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 .opc9{font-weight:500;color:var(--mut);font-size:16px}.lgo{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.lgo img{width:84px;height:84px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px}.lgo input{position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0}.lgo label{cursor:pointer;display:inline-flex;align-items:center}.lgo:focus-within label{outline:3px solid var(--gold);outline-offset:2px}
 .col9{display:flex;flex-wrap:wrap;gap:14px;padding:4px}.col9 button{width:48px;height:48px;border-radius:50%}.col9 [aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--gold)}.er9{margin-top:18px;font-weight:700;color:#9a2f1f}
 .ploj{margin:22px auto 0;max-width:560px;display:grid;place-items:center;align-content:center;gap:18px;background:var(--cream);border-radius:20px;overflow:hidden;text-align:center;padding:0 20px}.ploj.ya{padding:0;box-shadow:0 26px 60px -24px rgba(16,37,29,.6)}.ploj img{display:block;width:100%;height:auto}.ploj.mal9{aspect-ratio:auto!important;padding:34px 22px}#plb a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+
+/* Las herramientas dentro de cada pregunta */
+.bus{margin-top:16px;display:grid;gap:8px}.bus>b{font:600 15px/1.2 var(--sa,inherit);color:var(--br)}
+.bus button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 16px 8px 14px;border-radius:16px;background:#fff;border:1px solid var(--line);text-align:start;font-weight:600;font-size:17px;line-height:1.25;color:var(--ink);transition:border-color .2s,transform .2s}
+.bus button:hover{border-color:var(--gold2)}.bus button:active{transform:scale(.985)}
+.bus svg{flex:none;width:26px;stroke:var(--br);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bus img{flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover}.bus span{flex:1}
+.bus i{flex:none;width:8px;height:8px;border-top:2px solid var(--br);border-right:2px solid var(--br);transform:rotate(45deg)}
+.bus+textarea{margin-top:14px}.se .sup{margin:18px 0 0}.ta .x{white-space:pre-line}

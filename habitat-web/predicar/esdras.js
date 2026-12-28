@@ -38,7 +38,7 @@ finally{if(C16===K)C16=null;G.classList.remove('hab')}};
 Object.assign(A,{todo:abre16,esd:abre16,esc:sale16,
 esx:()=>{C16?.abort();C16=null;H16=[];const G=e16();G.classList.remove('hab');G.querySelector('.ch16').innerHTML=bien16();G.querySelector('.ch16').scrollTop=0;G.querySelector('[data-a=esx]').hidden=true},
 esi:(d,b)=>{const p=e16().querySelector('.in16');p.hidden=!p.hidden;b.setAttribute('aria-expanded',!p.hidden)},
-esq:d=>pide16(d.q),esn:d=>{sale16();A.ne(d)},
+esq:d=>pide16(d.q),eqs:d=>{abre16();pide16(d.q)},esn:d=>{sale16();A.ne(d)},
 ini:()=>S.visto===2?go('mesa'):go('prep')});
 document.addEventListener('submit',e=>{if(!e.target.matches('.gf16'))return;e.preventDefault();e.stopImmediatePropagation();const i=e.target.querySelector('input'),q=i.value;if(!q.trim()||C16)return;i.value='';i.blur();pide16(q)},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e16()){e.stopImmediatePropagation();sale16()}},true);

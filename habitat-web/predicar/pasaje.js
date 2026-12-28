@@ -6,7 +6,7 @@ const esJ15=p=>p&&p.b===42&&p.c===15&&p.a===1&&p.e===8;
 const refP=p=>p?`${L66[p.b][0]} ${p.c}:${p.a}${p.e>p.a?'-'+p.e:''}`:'';
 const vn=i=>(PJ?.a||1)+i,refV=i=>PJ?`${L66[PJ.b][0]} ${PJ.c}:${vn(i)}`:'';
 // ---- datos
-const DB={},DV='?v=2612l',trae=u=>DB[u]??=fetch('/biblioteca/'+u+DV).then(r=>{if(!r.ok)throw Error(u);return r.json()}).catch(e=>{delete DB[u];throw e});
+const DB={},DV='?v=2612e',trae=u=>DB[u]??=fetch('/biblioteca/'+u+DV).then(r=>{if(!r.ok)throw Error(u);return r.json()}).catch(e=>{delete DB[u];throw e});
 const capis=b=>trae(`g/es-${b}.json`).then(L=>{const o=[];for(const[k,c,x]of L)if(k==='bll')o[c]=x;return o});
 const todaB=()=>DB._t??=trae('datos/v-bll.json').then(L=>{const o=[];for(const[b,c,x]of L)(o[b]??=[])[c]=x;return o}).catch(e=>{delete DB._t;throw e});
 const leeP=async(b,c,a,e)=>{const C=(await capis(b))[c];if(!C)throw Error('capítulo');const n=C.length;a=Math.max(1,Math.min(a||1,n));e=Math.max(a,Math.min(e||n,n,a+59));return {b,c,a,e,t:C.slice(a-1,e).map(x=>x||'(Esta versión no trae este versículo.)')}};
@@ -38,21 +38,21 @@ palabra:{n:"Qué significa esta palabra",i:HER15.palabra.i,trae:async p=>{const 
  return[`${ordV(y.v)} · ${y.g} · ${y.tr}`,`${d[8]?d[8].trim()+' ':''}${otr.length?`También se traduce ${otr.map(z=>'«'+z+'»').join(', ')}. `:''}${arch(p.b,+y.x[4]||1)}`,y.o]})}}};
 const EXEG=[
 ["¿Quién habla, a quién y en qué momento?","Buscá quién escribe o quién habla, a quiénes se dirige y qué está pasando. Muchas veces la respuesta está al comienzo del libro, o en los versículos de antes.","¿Qué estaban viviendo los que escuchaban?"],
-["¿Qué viene antes y qué viene después?","Leé el párrafo anterior y el que sigue. Este pasaje es una parte de algo más grande.<span class=\"ch\"><button style=\"background:#fff\" data-a=\"capi\">Leer el capítulo entero</button></span>","¿Qué cambia en este pasaje cuando lo leés con lo que tiene alrededor?"],
+["¿Qué viene antes y qué viene después?","Leé el párrafo anterior y el que sigue. Este pasaje es una parte de algo más grande.","¿Qué cambia en este pasaje cuando lo leés con lo que tiene alrededor?"],
 ["¿Qué tipo de texto es?","Una historia, una carta, un salmo, una parábola, una ley y una profecía se leen de maneras distintas. Fijate cuál tenés adelante.","¿Qué clase de texto es, y cuál es su verdad central?"],
-["¿Qué palabras pesan más?","Fijate cuál se repite, cuál une las frases y cuál sorprende.<span class=\"ch\"><button style=\"background:#fff\" data-a=\"her\" data-h=\"palabra\">Abrir las palabras en su idioma original</button></span>","¿Qué palabra sostiene todo el pasaje, y por qué?"],
+["¿Qué palabras pesan más?","Fijate cuál se repite, cuál une las frases y cuál sorprende.","¿Qué palabra sostiene todo el pasaje, y por qué?"],
 ["¿Cómo se conectan las frases?","Mirá los conectores. «Porque» da la razón. «Para que» muestra el propósito. «Pero» marca un contraste. «Si» pone una condición. «Entonces» saca la conclusión.","Contá el argumento del pasaje en dos o tres frases tuyas."],
 ["¿Qué entendieron los primeros que lo escucharon?","Pensá qué sabían, qué temían y qué esperaban. Hay palabras y costumbres que ellos conocían de cerca y hoy conviene explicar.","¿Qué les habrá dado consuelo, y qué los habrá sacudido?"]];
 const HRMG=[
 ["¿En qué nos parecemos a ellos?","Las personas de la Biblia tuvieron miedo, cansancio, esperanza y hambre de Dios. Por ahí pasa el puente.","¿Qué comparte tu gente con ellos?"],
 ["¿Qué es distinto?","Era otro tiempo, con otras costumbres, y a veces otro momento en la historia de Dios con su pueblo.","¿Qué vas a tener que explicar para que se entienda?"],
 ["¿Qué verdad vale igual para los dos?","Buscá una frase que haya sido verdad para los primeros y que siga siéndolo hoy, en cualquier lugar.","Escribí esa verdad en una frase."],
-["¿Cómo lo ilumina el resto de la Biblia?","La Biblia ayuda a leer la Biblia. Fijate qué otros pasajes hablan de lo mismo.<span class=\"ch\"><button style=\"background:#fff\" data-a=\"her\" data-h=\"textos\">Ver otros textos que lo dicen</button></span>","¿Qué otro pasaje te ayuda a entender este?"],
+["¿Cómo lo ilumina el resto de la Biblia?","La Biblia ayuda a leer la Biblia. Fijate qué otros pasajes hablan de lo mismo.","¿Qué otro pasaje te ayuda a entender este?"],
 ["¿Dónde hay miradas distintas?","Hay pasajes que los cristianos leyeron de más de una manera. Contalo con respeto, y buscá lo que une al cuerpo de Cristo.","¿Cómo lo vas a decir con claridad, y con cuidado por el que piensa distinto?"]];
 // deja listas las piezas del pasaje de la prédica abierta
 const poneP=p=>{if(p===PJ||p&&PJ&&refP(p)===refP(PJ)&&V.length===(p.t||V15).length)return;PJ=p||null;const j=!p||esJ15(p);
  V.splice(0,V.length,...(j?V15:p.t));EXE.splice(0,EXE.length,...(j?EXE15:EXEG));HRM.splice(0,HRM.length,...(j?HRM15:HRMG));
- for(const k in HER)delete HER[k];if(j)Object.assign(HER,HER15);else for(const k in HERG)HER[k]={n:HERG[k].n,i:HERG[k].i,l:[],trae:HERG[k].trae}};
+ for(const k in HER)delete HER[k];if(j)Object.assign(HER,HER15);else for(const k in HERG)HER[k]={n:HERG[k].n,i:HERG[k].i,l:[],trae:HERG[k].trae};for(const k in HERC)HER[k]={...HERC[k],l:[]}};
 // ---- elegir el pasaje
 const PRU=['Juan 15:1-8','Salmos 23','Lucas 15:11-32','Filipenses 2:1-11','Isaías 40:27-31'];
 // si venía leyendo en Everoom, se ofrece ese capítulo
@@ -70,5 +70,5 @@ elv:d=>{const v=+d.v;if(!EL.a||EL.e){EL.a=v;EL.e=0}else if(v<EL.a)EL.a=v;else EL
 elt:()=>usaP({b:EL.b,c:EL.c,a:1,e:EL.n}),elu:()=>usaP({b:EL.b,c:EL.c,a:EL.a,e:EL.e||EL.a}),
 prp:d=>{const q=citaDe(d.t);if(!q)return;if(q.a||d.n)return usaP(q);elige();eVer(q.b,q.c).catch(()=>{$('#el-m').textContent='No pudimos abrirlo. Fijate tu conexión.'})},
 eve:()=>{const p=S.pj||PJ15,x=lee('hb-st',{});pon('hb-st',{...x,b:p.b,c:p.c});location.href='/biblioteca.html#leer'},
-capi:async()=>{if(!PJ)return;abre(`${L66[PJ.b][0]} ${PJ.c}`,'<p class="mut">Abriendo…</p>');try{const C=(await capis(PJ.b))[PJ.c];ho.querySelector('.cu').innerHTML=`<div class="bi cap0">${C.map((t,i)=>`<p class="${i+1>=PJ.a&&i+1<=PJ.e?'mio':''}"><sup>${i+1}</sup>${E(t)}</p>`).join('')}</div>`;ho.querySelector('.mio')?.scrollIntoView({block:'center'})}catch(e){ho.querySelector('.cu').innerHTML='<p>No pudimos abrirlo. Fijate tu conexión.</p>'}}};
+capi:async d=>{const p=PJ||PJ15,c=+d.c||p.c,T=`${L66[p.b][0]} ${c}`;abre(T,'<p class="mut">Abriendo…</p>');try{const B=await capis(p.b),C=B[c],nv=[c>1?c-1:0,c<B.length-1?c+1:0];if(ho.hidden||ho.getAttribute('aria-label')!==T)return;ho.querySelector('.cu').innerHTML=`<div class="bi cap0">${C.map((t,i)=>`<p class="${c===p.c&&i+1>=p.a&&i+1<=p.e?'mio':''}"><sup>${i+1}</sup>${E(t)}</p>`).join('')}</div><div class="row">${nv.map((x,i)=>x?`<button class="b" data-a="capi" data-c="${x}">${i?'Capítulo siguiente':'Capítulo anterior'}</button>`:'').join('')}</div>`;ho.querySelector('.mio')?.scrollIntoView({block:'center'})}catch(e){ho.querySelector('.cu').innerHTML='<p>No pudimos abrirlo. Fijate tu conexión.</p>'}}};
 const secP=()=>`<section class="fs" id="pas"><h2 class="rv">¿Con qué pasaje?</h2>${S.pj?`<div class="pjs rv"><b>${refP(S.pj)}</b><button class="lk" data-a="elp">Cambiarlo</button></div>`:`<div class="rv"><button class="b g anc" data-a="elp">Elegir el pasaje</button>${deEve()?`<p class="lb" style="margin-top:26px">Lo que venías leyendo en Everoom</p><div class="ch"><button data-a="prp" data-t="${deEve()}">${deEve()}</button></div>`:''}<p class="lb" style="margin-top:26px">¿Todavía no lo sabés? Empezá con uno de estos.</p><div class="ch">${PRU.map(x=>`<button data-a="prp" data-n="1" data-t="${x}">${x}</button>`).join('')}</div></div>`}</section>`;
