@@ -115,7 +115,10 @@ export const POST: APIRoute = async ({ request, url }) => {
         }
         return new Response(JSON.stringify({ ok: true, alumno: best.id, anulada: true }), { status: 200 });
       }
-      await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + clave, alumnoId: best.id, programa, item, ok: nota == null || nota >= 60, nota, anulada: "", fecha, fuente: "Tally", por: "Tally", archivo });
+      const _id = best.id + "|" + asc(programa) + "|" + clave;
+      // Si vuelve a entregar un TP, queda otra vez para corregir y se conserva la devolución anterior.
+      const antes = esTp ? ((await q("TutEvaluaciones").eq("_id", _id).limit(1).find()).items[0] as { devolucion?: string } | undefined) : undefined;
+      await save("TutEvaluaciones", { _id, alumnoId: best.id, programa, item, ok: nota == null || nota >= 60, nota, anulada: "", fecha, fuente: "Tally", por: "Tally", archivo, ...(antes?.devolucion ? { devolucion: antes.devolucion } : {}) });
       return new Response(JSON.stringify({ ok: true, alumno: best.id }), { status: 200 });
     }
     await save("TutTally", { _id: String(d.submissionId || d.responseId || crypto.randomUUID()).slice(0, 60), title: nombre || "(sin nombre)", formId: String(d.formId || ""), formName, programa, item, nota, fecha, modalidad, archivo, sugerido: (parecido as { id: string } | null)?.id || "" });

@@ -115,9 +115,19 @@ export const POST: APIRoute = async ({ request }) => {
         const it = { _id: alu + "|" + m, alumnoId: alu, mes: m, pagado: b(x.pagado), por };
         await save("TutPagos", it); return json({ ok: true, item: it });
       }
+      case "tp": { // corregir un TP: devolución del equipo y si ya quedó corregido
+        const ya = await uno("TutEvaluaciones", s(x.id, 200));
+        if (!ya || ya.alumnoId !== alu || !/^TP/.test(String(ya.item || "")) || !ya.archivo) return json({ error: "Esa entrega ya no está. Recargá la página." }, 404);
+        await dejame("examenes"); const si = b(x.corregido);
+        const it = { ...ya, _id: String(ya._id), devolucion: s(x.devolucion, 4000), corregido: si, corregidoPor: si ? por : "", corregidoEl: si ? new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) : "" };
+        await save("TutEvaluaciones", it); return json({ ok: true, item: it });
+      }
       case "eval": {
         await dejame("examenes"); const pg = s(x.programa, 40), item = s(x.item, 40); if (!pg || !item) return json({ error: "item" }, 400);
         const _id = alu + "|" + asc(pg) + "|" + asc(item);
+        // Si tiene un PDF, marcar o desmarcar nunca lo borra.
+        const ya = await uno("TutEvaluaciones", _id);
+        if (ya?.archivo) { const it = { ...ya, _id, ok: b(x.ok), por }; await save("TutEvaluaciones", it); return json({ ok: true, item: it }); }
         if (!b(x.ok)) { await rem("TutEvaluaciones", _id).catch(() => null); return json({ ok: true }); }
         const it = { _id, alumnoId: alu, programa: pg, item, ok: true, por };
         await save("TutEvaluaciones", it); return json({ ok: true, item: it });

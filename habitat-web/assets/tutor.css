@@ -509,3 +509,5 @@ body.tutor{background:var(--paper)}
 @keyframes as-sheet{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.as,.as *,.as-fab,.as-orb{animation:none!important;transition:none!important}}
 .tt-tpn{border:0;background:none;padding:0;font:700 1rem var(--sans);color:var(--ink);cursor:pointer;text-align:left}.tt-tpn:hover{text-decoration:underline}
+.tt-tpok{color:var(--g)!important;font-weight:600}.tt-tpd{display:block;margin-top:6px;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}.tt-tpf{flex:1 1 100%}.tt-tpf .tt-btn{justify-self:start}
+@media (max-width:640px){#v-tp .tt-tm>span:nth-of-type(2){flex:1 1 calc(100% - 60px)}#v-tp .tt-tm>.tt-av{align-self:flex-start}#v-tp .tt-tm>.tt-file{margin-left:46px;flex:1}}

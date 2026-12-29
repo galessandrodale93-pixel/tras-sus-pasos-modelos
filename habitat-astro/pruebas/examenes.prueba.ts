@@ -2,6 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { vacia, DB as D0 } from "./wix.js";
 import { POST as tally } from "../src/pages/api/tally";
+import { POST as panel } from "../src/pages/api/tutor";
 import { GET as reza, POST as rezaP } from "../src/pages/api/oracion";
 const DB = D0 as Record<string, any>;
 globalThis.fetch = (async (u: unknown, o: any) => (String(u).includes("members/my") ? Response.json({ member: { id: "m", loginEmail: o.headers.authorization, loginEmailVerified: true, profile: {} } }) : Response.json({}))) as typeof fetch;
@@ -31,3 +32,11 @@ test("los dos TP de Maranata se guardan por separado, según el libro o el nombr
 });
 test("si no se sabe de qué libro es, ninguna entrega pisa a otra", async () => { await entrega("Escuela Maranata", "el libro", "tp.pdf", "b1"); await entrega("Escuela Maranata", "", "tp2.pdf", "b2"); assert.deepEqual(items(), [["TP", "https://t/b1"], ["TP", "https://t/b2"]]); });
 test("en las carreras hay un solo TP", async () => { await entrega("Carrera Ministerial de Liderazgo", "Asombro", "tp.pdf", "c1"); assert.deepEqual(items(), [["TP", "https://t/c1"]]); });
+test("corregir un TP: queda la devolución, el PDF nunca se pierde y una entrega nueva vuelve a quedar para corregir", async () => {
+  await entrega("Escuela Maranata", "Asombro", "tp.pdf", "d1"); const id = DB.TutEvaluaciones[0]._id, pone = async (m: string, b: object) => ((await panel(H(m, { alumnoId: "juan-perez", ...b }))) as Response).status, ev = () => DB.TutEvaluaciones[0];
+  assert.equal(await pone("dire@x.com", { op: "tp", id, devolucion: "Muy bueno", corregido: true }), 200); assert.equal(ev().devolucion, "Muy bueno"); assert.equal(ev().corregidoPor, "Dire"); assert.equal(ev().archivo, "https://t/d1");
+  assert.equal(await pone("dire@x.com", { op: "tp", id, alumnoId: "ana-1", corregido: false }), 404);
+  DB.TutTutores.push({ _id: "t2", title: "Otro", email: "otro@x.com", rol: "tutor", pareja: "Otro y Otra" }); assert.equal(await pone("otro@x.com", { op: "tp", id, corregido: false }), 403); assert.equal(ev().corregido, true);
+  for (const ok of [false, true]) { assert.equal(await pone("dire@x.com", { op: "eval", programa: "Maranata", item: "TP 2", ok }), 200); assert.equal(ev().ok, ok); assert.equal(ev().archivo, "https://t/d1"); assert.equal(ev().devolucion, "Muy bueno"); }
+  await entrega("Escuela Maranata", "Asombro", "tp.pdf", "d2"); assert.equal(DB.TutEvaluaciones.length, 1); assert.equal(ev().archivo, "https://t/d2"); assert.equal(ev().devolucion, "Muy bueno"); assert.ok(!ev().corregido);
+});

@@ -596,17 +596,23 @@
       '<button class="tt-btn s" type="submit">Guardar</button></form></details></article>';
   }
   /* Todas las entregas de TP juntas, de la más nueva a la más vieja */
-  var TPF = '', LIBRO = { 'TP 1': 'Su casa, su presencia', 'TP 2': 'Asombro' };
+  var TPF = '', TPA = '', LIBRO = { 'TP 1': 'Su casa, su presencia', 'TP 2': 'Asombro' };
   function renderTp() {
     var L = D.evaluaciones.filter(function (x) { return /^TP/.test(x.item || '') && x.archivo && IX.alu[x.alumnoId]; }).sort(function (a, b) { return String(b.fecha || '').localeCompare(String(a.fecha || '')); }), box = $('#v-tp');
-    var P = ['Maranata', 'Liderazgo', 'Adoración'], V = L.filter(function (x) { return !TPF || x.programa === TPF; });
+    var P = ['Maranata', 'Liderazgo', 'Adoración'], V = L.filter(function (x) { return !TPF || (TPF === 'falta' ? !x.corregido : x.programa === TPF); });
     function pl(v, t) { return '<button type="button" class="tt-pill' + (TPF === v ? ' on' : '') + '" data-tpf="' + v + '">' + t + '</button>'; }
-    box.innerHTML = '<h2 class="tt-h">Entregas de TP</h2><p class="tt-tip">Tocá «Ver PDF» para leer el trabajo, o el nombre para abrir la ficha del alumno.</p><div class="tt-pills">' + pl('', 'Todos · ' + L.length) + P.map(function (p) { return pl(p, p + ' · ' + L.filter(function (x) { return x.programa === p; }).length); }).join('') + '</div><div class="tt-team" style="margin-top:14px">' +
+    box.innerHTML = '<h2 class="tt-h">Entregas de TP</h2><p class="tt-tip">Tocá «Ver PDF» para leer el trabajo y «Corregir» para dejar la devolución. La devolución la ve el equipo, no el alumno.</p><div class="tt-pills">' + pl('', 'Todos · ' + L.length) + pl('falta', 'Para corregir · ' + L.filter(function (x) { return !x.corregido; }).length) + P.map(function (p) { return pl(p, p + ' · ' + L.filter(function (x) { return x.programa === p; }).length); }).join('') + '</div><div class="tt-team" style="margin-top:14px">' +
       (V.map(function (x) {
         var a = IX.alu[x.alumnoId], lib = x.programa === 'Maranata' ? LIBRO[x.item] || 'falta saber de qué libro es' : '';
-        return '<div class="tt-tm">' + av(a.title, '', 'sm') + '<span><button type="button" class="tt-tpn" data-tpa="' + esc(x.alumnoId) + '">' + esc(a.title) + '</button><br><small>' + esc(x.programa + ' · ' + x.item + (lib ? ' · ' + lib : '') + (x.fecha ? ' · ' + fcorta(x.fecha) : '')) + (x.anulada ? ' · anulado' : '') + '</small></span><a class="tt-file" target="_blank" rel="noopener" href="' + esc(x.archivo) + '">📄 Ver PDF</a></div>';
+        return '<div class="tt-tm">' + av(a.title, '', 'sm') + '<span><button type="button" class="tt-tpn" data-tpa="' + esc(x.alumnoId) + '">' + esc(a.title) + '</button><br><small>' + esc(x.programa + ' · ' + x.item + (lib ? ' · ' + lib : '') + (x.fecha ? ' · ' + fcorta(x.fecha) : '')) + (x.anulada ? ' · anulado' : '') + '</small>' + (x.corregido ? '<br><small class="tt-tpok">✓ Corregido' + (x.corregidoPor ? ' por ' + esc(x.corregidoPor) : '') + (x.corregidoEl ? ' · ' + fcorta(x.corregidoEl) : '') + '</small>' : '') + (x.devolucion && TPA !== x._id ? '<span class="tt-tpd">' + esc(x.devolucion) + '</span>' : '') + '</span><a class="tt-file" target="_blank" rel="noopener" href="' + esc(x.archivo) + '">📄 Ver PDF</a><button type="button" class="tt-btn s" data-tpc="' + esc(x._id) + '" aria-expanded="' + (TPA === x._id) + '">' + (TPA === x._id ? 'Cerrar' : x.corregido ? 'Editar' : 'Corregir') + '</button>' +
+          (TPA === x._id ? '<form class="tt-form tt-tpf" data-tpg="' + esc(x._id) + '"><label class="w">Devolución<textarea name="devolucion" maxlength="4000" placeholder="Qué estuvo bien, qué puede profundizar…">' + esc(x.devolucion || '') + '</textarea></label><label class="tt-inl w"><input type="checkbox" name="corregido"' + (x.corregido || !x.devolucion ? ' checked' : '') + '> Corregido</label><button class="tt-btn w" type="submit">Guardar</button></form>' : '') + '</div>';
       }).join('') || '<p class="tt-empty">Todavía no hay entregas.</p>') + '</div>';
     $$('[data-tpf]', box).forEach(function (b) { b.onclick = function () { TPF = b.dataset.tpf; renderTp(); }; });
+    $$('[data-tpc]', box).forEach(function (b) { b.onclick = function () { TPA = TPA === b.dataset.tpc ? '' : b.dataset.tpc; renderTp(); var t = $('#v-tp textarea'); if (t) t.focus(); }; });
+    $$('[data-tpg]', box).forEach(function (f) { f.onsubmit = function (e) {
+      e.preventDefault(); var id = f.dataset.tpg, x = D.evaluaciones.find(function (y) { return y._id === id; }), bt = f.querySelector('[type=submit]'); bt.disabled = true;
+      send({ op: 'tp', id: id, alumnoId: x.alumnoId, devolucion: f.devolucion.value, corregido: f.corregido.checked }, id, 'evaluaciones').then(function () { TPA = ''; toast('Guardado.'); renderTp(); }, function () { bt.disabled = false; });
+    }; });
     $$('[data-tpa]', box).forEach(function (b) { b.onclick = function () { ficha(b.dataset.tpa); FT = 'ex'; ficha(b.dataset.tpa, 1); }; });
   }
   function renderKh() {
