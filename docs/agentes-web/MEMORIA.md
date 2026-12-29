@@ -27,6 +27,12 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - `fps` en `KhStats` es la mediana de las muestras, no el valor final.
 - **Los tres aceptados por Control, publicados el 28/12 (ver «Publicado»):** túnica azul (`640f99db`), flecha del piso (`bd6ffc67`) y reintento del suelo pintado (`83f21a1b`). Pasaron las pruebas de código, `celular`, `guiakidscel`, `kids` y `kidscurso` (tarda 6 minutos: no ponerle un tope menor). **Nada probado en un celular real.**
 
+## Ronda 4 · 29/12/2026 (base b6575cbc, en línea desde las 19:19 del 28/12)
+
+- **Android 7 días: 49 partidas, mediana 40, 15 debajo de 25. Los 7 anteriores: 18, mediana 13, 13 debajo.** Desde el 25/12 a las 18:18: 27 partidas, mediana 53, 5 debajo (13, 20, 20, 21 y 23). iPhone 7 días: 7 partidas, mediana 58, ninguna debajo.
+- **Desde lo publicado el 28/12 a las 08:20: 7 partidas, mediana 62, ninguna debajo de 25.** Muy pocas: 4 son del mismo modelo (SM-A165M, Mali-G57 MC2, 4 GB: 53 a 90). Un moto g06 (Mali-G52 MC2, 4 GB) dio 39 con un cierre anotado, sin causa. Los más flojos de antes (Mali-G57 de 2 GB, PowerVR GE8320) no volvieron a jugar.
+- **Los tres aceptados por Control, en la rama y sin publicar:** Kids en el agua honda, cámara contra un muro (Hero y Kids) y pasar de Kids a Hero con un juego de entrada en marcha. Pasaron las 10 pruebas de código, `celular`, `kids`, `arranque`, `guiakidscel`, `jope` y `kidscurso` (esta última, antes del último retoque de la cámara). **Nada probado en un celular real.**
+
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
@@ -36,6 +42,9 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Funcionó
 
+- **Kids desaparecía en el agua honda.** El cuerpo se hundía 1,3 m y el personaje mide cerca de 1,3. Ahora camina y flota hundido 1,05 por su altura (comparada con Hero) y nada 12 cm bajo el agua. Cabeza sobre el agua, mínimo: −0,45 → 0,11 m, con las tres alturas (6, 9 y 11 años). Hero idéntico. No se escaló el límite del fondo: en el Jordán (1,27 m) empezaría a nadar en el bautismo. `agua.py`.
+- **Contra un muro el personaje quedaba fuera de la pantalla (Hero y Kids).** La cámara se acercaba y seguía mirando lejos. Ahora baja la mira hasta el personaje: Belén e Inicio, de 22 a 48 de 48 a la vista en Belén (Inicio ya estaba bien). Tres intentos: acercar el punto de mira cabeceaba; con freno, también movía el rumbo; quedó bajar solo la mira, 36° por segundo como mucho, sin tocar las escenas. Con la cámara libre, idéntica. Contra el muro se ve casi todo suelo: se puede mejorar bajando también la cámara. `camara.py`.
+- **De Kids a Hero en la misma pestaña con un juego de entrada en marcha, Hero quedaba trabado:** las paradas no abrían y el cartel del juego seguía arriba. El juego se suelta al cambiar de mundo: 0 de 5 → 5 de 5, y al volver a Kids arranca. `cambio.py` (la sala se simula).
 - **Kids sin cuenta parecía sin ropa.** La túnica naranja, que el juego aclara, tenía el tono de la piel. Pasó a azul, y la foto de la entrada se rehízo con el mismo rostro y encuadre. Azul menos rojo en la falda: Belén −104 → 28, Gólgota −152 → 6. De noche se ve gris lavanda. Para rehacer la foto alcanza con `avatarPreview` y una cámara de 320 px.
 - **Flecha del piso enterrada en las subidas (guía principal de Kids desde el 27/12).** Ahora sigue la pendiente de frente y de costado y se levanta lo justo. `flecha.py`: 32 de 32 casos bien en Inicio, Belén, Getsemaní y Gólgota, en los dos modos. Inclinarla solo de frente no alcanzó: en laderas de costado un ala flotaba 75 cm. Queda la orilla del Jordán, donde roza la barranca (Kids 2 de 8, Hero 3 de 8; antes en Kids 8 de 8).
 - **Una falla de red dejaba el piso caro toda la partida.** La lista del suelo pintado y las parcelas de afuera se vuelven a pedir a los 3, 9, 27 y 60 s, y sin conexión esperan. `cortes.py`: con dos cortes quedan 4 franjas y 6 parcelas, igual que sin cortes; antes, 0. Son fallas poco frecuentes: el guardado de archivos ya prueba varios servidores.
@@ -48,6 +57,7 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Falló
 
+- **Prueba rara: primer minuto en calma (franjas de plantas lejanas de a una por segundo en aparatos flojos).** El pico baja 2 % en Hero y 9 % en Kids; se pedía 40 %. El pico lo dan las franjas cercanas, que no pueden esperar, y la franja vacía cerca duró más. Una pareja por modo, sin guardar en la rama.
 - **El cartel de ayuda pisa el botón de comer (Hero) y el álbum (Kids).** Sumar esos botones a los obstáculos los libera, pero la ayuda sube 22 px y en Kids, con el cartel de la estación y un relato abiertos, el relato queda encimado con «Tu próximo paso». Volvió atrás. Para volver a probar: acomodar los tres carteles juntos y medir cartel contra cartel, no solo contra botones; los botones sueltos son `.v3surv .sv-btn`, `.v3kalb` y `.v3kbld`.
 - **Prueba rara: mirar a los cuatro lados detrás de la sala, antes de jugar**, para que el primer giro no prepare cosas nuevas. Se pedía 50 % menos y no llegó: programas 7 y 7 → 5 y 5 en Hero, 10 y 8 → 9 y 6 en Kids; texturas 22 y 34 → 24 y 29, y 23 y 22 → 17 y 17. Casi todo lo nuevo llega por descarga después de entrar, no por girar. Nunca se guardó en la rama.
 - **Prueba rara: gente hasta 30 m en vez de 40 en los más ahogados (ahorro 2 y 3).** Hero baja 5,6 % de los dibujos y Kids 3,1 %; la vara pedía 5 % en los dos.
@@ -55,7 +65,10 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 ## Pendientes, con causa vista en el código
 
 - Franjas a más de 190 m con un cuarto de los triángulos: quedaría cerca de 20.000 menos en el Inicio. Cambia la imagen: antes hay que medir el error de altura máximo con el cañón y la cantera, y mirar el salto a 174 y 191 m.
-- **Primera candidata de la próxima ronda:** en Kids, al flotar quieta en agua honda no se la ve (Galilea). El cuerpo se hunde 1,3 m para todos y el personaje de Kids mide menos. Hay que escalar también los límites de caminar hundido, solo para el jugador, y dejar Hero idéntico.
+- **Primera candidata de la próxima ronda:** en los juegos de entrada de Kids, el globo de pensamiento sale a los 30 s y queda cortado debajo del cartel del juego. No pensar mientras hay un juego en marcha; se acepta con 0 globos en 40 s quieto en los 5 juegos, y que vuelva al terminar.
+- Kids, jugador nuevo: el arranque prepara cosas de juegos que todavía no va a jugar (`arrCalienta` corre antes de mirar si terminó el primer camino). Ganancia sin medir; no tocar `ARR.need`.
+- Agua del lago casi blanca en calidad Medio (reflejo del cielo). Falta apagar de a uno reflejo, barniz y sol.
+- Hero flotando quieto asoma solo la cabeza (7 a 15 cm).
 - Kids: con la flecha puesta no se ve «Tu próximo paso», y ahí viven el Adviento y el desafío del día. Idea: que tocar el cartel de la flecha abra la lista, sin que la ✕ también la abra.
 - Las bandas de plantas que vienen vacías por una falla de red no se rearman (`phBuild` marca la banda antes de bajar), y los animales se piden una sola vez. Reintentar por especie y no hacer aparecer una roca encima del jugador.
 - El suelo pintado no está en la descarga de la sala: la primera vez llega jugando. Sumar solo las franjas del modo elegido serían unos 0,6 MB. Medir antes si ayuda en el primer minuto.
@@ -67,6 +80,10 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Trampas de método
 
+- `tools/e2e/node_modules` es un enlace a `/home/claude/wvivo/tools/e2e`. Si esa carpeta no existe, el juego no arranca y `medir.py` espera sin decir nada: `npm i three@0.160.0` ahí.
+- Al llamar los cuadros a mano, el juego suma los suyos en el medio y cada tanto el paso es doble. Para medir movimiento, reloj propio de 33 ms y `requestAnimationFrame` anulado (ver `camara.py`): la corrida se repite exacta.
+- Los juegos de entrada de Kids corren durante `medir.py`: en Inicio salen en la foto y en otros lugares aparece «¡Otro juego!» con distancias enormes, por el teletransporte.
+- En Belén, Hero bajó de 447 a 217 dibujos porque la cámara mira al suelo en ese punto. No es un ahorro.
 - La prueba «celular» de `tools/e2e` dio una vez «renderer de null» al preparar las texturas (línea que no se tocó). Repetida pasó, con los cambios y con la versión en línea. Aparece con la máquina cargada; si vuelve, mirar si el mundo se cerró mientras cargaba.
 
 - **Los triángulos y dibujos de «Inicio» no sirven solos para decidir.** Con el mismo código dieron 287 a 355 mil (Hero flojo) y 256 a 297 dibujos (Kids bueno). Es el primer lugar y las plantas se arman según el tiempo. Siempre repetir de a pares, base y cambio, uno detrás del otro. El −23 % de la ronda 2 en Inicio tiene ese margen; el ahorro medido con `giro.py` sí vale.
