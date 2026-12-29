@@ -502,7 +502,7 @@
       box.innerHTML = async_(a) ? '<p class="tt-tip">Cursa en modalidad asincrónica: su avance se ve en el Campus.</p>' : '<p class="tt-tip">' + (as.length ? as.filter(function (x) { return x.estado !== 'A'; }).length + ' de ' + as.length + ' clases · llegó tarde ' + as.filter(function (x) { return x.tarde; }).length + ' veces · se fue temprano ' + as.filter(function (x) { return x.temprano; }).length + ' veces · se quedó a la mesa ' + as.filter(function (x) { return x.mesa; }).length + ' veces' : 'Sin clases registradas.') + '</p><div class="tt-grid">' + as.map(function (x) { return '<button type="button" disabled class="' + (x.estado === 'A' ? 'no' : x.estado === 'J' ? '' : 'ok') + '">' + fcorta(x.fecha) + '<small>' + STN[x.estado] + (x.tarde ? ' · tarde' : '') + (x.temprano ? ' · se fue temprano' : '') + (x.mesa ? ' · mesa' : '') + '</small></button>'; }).join('') + '</div>';
     }
     if (FT === 'ex') {
-      box.innerHTML = progs(a).map(function (pg) { var e = IX.ev[id] || {}, nn = IX.nota[id] || {}; return '<h3 class="tt-lbl">' + pg + '</h3><div class="tt-grid" data-pg="' + pg + '">' + PROG[pg].map(function (it) { var k = pg + '|' + it, x = nn[k]; return '<button type="button" data-it="' + it + '" class="' + (e[k] ? 'ok' : x ? 'no' : '') + '">' + it.replace('Módulo', 'Mód.').replace('Bloque', 'Bl.') + '<small>' + (x && x.nota != null ? 'nota ' + x.nota : e[k] ? 'hecho' : x ? 'recupera' : '—') + '</small></button>'; }).join('') + '</div>' + PROG[pg].filter(function (it) { return nn[pg + '|' + it] && nn[pg + '|' + it].archivo; }).map(function (it) { return '<a class="tt-file" target="_blank" rel="noopener" href="' + esc(nn[pg + '|' + it].archivo) + '">📄 Ver PDF del ' + it + '</a>'; }).join(' '); }).join('') + '<p class="tt-tip">Las notas de Tally llegan solas. En rojo: rindió con menos de 60 y vuelve a rendir. Tocá un casillero para marcarlo a mano.</p>';
+      box.innerHTML = progs(a).map(function (pg) { var e = IX.ev[id] || {}, nn = IX.nota[id] || {}; return '<h3 class="tt-lbl">' + pg + '</h3><div class="tt-grid" data-pg="' + pg + '">' + PROG[pg].map(function (it) { var k = pg + '|' + it, x = nn[k]; return '<button type="button" data-it="' + it + '" class="' + (e[k] ? 'ok' : x ? 'no' : '') + '">' + it.replace('Módulo', 'Mód.').replace('Bloque', 'Bl.') + '<small>' + (x && x.nota != null ? 'nota ' + x.nota : e[k] ? 'hecho' : x ? 'recupera' : '—') + '</small></button>'; }).join('') + '</div>' + PROG[pg].concat(PROG[pg].indexOf('TP') < 0 ? ['TP'] : []).filter(function (it) { return nn[pg + '|' + it] && nn[pg + '|' + it].archivo; }).map(function (it) { return '<a class="tt-file" target="_blank" rel="noopener" href="' + esc(nn[pg + '|' + it].archivo) + '">📄 Ver PDF del ' + it + '</a>'; }).join(' '); }).join('') + '<p class="tt-tip">Las notas de Tally llegan solas. En rojo: rindió con menos de 60 y vuelve a rendir. Tocá un casillero para marcarlo a mano.</p>';
       $$('[data-pg]', box).forEach(function (gr) { $$('button', gr).forEach(function (b) { b.onclick = function () { var pg = gr.dataset.pg, it = b.dataset.it; send({ op: 'eval', alumnoId: id, programa: pg, item: it, ok: !(IX.ev[id] || {})[pg + '|' + it] }).then(function (r) { D.evaluaciones = D.evaluaciones.filter(function (x) { return !(x.alumnoId === id && x.programa === pg && x.item === it); }); if (r.item) D.evaluaciones.push(r.item); index(); ficha(id, 1); refresh(); }); }; }); });
     }
     if (FT === 'pag') {
@@ -595,6 +595,20 @@
       '<label class="w">Nota<textarea name="nota" rows="2" placeholder="Algo para tener en cuenta">' + esc(j.nota || '') + '</textarea></label>' +
       '<button class="tt-btn s" type="submit">Guardar</button></form></details></article>';
   }
+  /* Todas las entregas de TP juntas, de la más nueva a la más vieja */
+  var TPF = '', LIBRO = { 'TP 1': 'Su casa, su presencia', 'TP 2': 'Asombro' };
+  function renderTp() {
+    var L = D.evaluaciones.filter(function (x) { return /^TP/.test(x.item || '') && x.archivo && IX.alu[x.alumnoId]; }).sort(function (a, b) { return String(b.fecha || '').localeCompare(String(a.fecha || '')); }), box = $('#v-tp');
+    var P = ['Maranata', 'Liderazgo', 'Adoración'], V = L.filter(function (x) { return !TPF || x.programa === TPF; });
+    function pl(v, t) { return '<button type="button" class="tt-pill' + (TPF === v ? ' on' : '') + '" data-tpf="' + v + '">' + t + '</button>'; }
+    box.innerHTML = '<h2 class="tt-h">Entregas de TP</h2><p class="tt-tip">Tocá «Ver PDF» para leer el trabajo, o el nombre para abrir la ficha del alumno.</p><div class="tt-pills">' + pl('', 'Todos · ' + L.length) + P.map(function (p) { return pl(p, p + ' · ' + L.filter(function (x) { return x.programa === p; }).length); }).join('') + '</div><div class="tt-team" style="margin-top:14px">' +
+      (V.map(function (x) {
+        var a = IX.alu[x.alumnoId], lib = x.programa === 'Maranata' ? LIBRO[x.item] || 'falta saber de qué libro es' : '';
+        return '<div class="tt-tm">' + av(a.title, '', 'sm') + '<span><button type="button" class="tt-tpn" data-tpa="' + esc(x.alumnoId) + '">' + esc(a.title) + '</button><br><small>' + esc(x.programa + ' · ' + x.item + (lib ? ' · ' + lib : '') + (x.fecha ? ' · ' + fcorta(x.fecha) : '')) + (x.anulada ? ' · anulado' : '') + '</small></span><a class="tt-file" target="_blank" rel="noopener" href="' + esc(x.archivo) + '">📄 Ver PDF</a></div>';
+      }).join('') || '<p class="tt-empty">Todavía no hay entregas.</p>') + '</div>';
+    $$('[data-tpf]', box).forEach(function (b) { b.onclick = function () { TPF = b.dataset.tpf; renderTp(); }; });
+    $$('[data-tpa]', box).forEach(function (b) { b.onclick = function () { ficha(b.dataset.tpa); FT = 'ex'; ficha(b.dataset.tpa, 1); }; });
+  }
   function renderKh() {
     var all = khMine(), para = all.filter(function (j) { return khPara(j); }), sin = khJ().filter(function (j) { return !j.tutores; }), org = ME.rol === 'director' || ME.org;
     var L = KHF.est === 'para' ? para : KHF.est === 'sin' ? sin : all;
@@ -658,7 +672,7 @@
   $('#ttWordN').onclick = palabra;
 
   function cur() { var b = $('.tt-tabs .on'); return b ? b.dataset.t : 'hoy'; }
-  function refresh() { var t = cur(); ({ hoy: renderHoy, alumnos: renderAlumnos, kh: renderKh, lista: renderLista, mesa: renderMesa, cal: renderCal, vol: renderVol, equipo: renderEquipo, clases: renderClases }[t] || renderHoy)(); }
+  function refresh() { var t = cur(); ({ hoy: renderHoy, alumnos: renderAlumnos, tp: renderTp, kh: renderKh, lista: renderLista, mesa: renderMesa, cal: renderCal, vol: renderVol, equipo: renderEquipo, clases: renderClases }[t] || renderHoy)(); }
   var ORGM = document.body.dataset.mode === 'org', ORGT = ['cal', 'clases', 'vol', 'equipo'];
   function tab(t) { var b = $('#ttTabs [data-t="' + t + '"]'); if ((!b || b.hidden) && ME && ME.org && !ORGM && ORGT.indexOf(t) >= 0) { location.href = '/organizacion.html#' + t; return; } if ((!b || b.hidden) && ORGM && ORGT.indexOf(t) < 0) { location.href = '/tutor.html#' + t; return; } if (!b || b.hidden) return; $$('#ttTabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); $$('.tt-v').forEach(function (v) { v.hidden = v.id !== 'v-' + t; }); try { history.replaceState(null, '', '#' + t); } catch (e) {} refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   $$('#ttTabs button').forEach(function (b) { b.onclick = function () { tab(b.dataset.t); }; });

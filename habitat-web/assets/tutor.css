@@ -508,3 +508,4 @@ body.tutor{background:var(--paper)}
 @keyframes as-fade{from{opacity:0}}
 @keyframes as-sheet{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.as,.as *,.as-fab,.as-orb{animation:none!important;transition:none!important}}
+.tt-tpn{border:0;background:none;padding:0;font:700 1rem var(--sans);color:var(--ink);cursor:pointer;text-align:left}.tt-tpn:hover{text-decoration:underline}

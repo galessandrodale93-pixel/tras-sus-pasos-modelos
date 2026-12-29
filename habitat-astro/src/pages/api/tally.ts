@@ -11,6 +11,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { secrets } from "@wix/secrets";
 import { bloqueoDe } from "../../lib/bloqueo";
+import { itemTp } from "../../lib/tp";
 import { mandar, marco, p as P } from "../../lib/sem";
 
 const q = auth.elevate(items.query);
@@ -74,12 +75,15 @@ export const POST: APIRoute = async ({ request, url }) => {
     const pick = (t: string) => (/adoraci/i.test(t) ? "Adoración" : /liderazgo/i.test(t) ? "Liderazgo" : /maranata/i.test(t) ? "Maranata" : "");
     const programa = /maranata/i.test(formName) ? "Maranata" : pick(cf) || pick(formName);
     const m = formName.match(/(m[oó]dulo|bloque)\s*(\d+)/i);
-    const item = /\btp\b|trabajo pr|entrega/i.test(formName) ? (/asombro/i.test(formName) ? "TP 2" : /su casa|presencia/i.test(formName) ? "TP 1" : "TP") : m ? (/m[oó]dulo/i.test(m[1]) ? "Módulo " : "Bloque ") + m[2] : "";
+    const up = fields.find((f) => f.type === "FILE_UPLOAD" && Array.isArray(f.value) && (f.value as unknown[]).length);
+    const subido = (up ? (up.value as { url?: string; name?: string }[])[0] : null) || {}, archivo = String(subido.url || "");
+    const esTp = /\btp\b|trabajo pr|entrega/i.test(formName);
+    const item = esTp ? itemTp(programa, formName, text(by(/libro/i)), subido.name) : m ? (/m[oó]dulo/i.test(m[1]) ? "Módulo " : "Bloque ") + m[2] : "";
     if (!programa || !item) return new Response(JSON.stringify({ ok: true, ignorado: formName }), { status: 200 });
+    // Un TP de Maranata sin libro claro lleva el número de la entrega, así no pisa a otro.
+    const clave = asc(item) + (programa === "Maranata" && item === "TP" ? "-" + asc(String(d.submissionId || d.responseId || "")) : "");
     const fecha = String(d.createdAt || body.createdAt || new Date().toISOString()).slice(0, 10);
     const modalidad = text(by(/modalidad/i));
-    const up = fields.find((f) => f.type === "FILE_UPLOAD" && Array.isArray(f.value) && (f.value as unknown[]).length);
-    const archivo = up ? String(((up.value as { url?: string }[])[0] || {}).url || "") : "";
     // buscar alumno
     const tk = norm(nombre);
     const al = (await q("TutAlumnos").limit(1000).find()).items as { _id: string; title?: string; email?: string }[];
@@ -104,14 +108,14 @@ export const POST: APIRoute = async ({ request, url }) => {
       if (bq.bloqueado) {
         const MS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
         const meses = bq.meses.map((m) => MS[+m.slice(5, 7) - 1]).join(", ");
-        await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + asc(item), alumnoId: best.id, programa, item, ok: false, nota, anulada: "Rindió con cuotas vencidas: " + meses, fecha, fuente: "Tally", por: "Tally", archivo });
+        await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + clave, alumnoId: best.id, programa, item, ok: false, nota, anulada: "Rindió con cuotas vencidas: " + meses, fecha, fuente: "Tally", por: "Tally", archivo });
         const tut = (await q("TutTutores").limit(100).find()).items as { email?: string; gastos?: boolean }[];
         for (const t of tut.filter((x) => x.gastos && x.email)) {
           await mandar(String(t.email).split(/[,;\s]+/)[0], "Examen anulado: " + String(a.title || nombre), marco("Habitat · Finanzas", "Rindió con el acceso en pausa", `${P(`<b>${String(a.title || nombre).replace(/</g, "&lt;")}</b> rindió <b>${programa} · ${item}</b> (nota ${nota ?? "-"}) con ${bq.meses.length} cuotas vencidas (${meses}).`)}${P("La nota quedó anulada en el panel de tutores. Si regulariza y querés que cuente, se puede corregir desde ahí.")}`), cfg.remitente || "info@habitat-cfm.org", "Habitat CFM").catch(() => null);
         }
         return new Response(JSON.stringify({ ok: true, alumno: best.id, anulada: true }), { status: 200 });
       }
-      await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + asc(item), alumnoId: best.id, programa, item, ok: nota == null || nota >= 60, nota, anulada: "", fecha, fuente: "Tally", por: "Tally", archivo });
+      await save("TutEvaluaciones", { _id: best.id + "|" + asc(programa) + "|" + clave, alumnoId: best.id, programa, item, ok: nota == null || nota >= 60, nota, anulada: "", fecha, fuente: "Tally", por: "Tally", archivo });
       return new Response(JSON.stringify({ ok: true, alumno: best.id }), { status: 200 });
     }
     await save("TutTally", { _id: String(d.submissionId || d.responseId || crypto.randomUUID()).slice(0, 60), title: nombre || "(sin nombre)", formId: String(d.formId || ""), formName, programa, item, nota, fecha, modalidad, archivo, sugerido: (parecido as { id: string } | null)?.id || "" });

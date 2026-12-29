@@ -23,3 +23,11 @@ test("lo que un profe pide para la dirección lo ve solo la dirección", async (
   DB.ProfReflexion[0].oracion = ""; assert.ok(!(await pedidos("dire@x.com")).t.includes("Por algo muy personal"));
 });
 test("quien dejó el equipo ya no entra a la intercesión", async () => assert.equal((await pedidos("ex@x.com")).s, 403));
+const entrega = async (carrera: string, libro: string, archivo: string, id: string) => { const r = (await tally({ url: new URL("https://h/"), request: new Request("https://h/", { method: "POST", body: JSON.stringify({ data: { formId: "abc123", formName: "Entrega de TP · Habitat CFM", submissionId: id, fields: [{ label: "Nombre", value: "Juan" }, { label: "Apellido", value: "Pérez" }, { label: "Carrera en la que estás", type: "MULTIPLE_CHOICE", value: ["o1"], options: [{ id: "o1", text: carrera }] }, { label: "¿De qué libro es el TP?", value: libro }, { label: "Tu TP en PDF", type: "FILE_UPLOAD", value: [{ name: archivo, url: "https://t/" + id }] }] } }) }) } as never)) as Response; assert.equal(r.status, 200, await r.clone().text()); };
+const items = () => DB.TutEvaluaciones.map((e: any) => [e.item, e.archivo]).sort();
+test("los dos TP de Maranata se guardan por separado, según el libro o el nombre del archivo", async () => {
+  await entrega("Escuela Maranata", " ASOMBRO", "tp.pdf", "a1"); await entrega("Escuela Maranata", "Maranata", "HABITAT - SU CASA SU PRESENCIA.pdf", "a2");
+  assert.deepEqual(items(), [["TP 1", "https://t/a2"], ["TP 2", "https://t/a1"]]);
+});
+test("si no se sabe de qué libro es, ninguna entrega pisa a otra", async () => { await entrega("Escuela Maranata", "el libro", "tp.pdf", "b1"); await entrega("Escuela Maranata", "", "tp2.pdf", "b2"); assert.deepEqual(items(), [["TP", "https://t/b1"], ["TP", "https://t/b2"]]); });
+test("en las carreras hay un solo TP", async () => { await entrega("Carrera Ministerial de Liderazgo", "Asombro", "tp.pdf", "c1"); assert.deepEqual(items(), [["TP", "https://t/c1"]]); });
