@@ -22,7 +22,14 @@
   }
 
   // ---------- en el subdominio ----------
-  var f0 = window.fetch; window.fetch = function (u, o) { return f0.call(window, typeof u === 'string' && /^\/_?api\//.test(u) ? W + u : u, o); };
+  // las funciones (/api/…) están en la web. Wix no deja pasar x-habitat-auth entre direcciones: va en x-requested-with y src/middleware.ts lo devuelve a su lugar.
+  var f0 = window.fetch; window.fetch = function (u, o) {
+    if (typeof u !== 'string' || !/^\/api\//.test(u)) return f0.call(window, u, o);
+    var h = new Headers(o && o.headers), t = h.get('x-habitat-auth'); if (t) { h.delete('x-habitat-auth'); h.set('x-requested-with', 'habitat ' + t); }
+    return f0.call(window, W + u, Object.assign({}, o, { headers: h }));
+  };
+  // si alguna letra no llegó en la primera carga, se pide de nuevo
+  window.addEventListener('load', function () { setTimeout(function () { try { if (!Array.from(document.fonts).some(function (f) { return f.status === 'error'; })) return; document.querySelectorAll('link[href*="fonts.googleapis.com/css"]').forEach(function (l) { var n = l.cloneNode(); n.href = l.href + '&v=2'; n.onload = function () { l.remove(); }; l.after(n); }); } catch (e) {} }, 1500); });
   // los enlaces a este mismo espacio van directo a su parte, sin volver a cargar
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return; var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (x) { return; }
