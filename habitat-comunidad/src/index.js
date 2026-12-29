@@ -278,7 +278,7 @@ class Sala0 extends DurableObject {
 
   /* ---------- chats y mensajes ---------- */
   // «libre»: solo para irse, colgar o denunciar. Todo lo demás exige estar habilitado HOY en ese chat
-  miembro(chat, id, libre) { const m = this.u("SELECT m.*, c.tipo, c.nom, c.foto FROM miem m JOIN chat c ON c.id=m.chat WHERE m.chat=? AND m.per=?", s(chat, 60), id); if (!m) throw new Mal("Ya no estás en este chat.", 404); if (!libre) { this.debo({ i: id }); if (m.tipo === "g" && !this.aptos(m.chat).has(id)) throw new Mal("En este grupo hay menores de 18: solo pueden estar los adultos que sean líderes aprobados de su misma iglesia.", 403); } return m; }
+  miembro(chat, id, libre) { const m = this.u("SELECT m.*, c.tipo, c.nom, c.foto FROM miem m JOIN chat c ON c.id=m.chat WHERE m.chat=? AND m.per=?", s(chat, 130), id); if (!m) throw new Mal("Ya no estás en este chat.", 404); if (!libre) { this.debo({ i: id }); if (m.tipo === "g" && !this.aptos(m.chat).has(id)) throw new Mal("En este grupo hay menores de 18: solo pueden estar los adultos que sean líderes aprobados de su misma iglesia.", 403); } return m; }
   // para escribir, llamar, contestar, reaccionar u orar juntos
   escribe(chat, id) { const m = this.miembro(chat, id); if (m.tipo === "d" && !this.par(m.chat, id)) throw new Mal("Ya no le podés escribir a esta persona.", 403); return m; }
   gente(chat) { return this.q("SELECT per FROM miem WHERE chat=?", chat).map((r) => r.per); }
