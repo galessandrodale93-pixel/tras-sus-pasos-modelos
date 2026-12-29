@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { vacia, DB as D0 } from "./wix.js";
 import { POST as tally } from "../src/pages/api/tally";
 import { POST as panel } from "../src/pages/api/tutor";
+import { GET as misTp } from "../src/pages/api/tp";
 import { GET as reza, POST as rezaP } from "../src/pages/api/oracion";
 const DB = D0 as Record<string, any>;
 globalThis.fetch = (async (u: unknown, o: any) => (String(u).includes("members/my") ? Response.json({ member: { id: "m", loginEmail: o.headers.authorization, loginEmailVerified: true, profile: {} } }) : Response.json({}))) as typeof fetch;
@@ -39,4 +40,11 @@ test("corregir un TP: queda la devolución, el PDF nunca se pierde y una entrega
   DB.TutTutores.push({ _id: "t2", title: "Otro", email: "otro@x.com", rol: "tutor", pareja: "Otro y Otra" }); assert.equal(await pone("otro@x.com", { op: "tp", id, corregido: false }), 403); assert.equal(ev().corregido, true);
   for (const ok of [false, true]) { assert.equal(await pone("dire@x.com", { op: "eval", programa: "Maranata", item: "TP 2", ok }), 200); assert.equal(ev().ok, ok); assert.equal(ev().archivo, "https://t/d1"); assert.equal(ev().devolucion, "Muy bueno"); }
   await entrega("Escuela Maranata", "Asombro", "tp.pdf", "d2"); assert.equal(DB.TutEvaluaciones.length, 1); assert.equal(ev().archivo, "https://t/d2"); assert.equal(ev().devolucion, "Muy bueno"); assert.ok(!ev().corregido);
+});
+test("el alumno ve su devolución solo cuando está corregida, y nadie ve la de otro", async () => {
+  await entrega("Escuela Maranata", "Asombro", "tp.pdf", "e1"); const id = DB.TutEvaluaciones[0]._id, ve = async (m: string) => { const r = (await misTp(H(m))) as Response; return { s: r.status, t: ((await r.json()) as any).tps }; }, pone = (corregido: boolean) => panel(H("dire@x.com", { op: "tp", id, alumnoId: "juan-perez", devolucion: "Muy bueno", corregido }));
+  await pone(false); assert.deepEqual((await ve("juan@x.com")).t, []); await pone(true);
+  const v = await ve("juan@x.com"); assert.equal(v.t.length, 1); assert.equal(v.t[0].devolucion, "Muy bueno"); assert.ok(!("corregidoPor" in v.t[0]));
+  assert.deepEqual((await ve("juana@x.com")).t, []); assert.deepEqual((await ve("nadie@x.com")).t, []); assert.equal((await ve("")).s, 401);
+  await entrega("Escuela Maranata", "Asombro", "tp.pdf", "e2"); assert.deepEqual((await ve("juan@x.com")).t, []);
 });
