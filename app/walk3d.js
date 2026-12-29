@@ -7896,8 +7896,10 @@ function arrMarca(k) {
 /* deja listos los dibujos de los tres juegos mientras se espera, así el primer cuadro no se traba */
 function arrCalienta() { const g = new THREE.Group(); g.add(new THREE.Mesh(arrGeo().star, arrGeo().mStar), arrCanasta(true), arrAro(1), arrCordero(), arrPandero(), arrRana(), ...(arrRana.m ? [arrRana.m.salta.clone()] : []), arrPiedra(0), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), arrAguaMat())); S.renderer.compile(g, S.camera, S.scene); }
 function arrTick(dt, t) {
-  if (!S || S.hx || !S.av) return; const lb = document.body.classList.contains('v3lb'); if (lb) { ARR.need = 1; ARR.ready = 0; }
-  if (ARR.on && ARR.on.esc !== S.scene) { arrExtra(ARR.on); ARR.on = null; ARR.seg = []; arrHud(); } if (ARR.mk && ARR.mk.esc !== S.scene) ARR.mk = null;
+  if (!S || !S.av) return;
+  /* si cambió el mundo (otro personaje, o de Kids a Hero en la misma pestaña) el juego que estaba en marcha se suelta: en Hero quedaba puesto y las paradas no abrían */
+  if (ARR.on && ARR.on.esc !== S.scene) { arrExtra(ARR.on); ARR.on = null; ARR.seg = []; ARR.par = ARR.sig = null; ARR.cam = 0; ARR.pit = null; arrHud(); } if (ARR.mk && ARR.mk.esc !== S.scene) ARR.mk = null;
+  if (S.hx) return; const lb = document.body.classList.contains('v3lb'); if (lb) { ARR.need = 1; ARR.ready = 0; }
   const T = performance.now(); ARR.seg = ARR.seg.filter(q => { if (q.g.parent !== S.scene) return false; if (T > q.T) { fxBurst(q.g.position.x, q.g.position.y + .4, q.g.position.z, '#FFF0C0', 5, 1.2, .25); arrQuita(q.g); return false; } if (q.k === 'fila') arrSigue(q.g, q.i, dt, 1.5); else { const a = S.av.position, w = t * 1.7 + q.i * 1.2566; q.g.position.set(a.x + Math.sin(w) * .85, a.y + 2.05 + Math.sin(t * 2.3 + q.i) * .14, a.z + Math.cos(w) * .85); q.g.rotation.y = t * 3; } return true; });
   const listo = guiaReady() && !S.pocket && !S.walking && !S.swim && !(typeof BLD !== 'undefined' && BLD.on) && !document.getElementById('v3reveal') && !document.querySelector('.lvup');
   const hud = document.getElementById('v3arr'); if (hud && ARR.on) hud.classList.toggle('esp', !listo); if (!listo) { ARR.ready = 0; return; }
