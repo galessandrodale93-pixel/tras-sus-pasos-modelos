@@ -6,7 +6,7 @@ const esJ15=p=>p&&p.b===42&&p.c===15&&p.a===1&&p.e===8;
 const refP=p=>p?`${L66[p.b][0]} ${p.c}:${p.a}${p.e>p.a?'-'+p.e:''}`:'';
 const vn=i=>(PJ?.a||1)+i,refV=i=>PJ?`${L66[PJ.b][0]} ${PJ.c}:${vn(i)}`:'';
 // ---- datos
-const DB={},DV='?v=2612t',trae=u=>DB[u]??=fetch('/biblioteca/'+u+DV).then(r=>{if(!r.ok)throw Error(u);return r.json()}).catch(e=>{delete DB[u];throw e});
+const DB={},DV='?v=2612u',trae=u=>DB[u]??=fetch('/biblioteca/'+u+DV).then(r=>{if(!r.ok)throw Error(u);return r.json()}).catch(e=>{delete DB[u];throw e});
 const capis=b=>trae(`g/es-${b}.json`).then(L=>{const o=[];for(const[k,c,x]of L)if(k==='bll')o[c]=x;return o});
 const todaB=()=>DB._t??=trae('datos/v-bll.json').then(L=>{const o=[];for(const[b,c,x]of L)(o[b]??=[])[c]=x;return o}).catch(e=>{delete DB._t;throw e});
 const leeP=async(b,c,a,e)=>{const C=(await capis(b))[c];if(!C)throw Error('capítulo');const n=C.length;a=Math.max(1,Math.min(a||1,n));e=Math.max(a,Math.min(e||n,n,a+59));return {b,c,a,e,t:C.slice(a-1,e).map(x=>x||'(Esta versión no trae este versículo.)')}};
