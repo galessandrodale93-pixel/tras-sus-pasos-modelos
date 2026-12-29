@@ -106,6 +106,8 @@
       return true;
     },
     async logout() {
+      // en un subdominio de Heaven Rooms se sale desde la web, que es donde vive la cuenta
+      if (/^(deeperoom|everoom|preacheroom)\./.test(location.hostname)) { set(KM, null); try { sessionStorage.removeItem('espacio:ok'); } catch (e) {} location.href = 'https://www.habitat-cfm.org/index.html?salir=1'; return; }
       set(KM, null);
       // lo de Preacheroom que ya estaba en una cuenta se aparta, para que nadie más lo vea en este dispositivo; vuelve cuando esa persona ingresa (predicar/cuenta.js)
       try {
@@ -129,4 +131,5 @@
     }
   };
   window.HabitatAuth = H;
+  if (/[?&]salir=1/.test(location.search) && !/^(deeperoom|everoom|preacheroom)\./.test(location.hostname)) { history.replaceState(null, '', location.pathname); if (H.loggedIn()) H.logout(); }
 })();

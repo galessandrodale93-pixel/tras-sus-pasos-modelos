@@ -19,7 +19,7 @@
   var sw = function (k, t, s, on, extra) { return '<div class="av-f"><label><span><b>' + t + '</b><small>' + s + '</small></span><input type="checkbox" role="switch" data-k="' + k + '"' + (on ? ' checked' : '') + '></label>' + (extra || '') + '</div>'; };
   async function pintar(el) {
     var on = await activo(), per = puede ? await permiso() : '', H = '<h3>Avisos</h3>';
-    if (!N.dentro()) H += '<p>Con tu cuenta te avisamos la hora de orar, tu meta del día y tus clases.</p><a class="ap-b s" href="/ingresar.html?ret=' + location.pathname.replace(/(\.html)?$/, '.html') + '">Ingresar</a>';
+    if (!N.dentro()) H += '<p>Con tu cuenta te avisamos la hora de orar, tu meta del día y tus clases.</p><a class="ap-b s" href="/ingresar.html?ret=' + (window.HABITAT_RUTA || location.pathname).replace(/(\.html)?$/, '.html') + '">Ingresar</a>';
     else if (!puede) H += iph ? '<p>En iPhone los avisos llegan con la app instalada. En Safari tocá Compartir, después «Agregar a inicio», y abrí Habitat desde ese ícono.</p>' : '<p>Este navegador no permite avisos. Probá con Chrome, o desde la app.</p>';
     else if (per === 'denied') H += '<p>Los avisos de Habitat están bloqueados en este dispositivo. Activalos en Ajustes › ' + (NAT ? 'Habitat › Notificaciones' : 'Notificaciones') + ' y volvé a entrar.</p>';
     else if (!on) H += '<p>Te avisamos a la hora que elijas para estar con Dios, si te falta para tu meta y una hora antes de cada clase.</p><button type="button" class="ap-b" data-on>Activar avisos</button>';

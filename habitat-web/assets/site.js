@@ -29,3 +29,5 @@
 
 /* Comunidad en el menú: para el equipo, y para todos cuando la dirección la abre */
 (function () { try { if (localStorage.getItem('habitat:com') === '1' || localStorage.getItem('habitat:comab') === '1') document.querySelectorAll('.lk-com').forEach(function (a) { a.hidden = false; }); } catch (e) {} })();
+/* Heaven Rooms: los enlaces a los tres espacios abren su subdominio */
+if(!window.HABITAT_RUTA){var espS=document.createElement('script');espS.src='/assets/espacios.js';document.head.appendChild(espS);}

@@ -96,7 +96,7 @@
       document.querySelectorAll('[data-cuenta]').forEach(function (p) {
         var hay = CLAVES.slice(0, 3).some(function (k) { return raw(k); });
         p.className = 'cu ' + est;
-        p.innerHTML = est === 'sin' ? '<span>' + (hay ? 'Tus tiempos y tus marcas están solo en este dispositivo.' : 'Con tu cuenta, tus tiempos y tus marcas quedan guardados.') + ' </span><a href="/ingresar.html?ret=' + encodeURIComponent(location.pathname.replace(/(\.html)?$/, '.html')) + '">Ingresar y guardarlos</a>'
+        p.innerHTML = est === 'sin' ? '<span>' + (hay ? 'Tus tiempos y tus marcas están solo en este dispositivo.' : 'Con tu cuenta, tus tiempos y tus marcas quedan guardados.') + ' </span><a href="/ingresar.html?ret=' + encodeURIComponent((window.HABITAT_RUTA || location.pathname).replace(/(\.html)?$/, '.html')) + '">Ingresar y guardarlos</a>'
           : { va: 'Guardando en tu cuenta…', ok: 'Guardado en tu cuenta', red: 'Sin conexión. Se guarda en tu cuenta apenas vuelva internet.', mal: 'No pudimos guardar en tu cuenta. Volvemos a probar en un rato.' }[est];
       });
     }

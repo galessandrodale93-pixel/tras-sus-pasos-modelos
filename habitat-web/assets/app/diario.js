@@ -167,6 +167,6 @@ async function montar(donde) {
 }
 if (nuevo()) window.HabitatLlega = true;
 // al volver de ingresar, directo a la hoja donde espera el versículo
-if (!location.hash && /intimidad/.test(location.pathname) && A && A.loggedIn() && nuevo()) history.replaceState(null, '', '#diario');
+if (!location.hash && /intimidad/.test(window.HABITAT_RUTA || location.pathname) && A && A.loggedIn() && nuevo()) history.replaceState(null, '', '#diario');
 window.HabitatDiario = { montar: montar, descargar: descargar };
 })();
