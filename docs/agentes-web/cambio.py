@@ -24,7 +24,16 @@ async def solo():
                 await pg.wait_for_timeout(2000)
                 if await pg.evaluate('(' + ESPERA + ')(true)'): break
             await pg.wait_for_timeout(4000); await pg.evaluate("(()=>{const R=__dbg.S().renderer;window.__R=R.render;R.render=function(){};})()"); await pg.evaluate(LIMPIAR); q = await pg.evaluate(MIRA); ok = q['hero'] and not q['on'] and q['piso'] is None and not q['clase'] and not q['cartel'] and q['abre']; bien += ok
+            for _ in range(6): await pg.evaluate(LIMPIAR); await pg.wait_for_timeout(700)
+            await pg.evaluate("(async()=>{const S=__dbg.S();for(let i=0;i<60;i++){const t=performance.now();S.last=t-33;W3.loop(t);if(i%6===0)await new Promise(r=>setTimeout(r,10));}})()"); await pg.evaluate(LIMPIAR)
             await pg.evaluate("(()=>{const S=__dbg.S();S.renderer.render=window.__R;const t=performance.now();S.last=t-33;W3.loop(t);})()"); await pg.screenshot(path=os.path.join(sal, 'hero-' + k + '.jpg'), type='jpeg', quality=82, timeout=120000)
-            print('✓' if ok else '✗', 'en Kids:', dentro, '→', q, 'errores', errs, flush=True); await ctx.close()
+            print('✓' if ok else '✗', 'en Kids:', dentro, '→', q, 'errores', errs, flush=True)
+            # y de vuelta a Kids: el juego de entrada tiene que arrancar otra vez (la sala no está en esta prueba: se pone su marca un momento, como hace ella)
+            await pg.evaluate("location.hash='#jugar-kids'")
+            for _ in range(60):
+                await pg.wait_for_timeout(2000)
+                if await pg.evaluate('(' + ESPERA + ')(false)'): break
+            await pg.wait_for_timeout(4000); await pg.evaluate("(()=>{const R=__dbg.S().renderer;R.render=function(){};})()"); await pg.evaluate(LIMPIAR)
+            v = await pg.evaluate("(async()=>{const S=__dbg.S(),A=__dbg.ARR,p=GAME.P();p.inicio={fin:1,g:1,l:1,s:1};const n=async(k,f)=>{for(let i=0;i<k;i++){const t=performance.now();S.last=t-33;W3.loop(t);if(i%4===0)await new Promise(r=>setTimeout(r,12));if(f&&f())break;}};A.on=null;document.body.classList.add('v3lb');await n(3);document.body.classList.remove('v3lb');await n(600,()=>A.on);const q=A.on&&A.on.k;await n(1700,()=>!A.on);return {arranca:q,termina:!A.on,premio:A.seg.length};})()"); print('   de vuelta en Kids:', v, 'errores', errs, flush=True); await ctx.close()
         await b.close(); print('bien', bien, 'de', len(L), flush=True)
 asyncio.run(solo())
