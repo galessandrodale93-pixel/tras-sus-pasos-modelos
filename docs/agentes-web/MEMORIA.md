@@ -31,13 +31,14 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 - **Android 7 días: 49 partidas, mediana 40, 15 debajo de 25. Los 7 anteriores: 18, mediana 13, 13 debajo.** Desde el 25/12 a las 18:18: 27 partidas, mediana 53, 5 debajo (13, 20, 20, 21 y 23). iPhone 7 días: 7 partidas, mediana 58, ninguna debajo.
 - **Desde lo publicado el 28/12 a las 08:20: 7 partidas, mediana 62, ninguna debajo de 25.** Muy pocas: 4 son del mismo modelo (SM-A165M, Mali-G57 MC2, 4 GB: 53 a 90). Un moto g06 (Mali-G52 MC2, 4 GB) dio 39 con un cierre anotado, sin causa. Los más flojos de antes (Mali-G57 de 2 GB, PowerVR GE8320) no volvieron a jugar.
-- **Los tres aceptados por Control, en la rama y sin publicar:** Kids en el agua honda, cámara contra un muro (Hero y Kids) y pasar de Kids a Hero con un juego de entrada en marcha. Pasaron las 10 pruebas de código, `celular`, `kids`, `arranque`, `guiakidscel`, `jope` y `kidscurso`. **Nada probado en un celular real.**
+- **Los tres aceptados por Control, publicados el 29/12 (ver «Publicado»):** Kids en el agua honda, cámara contra un muro (Hero y Kids) y pasar de Kids a Hero con un juego de entrada en marcha. Pasaron las 10 pruebas de código, `celular`, `kids`, `arranque`, `guiakidscel`, `jope` y `kidscurso`. **Nada probado en un celular real.**
 
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - 27/12/2026, 04:58, con el sí de Gui: suelo más liviano, globo de pensamiento y manchas del Jordán (`329b3c9c` en `carga-viva`). Vuelta atrás: `1e1286fd`. En la próxima ronda, comparar las partidas de antes y después de esa hora, sobre todo Mali-G57 de 2 a 4 GB en el camino del inicio.
 - 28/12/2026, 08:20, con el sí de Gui: túnica azul de Kids, flecha que sigue la pendiente y suelo pintado que se vuelve a pedir (`5df5eeeb` en `carga-viva`). Vuelta atrás: `da9bb788`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
+- 29/12/2026, 06:53, con el sí de Gui: Kids en el agua honda, cámara contra un muro y paso de Kids a Hero (`78d9ee50` en `carga-viva`). Vuelta atrás: `b6575cbc`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - Trampa al publicar: si otra conversación sube un cambio en el mismo minuto, los dos avisos se pisan y la versión no queda en «probadas» aunque todo diga que pasó. Mirar la lista y, si falta, repetir solo el paso «avisar». Nunca escribir la lista a mano.
 
 ## Funcionó
