@@ -135,3 +135,8 @@ main.cmu:has(.cm-v){padding-bottom:30px}#cm:has(.cm-v){max-width:1180px;margin:0
 .bu.juntos{display:block;width:auto;min-width:230px}.bu.juntos .ju{float:left;margin:0 12px 4px 0}.bu.juntos .gr{padding-top:6px}.bu.juntos .bt{clear:both}.bu.juntos .mn{background:none;color:var(--cream)}
 .ch-l textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,144,63,.25)}
 @media (min-width:960px){body:has(.ab) #cm:has(.cm-v){height:calc(100vh - 224px)}}
+/* amigos a la vista y campo de mensaje */
+.cm-es{width:100%;border-width:1px 0 0;border-style:solid;border-color:var(--line);background:none;font:inherit;text-align:left;cursor:pointer}.cm-es .ap-b{flex:none!important;display:inline-flex!important;align-items:center;min-height:42px;padding:0 16px;font-size:.7rem}.cm-es:disabled{opacity:.6}
+.cm-p h2.cm-t{margin:18px 0 8px}
+.cm-nv{place-self:center;text-align:center;display:grid;gap:12px;justify-items:center;padding:30px}.cm-nv h2{font-size:1.9rem;margin:0}.cm-nv p{max-width:36ch;color:var(--muted);margin:0}
+.ch-l textarea{scrollbar-width:none}.ch-l textarea::-webkit-scrollbar{display:none}
