@@ -10786,7 +10786,7 @@ function loop(now) {
     if ((m.position.x - S.av.position.x) ** 2 + (m.position.z - S.av.position.z) ** 2 < 2.6) collect(id, m);
   }
   camFollow(dt); const yaw = S.yaw + S.camYaw, a = S.av.position, ph = S.camPitch ?? .4, back = camSafeBack(a, yaw, S.camDist * Math.cos(ph)), up = (S.hx ? 1.3 : 1.02) + S.camDist * Math.sin(ph);
-  { const gnd = ARR.piso != null ? ARR.piso : groundAt(a.x, a.z, S.gy == null ? null : S.gy + (S.jy || 0)); /* saltando se sube a un bloque */ if (S.gy != null && gnd < S.gy - 1.1) { S.fallV = (S.fallV || 0) + 22 * dt; S.gy = Math.max(gnd, S.gy - S.fallV * dt); } else { S.fallV = 0; S.gy = (S.gy ?? gnd) + (gnd - (S.gy ?? gnd)) * Math.min(1, dt * 12); } if (S.jy > 0) { S.jv -= 17 * dt; S.jy = Math.max(0, S.jy + S.jv * dt); } a.y = S.gy + (S.jy || 0); try { swimTick(dt, a); } catch (e) {} }
+  { const gnd = ARR.piso != null ? ARR.piso : Math.max(groundAt(a.x, a.z, S.gy == null ? null : S.gy + (S.jy || 0)), S.hx || S.pocket ? -1e9 : WATER.RL - 1.05 * altoK()); /* en Kids también se hunde hasta el pecho, según lo que mide */ /* saltando se sube a un bloque */ if (S.gy != null && gnd < S.gy - 1.1) { S.fallV = (S.fallV || 0) + 22 * dt; S.gy = Math.max(gnd, S.gy - S.fallV * dt); } else { S.fallV = 0; S.gy = (S.gy ?? gnd) + (gnd - (S.gy ?? gnd)) * Math.min(1, dt * 12); } if (S.jy > 0) { S.jv -= 17 * dt; S.jy = Math.max(0, S.jy + S.jv * dt); } a.y = S.gy + (S.jy || 0); try { swimTick(dt, a); } catch (e) {} }
   if (S.W) { S.W.sunL.position.set(a.x + S.W.sunDir.x * 40, a.y + 11, a.z + S.W.sunDir.z * 40); S.W.sunL.target.position.copy(a); S.uGrass.value = t; S.W.sky.material.uniforms.t.value = t; }
   const cx = a.x - Math.sin(yaw) * back, cz = a.z - Math.cos(yaw) * back;
   /* al entrar (la cámara nace en el origen) o tras un viaje largo, la cámara se ubica de una detrás del personaje en vez de cruzar el mapa */
@@ -11160,12 +11160,14 @@ function ofiHTML() { const st = ofiP(); return `<h4>Oficios</h4><p class="sv-tip
 
 function svOn() { return !!(S && S.hx); }
 /* nadar: donde el agua es más honda que el pecho, el personaje se tiende y bracea. En Hero nadar cansa: la barra de aliento baja y, si se vacía, la corriente lo devuelve a la orilla */
+/* cuánto mide el jugador comparado con Hero: el personaje de Kids es más bajo y, con las medidas de Hero, en el agua honda no se lo veía */
+function altoK() { return S.hx || !S.av ? 1 : S.av.scale.y / .95; }
 function swimTick(dt, a) {
   if (barSobre(dt, a)) return; /* en la carrera de barcas: sentado en la barca, sin nadar */
-  const av = S.av, deep = !!S.W && !S.pocket && S.W.hAt(a.x, a.z) < WATER.RL - 1.3 && S.gy < WATER.RL - .8 && !S.down, mov = !!(S.moving || S.freeMoving || S.walking);
+  const av = S.av, deep = !!S.W && !S.pocket && S.W.hAt(a.x, a.z) < WATER.RL - 1.3 && S.gy < WATER.RL - .8 * altoK() && !S.down, mov = !!(S.moving || S.freeMoving || S.walking);
   S.swim = deep; S.swimMv = deep && mov; S.swimK = (S.swimK || 0) + ((deep ? (mov ? 1 : .3) : 0) - (S.swimK || 0)) * Math.min(1, dt * (deep ? 3.5 : 10)); if (!deep && S.swimK < .03) S.swimK = 0; S.swimUp = (S.swimUp || 0) + ((deep ? 1 : 0) - (S.swimUp || 0)) * Math.min(1, dt * (deep ? 4 : 10)); /* al salir del agua, la postura de nado se suelta enseguida */ S.swimPh = (S.swimPh || 0) + dt * (mov ? 2.9 : 1.5);
   if (!deep && !S.pocket && S.gy > WATER.RL - .5 && !blockedAt(a.x, a.z)) S.land = [a.x, a.z];
-  av.rotation.order = 'YXZ'; av.rotation.x = S.swimK * 1.22; if (S.swimUp > .01) { const tg = WATER.RL - 1.3 + Math.max(0, Math.min(1, (S.swimK - .3) / .7)) * 1.02 + Math.sin(performance.now() / 420) * .04; a.y += (tg - a.y) * S.swimUp; } /* nadando, el cuerpo queda a ras del agua con la cabeza afuera; flotando, con el agua al cuello */
+  av.rotation.order = 'YXZ'; av.rotation.x = S.swimK * 1.22; if (S.swimUp > .01) { const hu = S.hx ? 1.3 : 1.05 * altoK(), tg = WATER.RL - hu + Math.max(0, Math.min(1, (S.swimK - .3) / .7)) * (S.hx ? 1.02 : hu - .12) + Math.sin(performance.now() / 420) * .04; a.y += (tg - a.y) * S.swimUp; } /* nadando, el cuerpo queda a ras del agua con la cabeza afuera; flotando, con el agua al cuello */
   if (S.grot && !S.pocket && S.swim && performance.now() > (S.grotT || 0) && (a.x - S.grot.x) ** 2 + (a.z - S.grot.z) ** 2 < 16) { try { grotEnter(); } catch (e) { S.grotT = performance.now() + 4000; console.warn('[gruta]', e); } return; }
   if (!S.hx) return; const full = 30 * agiMul() * (legOn('perla') ? 2 : 1);
   /* nadar gasta aliento; quedarse quieto flotando lo recupera, y en tierra vuelve más rápido */
