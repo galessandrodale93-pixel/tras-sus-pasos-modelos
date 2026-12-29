@@ -2852,6 +2852,8 @@ const onLanding=()=>['hubView','homeView','adosView'].some(v=>$('#'+v).hidden===
    y la edad del personaje dice si va a Kids o a Hero. «quiere» guarda por cuál de los dos vino (para proponer la edad al crear). */
 let quiere=null;
 function sinRama(){branch=null;delete document.body.dataset.branch;}
+/* por dónde pasó la visita, sin datos de la persona (assets/pasos.js): qué pantalla vio y qué botón tocó, para saber dónde se va la gente */
+function huella(k){try{if(window.khMarca)khMarca(k);else (window.khCola=window.khCola||[]).push(k);}catch(e){}}
 function play(b){quiere=b;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>play(b),150);return;}if(s.loggedIn)loadProfiles();else if(!b)entradaLibre();else if(conCuenta()&&!TESTER())openAuth();else jugarLibre(b);}
 /* desde el 27/12/2026 la primera parada se juega sin cuenta y la cuenta se pide justo después (muroCuenta): el 26/12, pidiéndola en la puerta,
    pasaba menos de 1 de cada 5. Los aparatos de prueba (?tester=…) siguen sin cuenta todo el camino. */
@@ -2860,16 +2862,16 @@ const invitadoFrena=b=>!TESTER()&&primeraHecha(invitadoAntes(b));
 function jugarLibre(b){if(invitadoFrena(b)){pedirCuenta(b);return;}startDemo(b);}
 /* sin cuenta: Kids o Hero, y «Ya tengo cuenta» */
 function entradaLibre(){
-  sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
+  huella('quien');sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
   const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
   $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
-  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;jugarLibre(quiere);});
+  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));jugarLibre(quiere);});
   $('#profNote').textContent='Empezá sin cuenta: tu avance se guarda después de la primera parada.';profPie('Ya tengo cuenta',()=>openAuth());
 }
 function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;}
 /* volvió alguien que ya hizo su primera parada sin cuenta: se le pide ahí mismo, sin cargar el mundo para frenarlo adentro */
-function pedirCuenta(b){quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}openAuth(true);motivo('¡Ya hiciste tu primera parada! Con tu cuenta guardás tu avance y seguís desde ahí.');}
+function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}openAuth(true);motivo('¡Ya hiciste tu primera parada! Con tu cuenta guardás tu avance y seguís desde ahí.');}
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
@@ -2934,7 +2936,7 @@ renderReto();
 function doLogout(){current=null;logout(location.pathname).catch(()=>{});}
 
 /* ingreso */
-function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');}
+function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');huella(nueva&&!conCuenta()?'crear-cuenta':'ingresar');}
 /* ¿en este aparato ya entró alguien con su cuenta? Entonces se abre «Ingresar»; si no, «Crear cuenta» */
 const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
@@ -3060,7 +3062,7 @@ async function loadProfiles(){
   }catch(e){
     console.warn(e);$('#players').innerHTML='<li class="empty">No pudimos traer tus personajes. Revisá la conexión y volvé a intentar.</li>';return;
   }
-  if($('#profilesView').hidden)return;
+  huella(profiles.length?'personajes':'sin-personaje');if($('#profilesView').hidden)return;
   /* viene de la primera parada: sigue directo con su personaje (si en esa rama ya tiene uno, elige) */
   let sig=null;try{sig=sessionStorage.getItem('kh:sigue');sessionStorage.removeItem('kh:sigue');}catch(e){}
   if(sig&&!profiles.some(p=>p.rama===sig)){const d=invitadoAntes(sig);if(d){if(!kcListo()&&!KC&&sig==='ados'){try{const c=await kcPide('GET');if(c&&!c.error)KC=c;}catch(e){}}llevar=d;crear(sig);return;}}
@@ -3145,7 +3147,7 @@ $('#cGo').onclick=async()=>{
     const st={...blank(),...antes,rankId:rk._id};
     const it=await insertItem('Perfiles',{apodo:name,rama:branch,edad:draft.age,avatar:av,estado:JSON.stringify(st),puntos:0,etapas:0,medallas:0});
     patchItemFields('Ranking',rk._id,{perfil:it._id}).catch(()=>{});
-    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);if(llevar){llevar=null;try{localStorage.removeItem(invK(branch));}catch(e){}save();}if(await contacto())enterMap();
+    current={...st,id:it._id,name,rama:branch,avatar:{...draft}};profiles.push(current);huella('creo-'+(branch==='kids'?'kids':'hero'));if(llevar){llevar=null;try{localStorage.removeItem(invK(branch));}catch(e){}save();}if(await contacto())enterMap();
   }catch(e){console.warn(e);$('#cErr').textContent='No pudimos crear el personaje. Revisá la conexión y probá de nuevo.';$('#cErr').hidden=false;$('#cGo').disabled=false;$('#cGo').textContent=cGoT();}
 };
 $('#createBack').onclick=()=>{if(editing)enterMap();else loadProfiles();};
@@ -3239,9 +3241,9 @@ function muroCuenta(){
   if(document.querySelector('.khp'))return;const p=current,b=branch,kid=b!=='ados',d=document.createElement('div'),w=total(p);if(!p||!p.demo)return;
   d.className='khp hard kc-muro'+(kid?' kid':' hx');const ico=k=>{const x=document.querySelector('#social [data-idp="'+k+'"]');return x?x.innerHTML:k;};
   d.innerHTML=`<div class="kh-in" role="dialog" aria-modal="true" aria-label="Guardá tu avance"><small>Primera parada completada</small><h3>${kid?'¡Qué lindo comienzo!':'Tu camino recién empieza'}</h3>${w>0?`<p class="kc-pts"><b>+${fmt(w)}</b> <span>puntos ganados</span></p>`:''}<p>${kid?'Con una cuenta guardás tu avance y seguís la aventura desde acá. Es gratis.':'Con tu cuenta guardás tu avance y seguís desde acá. Es gratis.'}</p><div class="kh-act"><button type="button" class="sbtn" data-m="google">${ico('google')}</button><button type="button" class="sbtn" data-m="facebook">${ico('facebook')}</button><button type="button" class="kh-go" data-m="mail">Con mi mail</button></div><p class="kh-err" role="status"></p><button type="button" class="kh-later" data-m="casa">Volver al inicio</button></div>`;
-  document.body.appendChild(d);
+  document.body.appendChild(d);huella('guarda');
   try{pushCloud();saveP=p;saveLocal();sessionStorage.setItem('kh:sigue',b);}catch(e){}quiere=b;try{ksSend(true);}catch(e){}
-  d.querySelectorAll('[data-m]').forEach(x=>x.onclick=async()=>{const m=x.dataset.m;
+  d.querySelectorAll('[data-m]').forEach(x=>x.onclick=async()=>{const m=x.dataset.m;huella('guarda-'+m);
     if(m==='google'||m==='facebook'){const L=d.querySelectorAll('button');L.forEach(q=>q.disabled=true);await socialStart(m,d.querySelector('.kh-err'));if(d.querySelector('.kh-err').textContent)L.forEach(q=>q.disabled=false);return;}
     d.remove();if(m==='casa'){try{sessionStorage.removeItem('kh:sigue');}catch(e){}khHome(null);return;}
     khLoginGo('');quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}motivo('Creá tu cuenta y seguís desde donde quedaste.');});
@@ -3353,7 +3355,7 @@ setInterval(()=>{try{
 }catch(e){}},5000);
 addEventListener('pagehide',()=>{try{ksSend();ksVivo(false);}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.hidden)try{ksSend();ksVivo(false);}catch(e){}});
 {const _sa=startArcade;startArcade=function(n){try{const k=String((n&&n.game&&(n.game.title||n.game.type))||(n&&n.id)||'juego').slice(0,60);KS.games[k]=(KS.games[k]||0)+1;}catch(e){}return _sa.apply(this,arguments);};}
-window.GAME={PX,dev:()=>ksDev(),mgPrueba:ty=>{try{if(localStorage.getItem('tsp:tester')!=='1')return false;}catch(e){return false;}const n=Object.values(NODES).find(x=>x.game&&x.game.type===ty);if(!n)return false;startArcade(n,()=>{try{endArcade(true);}catch(e){}});return true;}, /* solo en aparatos de prueba: abrir un minijuego directo para revisarlo */lvNeed:n=>lvNeed(n),mgStarsTotal:()=>mgStarsTotal(P()),MG_PRIZE,gateLock:id=>gateLock(id),amId:()=>{try{const u=khUid(),p=P();return u&&p&&!p.demo&&!/^demo-/.test(String(p.id))&&/^[a-zA-Z0-9-]{8,60}$/.test(String(p.id))?{perfil:String(p.id),socio:u}:null;}catch(e){return null;}},khLocked:()=>khLocked(),khPill,playMat:(def,done)=>{if(ar)return false;startArcade({id:'mat-'+def.type,game:def},done||null);return true;},hstTest:r=>HST.q.push(['close',r]),hstScroll:()=>hstScroll(false),hstHas:()=>branch==='ados'&&hstP().scroll.length>0,stageLine,lobbyLines,lobbyStage:()=>{try{const r=curRegion();return {n:r+1,total:REGIONS.length,name:REGIONS[r].name,names:REGIONS.map(x=>x.name)};}catch(e){return null;}},vo:(t,v,o)=>vo(t,v,o),voState:()=>({log:VO.log.slice(-12),on:VO.on,src:VO.el&&VO.el.src,paused:VO.el?VO.el.paused:null,cur:VO.cur&&VO.cur.t,q:VO.q.length}),voStop:()=>voStop(),voOn:()=>VO.on,NODES,EDGES,ADJ,REGIONS,VIGN,TOP,RH,WIDTH,get branch(){return branch},level:()=>lvOf(total(P())),points:()=>total(P()),EXAMS,P,reachable,visited,isDone,bfs,arrive,save,toast,refreshHud,syncMap(){refreshMap();const n=NODES[P().pos];placeAv(n.x,n.y);requestAnimationFrame(()=>camTo(n.x,n.y,false));}};
+window.GAME={PX,dev:()=>ksDev(),mgPrueba:ty=>{try{if(localStorage.getItem('tsp:tester')!=='1')return false;}catch(e){return false;}const n=Object.values(NODES).find(x=>x.game&&x.game.type===ty);if(!n)return false;startArcade(n,()=>{try{endArcade(true);}catch(e){}});return true;}, /* solo en aparatos de prueba: abrir un minijuego directo para revisarlo */lvNeed:n=>lvNeed(n),mgStarsTotal:()=>mgStarsTotal(P()),MG_PRIZE,gateLock:id=>gateLock(id),amId:()=>{try{const u=khUid(),p=P();return u&&p&&!p.demo&&!/^demo-/.test(String(p.id))&&/^[a-zA-Z0-9-]{8,60}$/.test(String(p.id))?{perfil:String(p.id),socio:u}:null;}catch(e){return null;}},khLocked:()=>khLocked(),khPill,playMat:(def,done)=>{if(ar)return false;startArcade({id:'mat-'+def.type,game:def},done||null);return true;},hstTest:r=>HST.q.push(['close',r]),hstScroll:()=>hstScroll(false),hstHas:()=>branch==='ados'&&hstP().scroll.length>0,stageLine,lobbyLines,lobbyStage:()=>{try{const r=curRegion();return {n:r+1,total:REGIONS.length,name:REGIONS[r].name,names:REGIONS.map(x=>x.name)};}catch(e){return null;}},vo:(t,v,o)=>vo(t,v,o),voPre:L=>voPre(L),voCalla:()=>!VO.cur,voState:()=>({log:VO.log.slice(-12),on:VO.on,src:VO.el&&VO.el.src,paused:VO.el?VO.el.paused:null,cur:VO.cur&&VO.cur.t,q:VO.q.length}),voStop:()=>voStop(),voOn:()=>VO.on,NODES,EDGES,ADJ,REGIONS,VIGN,TOP,RH,WIDTH,get branch(){return branch},level:()=>lvOf(total(P())),points:()=>total(P()),EXAMS,P,reachable,visited,isDone,bfs,arrive,save,toast,refreshHud,syncMap(){refreshMap();const n=NODES[P().pos];placeAv(n.x,n.y);requestAnimationFrame(()=>camTo(n.x,n.y,false));}};
 function enterMap(){
   khCheck().then(()=>{try{khEval();if(khLocked()&&!KH.shown){KH.shown=true;KH.want='lock';khEval();}}catch(e){}});
   const p=P();
@@ -3361,7 +3363,7 @@ function enterMap(){
   // si se juega en 3D, el mapa viejo no se ve ni un instante: lo tapa la pantalla de carga hasta que el mundo nuevo está listo
   document.body.classList.add('v3boot');
   show('mapView');refreshMap();
-  if(p.pos==='start'&&!isDone('nacimiento-n1'))setTimeout(()=>toast(`¡Hola, ${p.name}! Tocá la parada que brilla para empezar.`),500);
+  if(p.pos==='start'&&!isDone('nacimiento-n1'))setTimeout(()=>{toast(`¡Hola, ${p.name}! Tocá la parada que brilla para empezar.`,0,1);vo('¡Hola! Tocá la parada que brilla para empezar.','narrador',{queue:1});},500);
   import(new URL('./walk3d.js', import.meta.url).href).then(m=>m.enter()).catch(e=>{console.warn(e);document.body.classList.remove('v3boot');toast('No se pudo abrir el mundo. Revisá la conexión y recargá la página.');});
 }
 $('#menuBtn').onclick=()=>{voMenu();$('#menu').hidden=false;};
@@ -3455,6 +3457,8 @@ function vo(text,voice,o){o=o||{};if(!text)return;if(I18N.LANG!=='es'){const es=
   if(o.queue)VO.q.push(it);else{voStop(true);VO.q=[it];}if(!VO.cur)voNext();}
 /* el iPhone no reproduce audio de un servidor que no responde por partes (Range): se baja el MP3 entero y se reproduce desde la memoria */
 const VOL=I18N.LANG!=='es'?I18N.LANG+'/':'';const VOB=new Map();async function voSrc(k){if(VOB.has(k))return VOB.get(k);const r=await fetch(VO.base+VOL+k+'.mp3');if(!r.ok)throw new Error('voz '+r.status);const u=URL.createObjectURL(await r.blob());VOB.set(k,u);if(VOB.size>60){const [k0,u0]=VOB.entries().next().value;VOB.delete(k0);try{URL.revokeObjectURL(u0);}catch(e){}}return u;}
+/* baja antes las frases que están por sonar, así la voz sale junto con el cartel */
+async function voPre(L){if(!VO.on)return;const idx=await voIdx();for(const t of L){const k=voH('narrador|'+voClean(t));if(idx.has(k))try{await voSrc(k);}catch(e){}}}
 async function voNext(){const it=VO.q.shift();if(!it){VO.cur=null;voDuck(false);return;}VO.cur=it;const idx=await voIdx();if(VO.cur!==it)return;let k=voH(it.v+'|'+it.t);if(!idx.has(k)){const alt=['narrador','varon','mujer'].map(v=>voH(v+'|'+it.t)).find(x=>idx.has(x));if(alt)k=alt;} /* si falta con esa voz, la misma frase con otra voz grabada antes que quedar muda */voDuck(true);
   const done=()=>{if(VO.cur!==it)return;it.o.onend&&it.o.onend();voNext();};
   if(!idx.has(k)&&idx.size&&VO.falta.size<60)VO.falta.add(it.v+'|'+it.t);

@@ -24,7 +24,7 @@ OUT = os.path.join(AQUI, 'salida')
 # funciones internas que las pruebas necesitan ver (se agregan al final de walk3d.js solo acá)
 DBG = ('QUAL, bldStart, bldP, bldAct, poseEnd, hueP, kmP, kMarket, BLD, bldTarget, openMission, jueLock, jueLit, jueGoal, jueTick, jueOpen, MAT, kNear, kAct, kidsTick, repLv, vilGiftOpen, vilFamCheck, repP, price, frCheck, perksHtml, POSES, poseMenu, epReqTxt, '
        'WATER, OL, epAdvance, epPlace, epHTML, BK, BREADS, bkOpen, bkStart, bkTick, bkP, bkTier, bkNear, Z7, chopList, epStep, epP, EPIC, '
-       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, KG, kGuiaTick, kGuiaDest, examReq, loreFalta, loreDo, etapaPend, autoEnter, misTick, openCapture, puertaHecha, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
+       'epAct, epNear, atP, ft, rockList, sheetUp, CINE, S: () => S, svP, t7Tick, svNear, svAct, svShop, svWaterNear, R7, svHas, fv, ofiLv, ofiP, GUIA, guiaP, KG, INI, ARR, ARRS, arrPar, arrTap, arrLanza, arrToque, arrTick, arrVia, arrEmpieza, arrFin, arrP, kGuiaTick, kGuiaDest, examReq, loreFalta, loreDo, etapaPend, autoEnter, misTick, openCapture, puertaHecha, guiaGoals, guiaPanel, metaP, metaEv, metaOpen, gearState, advHoy, advP, advGoal, advRead, advOpen, advStarSync, notiP, notiSync, openBag, cardShow, cardCamino, cardAdv, cardMeta, histP, histTick, recapData, recapShow, recapCard, recapDue, buildHero3, liteR, H3, danceBuild, cardAvatar, vidMake, vidPick, poseMenu, ui, poseSet, MP, mpUI, mpPanel, TALK, QUAL, txShrink, AM, amOpen, amSync, amEv, amGoals, amReqIn, amDraw, GBY, guiaGoals: () => guiaGoals(), puertaLock, puertaGoal, puertaTick, misOpen, misDone, MISSIONS, MIS_PUERTA, CASI, casiList, casiTick, casiGoal, metaP, META_POOL, PUE, pueTick, pueOpen, pueLv, pueSpot, blockedAt, waterWet, INI, iniTick, iniGoal, nodeActive, CAM, CAMS, camTick, camScene, camGoal, camEco, CINE, poseSet, camFinTick, camRecap')
 
 
 def local(url):
@@ -69,7 +69,7 @@ async def entrar(pg, rama):
 
 
 # ───────────── las pruebas: cada una es JavaScript que devuelve {ok, d} ─────────────
-COMUN = "const d=__dbg;try{d.CINE.on=false;}catch(e){}try{const gp=d.guiaP();['go','obj','do','ham','mis','t_bag','t_map','t_eat','t_craft','t_fan','t_glow'].forEach(k=>gp[k]=1);d.GUIA.cur=null;}catch(e){}document.body.classList.remove('v3talk');document.querySelectorAll('#v3sheet,.sheet').forEach(e=>e.hidden=true);document.body.classList.remove('v3cine');const S=d.S(),s=d.svP?d.svP():null,tp=(x,z)=>S.av.position.set(x,S.W.hAt(x,z),z),tick=(n,dt)=>{for(let i=0;i<n;i++)d.t7Tick(dt||1)};"
+COMUN = "const d=__dbg;try{d.ARR.need=0;d.ARR.sig=null;d.ARR.on&&d.arrFin(true);d.ARR.mk&&(d.ARR.mk.g.parent.remove(d.ARR.mk.g),d.ARR.mk=null);d.S().wp=null;}catch(e){}try{d.CINE.on=false;}catch(e){}try{const gp=d.guiaP();['go','obj','do','ham','mis','t_bag','t_map','t_eat','t_craft','t_fan','t_glow'].forEach(k=>gp[k]=1);d.GUIA.cur=null;}catch(e){}document.body.classList.remove('v3talk');document.querySelectorAll('#v3sheet,.sheet').forEach(e=>e.hidden=true);document.body.classList.remove('v3cine');const S=d.S(),s=d.svP?d.svP():null,tp=(x,z)=>S.av.position.set(x,S.W.hAt(x,z),z),tick=(n,dt)=>{for(let i=0;i<n;i++)d.t7Tick(dt||1)};"
 
 GUIA = COMUN + """
       try{const pp=window.GAME.P();pp.inicio={fin:1};pp.cam=pp.cam||{};window.GAME.REGIONS.forEach(R=>{pp.cam[R.id]=Object.assign({},pp.cam[R.id],{ann:1});});document.getElementById('v3sheet').hidden=true;}catch(e){} /* las pistas esperan a que termine «Tu primer camino» */
@@ -95,7 +95,7 @@ GUIAKIDS = COMUN + r"""
       const cartel=()=>{const e=document.querySelector('#v3wp');return e&&!e.hidden?e.children[1].textContent:''}, hoja=()=>document.querySelector('#v3sheet'), cerrar=()=>{hoja().hidden=true;document.querySelectorAll('.lvup').forEach(e=>e.remove());};
       const esp=async(f,n=40)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(500);}return false;};
       const R0=g.REGIONS[0].id,n1=R0+'-n1'; p.inicio={fin:1,g:1,l:1,s:1}; p.cam=p.cam||{}; g.REGIONS.forEach(R=>{p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});});
-      S.freeMoving=false; S.walking=false; S.wp=null; p.missions={}; p.mact=null; p.puertaVista={posada:1}; cerrar();
+      S.freeMoving=false; S.walking=false; S.wp=null; p.kord=1; p.missions={}; p.mact=null; p.puertaVista={posada:1}; cerrar();
       if(!g.isDone(n1)){ await esp(()=>/Nazaret/.test(cartel())); ok(/Nazaret/.test(cartel()),'sin tocar nada, la flecha lleva a Nazaret: «'+cartel()+'»'); }
       p.done[n1]=p.done[n1]||{pts:10,ok:1}; p.pos=n1; if(!p.visited.includes(n1))p.visited.push(n1);
       /* lo que le pasó a la nena: aceptó grabar el Salmo 23 y quedó sin nada más para hacer */
@@ -118,7 +118,7 @@ GUIAKIDS = COMUN + r"""
 KIDSCURSO = COMUN + r"""
       /* el curso entero, momento por momento: en cada uno tiene que haber un «qué sigue», y seguirlo tiene que llevar hasta el final */
       const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),mal=[],dice=[];const cerrar=()=>{document.getElementById('v3sheet').hidden=true;document.querySelectorAll('.lvup,.exam').forEach(e=>e.remove());};
-      p.inicio={fin:1,g:1,l:1,s:1}; p.done={}; p.missions={}; p.visited=['start']; p.pos='start'; p.regions={}; p.exams={}; p.mact=null; p.dlore={}; p.puertaVista={}; Object.keys(d.MISSIONS).forEach(()=>{});
+      p.inicio={fin:1,g:1,l:1,s:1}; p.done={}; p.missions={}; p.visited=['start']; p.pos='start'; p.regions={}; p.exams={}; p.mact=null; p.dlore={}; p.puertaVista={}; p.kord=2; Object.keys(d.MISSIONS).forEach(()=>{});
       const arr=g.arrive, llega=[]; g.arrive=id=>{llega.push(id);const n=g.NODES[id]; if(n.kind!=='ch'&&!p.visited.includes(id))p.visited.push(id);};
       const orig=S.av.position.clone(); let n=0, ult='', rep=0; S.wp=null;
       for(;n<400;n++){ if(n%12===0) await W(30); cerrar(); S.misGoal=null; p.missions.leer23||0; try{d.CINE.on=false;}catch(e){} S.misSkip='*'; d.misTick(n); cerrar();
@@ -138,6 +138,50 @@ KIDSCURSO = COMUN + r"""
         mal.push('destino sin nada: '+q.name); break; }
       g.arrive=arr; cerrar(); const fin=g.REGIONS.filter(R=>p.regions[R.id]&&p.regions[R.id].complete).length;
       return {ok:!mal.length&&fin===g.REGIONS.length,d:`${n} pasos seguidos con la guía · etapas completas: ${fin} de ${g.REGIONS.length} · paradas: ${Object.keys(p.done).length} · problemas: ${[...new Set(mal)].slice(0,14).join(' | ')||'ninguno'} · dice: ${dice.join(' → ')}`};"""
+
+ARRANQUE = COMUN + r"""
+      /* cada entrada empieza con un juego distinto, se puede jugar, termina en premio y ofrece otro cerca */
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);console.log('·· '+L[L.length-1]);if(!c)todo=false;};
+      const esp=async(f,n=80)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(250);}return false;};
+      /* sin placa de video cada cuadro tarda: se dibuja solo cada tanto para que el tiempo del juego avance parejo */
+      const rr=S.renderer.render.bind(S.renderer); let dib=0; S.renderer.render=(...x)=>{ if(performance.now()>dib||window.__dib){ rr(...x); dib=performance.now()+30000; } }; { let n=0,t0=performance.now(); await new Promise(r=>{ const q=()=>{ if(++n>=12) return r(); requestAnimationFrame(q); }; requestAnimationFrame(q); }); console.log('·· cuadros por segundo en la prueba: '+(12000/(performance.now()-t0)).toFixed(1)); }
+      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async()=>{}/* las capturas frenan minutos sin placa de video; se miran aparte */;
+      p.inicio={fin:1,g:1,l:1,s:1}; g.REGIONS.forEach(R=>{p.cam=p.cam||{};p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});}); p.puertaVista=Object.assign({},p.puertaVista,{oveja:1,posada:1}); S.misSkip='*'; document.getElementById('v3sheet').hidden=true;
+      const ps=[0,1,2,3,4,5].map(i=>d.arrPar(i)); ok(new Set(ps.slice(0,5).map(x=>x[0])).size===5&&ps[5][0]===ps[0][0]&&ps.every(x=>x[0]!==x[1]),'rota: '+ps.map(x=>x.join(' y ')).join(' | '));
+      p.arr={i:0,d:0,n:0}; if(A.on)d.arrFin(true);
+      const juega=async k=>{ const t0=Date.now(); while(A.on&&A.on.k===k&&Date.now()-t0<150000){ document.querySelectorAll('.lvup').forEach(e=>e.remove()); document.getElementById('v3sheet').hidden=true; const J=A.on; if(k==='saltar'){ if(!J.sal) d.arrToque(); } else if(k==='ritmo'){ const x=(J.t-J.t0)/J.paso; if(J.aro.visible&&Math.abs(x-Math.round(x))<.12) d.arrToque(); } else if(k==='panes'){ const q=J.o[J.c%3].g.position; d.arrLanza(q.x,q.z); } else { const o=J.o.find(q=>!q.ok); if(o){ const a=S.av.position,x=k==='corderos'?o.g.position.x:o.x,z=k==='corderos'?o.g.position.z:o.z,dx=x-a.x,dz=z-a.z,q=Math.hypot(dx,dz)||1,v=Math.min(q,1.1); tp(a.x+dx/q*v,a.z+dz/q*v); } } for(let z=0;z<3&&A.on&&!(k==='ritmo'&&z);z++) d.arrTick(.04,performance.now()/1000); await W(k==='ritmo'?15:60); } };
+      for(const [i,k] of ['corderos','saltar','panes','ritmo','estrellas'].entries()){ if(A.on)d.arrFin(true); A.mk&&(A.mk.g.parent&&A.mk.g.parent.remove(A.mk.g),A.mk=null); A.sig=null; tp(S.av.position.x,S.av.position.z); A.need=1;
+        const e=await esp(()=>A.on,120); ok(e&&A.on.k===k,'entrada '+(i+1)+' empieza con '+k); if(!e) break; await W(2500); ok(!hud().hidden&&document.getElementById('v3sheet').hidden,'se ve el cartel del juego y ninguna ventana'); await foto('arr-'+k);
+        const b0=p.bonus||0; let c=0; const t0=A.on.t; await juega(k); await esp(()=>!A.on,60); ok(!A.on&&A.seg.length>0,'termina con premio que acompaña ('+A.seg.length+')'); ok((p.bonus||0)-b0===(i<3?10:0),i<3?'+100 puntos':'desde la cuarta entrada del día se juega sin sumar puntos'); await W(1200); await foto('arr-'+k+'-fin');
+        const m=await esp(()=>A.mk,120); ok(m&&A.mk.k===d.arrPar(i)[1],'aparece otro juego cerca: '+(m?A.mk.k+' a '+Math.round(Math.hypot(A.mk.x-S.av.position.x,A.mk.z-S.av.position.z))+' pasos':'no')); }
+      if(A.mk){ await esp(()=>/Otro juego/.test((document.getElementById('v3wp')||{}).textContent||'')); ok(/Otro juego/.test((document.getElementById('v3wp')||{}).textContent||''),'la flecha lleva al segundo juego'); await foto('arr-segundo'); tp(A.mk.x,A.mk.z); await esp(()=>A.on); ok(!!A.on,'al llegar empieza'); }
+      if(A.on){ hud().querySelector('button').click(); await W(300); ok(!A.on&&hud().hidden,'con ✕ se saltea'); }
+      await esp(()=>S.wp&&S.wp.auto&&!/Otro/.test(S.wp.name)); ok(S.wp&&S.wp.auto,'después vuelve la flecha de la historia: '+(S.wp&&S.wp.name));
+      /* sin tocar nada también termina */
+      p.arr.i=0; A.need=1; await esp(()=>A.on); if(A.on){ A.on.t=19; } for(let z=0;z<900&&A.on;z++){ d.arrTick(.04,z*.04); if(z%10===0) await W(10); } const f=!A.on; ok(f,'sin moverse, los corderos vienen solos y termina'); A.need=0;
+      for(const k of ['ritmo','saltar']){ A.sig=null; A.par=null; A.mk&&(A.mk.g.parent&&A.mk.g.parent.remove(A.mk.g),A.mk=null); d.arrEmpieza(k); const J=A.on; J.t=13; for(let z=0;z<900&&A.on;z++){ d.arrTick(.04,z*.04); if(z%10===0) await W(10); } const f2=!A.on; ok(f2&&J.c===d.ARRS[k].n,'sin tocar, '+k+' también se completa ('+J.c+' de '+d.ARRS[k].n+')'); }
+      await W(1500); ok(A.piso==null&&(S.jy||0)<.05&&Math.abs(S.av.position.y-S.W.hAt(S.av.position.x,S.av.position.z))<.6,'después de cruzar queda parado en el suelo y puede caminar');
+      return {ok:todo,d:L.join(' · ')};"""
+
+ARRANQUEVOZ = COMUN + r"""
+      /* el narrador dice la consigna, la ayuda, el festejo, el segundo juego y cómo seguir; y suena de verdad */
+      const g=window.GAME,p=g.P(),W=ms=>new Promise(r=>setTimeout(r,ms)),L=[];let todo=true;const ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);console.log('·· '+L[L.length-1]);if(!c)todo=false;};
+      const esp=async(f,n=80)=>{for(let i=0;i<n;i++){document.querySelectorAll('.lvup').forEach(e=>e.remove());if(f())return true;await W(250);}return false;};
+      /* sin placa de video cada cuadro tarda: se dibuja solo cada tanto para que el tiempo del juego avance parejo */
+      const rr=S.renderer.render.bind(S.renderer); let dib=0; S.renderer.render=(...x)=>{ if(performance.now()>dib||window.__dib){ rr(...x); dib=performance.now()+30000; } }; { let n=0,t0=performance.now(); await new Promise(r=>{ const q=()=>{ if(++n>=12) return r(); requestAnimationFrame(q); }; requestAnimationFrame(q); }); console.log('·· cuadros por segundo en la prueba: '+(12000/(performance.now()-t0)).toFixed(1)); }
+      const A=d.ARR,hud=()=>document.getElementById('v3arr'),foto=async()=>{}/* las capturas frenan minutos sin placa de video; se miran aparte */;
+      p.inicio={fin:1,g:1,l:1,s:1}; g.REGIONS.forEach(R=>{p.cam=p.cam||{};p.cam[R.id]=Object.assign({},p.cam[R.id],{ann:1});}); p.puertaVista=Object.assign({},p.puertaVista,{oveja:1,posada:1}); S.misSkip='*'; document.getElementById('v3sheet').hidden=true;
+      const antes=new Set(g.voState().log); /* sin un toque previo el navegador no da sonido: lo anterior no cuenta */ const voz=[],son=new Set(),mal=new Set(); let ult='',cort=0,plays=[]; const oye=setInterval(()=>{ const v=g.voState(); if(v.cur&&v.cur!==ult) voz.push(v.cur); ult=v.cur||''; v.log.forEach(x=>{ if(/^play /.test(x)) son.add(x.slice(5)); if(/^(err|rej|tts) /.test(x)&&!/AbortError/.test(x)&&!antes.has(x)) mal.add(x); }); },40);
+      dispatchEvent(new PointerEvent('pointerdown')); dispatchEvent(new PointerEvent('pointerup')); await W(1500);
+      const dijo=async(re,t)=>{ const e=await esp(()=>voz.some(x=>re.test(x)),240); ok(e,'dice '+t); await esp(()=>g.voCalla(),60); };
+      if(A.on)d.arrFin(true); p.arr={i:0,d:0,n:0};
+      const R={corderos:[/escaparon/,/Acercate a un cordero/,/rebaño/],panes:[/Pan para todos/,/sale volando/,/Alcanzó/],estrellas:[/cayendo/,/círculo de luz/,/Cuánta luz/],ritmo:[/tocar el pandero/,/Mirá el aro/,/linda música/],saltar:[/Seguí a la ranita/,/saltás a la piedra/,/Cruzaste el arroyo/]};
+      A.mk&&(A.mk.g.parent&&A.mk.g.parent.remove(A.mk.g),A.mk=null); A.sig=null; A.need=1;
+      const uno=async k=>{ await esp(()=>A.on,240); ok(A.on&&A.on.k===k,'empieza '+k); await dijo(R[k][0],'la consigna de '+k); if(A.on){ A.on.t=Math.max(A.on.t,9); await dijo(R[k][1],'la ayuda de '+k); } if(A.on) A.on.fin=.01; await dijo(R[k][2],'el festejo de '+k); };
+      await uno('corderos'); await dijo(/otro juego/,'que hay otro juego'); await esp(()=>A.mk,120); if(A.mk) tp(A.mk.x,A.mk.z); await uno('ritmo'); await dijo(/aventura continúa/,'que siga la flecha');
+      ok(S.wp&&S.wp.auto,'y la flecha está: '+(S.wp&&S.wp.name)); for(const k of ['saltar','estrellas','panes']){ A.sig=null; A.par=null; d.arrEmpieza(k); await uno(k); A.sig=null; A.cont=0; } clearInterval(oye);
+      ok(voz.filter(x=>/aventura continúa/.test(x)).length===1,'no repite la despedida'); ok(son.size>=17&&!mal.size,'suenan '+son.size+' grabaciones'+(mal.size?' · con problema: '+[...mal].join(', '):''));
+      return {ok:todo,d:L.join(' · ')};"""
 
 META = COMUN + """
       const m=d.metaP(); m.g=['ora','saluda','camina']; m.c={}; m.ok=0; m.cal=5; m.vueltas=0; const own=d.gearState().own, gi=own.indexOf('cam7'); if(gi>=0) own.splice(gi,1);
@@ -288,7 +332,7 @@ PUERTAS = COMUN + """
       const G_=window.GAME, P=G_.P(), L=[], ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);return !!c;}; let todo=true;
       const keep={done:{...P.done},missions:{...(P.missions||{})},visited:[...P.visited],pos:P.pos};
       try {
-        P.done={}; P.missions={}; P.visited=['start']; P.pos='start';
+        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.kord=1; /* el orden de quien ya venía jugando; el nuevo de Kids lo recorre «kidscurso» */
         const R=G_.REGIONS[0].id, n=k=>R+'-'+k;
         P.done[n('n1')]={s:1}; P.pos=n('n1');
         todo&=ok(!G_.reachable(n('n2')),'después de la parada 1, la 2 espera una misión');
@@ -317,13 +361,14 @@ PUERTAS = COMUN + """
 
 
 JUEGOS3 = COMUN + """
+      window.GAME.P().kord=1;
       const G_=window.GAME, P=G_.P(), L=[], ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);return !!c;}; let todo=true;
       const keep={done:{...P.done},missions:{...(P.missions||{})},visited:[...P.visited],pos:P.pos,mat:JSON.parse(JSON.stringify(P.mat||{}))};
       try {
         for(let i=0;i<40&&!(d.MAT.jue&&d.MAT.jue.length);i++) await new Promise(r=>setTimeout(r,500));
         const J=d.MAT.jue||[], tipos=J.map(e=>e.d.type).join(',');
         todo&=ok(J.filter(e=>e.d.r<=2).length===3,'los tres puestos de las etapas I a III: '+tipos);
-        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.mat=P.mat||{}; P.mat.jue={};
+        P.done={}; P.missions={}; P.visited=['start']; P.pos='start'; P.kord=1; /* el orden de quien ya venía jugando; el nuevo de Kids lo recorre «kidscurso» */ P.mat=P.mat||{}; P.mat.jue={};
         const R0=G_.REGIONS[0].id, e0=J.find(e=>e.d.r===0); d.jueLit(e0);
         todo&=ok(d.jueLock(e0.d)&&!e0.open&&e0.lk.visible&&!e0.ring.visible,'al empezar, la carpa está con candado');
         S.av.position.set(e0.x,S.av.position.y,e0.z); d.jueOpen(e0); await new Promise(r=>setTimeout(r,300));
@@ -638,7 +683,7 @@ CELU = {
 }
 
 
-KIDSCELU = {'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
+KIDSCELU = {'arranquevoz': ('Kids: el narrador dice qué hacer en cada juego de entrada', ARRANQUEVOZ), 'arranque': ('Kids: cada entrada empieza con un juego distinto', ARRANQUE), 'guiakidscel': ('Kids en celular: la flecha guía sola y una lectura pendiente no traba el juego', GUIAKIDS),
     'kidscurso': ('Kids: las 9 etapas de punta a punta, siempre con un próximo paso', KIDSCURSO)}
 
 
@@ -661,6 +706,7 @@ async def correr(b, nombre, rama, pruebas, movil, elegidas, res):
         # solo cuentan los errores del código del juego; los de scripts de afuera (que en la prueba no cargan) se anotan aparte
         (errores if re.search(r'/app/|/kh/|jugar\.html', st) else ajenos).append(str(e)[:200] + ' @ ' + (re.findall(r'(\S+\.(?:js|html)):(\d+)', st)[:1] or [''])[0].__str__())
     ajenos = []; pg.on('pageerror', err)
+    pg.on('console', lambda m: print('   ' + m.text, flush=True) if m.text.startswith('··') else None)  # avance de las pruebas largas
     t0 = time.time(); ok = False
     try: ok = await entrar(pg, rama); print(f'  entró a {nombre}: {ok} ({time.time() - t0:.0f} s)', flush=True)
     except Exception as e: errores.append('entrar: ' + str(e)[:200])
