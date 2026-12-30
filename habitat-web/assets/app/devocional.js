@@ -42,6 +42,6 @@
       b.disabled = false;
     };
     raiz.querySelector('[data-orar]').onclick = function () { if (!get('habitat:corre', null)) set('habitat:corre', { a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); window.HabitatApp.corriendo(); };
-    raiz.querySelector('[data-share]').onclick = function () { var t = d.t + '\n\n“' + d.v + '”\n' + d.r + ' (NTV)\n\n' + d.o + '\n\nDevocional de Habitat: https://www.habitat-cfm.org/intimidad.html#devocional'; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Devocional copiado'); }); };
+    raiz.querySelector('[data-share]').onclick = function () { var t = d.t + '\n\n“' + d.v + '”\n' + d.r + ' (NTV)\n\n' + d.o + '\n\nDevocional de Habitat: https://deeperoom.habitat-cfm.org/#devocional'; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Devocional copiado'); }); };
   }
 })();

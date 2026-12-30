@@ -6,7 +6,7 @@
   window.HABITAT_RUTA = yo ? R[yo] : location.pathname;
   var de = function (p) { for (var k in R) if (p === R[k] || p + '.html' === R[k]) return k; return ''; };
   if (!yo) {
-    var ABIERTO = false;
+    var ABIERTO = true;
     if (!ABIERTO) return;
     // en la web: cada espacio se abre en su subdominio. Las apps instaladas siguen acá adentro.
     if (!/^(www\.)?habitat-cfm\.org$/.test(location.hostname)) return;
