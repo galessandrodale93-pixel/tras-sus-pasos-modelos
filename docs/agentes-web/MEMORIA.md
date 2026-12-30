@@ -33,6 +33,13 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - **Desde lo publicado el 28/12 a las 08:20: 7 partidas, mediana 62, ninguna debajo de 25.** Muy pocas: 4 son del mismo modelo (SM-A165M, Mali-G57 MC2, 4 GB: 53 a 90). Un moto g06 (Mali-G52 MC2, 4 GB) dio 39 con un cierre anotado, sin causa. Los más flojos de antes (Mali-G57 de 2 GB, PowerVR GE8320) no volvieron a jugar.
 - **Los tres aceptados por Control, publicados el 29/12 (ver «Publicado»):** Kids en el agua honda, cámara contra un muro (Hero y Kids) y pasar de Kids a Hero con un juego de entrada en marcha. Pasaron las 10 pruebas de código, `celular`, `kids`, `arranque`, `guiakidscel`, `jope` y `kidscurso`. **Nada probado en un celular real.**
 
+## Ronda 5 · 30/12/2026 (base 78d9ee50, en línea desde las 06:53 del 29/12)
+
+- **Android 7 días: 50 partidas, mediana 40, 15 debajo de 25. Los 7 anteriores: 12, mediana 12, 9 debajo.** Desde el 25/12 a las 18:18: 30, mediana 51, 5 debajo. Desde el 28/12 a las 08:20: 10, mediana 54,5, ninguna debajo. Desde lo publicado el 29/12: 3, mediana 41, ninguna debajo (moto g71 52, Elite T10 PRO con Mali-G57 41, moto g06 32). iPhone 7 días: 5, mediana 58. Los más flojos (Mali-G57 de 2 GB, PowerVR GE8320) siguen sin volver.
+- **El problema visible ya no son solo los cuadros: 10 de las 12 partidas desde el 28/12 terminan en «Tu primer camino, 0 o 1 de 3».** Que sea por no saber moverse es una sospecha, no un dato.
+- **Tres aceptados por Control, en la rama y sin publicar:** joystick que late y cartel corto para el jugador nuevo (`31126a18`), globo que espera al juego de entrada (`a8692427`) y emblema quieto en Bajo (`883c62d3`). La prueba rara quedó abierta y salió de la rama (`6ac20630`, ver «Abierto»). Pasaron las 10 pruebas de código, `inicio`, `iniciokids`, `celular`, `kids`, `guiakidscel`, `arranque` y `arranquevoz`. `kidscurso` no se corrió. **Nada probado en un celular real.**
+- Tiempo de código en Hero flojo, de a pares: Inicio 23 → 33 ms, Jordán 63 → 57, Getsemaní 30 → 30. Se tomó como ruido, sin demostrarlo. Volver a mirarlo. Hero en computadora no terminó `medir.py`.
+
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
@@ -41,8 +48,15 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - 29/12/2026, 06:53, con el sí de Gui: Kids en el agua honda, cámara contra un muro y paso de Kids a Hero (`78d9ee50` en `carga-viva`). Vuelta atrás: `b6575cbc`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - Trampa al publicar: si otra conversación sube un cambio en el mismo minuto, los dos avisos se pisan y la versión no queda en «probadas» aunque todo diga que pasó. Mirar la lista y, si falta, repetir solo el paso «avisar». Nunca escribir la lista a mano.
 
+## Abierto
+
+- **Prueba rara: abrir el suelo pintado fuera del hilo del juego (`6ac20630`, revertida; se retoma con un cherry-pick).** Solo Android con Chrome 90 o más: `createImageBitmap` dado vuelta y, con poca memoria, ya a 512. Hilo del juego gastado en las 4 franjas del Inicio, procesador 4 veces más lento: Hero 491 y 535 → 52 y 25 ms, Kids 1013 y 525 → 83 y 12. Código final: Hero 55, Kids sin medir. Colores: diferencia 0 en 120 franjas y 120 parcelas (`pintado_color.py`). `cortes.py` igual que la base. **Falta para aceptarla:** `pintado.py` con el código final, dos parejas por modo y registro guardado (vara: 50 % menos), y en un aparato de más de 4 GB recorrer 20 franjas sin que queden imágenes vivas de más; lo más simple es cerrarlas al soltar la franja.
+
 ## Funcionó
 
+- **Al jugador nuevo nadie le decía cómo moverse hasta los 60 s quieto,** y cada toque de la pantalla volvía la cuenta a cero. Ahora, a los 6 s de tener el control sin caminar, late el joystick y sale «Mové el joystick para caminar» (en computadora, las flechas). Hero y Kids: 0 px pisados, se va al primer paso y no vuelve en 60 s. Espera a que se vaya la pista «Tu misión» y se pausa en la historia de entrada de Hero. **Vara original (cartel entre 6 y 8 s) no cumplida: 7,5 y 8,8 s; Control la corrigió por contradictoria** (pedía a la vez esperar a la pista, que dura 9 s). `mueve.py`. Se juzga con los jugadores: cuántos pasan de «0 o 1 de 3».
+- **El globo de pensamiento salía en los juegos de entrada de Kids,** tapado por su cartel y con su voz. Durante el juego nadie cuenta como quieto: 0 globos, 0 ayudas y 0 frases en 40 s en los 5 juegos (antes, en los 5), y vuelve a los 28 a 30 s de terminar. Hero igual. `quieto.py`.
+- **El emblema del nivel se repintaba en cada cuadro, siempre.** En Bajo sus tres animaciones paran (3 → 0) y se saca el brillo, que quieto quedaba como mancha. En Medio siguen las 3. No se sabe cuántos cuadros gana: ocurre fuera de lo que mide la nube. `EMBLEMA=1 quieto.py`.
 - **Kids desaparecía en el agua honda.** El cuerpo se hundía 1,3 m y el personaje mide cerca de 1,3. Ahora camina y flota hundido 1,05 por su altura (comparada con Hero) y nada 12 cm bajo el agua. Cabeza sobre el agua, mínimo: −0,45 → 0,11 m, con las tres alturas (6, 9 y 11 años). Hero idéntico. No se escaló el límite del fondo: en el Jordán (1,27 m) empezaría a nadar en el bautismo. `agua.py`.
 - **Contra un muro el personaje quedaba fuera de la pantalla (Hero y Kids).** La cámara se acercaba y seguía mirando lejos. Ahora baja la mira hasta el personaje: en Belén, de 22 a 48 de 48 casos a la vista (en el Inicio ya se veía siempre). Tres intentos: acercar el punto de mira cabeceaba; con freno, también movía el rumbo; quedó bajar solo la mira, 36° por segundo como mucho, sin tocar las escenas. Con la cámara libre, idéntica. Contra el muro se ve casi todo suelo: se puede mejorar bajando también la cámara. `camara.py`.
 - **De Kids a Hero en la misma pestaña con un juego de entrada en marcha, Hero quedaba trabado:** las paradas no abrían y el cartel del juego seguía arriba. El juego se suelta al cambiar de mundo: 0 de 5 → 5 de 5, y al volver a Kids arranca. `cambio.py` (la sala se simula).
@@ -66,9 +80,13 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 ## Pendientes, con causa vista en el código
 
 - Franjas a más de 190 m con un cuarto de los triángulos: quedaría cerca de 20.000 menos en el Inicio. Cambia la imagen: antes hay que medir el error de altura máximo con el cañón y la cantera, y mirar el salto a 174 y 191 m.
-- **Primera candidata de la próxima ronda:** en los juegos de entrada de Kids, el globo de pensamiento sale a los 30 s y queda cortado debajo del cartel del juego. No pensar mientras hay un juego en marcha; se acepta con 0 globos en 40 s quieto en los 5 juegos, y que vuelva al terminar.
-- Kids, jugador nuevo: el arranque prepara cosas de juegos que todavía no va a jugar (`arrCalienta` corre antes de mirar si terminó el primer camino). Ganancia sin medir; no tocar `ARR.need`.
-- Agua del lago casi blanca en calidad Medio (reflejo del cielo). Falta apagar de a uno reflejo, barniz y sol.
+- **Primera candidata de la próxima ronda (Hero):** el aviso «Bajamos la calidad gráfica al mínimo» sale a los 9 s y queda 16 s encima de la historia de entrada, tapando a los personajes. Lo ve todo jugador nuevo con un celular flojo. Que se cierre o espere cuando empieza una escena (`qAviso` solo mira antes de salir).
+- **El cartel del relato queda hasta 60 s sobre el personaje cuando otra voz lo interrumpe,** y la música sigue baja: la frase cortada nunca avisa que terminó. Toca el límite de voces: se le preguntó a Gui. Sin su sí, sacar solo el cartel y dejar el sonido igual.
+- **Los cierres por memoria se cuentan mal.** Dos partes del juego usan la misma marca `tsp:vivo` (una guarda la hora y la otra un código): `corteAntes` sale `true` en 73 de 80 partidas y no sirve, y un cierre real casi no se detecta. Al separarlas se activa un castigo dormido (calidad Bajo por varias partidas) y dos pestañas abiertas pueden contar como cierre: resolver eso antes. Va junto con anotar versión, ahorro y resolución al final de `corteUlt`, el único campo libre que el servidor guarda.
+- La pista del botón dorado dice «caminás solo hasta la próxima parada» y hoy el botón solo marca el camino. Cambiar el texto la deja sin voz: decide Gui.
+- La ayuda larga del joystick a los 60 s pisa el álbum y el botón de comer.
+- Kids, jugador nuevo: el arranque prepara cosas de juegos que todavía no va a jugar (`arrCalienta` corre antes de mirar si terminó el primer camino). Ganancia sin medir; no tocar `ARR.need`. `ARR.pre` no tiene que quedar marcado, o al volver a entrar no prepara nada.
+- Agua del lago casi blanca en calidad Medio (reflejo del cielo). Causa probable: `waterEnv` escribe colores de pantalla sin pasarlos a luz lineal. Falta probarlo.
 - Hero flotando quieto asoma solo la cabeza (7 a 15 cm).
 - Kids: con la flecha puesta no se ve «Tu próximo paso», y ahí viven el Adviento y el desafío del día. Idea: que tocar el cartel de la flecha abra la lista, sin que la ✕ también la abra.
 - Las bandas de plantas que vienen vacías por una falla de red no se rearman (`phBuild` marca la banda antes de bajar), y los animales se piden una sola vez. Reintentar por especie y no hacer aparecer una roca encima del jugador.
@@ -76,11 +94,16 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - Anotar en la estadística el ahorro, la resolución y la versión: hoy no se sabe si un aparato lento llegó al ahorro máximo.
 - Kids de noche: nubes casi blancas sobre cielo oscuro en Getsemaní.
 - La ayuda ocupa casi todo el ancho y tapa al personaje. Es lo que más molesta a un jugador nuevo: en el Inicio tapa comer y construir unos 9 segundos.
-- La sombra redonda pide cuatro alturas por persona en cada cuadro; se podría guardar la pendiente un rato. Sin medir.
+- La sombra redonda pide cuatro alturas por persona en cada cuadro. En el Inicio casi no hay gente: prioridad baja.
 - Las estadísticas no guardan qué versión tenía el jugador: por eso el antes y después se calcula por la hora.
 
 ## Trampas de método
 
+- `medir.py` marca el primer camino como terminado: ninguna de sus fotos muestra lo que ve un jugador nuevo. Para eso, `mueve.py`.
+- En Hero nuevo, a los 3 s de «Seguí la luz» se abre sola la historia de entrada: una prueba tiene que elegir opciones y saltearla, o espera para siempre.
+- `iniciokids` dio una vez una distancia absurda del regalo (7,5 millones de metros) y al repetir pasó, con y sin los cambios. Causa sin demostrar.
+- Con el procesador simulado 4 veces más lento, entrar al juego tarda más de 5 minutos: frenar recién después de entrar (ver `pintado.py`).
+- No editar los archivos del juego mientras corre una prueba: usar una copia (`git worktree`) y `REPO_JUEGO`.
 - `tools/e2e/node_modules` es un enlace a `/home/claude/wvivo/tools/e2e`. Si esa carpeta no existe, el juego no arranca y `medir.py` espera sin decir nada: `npm i three@0.160.0` ahí.
 - Al llamar los cuadros a mano, el juego suma los suyos en el medio y cada tanto el paso es doble. Para medir movimiento, reloj propio de 33 ms y `requestAnimationFrame` anulado (ver `camara.py`): la corrida se repite exacta.
 - Los juegos de entrada de Kids corren durante `medir.py`: en Inicio salen en la foto y en otros lugares aparece «¡Otro juego!» con distancias enormes, por el teletransporte.
