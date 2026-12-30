@@ -69,7 +69,7 @@ async def servir(route):  # igual que en las pruebas, con la hora del día fija 
     f = local(route.request.url)
     if f and f.endswith('app/walk3d.js') and os.path.isfile(f):
         body = open(f, encoding='utf-8').read(); assert 'function dayNow() {' in body
-        body = body.replace('function dayNow() {', 'function dayNow() { return { i: 1, prev: 0, k: 1 };', 1) + '\nwindow.__dbg = { ' + DBG + ', guiaShow };\n'
+        body = body.replace('function dayNow() {', 'function dayNow() { return { i: 1, prev: 0, k: 1 };', 1) + '\nwindow.__dbg = { ' + DBG + ', guiaShow, guiaReady };\n'
         return await route.fulfill(body=body, headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'})
     return await _servir(route)
 
