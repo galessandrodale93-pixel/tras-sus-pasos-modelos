@@ -10,14 +10,10 @@ const AW={cta:async(d,b)=>{const H=window.HabitatAuth,no=()=>{b.disabled=false;c
 ing:()=>abre('Tu cuenta',`<p style="margin-top:14px">Con tu cuenta de Habitat, tus prédicas, tu cuaderno y tus lecciones quedan guardados, y los encontrás en cualquier dispositivo. Es gratis.</p>${botCta()}`)};
 // datos de quien predica: van y vuelven con su sesión
 const conDatos=async(m,b)=>{await HabitatAuth.api('GET','/members/v1/members/my');const t=JSON.parse(localStorage.getItem('habitat:mtok')||'{}').a;const r=await fetch('/api/predicador',{method:m,headers:{'Content-Type':'application/json','x-habitat-auth':t||''},body:b?JSON.stringify(b):undefined});if(!r.ok)throw Error(r.status);return r.json()};
-// la invitación: como en Deeperoom y Everoom, después de algo que vale la pena guardar o de 4 minutos de uso. Comparte la memoria con ellos: 3 veces como mucho, con 5 días en el medio
-const arranca0=()=>{const VC='hb-cta',cu=()=>chis().length+reco().length+cuantas()+lee(KM,[]).length+(S.idea.trim()?1:0);let an=cu(),ca=0;
-window.valio=()=>{if(conCta())return;const c=lee(VC,{n:0,v:0,d:0});c.n++;pon(VC,c)};
+// el ingreso a los 2 minutos está en assets/app/ingreso.js, igual que en Deeperoom
+const arranca0=()=>{window.valio=()=>{};
 if(conCta()){if(!lee(KP,{}).esta)conDatos('GET').then(r=>{pon(KP,{...r.datos});if(['reg','mis'].includes(S.v))quieto()}).catch(()=>{});return}
 if(lee(KP,{}).mail)localStorage.removeItem(KP);
-setInterval(()=>{if(conCta())return;const n=cu(),c=lee(VC,{n:0,v:0,d:0});let u=0;if(!document.hidden)try{u=+(sessionStorage.getItem('hb-uso')||0)+1;if(u<=240)sessionStorage.setItem('hb-uso',u)}catch(e){}
-if(n>an||u===240){c.n+=3;pon(VC,c);ca=0}an=n;if(c.n<3||c.v>=3||Date.now()-c.d<432e6)return;
-if(document.hidden||!ho.hidden||document.querySelector('#gui,#esg')||['reg','lec'].includes(S.v)||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)){ca=0;return}
-if(++ca<5)return;c.n=0;c.v++;c.d=Date.now();pon(VC,c);AW.ing();ho.querySelector('h3').textContent='Que no se te pierda nada'},1000)};
+window.antesDeIngresar=()=>{save();try{sessionStorage.setItem('pr-vuelve',JSON.stringify({v:S.v,sig:S.sig??null}))}catch(e){}}};
 document.addEventListener('preacheroom:datos',()=>{if(window.toma0)toma0()});
 addEventListener('hashchange',()=>{const v={preparar:'prep',aprender:'apr',cuaderno:'cua',predicas:'rec',libros:'estante'}[location.hash.slice(1)];if(v){history.replaceState(null,'',location.pathname);go(v)}});

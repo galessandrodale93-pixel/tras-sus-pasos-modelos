@@ -120,6 +120,8 @@
       } catch (e) {}
       location.href = '/index.html';
     },
+    // deja lista la sesión de visita, así Google y Facebook abren más rápido al tocarlos
+    prepara: function () { return visitor().then(function () {}, function () {}); },
     loggedIn() { return !!get(KM); },
     async api(method, url, body) {
       var a = await auth();
