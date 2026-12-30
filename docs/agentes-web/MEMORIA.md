@@ -47,7 +47,7 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - 28/12/2026, 08:20, con el sí de Gui: túnica azul de Kids, flecha que sigue la pendiente y suelo pintado que se vuelve a pedir (`5df5eeeb` en `carga-viva`). Vuelta atrás: `da9bb788`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - 29/12/2026, 06:53, con el sí de Gui: Kids en el agua honda, cámara contra un muro y paso de Kids a Hero (`78d9ee50` en `carga-viva`). Vuelta atrás: `b6575cbc`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
 - 30/12/2026, 07:05, con el sí de Gui: jugador nuevo que no camina, globo en los juegos de Kids y emblema quieto en Bajo (`370d9e8b` en `carga-viva`). Vuelta atrás: `78d9ee50`. En la próxima ronda, comparar cuántas partidas pasan de «Tu primer camino, 0 o 1 de 3» (antes: 2 de 12).
-- **En la rama, sin publicar (30/12, después de la ronda, con Gui en el chat):** relato cortado por otra voz (Gui dio el sí a corregir cartel y música) y aviso de calidad que tapaba la historia de Hero. Control no los juzgó.
+- 30/12/2026, 08:49, con el sí de Gui: relato cortado por otra voz y aviso de calidad que tapaba la historia de Hero (`08c72670` en `carga-viva`). Vuelta atrás: `370d9e8b`. Control no los juzgó: mirarlos en la próxima ronda. Comparar las partidas de antes y después de esa hora.
 - Trampa al publicar: si otra conversación sube un cambio en el mismo minuto, los dos avisos se pisan y la versión no queda en «probadas» aunque todo diga que pasó. Mirar la lista y, si falta, repetir solo el paso «avisar». Nunca escribir la lista a mano.
 
 ## Abierto
