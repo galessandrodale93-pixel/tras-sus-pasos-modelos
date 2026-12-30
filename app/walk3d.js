@@ -4809,7 +4809,7 @@ function esVoice() {
     return vs.sort((a, b) => sc(b) - sc(a))[0]; } catch (e) { return null; }
 }
 function say(txt, ref, onend) {
-  if (AU.voice && G().vo && G().voOn()) { caption(txt, ref, 60); AU.speaking = true; AU.voSay = true; G().vo(txt, 'narrador', { onend: () => { AU.speaking = false; AU.voSay = false; caption(null); onend && onend(); } }); return; }
+  if (AU.voice && G().vo && G().voOn()) { caption(txt, ref, 60); AU.speaking = true; AU.voSay = true; G().vo(txt, 'narrador', { onend: () => { AU.speaking = false; AU.voSay = false; caption(null); onend && onend(); } }); AU.sayK = G().voState().cur; AU.sayT = performance.now(); AU.sayMs = 2500 + String(txt).length * 55; return; }
   { caption(txt, ref, 9); onend && setTimeout(onend, 9000); return; } /* sin la voz del aparato (sonaba rara) */
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt.replace(/SEÑOR/g, 'Señor') + '. ' + ref.replace(/(\d+):(\d+)-(\d+)/, '$1, versículos $2 al $3').replace(/(\d+):(\d+)/, '$1, versículo $2')); const v = esVoice(); if (v) u.voice = v; u.lang = v ? v.lang : 'es-419'; u.rate = 1.06; u.pitch = .96; u.volume = .85;
     u.volume = mixV('sfx'); AU.speaking = true; caption(txt, ref, 60); const t0 = performance.now(), minMs = 2500 + txt.length * 55; u.onend = u.onerror = () => { setTimeout(() => { AU.speaking = false; caption(null); onend && onend(); }, Math.max(0, minMs - (performance.now() - t0))); }; speechSynthesis.speak(u); } catch (e) { AU.speaking = false; }
@@ -4826,10 +4826,16 @@ function topicUI(show) {
     el.querySelectorAll('button').forEach(b => b.onclick = () => { AU.topic = b.dataset.t; pref2('topic', AU.topic); AU.vi = 0; topicUI(true); stopVoice(); AU.nextSay = 0; }); }
   el.hidden = !show; el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === AU.topic));
 }
+/* si otra voz corta el relato, nadie avisaba: el cartel quedaba hasta un minuto encima del personaje, la música baja y no sonaba ningún relato más.
+   Se suelta apenas la frase deja de ser la que suena; el texto se queda lo justo para terminar de leerlo (si sale otro cartel, manda el nuevo) */
+function sayCortado() {
+  if (!AU.voSay) return; const c = G().voState().cur; if (c && c === AU.sayK) return;
+  AU.voSay = false; AU.speaking = false; if (AU.prayVoice) AU.nextSay = 5; AU.resto = 1; clearTimeout(caption.t); caption.t = setTimeout(() => { AU.resto = 0; caption(null); }, Math.max(0, AU.sayMs - (performance.now() - AU.sayT)));
+}
 function voiceTick(dt) {
-  if (!S) return; const pray = S.pose === 'pray';
+  if (!S) return; const pray = S.pose === 'pray'; try { sayCortado(); } catch (e) {}
   if (pray !== AU.wasPray) { AU.wasPray = pray; topicUI(pray); if (!pray && AU.prayVoice) { stopVoice(); AU.prayVoice = false; } AU.nextSay = pray ? 3.5 : AU.nextSay; }
-  if (sheetUp() || document.getElementById('view3d').hidden) { if (AU.speaking) stopVoice(); return; }
+  if (sheetUp() || document.getElementById('view3d').hidden) { if (AU.speaking) stopVoice(); else if (AU.resto) { AU.resto = 0; caption(null); } return; }
   if (pray) { if (AU.speaking || AU.narr) return; AU.nextSay -= dt; if (AU.nextSay <= 0) { const T = VERSOS[AU.topic] || VERSOS.paz, v = T.v[(AU.vi = (AU.vi ?? -1) + 1) % T.v.length]; AU.prayVoice = true; AU.nextSay = 99; say(v[0], v[1], () => { AU.nextSay = 5; }); } return; }
   if (S.moving || S.freeMoving) AU.walkT = (AU.walkT || 0) + dt;
   if (AU.walkT > 75 && !AU.speaking && !AU.narr) { AU.walkT = 0; const all = PASO.concat(...Object.values(VERSOS).map(t => t.v)), v = all[Math.floor(Math.random() * all.length)]; say(v[0], v[1]); }
