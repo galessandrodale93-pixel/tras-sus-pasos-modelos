@@ -10852,7 +10852,7 @@ function idle(dt) {
   }
   mueveTick(dt);
   const nw0 = performance.now(); if (nw0 - (S.shT || 0) > 200) { S.shT = nw0; S.shO = !document.getElementById('v3sheet').hidden || !!document.querySelector('.sheet:not([hidden])') || !!document.querySelector('#v3place:not([hidden]), .hue-pick, #v3alb:not([hidden])'); } const sheetOpen = S.shO;
-  if (S.walking || S.moving || S.freeMoving || sheetOpen) { if (S.idleT) wake(); return; }
+  if (S.walking || S.moving || S.freeMoving || sheetOpen || (!S.hx && (ARR.on || ARR.sig))) { if (S.idleT) wake(); return; } /* en los juegos de entrada nadie está quieto: el globo salía tapado por el cartel del juego */
   S.idleT = (S.idleT || 0) + dt;
   if (S.idleT > 30 && !S.think.classList.contains('on')) { const L = S.hx ? THINK.hx : THINK.kids; S.think.firstChild.textContent = L[Math.floor(Math.random() * L.length)]; if (!S.hx) try { G().vo(S.think.firstChild.textContent, 'narrador', { queue: 1, tts: false }); } catch (e) {} S.think.classList.add('on'); }
   if (S.idleT > 60) { S.hint.classList.add('on'); if (S.quiet) { S.quiet = false; S.sig = ''; } }
