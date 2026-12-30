@@ -463,7 +463,7 @@ INICIO = COMUN + """
       const G_=window.GAME, P=G_.P(), L=[], ok=(c,t)=>{L.push((c?'✓ ':'✗ ')+t);return !!c;}; let todo=true; const keep={done:{...P.done},inicio:P.inicio,bonus:P.bonus||0,pos:P.pos,visited:[...P.visited]};
       const wait=ms=>new Promise(r=>setTimeout(r,ms));
       try {
-        P.done={}; P.visited=['start']; P.pos='start'; delete P.inicio; d.INI.gift=null; S.poseK=null; S.shineT=0;
+        P.done={}; P.visited=['start']; P.pos='start'; delete P.inicio; d.INI.gift=null; d.INI.go=d.INI.r0=d.INI.goT=0; S.poseK=null; S.shineT=0;
         d.iniTick(1); todo&=ok(P.inicio&&P.inicio.on&&d.INI.gift,'jugador nuevo: aparece el regalo de bienvenida');
         const gd=Math.hypot(d.INI.gift.x-S.av.position.x,d.INI.gift.z-S.av.position.z); todo&=ok(gd>6&&gd<20,'está unos pasos adelante ('+gd.toFixed(1)+' m)');
         const g0=d.iniGoal(); todo&=ok(g0&&/0 de 3/.test(g0.t),'«Tu próximo paso»: '+(g0&&g0.t));
