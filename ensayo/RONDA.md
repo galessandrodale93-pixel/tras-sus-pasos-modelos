@@ -35,6 +35,9 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 112 vistas de páginas, 
 - `67265675`. El diagrama con todo a la vez se reemplazó por un camino que se desliza (`pano7`, `viva7`, `va7` en `biblioteca.html`): un grupo por vez, el momento del centro contado con su escena, las 13 etapas para saltar y «Al mismo tiempo» abajo. Reemplaza a `0b4379bc`.
 - Criterio que deja: mostrar una cosa por vez, con imagen, y que tocar lleve a algún lado. Nada de tablas llenas de rótulos.
 
+- `adb2e500` Las etapas pasaron de 13 a 12 (decisión de Gui): «Nace y crece Jesús» y «El ministerio de Jesús» son «La vida de Jesús».
+- Idea de Gui, sin empezar: que Esdras, con su avatar, explique cada una de las 12 etapas y qué conllevó. Guiones primero, a su aprobación, antes de gastar créditos.
+
 ### Confirmado y pendiente (para próximas noches)
 - Conexiones y otras secciones sin red: el aviso queda oculto (clase `tit`) o habla de una «pestaña» que no hay; Buscar queda en «Buscando…»; si falla uno de los 5 archivos del arranque no abre nada. Falta un reintento en `rows` y un aviso visible.
 - Atlas, «Buscar un lugar» no avisa cuando no encuentra; un espacio al final también falla.
