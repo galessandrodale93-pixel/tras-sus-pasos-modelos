@@ -2227,3 +2227,11 @@ body.ent #profNote{margin:0;padding:6px 12px;border:0;border-radius:8px;backgrou
 @keyframes arrIn{from{transform:translateY(-80px)}}@keyframes arrUp{40%{transform:scale(1.45)}}
 body.v3arrOn .v3obj,body.v3arrOn .v3mis,body.v3arrOn .v3pista,body.v3arrOn .v3seas,body.v3arrOn #toast{display:none!important}
 @media (prefers-reduced-motion:reduce){#v3arr,#v3arr em.up{animation:none}}
+/* jugador nuevo que todavía no caminó: late el joystick (solo opacidad y escala: no obliga a repintar en cada cuadro) */
+.v3joy::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:4px solid #FFD25E;opacity:0;pointer-events:none}
+body.v3mueve .v3joy::before{animation:mueveLat 1.4s ease-in-out infinite}
+@keyframes mueveLat{0%,100%{opacity:.25;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){body.v3mueve .v3joy::before{animation:none;opacity:1}}
+/* en Bajo el emblema queda quieto: su brillo se repintaba en cada cuadro, siempre, encima del mundo. En los demás niveles sigue igual */
+body.qbajo .v3crest::after,body.qbajo .cr-bar em{animation:none;background-image:none}
+body.qbajo .cr-ring .tip{animation:none}

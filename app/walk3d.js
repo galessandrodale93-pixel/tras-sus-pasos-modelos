@@ -1884,7 +1884,7 @@ function qInit() {
   QUAL.dpr = 0; qApply(); try { if (localStorage.getItem('tsp:fps') === '1') qOverlay(); } catch (e) {}
 }
 function qApply() {
-  if (!S) return; const r = S.renderer, lv = QUAL.lv; QUAL.cap = Math.min(lv ? QT.dpr[lv] : AH.cap[ahK()], devicePixelRatio || 1);
+  if (!S) return; const r = S.renderer, lv = QUAL.lv; document.body.classList.toggle('qbajo', lv === 0); QUAL.cap = Math.min(lv ? QT.dpr[lv] : AH.cap[ahK()], devicePixelRatio || 1);
   /* en Bajo se arranca con poca resolución y sube sola hasta el tope si el aparato va sobrado */
   if (!QUAL.dpr) QUAL.dpr = lv ? QUAL.cap : Math.min(QUAL.cap, QT.dpr[0]); if (QUAL.dpr > QUAL.cap) QUAL.dpr = QUAL.cap; r.setPixelRatio(QUAL.dpr);
   if (S.W) { const L = S.W.sunL, sz = QT.sh[lv]; if (L.shadow.mapSize.x !== sz) { L.shadow.mapSize.set(sz, sz); if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; } } r.shadowMap.type = lv ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -10719,7 +10719,7 @@ function freeWalk(dt) {
   const ok = (x, z) => S.pocket ? pocketOk(x, z) : (Math.abs(x) < XW - 12 || inTrail(x, z) || seaOk(x, z)) && z > fr && z < z0 && !blockedAt(x, z) && !solidAbove(x, z, S.gy) && !edgeDrop(x, z, curG) && !descUp(a.x, a.z, x, z);
   let nx = a.x + mx * sp, nz = a.z + mz * sp;
   if (!ok(nx, nz)) { if (nz <= fr && performance.now() - (S.wallT || 0) > 6000) { S.wallT = performance.now(); G().toast('Hasta acá llega el camino por ahora.'); } if (ok(nx, a.z)) nz = a.z; else if (ok(a.x, nz)) nx = a.x; else { nx = a.x; nz = a.z; } }
-  a.x = nx; a.z = nz; S.freeMoving = true; S.quiet = true; wake(); autoEnter(); if (!S.freeMoving) return;
+  if (nx !== a.x || nz !== a.z) S.anduvo = 1; a.x = nx; a.z = nz; S.freeMoving = true; S.quiet = true; wake(); autoEnter(); if (!S.freeMoving) return;
   const camWorld = S.yaw + S.camYaw, ty = Math.atan2(mx, mz); let d = ty - S.yaw; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
   S.yaw += d * Math.min(1, dt * 10); S.camYaw = camWorld - S.yaw; S.av.rotation.y = S.yaw;
   const box = document.getElementById('v3go'); if (box && box.innerHTML && !S.hiddenUi) { box.innerHTML = ''; S.hiddenUi = true; }
@@ -10831,15 +10831,28 @@ function camFollow(dt) {
 /* los troncos se tuercen y la copa se abre: para la cámara cada árbol ocupa más que su choque al pie */
 function camTreeAt(x, z) { if (!S || !S.camTrees) return false; const a = S.av.position; if (!S.camNear || Math.hypot(a.x - S.camNear.x, a.z - S.camNear.z) > 2) S.camNear = { x: a.x, z: a.z, L: S.camTrees.filter(c => Math.abs(c.cx - a.x) < 9 && Math.abs(c.cz - a.z) < 9) }; for (const c of S.camNear.L) { if (S.sv && S.sv.felled && c.oi != null && S.sv.felled.has(c.oi)) continue; if (c.ref && c.ref.down) continue; const rr = c.r + .55; if (Math.abs(x - c.cx) < rr && Math.abs(z - c.cz) < rr && (x - c.cx) ** 2 + (z - c.cz) ** 2 < rr * rr) return true; } return false; }
 function camSafeBack(a, yaw, back) { let b = back; for (let k = 1; k <= 10; k++) { const r = back * k / 10, x = a.x - Math.sin(yaw) * r, z = a.z - Math.cos(yaw) * r; if (blockedAt(x, z) || (r > .7 && camTreeAt(x, z))) { b = Math.max(.9, back * (k - 1) / 10 - .2); break; } } return b; }
-function wake() { if (!S) return; S.idleT = 0; if (S.hint) S.hint.classList.remove('on'); if (S.think) S.think.classList.remove('on'); }
+function wake() { if (!S) return; S.idleT = 0; if (S.hint && !(MUEVE.on && !S.anduvo)) S.hint.classList.remove('on'); if (S.think) S.think.classList.remove('on'); }
 const HV = { v: null };
+/* el jugador nuevo que todavía no dio un paso: a los 6 s de «Seguí la luz» late el joystick y un cartel corto dice cómo caminar. Antes nadie lo decía hasta los 60 s
+   quieto, y cada toque de la pantalla volvía la cuenta a cero: quien arrastraba creyendo que así se camina no lo veía nunca. La cuenta es propia. */
+const MUEVE = { t: 0, on: false, lat: false };
+function mueveTick(dt) {
+  if (MUEVE.s !== S) { MUEVE.s = S; MUEVE.t = 0; }
+  const va = !!INI.luz && !S.anduvo && !iniP().fin, listo = va && !INI.fly && guiaReady(); if (listo) MUEVE.t += dt;
+  const lat = listo && MUEVE.t > 6; if (lat !== MUEVE.lat) { MUEVE.lat = lat; document.body.classList.toggle('v3mueve', lat); }
+  const q = document.getElementById('v3say'), on = lat && !(GUIA.cur && GUIA.el && GUIA.el.classList.contains('on')) && !(q && q.classList.contains('on')); /* el cartel espera a que se vaya otro de abajo */
+  if (on === MUEVE.on) return; MUEVE.on = on;
+  if (on) { MUEVE.tx = S.hint.textContent; S.hint.textContent = matchMedia('(pointer: fine)').matches ? 'Usá las flechas para caminar' : 'Mové el joystick para caminar'; } else if (MUEVE.tx) S.hint.textContent = MUEVE.tx;
+  S.hint.classList.toggle('on', on);
+}
 function idle(dt) {
   if (!S.hint) {
     S.hint = document.createElement('div'); S.hint.className = 'v3hint'; S.hint.textContent = matchMedia('(pointer: fine)').matches ? 'Flechas para caminar · Espacio: saltar · O: orar · H: saludar · Rueda o + −: zoom · Arrastrá para mirar' : 'Usá el joystick para explorar · arrastrá para mirar · pellizcá para acercar'; S.root.appendChild(S.hint);
     S.think = document.createElement('div'); S.think.className = 'v3think'; S.think.innerHTML = '<span></span><i></i><i></i>'; S.root.appendChild(S.think); S.idleT = 0;
   }
+  mueveTick(dt);
   const nw0 = performance.now(); if (nw0 - (S.shT || 0) > 200) { S.shT = nw0; S.shO = !document.getElementById('v3sheet').hidden || !!document.querySelector('.sheet:not([hidden])') || !!document.querySelector('#v3place:not([hidden]), .hue-pick, #v3alb:not([hidden])'); } const sheetOpen = S.shO;
-  if (S.walking || S.moving || S.freeMoving || sheetOpen) { if (S.idleT) wake(); return; }
+  if (S.walking || S.moving || S.freeMoving || sheetOpen || (!S.hx && (ARR.on || ARR.sig))) { if (S.idleT) wake(); return; } /* en los juegos de entrada nadie está quieto: el globo salía tapado por el cartel del juego */
   S.idleT = (S.idleT || 0) + dt;
   if (S.idleT > 30 && !S.think.classList.contains('on')) { const L = S.hx ? THINK.hx : THINK.kids; S.think.firstChild.textContent = L[Math.floor(Math.random() * L.length)]; if (!S.hx) try { G().vo(S.think.firstChild.textContent, 'narrador', { queue: 1, tts: false }); } catch (e) {} S.think.classList.add('on'); }
   if (S.idleT > 60) { S.hint.classList.add('on'); if (S.quiet) { S.quiet = false; S.sig = ''; } }
