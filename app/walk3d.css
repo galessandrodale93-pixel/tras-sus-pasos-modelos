@@ -2232,3 +2232,6 @@ body.v3arrOn .v3obj,body.v3arrOn .v3mis,body.v3arrOn .v3pista,body.v3arrOn .v3se
 body.v3mueve .v3joy::before{animation:mueveLat 1.4s ease-in-out infinite}
 @keyframes mueveLat{0%,100%{opacity:.25;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){body.v3mueve .v3joy::before{animation:none;opacity:1}}
+/* en Bajo el emblema queda quieto: su brillo se repintaba en cada cuadro, siempre, encima del mundo. En los demás niveles sigue igual */
+body.qbajo .v3crest::after,body.qbajo .cr-bar em{animation:none;background-image:none}
+body.qbajo .cr-ring .tip{animation:none}

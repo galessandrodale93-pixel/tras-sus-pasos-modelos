@@ -1884,7 +1884,7 @@ function qInit() {
   QUAL.dpr = 0; qApply(); try { if (localStorage.getItem('tsp:fps') === '1') qOverlay(); } catch (e) {}
 }
 function qApply() {
-  if (!S) return; const r = S.renderer, lv = QUAL.lv; QUAL.cap = Math.min(lv ? QT.dpr[lv] : AH.cap[ahK()], devicePixelRatio || 1);
+  if (!S) return; const r = S.renderer, lv = QUAL.lv; document.body.classList.toggle('qbajo', lv === 0); QUAL.cap = Math.min(lv ? QT.dpr[lv] : AH.cap[ahK()], devicePixelRatio || 1);
   /* en Bajo se arranca con poca resolución y sube sola hasta el tope si el aparato va sobrado */
   if (!QUAL.dpr) QUAL.dpr = lv ? QUAL.cap : Math.min(QUAL.cap, QT.dpr[0]); if (QUAL.dpr > QUAL.cap) QUAL.dpr = QUAL.cap; r.setPixelRatio(QUAL.dpr);
   if (S.W) { const L = S.W.sunL, sz = QT.sh[lv]; if (L.shadow.mapSize.x !== sz) { L.shadow.mapSize.set(sz, sz); if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; } } r.shadowMap.type = lv ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
