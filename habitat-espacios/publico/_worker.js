@@ -15,7 +15,9 @@ export default {
     if (!inicio && pag) return Response.redirect(W + u.pathname + u.search, 302);
     if (/^\/_?api\//.test(u.pathname)) return new Response("", { status: 404 });
     const h = new Headers(); for (const k of ["accept", "accept-language", "range", "if-none-match", "if-modified-since", "user-agent"]) { const v = req.headers.get(k); if (v) h.set(k, v); }
-    const r = await fetch(W + (inicio ? R[yo] : u.pathname) + (inicio ? "" : u.search), { method: req.method, headers: h, redirect: "follow" });
+    // las fotos, letras y audios pueden quedar en la copia de Cloudflare; páginas, código y textos se piden siempre a la web, para mostrar lo último
+    const foto = /\.(webp|jpe?g|png|gif|svg|ico|woff2?|mp3|mp4|m4a)$/i.test(u.pathname);
+    const r = await fetch(W + (inicio ? R[yo] : u.pathname) + (inicio ? "" : u.search), { method: req.method, headers: h, redirect: "follow", ...(foto ? {} : { cache: "no-store" }) });
     const s = new Headers(r.headers); s.delete("set-cookie"); s.delete("x-frame-options");
     if (inicio) { s.set("cache-control", "no-cache"); s.set("content-security-policy", "frame-ancestors 'self' https://*.habitat-cfm.org"); }
     return new Response(r.body, { status: r.status, headers: s });
