@@ -447,13 +447,6 @@ function blobTick(dt) {
   for (const [, o, r] of BLOB.L || []) { if (o.isObject3D) { const e = o.matrixWorld.elements; if (o.visible) put(e[12], e[14], e[13] + .035, r); } else put(o.x, o.z, (o.y || 0) + .035, r); }
   BLOB.im.count = n; BLOB.im.instanceMatrix.needsUpdate = true;
 }
-/* en Android la imagen del suelo se abre fuera del hilo del juego y, con poca memoria, ya sale a 512: antes se abría y se achicaba en el mismo cuadro en que se dibujaba.
-   Si el navegador no puede, va por el camino de siempre. (WebGL no da vuelta los ImageBitmap: se pide ya dada vuelta, y por eso solo en Chrome y derivados, que lo cumplen) */
-function pintBaja(u, an, ok, pr, mal) {
-  const viejo = () => new THREE.TextureLoader().load(u, ok, undefined, mal); if (pintBaja.no || typeof createImageBitmap !== 'function' || !/Android/.test(navigator.userAgent) || !(+(/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] >= 90)) return viejo();
-  const op = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (an) { op.resizeWidth = an; op.resizeHeight = an / 4; op.resizeQuality = 'medium'; }
-  fetch(u).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => createImageBitmap(b, op).catch(() => { pintBaja.no = 1; return null; }), () => 0).then(im => { if (im === 0) return mal(); if (!im) return viejo(); const t = new THREE.Texture(im); t.flipY = false; t.needsUpdate = true; ok(t); });
-}
 function pintTick(dt) {
   if (!PINT.L.length) return; const want = PINT.on && QUAL.lv <= 1; if (want) pintTint(); else PINT.hoja.value = 0; try { blobTick(dt); } catch (e) { if (!BLOB.er) { BLOB.er = 1; r2log('sombras redondas: ' + e.message); } } if ((PINT.t -= dt) > 0) return; PINT.t = .4;
   if (want && !PINT.man) pintMan();
@@ -463,7 +456,7 @@ function pintTick(dt) {
     if (want && e.st === 0 && d < R0 && PINT.man.k && PINT.man.k[e.k] != null) { const p = d + ((e.zc - z) * dz < -40 ? 60 : 0); if (p < bd) { bd = p; best = e; } } }
   if (OL.on) pintOut(want);
   if (best && PINT.busy < 2) { const e = best; e.st = 1; PINT.busy++; PINT.t = .08; /* franja más cercana */
-    pintBaja(pintDir() + PINT.man.k[e.k], LOWMEM() ? 512 : 0, t => { PINT.busy--; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, PINT.x0, e.k * 64 - 2, PINT.x1 - PINT.x0, 68); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy--; e.st = 3; setTimeout(() => { if (e.st === 3) e.st = 0; }, 20000); }); }
+    new THREE.TextureLoader().load(pintDir() + PINT.man.k[e.k], t => { PINT.busy--; if (!S || e.st !== 1) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; e.mat = pintMat(t, PINT.x0, e.k * 64 - 2, PINT.x1 - PINT.x0, 68); e.m.material = e.mat; e.st = 2; }, undefined, () => { PINT.busy--; e.st = 3; setTimeout(() => { if (e.st === 3) e.st = 0; }, 20000); }); }
 }
 /* tierras de afuera: una imagen por parcela de 64 m (aldeas, talleres, rincones y el campo alrededor) */
 function pintOut(want) {
@@ -471,7 +464,7 @@ function pintOut(want) {
   for (const T of OL.tiles.values()) { const d = Math.hypot(T.cx - a.x, T.cz - a.z);
     if (T.pm && (!want || d > R0 + 80)) { T.m.material = OL.mat; T.pm.userData.tex.dispose(); T.pm.dispose(); T.pm = null; T.ps = 0; }
     if (want && F && !T.ps && d < R0 && d < bd && F[T.s + '_' + T.i + '_' + T.j]) { bd = d; best = T; } }
-  if (best && PINT.busy < 2) { const T = best; T.ps = 1; PINT.busy++; PINT.t = .08; pintBaja(pintDir() + 'f/' + T.s + '_' + T.i + '_' + T.j + '.webp', 0, t => { PINT.busy--; if (!S || T.dead) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; T.pm = pintMat(t, T.B.x0 - 1, T.B.z0 - 1, T.B.x1 - T.B.x0 + 2, T.B.z1 - T.B.z0 + 2); T.m.material = T.pm; }, undefined, () => { PINT.busy--; reintentar(T.pf = T.pf || 0, () => { if (T.ps === 1 && !T.pm && !T.dead) T.ps = 0; }); T.pf++; }); }
+  if (best && PINT.busy < 2) { const T = best; T.ps = 1; PINT.busy++; PINT.t = .08; new THREE.TextureLoader().load(pintDir() + 'f/' + T.s + '_' + T.i + '_' + T.j + '.webp', t => { PINT.busy--; if (!S || T.dead) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; T.pm = pintMat(t, T.B.x0 - 1, T.B.z0 - 1, T.B.x1 - T.B.x0 + 2, T.B.z1 - T.B.z0 + 2); T.m.material = T.pm; }, undefined, () => { PINT.busy--; reintentar(T.pf = T.pf || 0, () => { if (T.ps === 1 && !T.pm && !T.dead) T.ps = 0; }); T.pf++; }); }
 }
 const pintDir = () => new URL('./pintado/' + (PINT.kids ? 'kids' : 'hero') + '/', import.meta.url).href;
 /* si la red falla se vuelve a pedir a los 3, 9, 27 y 60 s; sin conexión se espera a que vuelva. Antes, una sola falla dejaba el piso caro toda la partida */
