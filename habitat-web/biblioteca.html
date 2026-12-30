@@ -543,7 +543,7 @@ atlas(){const f=at.f&&F.f.find(x=>x.i==at.f),ks={mapa:'Mapa',fo:'Lugares',es:'Es
  else if(at.s=='m')h+=medidas();
  else if(nu29)h+='<div id="at29"><p class="mut" style="margin-top:18px">Abriendo…</p></div>';
  else h+=`<p class="mut" style="margin-bottom:12px">Fichas largas del primer capítulo trabajado, Juan 1. Para el resto está la enciclopedia.</p><div class="fg">${F.f.map(x=>`<button data-f="${x.i}">${FF8[x.i]?`<img${[954,963].includes(FF8[x.i])?" class=ar":""} src="/biblioteca/img/${FF8[x.i]}.jpg" alt="" loading="lazy">`:""}<b>${x.t}</b><span>${x.s}</span><small>${x.v.length==1?'Versículo '+x.v[0]:x.v.length+' versículos'}</small></button>`).join('')}</div>`+'<h3 style="margin-top:30px">Trasfondo</h3>'+`<p class="mut">Cómo se llega a Juan 1. Las fechas son aproximadas.</p><div class="li">${F.t.map(([a,b,c,i])=>`<button data-f="${i}"><small>${a}</small><b>${b}</b><span>${c}</span></button>`).join('')}</div>`;
- X.innerHTML=h;X.querySelectorAll('[data-r]').forEach(p=>rico(p,p.dataset.r));
+ X.innerHTML=h;{const p=X.querySelector('.pil'),a=p?.querySelector('[aria-pressed=true]');if(a)p.scrollLeft+=a.getBoundingClientRect().left-p.getBoundingClientRect().left-(p.clientWidth-a.offsetWidth)/2}X.querySelectorAll('[data-r]').forEach(p=>rico(p,p.dataset.r));
  X.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{at={s:b.dataset.s};PV.atlas()});X.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>ficha(b.dataset.f));
  if($('#fv'))$('#fv').onclick=()=>{at={s:at.s};PV.atlas()};if($('#fm'))$('#fm').onclick=()=>{at.m=1;PV.atlas()};if($('#cm'))mapa();if($('#mq'))conv();if(nu29&&!f)at29()},
 enciclopedia(){const a=en.a;if(a!=null)return articulo(a);const im=en.t=='i';
