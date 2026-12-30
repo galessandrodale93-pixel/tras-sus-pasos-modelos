@@ -31,6 +31,10 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 112 vistas de páginas, 
 - Visitante frenó la primera versión: Atrás se salteaba el capítulo leído y las solapas seguían tapando en 1024. Se corrigió y aprobó en la segunda vuelta.
 - `0b4379bc` Cronología, «Todo junto»: los nombres de las etapas entran enteros en todos los tamaños (anchos en `PE`; si se cambia un nombre, volver a medir con la letra Raleway, que se puede bajar de npm).
 
+### «Todo junto» rehecho (30/12, pedido de Gui: «está toda apelmazada, no es intuitiva ni interactiva ni aestetic»)
+- `67265675`. El diagrama con todo a la vez se reemplazó por un camino que se desliza (`pano7`, `viva7`, `va7` en `biblioteca.html`): un grupo por vez, el momento del centro contado con su escena, las 13 etapas para saltar y «Al mismo tiempo» abajo. Reemplaza a `0b4379bc`.
+- Criterio que deja: mostrar una cosa por vez, con imagen, y que tocar lleve a algún lado. Nada de tablas llenas de rótulos.
+
 ### Confirmado y pendiente (para próximas noches)
 - Conexiones y otras secciones sin red: el aviso queda oculto (clase `tit`) o habla de una «pestaña» que no hay; Buscar queda en «Buscando…»; si falla uno de los 5 archivos del arranque no abre nada. Falta un reintento en `rows` y un aviso visible.
 - Atlas, «Buscar un lugar» no avisa cuando no encuentra; un espacio al final también falla.
