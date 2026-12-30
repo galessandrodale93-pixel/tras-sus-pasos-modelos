@@ -45,6 +45,12 @@
     var c = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
     set(KP, { v: v, s: s }); return { verifier: v, challenge: c, state: s };
   }
+  // en everoom., deeperoom. y preacheroom. Google y Facebook se abren desde la web, que es la dirección habilitada para ingresar
+  function porLaWeb(con) {
+    if (!/^(deeperoom|everoom|preacheroom)\.habitat-cfm\.org$/.test(location.hostname)) return false;
+    var x = get('habitat:alta'), r = window.HABITAT_RUTA || '/campus.html';
+    location.href = 'https://www.habitat-cfm.org/ingresar.html?ret=' + encodeURIComponent(r) + '&con=' + con + (x && x.n ? '&nov=1' : ''); return true;
+  }
   async function redirect(extra) {
     var p = await pkce();
     var req = Object.assign({ redirectUri: CB, clientId: CLIENT, codeChallenge: p.challenge, codeChallengeMethod: 'S256', responseMode: 'fragment', responseType: 'code', scope: 'offline_access', state: p.state }, extra);
@@ -83,8 +89,8 @@
       if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
       H._st = r.stateToken || H._st; return r.state;
     },
-    loginGoogle() { return redirect({ idp: GOOGLE }); },
-    loginFacebook() { return redirect({ idp: FACEBOOK }); },
+    loginGoogle() { return porLaWeb('google') ? Promise.resolve() : redirect({ idp: GOOGLE }); },
+    loginFacebook() { return porLaWeb('facebook') ? Promise.resolve() : redirect({ idp: FACEBOOK }); },
     async recover(email) {
       await post('/_api/iam/recovery/v1/send-email', { email: email, redirect: { url: CB, clientId: CLIENT } }, await visitor());
     },
