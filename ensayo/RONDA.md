@@ -24,10 +24,12 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 112 vistas de páginas, 
 - Solapa de Preacheroom abierta 6 segundos la primera vez en el celular: a propósito.
 - Errores 503 en la consola al buscar: estaban igual antes de los arreglos; causa sin investigar.
 
-### Espera el sí de Gui
-- P1. «Atrás» del navegador saca de Everoom. Arreglo: `pushState` en `go()` y `hashchange` con `||'inicio'`, cerrando antes `#lu`, `#gu` y `#lec`. Falta probar lección, videos y la app instalada; desde un artículo vuelve a Explorar, no a la lista.
-- P2. En computadora (1000 a 1439 px) las solapas tapan el borde del texto y Esdras tapa el zoom del Atlas. Arreglo: `padding-inline:66px` en `:is(main,#hd) .w` (menos inicio, verso y `.p`) y `.mapa .zz{right:34px}`.
-- P3. Conexiones en el celular: al tocar un libro, bajar hasta sus versículos.
+### Propuestas: Gui dijo que sí a las tres (30/12) y quedaron publicadas
+- P1 `27c2964d` y `530b36e3`. «Atrás» primero cierra lo que está abierto y después vuelve al lugar anterior de Everoom, a la misma altura. Vive en `biblioteca.html`, bloque `cita9` / `anota9` / `popstate`: toda ventana nueva que no sea un `<dialog>` se suma a `CAPAS9`. Falta probarlo en un teléfono real y en la app instalada.
+- P2 `e71730e8` y `530b36e3`. Márgenes para las solapas de 1000 a 1439 px y zoom del Atlas libre.
+- P3 `a9897213`. En Conexiones, tocar un libro baja a sus versículos.
+- Visitante frenó la primera versión: Atrás se salteaba el capítulo leído y las solapas seguían tapando en 1024. Se corrigió y aprobó en la segunda vuelta.
+- Quedó chico: en 1024, Cronología «Todo junto» tiene la franja de etapas apretada.
 
 ### Confirmado y pendiente (para próximas noches)
 - Conexiones y otras secciones sin red: el aviso queda oculto (clase `tit`) o habla de una «pestaña» que no hay; Buscar queda en «Buscando…»; si falla uno de los 5 archivos del arranque no abre nada. Falta un reintento en `rows` y un aviso visible.
