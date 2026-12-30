@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const K='taller-predicador-1',KP='taller-perfil-1',KM='taller-predicas-1',lee=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},pon=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},app=$('#app'),ho=$('#ho'),av=$('#av');
 const base=()=>({v:'home',tengo:'',como:'',tiempo:'',tema:'',previas:'',vengo:'',dios:'',paso:0,notas:[],idea:'',modo:'pasaje',cp:[],libre:'',cl:[],partes:{},jesus:'',lunes:'',cierre:'',pr:0,ppaso:'',ppreg:'',pver:0,pul:'completo',fs:25,uso:0,visto:0,n:1,q:0,ex:{},hr:{},quiso:'',hoy:'',est:-1,lug:{},ord:[],pas:{},salt:[],caja:[],final:'',prop:{},hil:{},rs:-1,rn:{},poa:{},mpa:{},fig:-1,vio:{},dev:{},dd:0,reg:0,pb:null,dti:'',id:Date.now()});
-let S=base(),foco=null;
+let S=base(),foco=null;window.hbDonde=()=>S.v;
 const COL=['#e3eeea','#f6ead0','#f3dfd8','#e4e3f0','#e6eed8','#f0e2ec','#dfeaf0','#eee6da'];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const go=(v,x)=>{calla();const de=S.v;if(de==='home')HY=scrollY;av.hidden=true;S.vio[cl()]=1;Object.assign(S,{v},x);save();pinta();scrollTo(0,v==='home'&&de!=='home'?HY:0);const h=app.querySelector('h1,h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true});h.style.outline='none'}};

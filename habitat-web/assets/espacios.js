@@ -5,6 +5,10 @@
   var yo = (/^(deeperoom|everoom|preacheroom)\.habitat-cfm\.org$/.exec(location.hostname) || [])[1];
   window.HABITAT_RUTA = yo ? R[yo] : location.pathname;
   var de = function (p) { for (var k in R) if (p === R[k] || p + '.html' === R[k]) return k; return ''; };
+  if (yo) window.HABITAT_WEB = W;
+  // de dónde llega una visita, para el contador anónimo (assets/espacios-pasos.js). Al pasar de una dirección a otra viaja como ?de=
+  window.hbOrigen = function (h) { return /^mail\.|outlook|\.live\.com$|com\.google\.android\.gm/.test(h) ? 'mail' : /instagram/.test(h) ? 'instagram' : /facebook|fb\./.test(h) ? 'facebook' : /whatsapp|wa\.me/.test(h) ? 'whatsapp' : /google|bing|duckduckgo/.test(h) ? 'buscador' : /habitat-cfm\.org$/.test(h) ? 'habitat' : h ? 'otra' : 'directo'; };
+  var conDe = function (s) { if (/[?&]de=/.test(s)) return s; var h = ''; try { h = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {} return s + (s ? '&' : '?') + 'de=' + window.hbOrigen(h); };
   if (!yo) {
     var ABIERTO = true;
     if (!ABIERTO) return;
@@ -13,7 +17,7 @@
     var app = false; try { app = /[?&]app=1/.test(location.search) || sessionStorage.getItem('habitat:app') === '1' || /HabitatApp\//.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /^android-app:/.test(document.referrer); } catch (e) {}
     if (app || window.top !== window) return;
     var va = function (h) { var u; try { u = new URL(h, location.href); } catch (e) { return ''; } if (!/^(www\.)?habitat-cfm\.org$/.test(u.hostname)) return ''; var k = de(u.pathname); return k ? 'https://' + k + '.habitat-cfm.org/' + u.search + u.hash : ''; };
-    var aca = de(location.pathname); if (aca) { document.documentElement.style.visibility = 'hidden'; location.replace('https://' + aca + '.habitat-cfm.org/' + location.search + location.hash); return; }
+    var aca = de(location.pathname); if (aca) { document.documentElement.style.visibility = 'hidden'; location.replace('https://' + aca + '.habitat-cfm.org/' + conDe(location.search) + location.hash); return; }
     var pasa = function (a) { var n = va(a.getAttribute('href')); if (n) a.href = n; };
     var todos = function () { document.querySelectorAll('a[href*="intimidad"],a[href*="biblioteca"],a[href*="preacheroom"]').forEach(pasa); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', todos); else todos();
@@ -45,6 +49,7 @@
 
   // se trae todo al entrar por primera vez en la pestaña y cada vez que se llega desde la web o desde otro espacio (por ejemplo, después de ingresar)
   var primera = true; try { if (sessionStorage.getItem('espacio:ya') === '1') { primera = false; sessionStorage.removeItem('espacio:ya'); } else primera = sessionStorage.getItem('espacio:ok') !== '1' || (/^https:\/\/([a-z]+\.)?habitat-cfm\.org(\/|$)/.test(document.referrer) && document.referrer.indexOf(location.origin) !== 0); } catch (e) {}
+  window.HABITAT_ESPERA = primera;
   var hecho = false, sigue = function () { if (hecho) return; hecho = true; try { pon0.call(sessionStorage, 'espacio:ok', '1'); pon0.call(sessionStorage, 'espacio:ya', '1'); } catch (e) { document.documentElement.style.visibility = ''; return; } location.reload(); };
   window.addEventListener('message', function (e) {
     if (e.origin !== W || !fr || e.source !== fr.contentWindow || !e.data) return; var d = e.data;
