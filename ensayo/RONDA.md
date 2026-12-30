@@ -29,7 +29,7 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 112 vistas de páginas, 
 - P2 `e71730e8` y `530b36e3`. Márgenes para las solapas de 1000 a 1439 px y zoom del Atlas libre.
 - P3 `a9897213`. En Conexiones, tocar un libro baja a sus versículos.
 - Visitante frenó la primera versión: Atrás se salteaba el capítulo leído y las solapas seguían tapando en 1024. Se corrigió y aprobó en la segunda vuelta.
-- Quedó chico: en 1024, Cronología «Todo junto» tiene la franja de etapas apretada.
+- `0b4379bc` Cronología, «Todo junto»: los nombres de las etapas entran enteros en todos los tamaños (anchos en `PE`; si se cambia un nombre, volver a medir con la letra Raleway, que se puede bajar de npm).
 
 ### Confirmado y pendiente (para próximas noches)
 - Conexiones y otras secciones sin red: el aviso queda oculto (clase `tit`) o habla de una «pestaña» que no hay; Buscar queda en «Buscando…»; si falla uno de los 5 archivos del arranque no abre nada. Falta un reintento en `rows` y un aviso visible.
