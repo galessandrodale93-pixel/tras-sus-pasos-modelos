@@ -1905,12 +1905,14 @@ const QD = { auto: 'El juego elige según tu aparato y se ajusta solo mientras j
 /* aviso: el juego bajó la calidad al mínimo por el aparato (pedido de Gui). Sale una vez por día, o en el momento si baja mientras se juega */
 const QAV = { t: 0, hecho: false, ult: -1 };
 function qAviso(dt) {
+  /* si arranca una escena con el aviso puesto, se retira y vuelve a salir después: tapaba a los personajes de la historia de entrada de Hero */
+  if (QAV.d && !QAV.d.isConnected) QAV.d = null; if (QAV.d && CINE.on) { QAV.d.remove(); QAV.d = null; QAV.hecho = false; QAV.t = 0; try { localStorage.removeItem('tsp:avcal'); } catch (e) {} }
   if (QAV.hecho || !S || CRASH || (!S.hx && (ARR.need || ARR.on || ARR.mk || ARR.sig))) return; let solo = QUAL.mode === 'auto'; try { solo = solo || (QUAL.mode === 'bajo' && localStorage.getItem('tsp:qcr') === '1'); } catch (e) {} if (!solo) return; const min = QUAL.lv === 0; if (!min) { QAV.ult = 1; QAV.t = 0; return; }
   if (sheetUp() || CINE.on || !document.body.classList.contains('v3on') || (GUIA && GUIA.cur) || document.querySelector('.khp')) return; if ((QAV.t += dt) < (QAV.ult === 1 ? 2 : 9)) return;
   const dia = new Date().toDateString(); try { if (QAV.ult !== 1 && localStorage.getItem('tsp:avcal') === dia) { QAV.hecho = true; return; } localStorage.setItem('tsp:avcal', dia); } catch (e) {} QAV.hecho = true;
   const ap = matchMedia('(pointer: coarse)').matches ? 'este celular' : 'esta computadora', d = document.createElement('div'); d.className = 'v3cal' + (S.hx ? '' : ' kid'); d.setAttribute('role', 'status');
   d.innerHTML = `<i>⚙️</i><span><b>Bajamos la calidad gráfica al mínimo</b><small>Es para que el juego ande fluido en ${ap}. En una compu o un celular más potente se ve con todo el detalle.</small><span class="cal-b"><button type="button" class="cal-ok">Entendido</button><button type="button" class="cal-q">Ver calidad</button></span></span>`;
-  document.body.appendChild(d); const fin = () => { d.classList.remove('on'); setTimeout(() => d.remove(), 400); }; requestAnimationFrame(() => d.classList.add('on')); d.querySelector('.cal-ok').onclick = fin; d.querySelector('.cal-q').onclick = () => { fin(); qPick(); }; setTimeout(fin, 16000);
+  document.body.appendChild(d); QAV.d = d; const fin = () => { QAV.d = null; d.classList.remove('on'); setTimeout(() => d.remove(), 400); }; requestAnimationFrame(() => d.classList.add('on')); d.querySelector('.cal-ok').onclick = fin; d.querySelector('.cal-q').onclick = () => { fin(); qPick(); }; setTimeout(fin, 16000);
 }
 function qPick() {
   let el = document.getElementById('v3qual'); if (!el) { el = document.createElement('div'); el.id = 'v3qual'; el.className = 'v3more v3qual'; document.body.appendChild(el); el.onclick = e => { if (e.target === el) qPickClose(); }; }
