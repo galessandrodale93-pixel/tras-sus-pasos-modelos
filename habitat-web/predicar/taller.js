@@ -226,7 +226,7 @@ nue:()=>{const v=algo(),caja=piezas().filter(p=>p.l==='no').map(p=>p.x);if(v)pon
 abr:d=>{const M=lee(KM,[]),x=M.find(m=>m.id==d.id);pon(KM,[...archivo(),...M.filter(m=>m!==x)]);S={...base(),...x,vio:S.vio,fs:S.fs};if(x.visto!==1){go('mesa');return}const T={tema:'tema',notas:'previas',nada:'vengo'},hay=k=>(S[T[k]]||'').trim();if(!hay(S.tengo))S.tengo=Object.keys(T).find(hay)||S.tengo;go('prep')},
 bor:d=>{const M=lee(KM,[]);pon(KM,M.filter(m=>m.id!=d.id));quieto();av.hidden=false;aviso('La borraste.',JSON.stringify(S));av.querySelector('button').addEventListener('click',()=>{pon(KM,M);quieto()})},
 luego:()=>{const s=S.sig;S.reg=1;s!=null?go('mesa',{paso:s,sig:null}):go('mis')},
-op:(d,b)=>{S[d.k]=d.v;S.visto=S.visto||1;if(d.k==='como')S.modo=d.v==='fluir'?'libre':'pasaje';save();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(d.k==='tengo')$('#q1b').innerHTML=q1b();setTimeout(()=>lleva(d.k==='tengo'?(d.v==='pasaje'?'#pas':'#q1b'):d.k==='como'?'#q3':S.pj?'#lee':'#pas'),QM?0:380)},
+op:(d,b)=>{S[d.k]=d.v;S.visto=S.visto||1;if(d.k==='como')S.modo=d.v==='fluir'?'libre':'pasaje';save();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(d.k==='tengo')$('#q1b').innerHTML=q1b();setTimeout(()=>lleva(d.k==='tengo'?(d.v==='pasaje'?'#pas':'#q1b'):d.k==='como'&&!S.tiempo?'#q3':S.pj?'#lee':'#pas'),QM?0:380)},
 baja:()=>lleva('.vdo'),
 mesa:()=>go('mesa',{visto:2}),paso:d=>{if(+d.i===2&&S.idea.trim()&&!S.reg&&!lee(KP,{}).esta){go('reg',{sig:2,visto:2});return}go('mesa',{paso:+d.i,visto:2})},
 fs:d=>{S.fs=Math.max(19,Math.min(40,S.fs+ +d.d));save();document.documentElement.style.setProperty('--fs',S.fs+'px')},
