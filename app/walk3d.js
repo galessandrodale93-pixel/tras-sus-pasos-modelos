@@ -3484,7 +3484,9 @@ function vHouse(R, o) {
   // revoque con mosaico fino (1,2 m) y tono distinto por casa: cal, arena, barro claro
   const tone = o.tone || ['#F2E8DA', '#E8D9BF', '#DCCBA8', '#E4D6B8', '#CDB58F', '#EADFCB'][Math.floor(R() * 6)];
   const wm = pbrMat('patterned_clay_plaster', q(w / 1.2), q(h / 1.2), { color: tone }), wm2 = pbrMat('patterned_clay_plaster', q(d / 1.2), q(h / 1.2), { color: tone }), dk = tm('vhdk', '#241A12', { roughness: 1 }), wd = tm('vhwd', '#5E4128'), roofM = tm('vhrf', '#B59B74', { roughness: 1 });
-  const add = (W, H, D, m, x, y, z) => bx(W, H, D, m, x, y, z, g);
+  /* las piezas se anotan y se arman recién en placeV: un pueblo prueba decenas de lugares por cada casa que queda, y antes se armaba entera cada casa descartada (4.254 para dejar 172).
+     Los sorteos y los materiales se piden acá y en el mismo orden de siempre: el mundo queda idéntico */
+  const cola = [], add = (W, H, D, m, x, y, z) => { cola.push(() => bx(W, H, D, m, x, y, z, g)); };
   add(w, h, d, [wm2, wm2, roofM, wm, wm, wm], 0, h / 2, 0); add(w + .5, .8, d + .5, tm('vhfnd', '#9A8A70'), 0, -.32, 0);
   [[w + .1, .4, .18, 0, h + .2, d / 2 - .04], [w + .1, .4, .18, 0, h + .2, -d / 2 + .04], [.18, .4, d - .2, w / 2 - .04, h + .2, 0], [.18, .4, d - .2, -w / 2 + .04, h + .2, 0]].forEach(([a, b, c, x, y, z]) => add(a, b, c, [wm2, wm2, roofM, roofM, wm, wm], x, y, z));
   const nb = Math.round(w / .75); for (let i = 0; i < nb; i++) add(.13, .13, .45, wd, -w / 2 + .4 + i * (w - .8) / Math.max(1, nb - 1), h - .25, d / 2 + .12);
@@ -3501,14 +3503,15 @@ function vHouse(R, o) {
   if (o.stairs ?? R() < .6) { const sd = R() < .5 ? -1 : 1, n = 7; for (let i = 0; i < n; i++) add(.9, (i + 1) * h / n, .42, tm('vhstair', '#C9B796'), sd * (w / 2 + .45), (i + 1) * h / n / 2, -d / 2 + .3 + i * .42); cols.push([sd > 0 ? w / 2 : -w / 2 - .95, sd > 0 ? w / 2 + .95 : -w / 2, -d / 2, -d / 2 + .3 + n * .42]); }
   // cuarto alto (algunas casas) y cosas en la terraza
   if (o.upper ?? R() < .3) { const uw = w * .45, ud = d * .55, uh = 2.2; add(uw, uh, ud, [wm2, wm2, roofM, wm, wm, wm], -w / 2 + uw / 2 + .2, h + uh / 2, -d / 2 + ud / 2 + .2); add(.8, 1.6, .1, dk, -w / 2 + uw / 2 + .2, h + .8, -d / 2 + ud + .21); }
-  if (R() < .6) { const mt = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), tm('vhmat', '#C8A86A', { side: THREE.DoubleSide })); mt.rotation.x = -Math.PI / 2; mt.position.set(w / 4, h + .02, d / 5); g.add(mt); for (let i = 0; i < 3; i++) cy(.16, .12, .4, CLAY(), w / 2 - .6 - i * .38, h + .2, -d / 2 + .5, g, 10); }
+  if (R() < .6) { const mm = tm('vhmat', '#C8A86A', { side: THREE.DoubleSide }), cm = CLAY(); cola.push(() => { const mt = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), mm); mt.rotation.x = -Math.PI / 2; mt.position.set(w / 4, h + .02, d / 5); g.add(mt); for (let i = 0; i < 3; i++) cy(.16, .12, .4, cm, w / 2 - .6 - i * .38, h + .2, -d / 2 + .5, g, 10); }); }
   if (o.yard ?? R() < .55) { const yd = 3 + R() * 1.5, yw = w + .4, yh = 1.35, gap = 1.3, z0 = d / 2, z1 = d / 2 + yd, ym = pbrMat('patterned_clay_plaster', q(yd / 3), .5, { color: '#EADFCB' });
     add(.25, yh, yd, ym, -yw / 2, yh / 2, (z0 + z1) / 2); add(.25, yh, yd, ym, yw / 2, yh / 2, (z0 + z1) / 2); add((yw - gap) / 2, yh, .25, ym, -yw / 2 + (yw - gap) / 4, yh / 2, z1); add((yw - gap) / 2, yh, .25, ym, yw / 2 - (yw - gap) / 4, yh / 2, z1);
     cols.push([-yw / 2 - .15, -yw / 2 + .15, z0, z1], [yw / 2 - .15, yw / 2 + .15, z0, z1], [-yw / 2, -gap / 2, z1 - .15, z1 + .15], [gap / 2, yw / 2, z1 - .15, z1 + .15]);
-    const k = R(); if (k < .4) { const ov = new THREE.Mesh(new THREE.SphereGeometry(.55, 14, 8, 0, 6.283, 0, 1.6), tm('vhoven', '#B08A60')); ov.position.set(-yw / 2 + .9, 0, z0 + 1); ov.castShadow = true; g.add(ov); cols.push([-yw / 2 + .3, -yw / 2 + 1.5, z0 + .4, z0 + 1.6]); }
-    else if (k < .7) { [-1, 1].forEach(s2 => cy(.04, .05, 1.8, wd, yw / 2 - .9 + s2 * .5, .9, z0 + 1.2, g, 6)); add(1.2, .06, .06, wd, yw / 2 - .9, 1.75, z0 + 1.2); const cl = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.3), tm('vhcl' + Math.floor(R() * 3), ['#8E2E22', '#3E5A8A', '#C9A46A'][Math.floor(R() * 3)], { side: THREE.DoubleSide })); cl.position.set(yw / 2 - .9, 1.05, z0 + 1.2); g.add(cl); }
-    else { for (let i = 0; i < 4; i++) cy(.05, .06, .9, wd, -yw / 2 + .5, .1 + i * .12, z0 + .6 + i * .05, g, 6).rotation.z = Math.PI / 2; } }
-  g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return { g, cols, w, d, dx, yard: !!(o.yard ?? null) };
+    const k = R(); if (k < .4) { const om = tm('vhoven', '#B08A60'); cola.push(() => { const ov = new THREE.Mesh(new THREE.SphereGeometry(.55, 14, 8, 0, 6.283, 0, 1.6), om); ov.position.set(-yw / 2 + .9, 0, z0 + 1); ov.castShadow = true; g.add(ov); }); cols.push([-yw / 2 + .3, -yw / 2 + 1.5, z0 + .4, z0 + 1.6]); }
+    else if (k < .7) { cola.push(() => [-1, 1].forEach(s2 => cy(.04, .05, 1.8, wd, yw / 2 - .9 + s2 * .5, .9, z0 + 1.2, g, 6))); add(1.2, .06, .06, wd, yw / 2 - .9, 1.75, z0 + 1.2); const tela = tm('vhcl' + Math.floor(R() * 3), ['#8E2E22', '#3E5A8A', '#C9A46A'][Math.floor(R() * 3)], { side: THREE.DoubleSide }); cola.push(() => { const cl = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.3), tela); cl.position.set(yw / 2 - .9, 1.05, z0 + 1.2); g.add(cl); }); }
+    else cola.push(() => { for (let i = 0; i < 4; i++) cy(.05, .06, .9, wd, -yw / 2 + .5, .1 + i * .12, z0 + .6 + i * .05, g, 6).rotation.z = Math.PI / 2; }); }
+  const armar = () => { cola.splice(0).forEach(f => f()); g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); };
+  return { g, armar, cols, w, d, dx, yard: !!(o.yard ?? null) };
 }
 // alturas del terreno bajo las cuatro esquinas y el centro de una casa girada
 function footH(yAt, x, z, rot, w, d) { const P = [[0, 0], [-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2], [0, d / 2], [0, -d / 2], [-w / 2, 0], [w / 2, 0]].map(([a, b]) => { const q = rotXZ(a, b, rot); return yAt(x + q[0], z + q[1]); }); return { min: Math.min(...P), max: Math.max(...P) }; }
@@ -3530,7 +3533,7 @@ function upperFloor(scene, x, z, rot, w, d, y0, lift) {
 }
 // altura sobre una rampa/escalera continua (0 si no hay)
 function rampH(x, z) { const L = S && S.ramps; if (!L) return -1; let h = -1; for (const r of L) { if (x < r.box.x0 || x > r.box.x1 || z < r.box.z0 || z > r.box.z1) continue; const q = rotXZ(x - r.x, z - r.z, -r.rot), t = Math.max(0, Math.min(1, (q[1] - r.a0) / (r.a1 - r.a0))); h = Math.max(h, r.y0 + (r.y1 - r.y0) * t); } return h; }
-function placeV(scene, H, x, z, rot, y) { H.g.position.set(x, y, z); H.g.rotation.y = rot; scene.add(H.g); try { staticMerge(H.g); } catch (e) {} H.cols.forEach(c => S.cols.push(wBox(x, z, rot, ...c))); }
+function placeV(scene, H, x, z, rot, y) { if (H.armar) H.armar(); H.g.position.set(x, y, z); H.g.rotation.y = rot; scene.add(H.g); try { staticMerge(H.g); } catch (e) {} H.cols.forEach(c => S.cols.push(wBox(x, z, rot, ...c))); }
 // reparte casas alrededor de una plaza o a lo largo de una calle; devuelve las casas puestas (para no encimar props)
 function townLayout(scene, p, yAt, HW, o) {
   const R = rng(o.seed || 777), placed = [], n = o.n || 12, rad = o.r || 24, plaza = o.plaza || 7, roadD = HW ? (HW.roadAt || HW.dAt) : null, ok = (x, z, rr) => (!roadD || roadD(x, z) > rr + 1.5) && waterWet(x, z, null) < .02 && !placed.some(q => Math.hypot(q.x - x, q.z - z) < q.rr + rr + (o.gap || 1.6)) && !(o.avoid || []).some(([ax, az, ar]) => Math.hypot(ax - x, az - z) < ar + rr); let fails = 0, lastErr = null;
