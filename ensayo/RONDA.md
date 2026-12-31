@@ -2,6 +2,48 @@
 
 La lee cada ronda antes de empezar. Lo más nuevo va arriba. Repositorio público: acá no van claves, datos de personas ni capturas con datos reales.
 
+## Jueves 31/12/2026 · a fondo: Preacheroom
+
+Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 114 vistas de páginas, campus y paneles por rol (0 fallas graves). A fondo: armar un mensaje de punta a punta, «Ir más profundo», Aprender, Cuaderno, Prédicas, libros, plantilla con QR.
+
+### Corregido y publicado (confirmado por los dos, probado a ciegas en los tres tamaños; «Publicar web Habitat» terminó bien)
+1. `61fc84f9` El libro de Charles Simeon abría otro, de Wesley (`S.lb||16` tomaba el 0 como vacío).
+2. `7da9649a` Al empezar o abrir otra prédica se perdían las notas que no habían entrado a los pasos. Ahora quedan en «Las que estás armando» y abren en Preparar. Con cuenta, se suben como cualquier prédica guardada.
+3. `3d1926db` Cuaderno: lo escrito sin guardar sobrevive a recargas, cambios de sección, un libro que no baja y el pedido de ingreso. Vive en `sessionStorage` (`pr-cuad`), atado a la sesión; se pierde al cerrar la pestaña.
+4. `003b6387` «Ir más profundo» en el celular: «Volver a la mesa» quedaba debajo de «Inicio» y tocarlo llevaba a la portada.
+5. `8d52c106` Lecciones: al repetir aparece la respuesta escrita, y dejarla vacía no la borra.
+
+### Qué corrigió un agente del otro
+- Visitante a Código: guardar solo borradores con algo escrito, abrirlos en Preparar y distinguirlos por sus primeras palabras; el borrador del cuaderno, separado por cuenta.
+- Visitante a Código: un campo vacío no debe pisar la respuesta de la lección.
+- Código a Visitante: los títulos de las tapas de «Los libros» entran con la letra real; el pedido de datos entre Idea y Partes es a propósito.
+- Código investigó la sospecha de Visitante sobre el ingreso y encontró un caso real (propuesta 3).
+
+### Descartado (no volver a reportar)
+- Títulos que se salen del marco en «Los libros»: medido con Cormorant y Raleway, entran. Sin medir: las tapas de «Para leer hoy».
+- «¿Nos contás de vos?» entre Idea y Partes: a propósito, con «Ahora no, seguir».
+- `/ensayo/entra` hace `localStorage.clear()`: no sirve para probar si se conserva lo del invitado.
+
+### Propuestas, esperan el sí de Gui
+- P1. «Atrás» en Preacheroom como en Everoom: hoy saca del espacio desde cualquier pantalla o ventana (unas 25 líneas; probar en teléfono real).
+- P2. Preparar promete tres preguntas y al elegir el pasaje saltea dos: seguir con la próxima sin contestar. `pasaje.js:61`: `lleva(!S.como?'#q2':!S.tiempo?'#q3':'#lee')`. Probado.
+- P3. Al ingresar: (a) si el invitado eligió pasaje y escribió «¿Qué te está diciendo Dios a vos?» sin tocar ninguna opción, y su cuenta ya tenía prédicas, se abre la vieja y lo escrito desaparece; arreglo `S.visto=S.visto||1` en `taller.js` (escritura) y `pasaje.js:61`, hace que ese borrador se suba. (b) Si ingresó desde una lección, vuelve sin menú; en `ini`, `w.v==='lec'?'apr'`. (c) La lección dice «Queda guardado solo en tu teléfono», y con cuenta también se sube.
+
+### Confirmado y pendiente (para próximas noches)
+- Buscador de pasajes: «Juan 30» no responde; «San Juan 3:16», «Judas 17-25» y «Cantar de los Cantares 8:6» no se entienden; «Juan 3:99» contesta que Juan tiene 21 capítulos. `pasaje.js:15, 17, 18 y 67`. «San» solo para los evangelios.
+- Foto de Esdras aplastada en «Preguntame», solo a 360: `casa.css`, `.pie .e img{flex:none}`.
+- «Preguntame» ofrece Salmos 23 aunque se prepare otro pasaje: `esdras.js:3`.
+- Tema «La familia»: «Efesios 5:21-6:4» abre solo 5:21-33 (`temas.js:6`); los dos prefieren 6:1-4.
+- Almacenamiento lleno: dice «Guardado» y se pierde. `pon` debe avisar y no vaciar el campo.
+- Recargar en Preparar cae a media altura de la portada; dos arreglos probados no sirvieron.
+- Aprender a 360: la barra de abajo tapa parte del botón principal.
+- Tipo de los videos mal escrito: `abre.js:19`, `guia.js:16`, va `video/mp4`.
+- `visitas.js`: faltan nombres de varias pantallas de Preacheroom (leído, sin ver en el panel).
+- `ubicacion.html:35`, «Cómo llegar»: sigue descentrado, confirmado por los dos.
+
+### Sin ver
+- Web publicada y subdominios en vivo (la red de la sesión no deja abrirlos), ingreso real, teléfono real, audio, respuestas de Esdras, la página que abre el QR (404 en el ensayo).
+
 ## Miércoles 30/12/2026 · a fondo: Everoom explorar (primera ronda)
 
 Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 112 vistas de páginas, campus y paneles por rol (0 fallas). A fondo: Explorar, Cronología, Familias, Viajes, Enciclopedia, Atlas, Conexiones, Concordancia, Padres, Nombres y Buscar.
