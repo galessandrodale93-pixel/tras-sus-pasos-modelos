@@ -16,4 +16,4 @@ if(conCta()){if(!lee(KP,{}).esta)conDatos('GET').then(r=>{pon(KP,{...r.datos});i
 if(lee(KP,{}).mail)localStorage.removeItem(KP);
 window.antesDeIngresar=()=>{save();try{sessionStorage.setItem('pr-vuelve',JSON.stringify({v:S.v,sig:S.sig??null}))}catch(e){}}};
 document.addEventListener('preacheroom:datos',()=>{if(window.toma0)toma0()});
-addEventListener('hashchange',()=>{const v={preparar:'prep',aprender:'apr',cuaderno:'cua',predicas:'rec',libros:'estante'}[location.hash.slice(1)];if(v){history.replaceState(null,'',location.pathname);go(v)}});
+addEventListener('hashchange',()=>{const v={preparar:'prep',aprender:'apr',cuaderno:'cua',predicas:'rec',libros:'estante'}[location.hash.slice(1)];if(v){cierra8();history.replaceState(null,'',location.pathname);go(v)}});
