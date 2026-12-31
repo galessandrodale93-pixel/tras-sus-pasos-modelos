@@ -4314,7 +4314,7 @@ function buildTowns(scene, g, hx, HW, pois) {
 /* destino marcado en el mapa: columna de luz y flecha en el piso */
 function wpSync() {
   if (!S) return; const yAt = (x, z) => S.W ? S.W.hAt(x, z) : 0;
-  if (!S.wpObj) { const g = new THREE.Group(); const beam = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.05, .16, 12, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#E8A070', transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: true })), 12); beam.position.y = 6; g.add(beam); const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.3, 40), new THREE.MeshBasicMaterial({ color: '#FF6A4A', transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .1; g.add(ring); g.userData.ring = ring; S.scene.add(g); S.wpObj = g;
+  if (!S.wpObj) { const g = new THREE.Group(); const beam = softBeam(new THREE.Mesh(new THREE.CylinderGeometry(.05, .16, 12, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#E8A070', transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: true })), 12); beam.position.y = 6; g.add(beam); g.userData.haz = beam; const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.3, 40), new THREE.MeshBasicMaterial({ color: '#FF6A4A', transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .1; g.add(ring); g.userData.ring = ring; S.scene.add(g); S.wpObj = g;
     const sh = new THREE.Shape(); sh.moveTo(0, .9); sh.lineTo(.55, .1); sh.lineTo(.2, .1); sh.lineTo(.2, -.6); sh.lineTo(-.2, -.6); sh.lineTo(-.2, .1); sh.lineTo(-.55, .1); sh.closePath(); const ag = new THREE.ShapeGeometry(sh); ag.rotateX(Math.PI / 2); /* la punta mira a +Z, hacia donde apunta rotation.y = atan2(dx, dz) */ const ar = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); const ap = new THREE.Group(); ar.scale.setScalar(1.5); ap.add(ar); ar.position.z = 0; S.scene.add(ap); S.wpArrow = ap; }
   S.wpObj.visible = S.wpArrow.visible = !!S.wp; if (S.wp) S.wpObj.position.set(S.wp.x, yAt(S.wp.x, S.wp.z), S.wp.z);
   let el = document.getElementById('v3wp'); if (!el) { el = document.createElement('div'); el.id = 'v3wp'; el.className = 'v3mis v3wp'; el.innerHTML = '<i><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3l7 16-7-4-7 4Z" fill="currentColor"/></svg></i><span></span><button aria-label="Quitar destino">✕</button>'; document.body.appendChild(el); el.querySelector('button').onclick = () => { if (S.wp && S.wp.auto) { KG.off = S.wp.auto; KG.till = now0() + 120000; } S.wp = null; wpSync(); }; }
@@ -7485,7 +7485,7 @@ function doorTheme(scene, g, d, hx, HW) {
   const lore = (x, z, label, info, r) => { const w = V(x, 0, z); (S.lore || (S.loreEarly = S.loreEarly || [])).push({ x: w.x, z: w.z, r: r || 2.6, label, info }); };
   const T = { list: [], tick: null }, stone = pbrMat('old_sandstone_02', 1, 1, { color: '#F4EADA' }), hole = (x, z, r) => { const w = V(x, 0, z); PG_HOLE.push({ x: w.x, z: w.z, r }); };
   /* faro: una columna de luz del color del curso, alta, que se ve desde el camino */
-  { const bm = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 110, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); bm.position.copy(V(0, 55, -2)); scene.add(bm); T.beam = bm; }
+  { const bm = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 110, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); bm.position.copy(V(0, 55, -2)); scene.add(bm); T.beam = bm; (S.faros = S.faros || []).push(bm); }
   const words = (lines, w, h, ink, bg) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); } x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; lines.forEach(([t, f, y]) => { x.font = f; x.fillText(t, w / 2, y); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   if (d.id === 'genesis') {
     /* el huerto: árboles a los dos lados del sendero y arbustos bajos */
@@ -8165,6 +8165,15 @@ function pueOpen() {
    ===================================================================== */
 const INI = { gift: null, fly: null, go: 0, t: 0 };
 function iniP() { const p = G().P(); if (!p.inicio) p.inicio = Object.keys(p.done || {}).length ? { fin: 1 } : { on: 1 }; return p.inicio; }
+/* el jugador nuevo va a su primera parada: el juego le dice «Seguí la luz», así que la única luz tiene que ser la de su destino. Mientras tanto no se ven el pedernal que flota al lado,
+   los faros de los cursos ni el haz de la estrella de Belén, y el haz del destino crece con la distancia (de lejos medía 1 píxel). Al terminar esa primera parada todo vuelve a ser como siempre */
+function iniLuz() { try { const st = iniP(); return !st.fin && !st.s && !S.pocket; } catch (e) { return false; } }
+function iniLuzTick() {
+  const solo = iniLuz(), h = S.wpObj && S.wpObj.userData.haz; if (S.faros) for (const f of S.faros) f.visible = !solo;
+  const e = S.advStar && S.advStar.userData.bm; if (e) { if (solo) { if (e.visible) { e.visible = false; INI.est = e; } } else if (INI.est === e) { e.visible = true; INI.est = null; } } /* la estrella de Belén queda; su haz de Navidad espera */
+  if (!h || !S.wp) return; const a = S.av.position, k = solo ? Math.max(.35, Math.min(2.6, Math.hypot(S.wp.x - a.x, S.wp.z - a.z) * .035)) / .32 : 1, y = solo ? 3.4 : 1;
+  h.scale.set(k, y, k); h.position.y = 6 * y; h.material.opacity = solo ? .8 : .2; h.material.color.set(solo ? '#FFD25E' : '#E8A070');
+}
 function iniBuild() {
   if (INI.gift && INI.gift.scene !== S.scene) { INI.gift = null; INI.go = INI.r0 = INI.goT = 0; } /* el mundo se armó de nuevo: el regalo viejo quedó en el mundo que ya no está */
   const st = iniP(); if (st.fin || st.g || !S || !S.av) return; const g = G(), id = nodeActive(), mk = id && S.markers[id], a = S.av.position;
@@ -8181,6 +8190,7 @@ function iniBuild() {
   box.castShadow = lid.castShadow = true; grp.position.set(tx, S.W.hAt(tx, tz), tz); S.scene.add(grp); INI.gift = { scene: S.scene, grp, box, lid, bow, lb, x: tx, z: tz };
 }
 function iniTick(t) {
+  if (S && S.av) iniLuzTick();
   const st = iniP(); if (st.fin || !S || !S.av) return; const g = G(); INI.T = t;
   if (!st.g) { if (!INI.gift || INI.gift.scene !== S.scene) iniBuild(); const G0 = INI.gift; if (G0) { G0.grp.rotation.y = t * .8; G0.lb.position.y = 1.9 + Math.sin(t * 3) * .1; G0.lid.position.y = .9 + Math.max(0, Math.sin(t * 4)) * .04;
     if (Math.hypot(S.av.position.x - G0.x, S.av.position.z - G0.z) < 1.9) iniGift(); else iniSolo(t, G0); } }
@@ -12694,7 +12704,7 @@ function survTick(dt, t) {
   let lit = null; st.fires = st.fires.filter(f => { f.left -= dt; f.fl.scale.set(1 + Math.sin(t * 13) * .12, 1 + Math.sin(t * 9 + 1) * .2, 1); if (f.left <= 0) { S.scene.remove(f.g); ambOff(f.amb); return false; } if (!lit || (f.x - S.av.position.x) ** 2 + (f.z - S.av.position.z) ** 2 < (lit.x - S.av.position.x) ** 2 + (lit.z - S.av.position.z) ** 2) lit = f; return true; });
   if (lit) { st.fl.position.set(lit.x, lit.y + 1, lit.z); st.fl.intensity = 5 + Math.sin(t * 17) * 1.2; } else st.fl.intensity = 0;
   // herramientas flotando
-  st.picks = st.picks.filter(g => { g.children[1].rotation.y = t * 1.5; g.children[1].position.y = .3 + Math.sin(t * 2.3) * .12; if ((g.position.x - S.av.position.x) ** 2 + (g.position.z - S.av.position.z) ** 2 < 3) { svGiveTool(g.userData.t, 'Encontraste'); S.scene.remove(g); return false; } return true; });
+  st.picks = st.picks.filter(g => { if (g.userData.t === 'flint' && !(g.visible = !iniLuz())) return true; g.children[1].rotation.y = t * 1.5; g.children[1].position.y = .3 + Math.sin(t * 2.3) * .12; if ((g.position.x - S.av.position.x) ** 2 + (g.position.z - S.av.position.z) ** 2 < 3) { svGiveTool(g.userData.t, 'Encontraste'); S.scene.remove(g); return false; } return true; });
   // bolsa en el piso
   if (st.bag) { st.bag.g.children[2].material.opacity = .22 + Math.sin(t * 3) * .1; if (!S.down && !s.bag.guard) { s.bag.left -= dt; if (s.bag.left <= 0) { S.scene.remove(st.bag.g); st.bag = null; s.bag = null; G().save(); svToast('No llegaste a tiempo: se perdió lo que tenías en la bolsa.'); } } } bagTimer();
   t7Tick(dt); z7Tick(dt);
