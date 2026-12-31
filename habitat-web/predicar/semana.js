@@ -22,9 +22,17 @@ ${r.map(q=>`<div class="ta"><small>${fecha(q.f)}</small><p class="x">${E(q.t||'P
 <h4 class="sup">${r.length?'¿Volviste a predicar de acá?':'¿Ya predicaste de acá?'}</h4>${forma({l:i})}`)};
 // avisa dónde quedó la nota, y lleva directo a verla
 const avisoC=t=>{aviso(t,0,8000);const b=document.createElement('button');b.textContent='Verla';b.onclick=()=>{av.hidden=true;if(!ho.hidden)cierra();go('cua');setTimeout(()=>{const n=document.querySelector('.hjs article');if(!n)return;n.scrollIntoView({block:'center',behavior:quietud?'auto':'smooth'});n.classList.add('nue9')},350)};av.append(b)};
+// lo que se está escribiendo sin guardar: queda en esta pestaña y sobrevive a recargas, a cambiar de sección y a que la página se redibuje.
+// Va atado a quién lo escribió: lo de un invitado sigue cuando ingresa; lo de una cuenta no lo ve nadie más
+const KB='pr-cuad',firm0=()=>{const t=lee('habitat:mtok',null);return t?hue(String(t.r||t.a||'')):''},due0=()=>firm0()?lee('habitat:sinc-pr',{}).o||'':'';
+const borra0=()=>{try{sessionStorage.removeItem(KB)}catch(e){}},anota0=x=>{if(!x.trim())return borra0();try{sessionStorage.setItem(KB,JSON.stringify({x,f:firm0(),o:due0()}))}catch(e){}};
+const borr0=()=>{let b=null;try{b=JSON.parse(sessionStorage.getItem(KB))}catch(e){}if(!b||!b.x)return '';const f=firm0();if(!b.f||b.f===f){anota0(b.x);return b.x}if(!f){borra0();return ''}
+ // la sesión se renovó, o es otra persona: se espera a saber de quién es la cuenta
+ if(window.PreacheroomCuenta?.estado()!=='ok')return '';if(b.o&&b.o===due0()){anota0(b.x);return b.x}borra0();return ''};
+document.addEventListener('input',e=>{if(e.target.id==='ch-x')anota0(e.target.value)});
 const AS={
 tip:d=>{TI=+d.i;const x=$('#ch-x').value;quieto();$('#ch-x').value=x},
-chg:()=>{const e=$('#ch-x'),x=e.value.trim();if(!x){e.focus();aviso('Escribí algo y lo guardo en tu cuaderno.');return}pon(KC,[{id:Date.now(),t:TI,x},...chis()]);if(S.v==='home'){e.value='';e.blur();const v=$('#ch-v');v.hidden=false;v.classList.remove('va');void v.offsetWidth;v.querySelector('p').textContent=x;v.classList.add('va')}else quieto();S.v==='home'?avisoC('Quedó en tu Cuaderno.'):aviso('Guardado. Es la primera de tu lista.')},
+chg:()=>{const e=$('#ch-x'),x=e.value.trim();if(!x){e.focus();aviso('Escribí algo y lo guardo en tu cuaderno.');return}pon(KC,[{id:Date.now(),t:TI,x},...chis()]);if(chis()[0]?.x===x)borra0();if(S.v==='home'){e.value='';e.blur();const v=$('#ch-v');v.hidden=false;v.classList.remove('va');void v.offsetWidth;v.querySelector('p').textContent=x;v.classList.add('va')}else quieto();S.v==='home'?avisoC('Quedó en tu Cuaderno.'):aviso('Guardado. Es la primera de tu lista.')},
 chu:d=>{const c=chis().find(x=>x.id==d.id);if(c&&!S.caja.includes(c.x))S.caja.push(c.x);save();quieto();aviso('Te espera en el primer paso de tu prédica, en «Lo que ya traías».')},
 chb:d=>{const L=chis();pon(KC,L.filter(x=>x.id!=d.id));quieto();av.hidden=false;aviso('La borraste.',JSON.stringify(S));av.querySelector('button').addEventListener('click',()=>{pon(KC,L);quieto()})},
 rli:d=>libro0(+d.i),
