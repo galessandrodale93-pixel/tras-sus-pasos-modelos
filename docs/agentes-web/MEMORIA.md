@@ -40,6 +40,15 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - **Tres aceptados por Control, publicados el 30/12 (ver «Publicado»):** joystick que late y cartel corto para el jugador nuevo (`31126a18`), globo que espera al juego de entrada (`a8692427`) y emblema quieto en Bajo (`883c62d3`). La prueba rara quedó abierta y salió de la rama (`6ac20630`, ver «Abierto»). Pasaron las 10 pruebas de código, `inicio`, `iniciokids`, `celular`, `kids`, `guiakidscel`, `arranque` y `arranquevoz`. `kidscurso` no se corrió. **Nada probado en un celular real.**
 - Tiempo de código en Hero flojo, de a pares: Inicio 23 → 33 ms, Jordán 63 → 57, Getsemaní 30 → 30. Se tomó como ruido, sin demostrarlo. Volver a mirarlo. Hero en computadora no terminó `medir.py`.
 
+## Ronda 6 · 31/12/2026 (base 08c72670, en línea desde las 08:49 del 30/12)
+
+- **Android 7 días: 50 partidas, mediana 40, 15 debajo de 25. Los 7 anteriores: 4, mediana 22,5, 2 debajo.** Desde el 25/12 a las 18:18: 30, mediana 51, 5 debajo. Desde el 28/12 a las 08:20: 10, mediana 54,5, ninguna debajo. iPhone 7 días: 5, mediana 58.
+- **Desde lo publicado el 30/12, ninguna partida.** Hubo 5 visitas y ninguna pasó la primera pantalla. No se puede comparar «0 o 1 de 3» todavía. El juego con ese código abre y se juega en la nube; la página en línea no se pudo abrir desde acá.
+- **Dato nuevo:  (embudo anónimo, desde el 23/12) dice dónde se va la gente.** Android, 217 visitas: 24 se fueron con la descarga completa y 20 con «mundo y flora» alcanzado, antes de poder jugar; 59 jugaron. De «mundo y flora» a poder jugar: mediana cerca de 42 s, y unos 34 desde que se entra solo (28/12). En la nube ese tramo es casi todo código del juego. **La carga pierde más gente que los cuadros.**
+- **Tres aceptados por Control, sin publicar:** casas descartadas (`60e7abc4`), ruido del relieve (`838963e0`) y «Seguí la luz» (`9c4a7e02`). La prueba rara volvió atrás (`b405aa41`). Vuelta atrás si se publica: `08c72670`. Pasaron las 10 pruebas de código, `inicio`, `iniciokids`, `celular`, `kids`, `arranque` y `guiakidscel`. `kidscurso` corrió con la prueba rara puesta y `arranquevoz` no terminó. **Nada probado en un celular real.**
+- De «Jugar» al control, en la nube sin placa: Hero 21,4 → 18,7 s (dos parejas), Kids 21,4 → 19,7 (cinco). Kids no llegó a los 2 s pedidos: no se anuncia que entra más rápido. Esas corridas tenían la prueba rara puesta.
+- Lo del 30/12 que Control no había juzgado (relato cortado y aviso de calidad) no se juzgó esta noche: sin partidas nuevas no había con qué.
+
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
@@ -52,10 +61,17 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Abierto
 
-- **Primera candidata de la próxima ronda. Prueba rara: abrir el suelo pintado fuera del hilo del juego (`6ac20630`, revertida; se retoma con un cherry-pick).** Solo Android con Chrome 90 o más: `createImageBitmap` dado vuelta y, con poca memoria, ya a 512. Hilo del juego gastado en las 4 franjas del Inicio, procesador 4 veces más lento: Hero 491 y 535 → 52 y 25 ms, Kids 1013 y 525 → 83 y 12. Código final: Hero 55, Kids sin medir. Colores: diferencia 0 en 120 franjas y 120 parcelas (`pintado_color.py`). `cortes.py` igual que la base. **Falta para aceptarla:** `pintado.py` con el código final, dos parejas por modo y registro guardado (vara: 50 % menos), y en un aparato de más de 4 GB recorrer 20 franjas sin que queden imágenes vivas de más; lo más simple es cerrarlas al soltar la franja.
+- **Suelo pintado fuera del hilo del juego (`6ac20630`, segundo intento `644a1cd3`, revertido).** Gasta 98 % menos (Hero 523 y 575 → 5 y 6 ms, Kids 409 y 438 → 8 y 1) y, cerrando la imagen al soltar la franja, no queda ninguna suelta en 20 franjas (`pintado_vivas.py`). **Volvió atrás por la imagen:** en celulares flojos el camino y el pasto quedan borrosos. Hoy esas franjas se ven a 2048: el achique a 512 nunca las alcanza, porque busca la textura en el material y está en `userData`. «Diferencia 0» comparaba 512 contra 512, no contra lo que se ve. **Para retomarla:** el mismo cambio sin achicar, 50 % menos y foto igual a la base.
+- **Primera candidata de la próxima ronda: la tierra lejana (`olFar`) frena 500 a 676 ms seguidos con el jugador recién entrado** (nube). Cortar por tiempo, también el tramo final de normales, y frenar si se cambia de modo a la mitad. Mirar el horizonte los primeros 20 s.
+- Multitud horneada (`crowdBake`, 1,3 a 1,6 s de la carga): multiplicar cada hueso una sola vez. Ganaría 0,6 a 0,8 s (estimado). Probarla con `huella.py`.
+- En Hero, dos carteles iguales arriba («Nazaret · 64 m» y «64 pasos») tapan buena parte de la luz. Esconder la brújula solo si marca el mismo lugar que la flecha.
+- La luz del destino ahora se nota también detrás de los personajes en la historia de entrada de Hero. Ver si conviene bajarla ahí.
 
 ## Funcionó
 
+- **La carga armaba 4.254 casas para dejar 172** (Kids 4.051 para 164): construía cada casa entera antes de saber si entraba. Ahora anota las piezas y arma solo las que quedan: 1,7 a 2 s menos en la nube. Mundo idéntico (`huella.py`, 0 diferencias en unos 9.000 objetos, choques y adornos).
+- **El relieve recalculaba siempre las mismas esquinas del ruido.** Tabla fija de 48 KB y no calcular lo que se multiplica por cero: 1,05 a 1,25 s menos de cuentas en la nube. 0 valores distintos en 4 millones y huella 0.
+- **«Seguí la luz» y la luz más fuerte era otra.** El haz de Nazaret medía 1 px y a 11 m brillaba el pedernal; también un faro de curso y el haz navideño de la estrella de Belén. Hasta terminar la primera parada solo se ve la del destino, más ancha cuanto más lejos. Contra el rival más fuerte: Hero 0,02 → 3,13 veces, Kids 0,57 → 9,82. `luz.py`. El pedernal vuelve al terminar esa parada, no el primer camino entero: quien queda en «2 de 3» tiene que poder prender fuego. Se juzga con los jugadores.
 - **Relato cortado por otra voz: el cartel quedaba pegado y la música baja.** Se mira si la frase que suena sigue siendo la del relato, sin tocar el motor de voces ni las grabaciones. Antes: ni el cartel ni la música se soltaban en 14 s, y abrir una ventana callaba la voz nueva. Ahora: música a los 0,1 s, cartel a los 7 s (lo que lleva leerlo), la voz nueva sigue. Dos relatos seguidos: queda el segundo. Hero y Kids. `relato.py` (audio simulado).
 - **El aviso de calidad baja tapaba la historia de entrada de Hero.** Se retira cuando empieza una escena y vuelve a salir después. Encima de la escena: 51 de 51 muestras → 1 de 54. Kids igual. `aviso.py`.
 
@@ -102,6 +118,11 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Trampas de método
 
+- Al comparar una imagen «sin pérdida», la referencia es lo que el jugador ve hoy, no lo que el código dice que hace. Mirar siempre la foto.
+- `carga.py` con `SIN_PLACA=1` varía hasta 3 s entre corridas iguales: dos parejas no alcanzan para el total; para una función sola sí.
+- `huella.py`: si dos corridas de la base no coinciden, una descarga llegó antes. Repetir hasta tener dos iguales.
+- `luz.py` con la máquina cargada puede sacar la foto en medio de la historia de Hero: mirar la foto antes de creer el número.
+- El tercer navegador a la vez volvió a dejar la máquina sin memoria.
 - `medir.py` marca el primer camino como terminado: ninguna de sus fotos muestra lo que ve un jugador nuevo. Para eso, `mueve.py`.
 - En Hero nuevo, a los 3 s de «Seguí la luz» se abre sola la historia de entrada: una prueba tiene que elegir opciones y saltearla, o espera para siempre.
 - `iniciokids` dio una vez una distancia absurda del regalo (7,5 millones de metros) y al repetir pasó. **Causa demostrada:** la prueba reiniciaba el regalo y no su reloj; si ya venía volando, daba distancias absurdas también en la versión en línea. Corregida en `tools/e2e`.

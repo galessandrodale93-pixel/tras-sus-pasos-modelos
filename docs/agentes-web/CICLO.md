@@ -29,7 +29,7 @@ Pedido de Gui (26/12/2026): tres agentes iguales a los de Unreal, dedicados al j
 
 1. **Leer** `MEMORIA.md` completa y, en `KhAgentes`, las respuestas de Gui, sus pedidos que hablen de la web y los casos `web-` abiertos. Van primero.
 2. **Traer la base:** la versión en línea es el `hash` de la fila `live` de `KhVersion` (solo leer). Traer `carga-viva` a `agentes-web` con un merge.
-3. **Jugadores reales:** `KhStats` de los últimos 7 días y de los 7 anteriores. Separar la app de PC (`nav` «App de PC (Unreal)») y los testers. Dar partidas, cuántas quedan debajo de 25 y con qué aparatos, y separar las de antes y después de la última versión en línea. Con pocas partidas, decirlo. Mirar `KhReportes`.
+3. **Jugadores reales:** `KhStats` de los últimos 7 días y de los 7 anteriores. Separar la app de PC (`nav` «App de PC (Unreal)») y los testers. Dar partidas, cuántas quedan debajo de 25 y con qué aparatos, y separar las de antes y después de la última versión en línea. Con pocas partidas, decirlo. Mirar `KhReportes` y `KhPasos` (hasta qué pantalla llegó cada visita y en cuántos segundos).
 4. **Medir en la nube:** el juego con los archivos de la rama, como `tools/e2e/prueba.py`, que no publica nada. Hero y Kids, celular acostado y computadora, calidad Auto y Bajo, en Belén, Galilea, Jordán, Jerusalén, Getsemaní y Gólgota: foto, dibujos por cuadro, triángulos, texturas, tiempo de código y errores de consola. Siempre igual, con un guion guardado en `docs/agentes-web/medir.py`.
 5. **Mirar, en paralelo:** Gráfica las fotos, Código las mediciones. Solo lectura.
 6. **Debate antes de tocar:** cada uno critica las propuestas del otro con al menos una objeción concreta y la forma de comprobarla.
