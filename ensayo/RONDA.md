@@ -17,17 +17,19 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 114 vistas de páginas, 
 - Visitante a Código: guardar solo borradores con algo escrito, abrirlos en Preparar y distinguirlos por sus primeras palabras; el borrador del cuaderno, separado por cuenta.
 - Visitante a Código: un campo vacío no debe pisar la respuesta de la lección.
 - Código a Visitante: los títulos de las tapas de «Los libros» entran con la letra real; el pedido de datos entre Idea y Partes es a propósito.
-- Código investigó la sospecha de Visitante sobre el ingreso y encontró un caso real (propuesta 3).
+- Código investigó la sospecha de Visitante sobre el ingreso y encontró un caso real (P3).
 
 ### Descartado (no volver a reportar)
 - Títulos que se salen del marco en «Los libros»: medido con Cormorant y Raleway, entran. Sin medir: las tapas de «Para leer hoy».
 - «¿Nos contás de vos?» entre Idea y Partes: a propósito, con «Ahora no, seguir».
 - `/ensayo/entra` hace `localStorage.clear()`: no sirve para probar si se conserva lo del invitado.
 
-### Propuestas, esperan el sí de Gui
-- P1. «Atrás» en Preacheroom como en Everoom: hoy saca del espacio desde cualquier pantalla o ventana (unas 25 líneas; probar en teléfono real).
-- P2. Preparar promete tres preguntas y al elegir el pasaje saltea dos: seguir con la próxima sin contestar. `pasaje.js:61`: `lleva(!S.como?'#q2':!S.tiempo?'#q3':'#lee')`. Probado.
-- P3. Al ingresar: (a) si el invitado eligió pasaje y escribió «¿Qué te está diciendo Dios a vos?» sin tocar ninguna opción, y su cuenta ya tenía prédicas, se abre la vieja y lo escrito desaparece; arreglo `S.visto=S.visto||1` en `taller.js` (escritura) y `pasaje.js:61`, hace que ese borrador se suba. (b) Si ingresó desde una lección, vuelve sin menú; en `ini`, `w.v==='lec'?'apr'`. (c) La lección dice «Queda guardado solo en tu teléfono», y con cuenta también se sube.
+### Propuestas: Gui dijo que sí a las tres (31/12) y quedaron publicadas
+- P1 `efb893fc` y `3b8db858`. «Atrás» primero cierra lo abierto y después vuelve al lugar anterior de Preacheroom, a la misma altura. Vive en `predicar/atras.js`: toda ventana nueva se suma a `CAPAS8`. No cierra el pedido de ingreso de los 2 minutos. Recargar ahora deja en la misma sección y altura.
+- P2 `026fd443`. Después de elegir el pasaje siguen las preguntas que faltan, y recién ahí la lectura.
+- P3 `78f964f0`. Al ingresar se conserva y se sube la prédica recién empezada; desde una lección se vuelve a Aprender con su menú; la lección dice dónde queda guardada la respuesta. Tocar solo una opción ya no cuenta como prédica empezada.
+- Visitante frenó la primera versión de P1: al recargar un libro se perdía el renglón. Se corrigió y aprobó en la segunda vuelta.
+- Falta probar P1 en un teléfono real (sobre todo iPhone) y en la app instalada.
 
 ### Confirmado y pendiente (para próximas noches)
 - Buscador de pasajes: «Juan 30» no responde; «San Juan 3:16», «Judas 17-25» y «Cantar de los Cantares 8:6» no se entienden; «Juan 3:99» contesta que Juan tiene 21 capítulos. `pasaje.js:15, 17, 18 y 67`. «San» solo para los evangelios.
@@ -35,7 +37,8 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 114 vistas de páginas, 
 - «Preguntame» ofrece Salmos 23 aunque se prepare otro pasaje: `esdras.js:3`.
 - Tema «La familia»: «Efesios 5:21-6:4» abre solo 5:21-33 (`temas.js:6`); los dos prefieren 6:1-4.
 - Almacenamiento lleno: dice «Guardado» y se pierde. `pon` debe avisar y no vaciar el campo.
-- Recargar en Preparar cae a media altura de la portada; dos arreglos probados no sirvieron.
+- Libro lento: tocar la pantalla mientras dice «Abriendo el libro…» lo abre desde el principio. Un toque sin deslizar no debería cancelar la vuelta (`suelta8`).
+- Preparar, «Tengo un tema»: después de escribirlo no hay señal de que sigue más abajo; lo mismo con las notas y «Todavía no sé».
 - Aprender a 360: la barra de abajo tapa parte del botón principal.
 - Tipo de los videos mal escrito: `abre.js:19`, `guia.js:16`, va `video/mp4`.
 - `visitas.js`: faltan nombres de varias pantallas de Preacheroom (leído, sin ver en el panel).
