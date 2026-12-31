@@ -253,7 +253,7 @@ let L0=null;
 const mez=a=>{a=a.map((x,i)=>[Math.random(),x,i]).sort((p,q)=>p[0]-q[0]);if(a.length>1&&a.every((x,i)=>x[2]===i))a.reverse();return a.map(x=>[x[1],x[2]])};
 // arranca una lección: cola de ejercicios; el que sale mal vuelve al final
 function arma(i){L0={i,c:LEC[i].e.map((_,k)=>k),n:LEC[i].e.length,ya:0,st:0};sig0()}
-function sig0(){const x=LEC[L0.i].e[L0.c[0]];L0.st=0;L0.el=[];L0.mal=0;if(!x)return;if(x[0]==='o')L0.m=mez(x[2]);if(x[0]==='h')L0.m=mez(x[2].split('|'));if(x[0]==='r')L0.m=mez(x[2]);if(x[0]==='p')L0.m=[x[2].map((p,k)=>[p[0],k]),mez(x[2].map(p=>p[1]))]}
+function sig0(){const x=LEC[L0.i].e[L0.c[0]];L0.st=0;L0.el=[];L0.mal=0;if(!x)return;if(x[0]==='e')L0.tx=(lee(KA,{}).e||{})[LEC[L0.i].k]||'';if(x[0]==='o')L0.m=mez(x[2]);if(x[0]==='h')L0.m=mez(x[2].split('|'));if(x[0]==='r')L0.m=mez(x[2]);if(x[0]==='p')L0.m=[x[2].map((p,k)=>[p[0],k]),mez(x[2].map(p=>p[1]))]}
 const cuantas=()=>Object.keys(lee(KA,{}).h||{}).length;
 const hecha=k=>(lee(KA,{}).h||{})[k];
 const deEje=a=>LEC.filter(l=>l.a===a),van=a=>deEje(a).filter(l=>hecha(l.k)).length;
@@ -289,7 +289,7 @@ apx:()=>cierraAp(),apg:()=>VA?.arranca(),
 el:d=>{const x=LEC[L0.i].e[L0.c[0]],k=+d.k,i=L0.el.indexOf(k);if(x[0]==='o'||x[0]==='h')L0.el=[k];else if(i>=0)L0.el.splice(i,1);else L0.el.push(k);quieto()},
 par:d=>{const c=+d.c,k=+d.k,p=L0.pa;L0.er=null;if(!p||p[0]===c)L0.pa=[c,k];else{L0.pa=null;if(p[1]===k){L0.el.push(k);if(L0.el.length===LEC[L0.i].e[L0.c[0]][2].length){L0.st=1;L0.ya++}}else L0.er=c?[p[1],k]:[k,p[1]]}quieto()},
 ver0:()=>{const x=LEC[L0.i].e[L0.c[0]];let ok=true;if(x[0]==='o'||x[0]==='h')ok=L0.el[0]===0;if(x[0]==='r')ok=L0.el.every((k,p)=>x[2][k]===x[2][p]);if(x[0]==='w'){const m=x[2].split(/\s+/).map((w,i)=>w.includes('[')?i:-1).filter(i=>i>=0);ok=m.length===L0.el.length&&m.every(i=>L0.el.includes(i))}
- if(x[0]==='e'){L0.tx=$('#le').value.trim();const a=lee(KA,{});(a.e??={})[LEC[L0.i].k]=L0.tx;pon(KA,a);if(!L0.tx){AP0.sg();return}}
+ if(x[0]==='e'){L0.tx=$('#le').value.trim();if(!L0.tx){AP0.sg();return}const a=lee(KA,{});(a.e??={})[LEC[L0.i].k]=L0.tx;pon(KA,a)}
  L0.st=ok?1:2;if(ok)L0.ya++;quieto()},
 sg:()=>{const x=LEC[L0.i].e[L0.c[0]],k=L0.c.shift();if(L0.st===2)L0.c.push(k);else if(!L0.st)L0.ya++;L0.tx='';L0.pa=L0.er=null;if(!L0.c.length){const a=lee(KA,{});(a.h??={})[LEC[L0.i].k]=1;a.u=LEC[L0.i].a;const h0=dia0(new Date());if(!(a.d??=[]).includes(h0))a.d.push(h0);pon(KA,a);proxAp()}else sig0();pinta();scrollTo(0,0)},
 cur:d=>{go('cur',{cu:+d.i});proxAp()},
