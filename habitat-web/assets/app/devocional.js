@@ -40,6 +40,9 @@
       if (Date.now() - pedido > 300000) { pedido = Date.now(); fetch('/api/devocional').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j || !j.dias) return; var antes = JSON.stringify(equipo); equipo = j.dias; set(KP, equipo); if (JSON.stringify(equipo) !== antes && !raiz.hidden && !escribiendo()) pintar(); }).catch(function () { pedido = 0; }); }
     }
   };
+  // para el resumen del año: cuenta como leído si llegó al final y se quedó un momento, o si pasó a orar o a escribir
+  var ojo = null, anota1 = function (f) { if (window.HabitatAnio) window.HabitatAnio.una('dv', f); };
+  function leido(f) { if (ojo) ojo.disconnect(); var t = 0; ojo = window.IntersectionObserver && new IntersectionObserver(function (L) { clearTimeout(t); if (L[L.length - 1].isIntersecting) t = setTimeout(function () { ojo.disconnect(); anota1(f); }, 3000); }); if (ojo) ojo.observe(raiz.querySelector('.dv').lastElementChild); }
   var escribiendo = function () { var t = raiz && raiz.querySelector('textarea'); return t && (t === document.activeElement || t.value); };
   function pintar() {
     var h = hoy(), f = dia(num(h) - off), d = V.de(f), min = Math.max(num(D.inicio), num(h) - 27), nota = notaDe(f);
@@ -54,10 +57,10 @@
       e.preventDefault(); var t = ta.value.trim(); if (!t) { m.textContent = 'Escribí algo primero.'; ta.focus(); return; }
       if (!window.HabitatAuth.loggedIn()) { if (!anota(f, ta.value)) { m.textContent = LLENO; return; } m.innerHTML = 'Lo que escribiste queda en este dispositivo. <a href="/ingresar.html?ret=/intimidad.html">Ingresá</a> para guardarlo en tu diario.'; return; }
       var b = e.target.querySelector('button'); b.disabled = true; m.textContent = 'Guardando…';
-      try { await window.CampusExtra.saveEntry({ title: 'Devocional · ' + d.t, cita: d.r + ' (NTV)', versiculo: d.v, texto: (d.q ? d.q + '\n\n' : '') + t }); ta.value = ''; ta.oninput(); m.innerHTML = 'Guardado. <a href="#diario">Ver mi diario</a>'; } catch (x) { m.textContent = 'No se pudo guardar. Probá de nuevo: lo que escribiste sigue acá.'; }
+      try { await window.CampusExtra.saveEntry({ title: 'Devocional · ' + d.t, cita: d.r + ' (NTV)', versiculo: d.v, texto: (d.q ? d.q + '\n\n' : '') + t }); anota1(f); ta.value = ''; ta.oninput(); m.innerHTML = 'Guardado. <a href="#diario">Ver mi diario</a>'; } catch (x) { m.textContent = 'No se pudo guardar. Probá de nuevo: lo que escribiste sigue acá.'; }
       b.disabled = false;
     };
-    raiz.querySelector('[data-orar]').onclick = function () { if (!get('habitat:corre', null)) set('habitat:corre', { a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); window.HabitatApp.corriendo(); };
+    leido(f); raiz.querySelector('[data-orar]').onclick = function () { anota1(f); if (!get('habitat:corre', null)) set('habitat:corre', { a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); window.HabitatApp.corriendo(); };
     raiz.querySelector('[data-share]').onclick = function () { var t = d.t + '\n\n“' + d.v + '”\n' + d.r + ' (NTV)\n\n' + d.o + '\n\nDevocional de Habitat: https://deeperoom.habitat-cfm.org/#devocional'; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Devocional copiado'); }); };
   }
 })();

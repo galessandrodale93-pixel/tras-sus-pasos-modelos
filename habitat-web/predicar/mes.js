@@ -65,7 +65,7 @@ sup:()=>{const h=new Date();h.setDate(h.getDate()-h.getDay());abre('Anotar una p
 hoj:d=>{HM=[+d.y,+d.m];const v=lee('taller-hojas-1',{});v[HM.join('-')]=1;pon('taller-hojas-1',v);go('hoja')},
 hco:()=>copia(texMes(datosMes(HM))),
 hpn:async()=>{const D=datosMes(HM),c=await pinto(D);c.toBlob(async b=>{try{const d=await DW;await d.save({filename:`${MES[D.m]}-${D.a}.png`,data:b});aviso('Lista para compartir.')}catch(e){aviso('La imagen quedó sin guardar. Podés probar otra vez.')}},'image/png')},
-lis:()=>{const nu=!S.fes;go('pul',{fes:1});if(nu){const n=lee('taller-hitos-1',0)+1;pon('taller-hitos-1',n);festeja(n)}}};
+lis:()=>{const nu=!S.fes;go('pul',{fes:1});if(nu){window.HabitatAnio?.una('pf',S.id||Date.now());const n=lee('taller-hitos-1',0)+1;pon('taller-hitos-1',n);festeja(n)}}};
 // festejos
 const WM={rec:recorrido,hoja:hojaMes};
 const festeja=n=>{abre('Tu prédica está lista',`<div class="ora1"><img class="es2" src="/predicar/img/esdras-s.webp" alt="Esdras te felicita"><h4>${n===1?'¡Tu primera prédica en Preacheroom!':`¡Otro sermón listo! Ya son ${n}`}</h4>${S.idea.trim()?`<p class="ide1">${E(S.idea)}</p>`:''}<p>${n===1?'Escuchaste el texto, buscaste la idea y le diste forma con tus palabras. ¡Qué alegría verte llegar hasta acá!':'Volviste al texto, y otra vez le diste forma con tus palabras. ¡Qué alegría!'}</p><button class="b g anc" data-a="cerrar">Ver mi prédica</button><button class="b anc" style="margin-top:12px" data-a="igq">Crear el devocional para mi iglesia</button><p class="hab">${ORA}</p></div>`);ho.classList.add('pop')};

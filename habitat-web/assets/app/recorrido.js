@@ -97,7 +97,7 @@
     // hay teléfonos que no avisan que frenaron el sonido; y si la conexión no lo trae, siguen los textos
     vigia = setTimeout(function () { if (C && on && !mudo && !au.currentTime) gesto ? sinAudio() : callar(); }, gesto ? 5000 : 900);
   }
-  function solapas() { window.scrollTo({ top: $('.nt-hero').offsetHeight - $('.top').offsetHeight, behavior: 'smooth' }); }
+  function solapas() { window.scrollTo({ top: window.HabitatApp.panel(), behavior: 'smooth' }); }
   function cuadro() {
     if (!C) return; raf = requestAnimationFrame(cuadro); var p = P[i], t = tiempo(), f = p.f[0], v = p.v[0];
     p.f.forEach(function (x) { if (t >= x[0]) f = x; }); p.v.forEach(function (x) { if (t >= x[0]) v = x; });
@@ -113,7 +113,7 @@
     var y = Math.max(min, r.top - m), b = Math.min(max, r.bottom + m), x = Math.max(6, r.left - m), w = Math.min(innerWidth - 6, r.right + m) - x;
     g.style.opacity = b - y > 20 ? 1 : 0; L.classList.toggle('os', b - y <= 20); g.style.transform = 'translate(' + x + 'px,' + y + 'px)'; g.style.width = w + 'px'; g.style.height = Math.max(0, b - y) + 'px';
   }
-  var bt = $('#ntR'); if (bt) bt.onclick = function () { if (corre()) { window.HabitatApp.toast('Terminá tu tiempo y después lo ves'); return; } empezar(); };
+  document.querySelectorAll('[data-recorrido]').forEach(function (bt) { bt.onclick = function () { if (corre()) { window.HabitatApp.toast('Terminá tu tiempo y después lo ves'); return; } empezar(); }; });
   // la primera vez arranca solo, salvo que haya un tiempo en curso o venga de la biblioteca a escribir
   setTimeout(function solo() { if (document.hidden) { document.addEventListener('visibilitychange', function () { setTimeout(solo, 600); }, { once: true }); return; } if (!window.HabitatLlega && !C && !visto() && !corre() && !$('.ap-m')) empezar(true); }, 900);
 })();

@@ -9,10 +9,18 @@ export async function clave() {
   try { const r = await getSecret("ESDRAS_API_KEY"); const k = String((r && r.value) || "").trim(); return /^sk-ant-/.test(k) ? k : ""; } catch { return ""; }
 }
 
+/** La conexión de quien pide. En las direcciones largas (IPv6) vale la primera mitad: la otra la cambia cada aparato cuando quiere. */
+export function conexion(request: Request) {
+  const ip = (request.headers.get("cf-connecting-ip") || (request.headers.get("x-forwarded-for") || "").split(",")[0]).trim().toLowerCase();
+  const cuatro = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)?.[1];
+  if (cuatro || !ip.includes(":")) return cuatro || ip;
+  const [a, b] = ip.split("::"), A = a ? a.split(":") : [], B = b ? b.split(":") : [];
+  return [...A, ...Array(Math.max(0, 8 - A.length - B.length)).fill("0"), ...B].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
 export const frenar = (porMinuto: number) => {
 const visto = new Map<string, number[]>();
 return (request: Request) => {
-  const ip = request.headers.get("cf-connecting-ip") || (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const ip = conexion(request);
   if (!ip) return false;
   const t = Date.now(), L = (visto.get(ip) || []).filter((x) => t - x < 60_000);
   if (visto.size > 5000) visto.clear();
