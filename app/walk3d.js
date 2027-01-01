@@ -13116,6 +13116,7 @@ const SERV_PERKS = [
 ];
 function servV() { return svOn() ? (atP().serv || 0) : 0; }
 function servAdd(n, why) { const a = atP(); a.serv = (a.serv || 0) + n; G().save(); if (a.serv >= 15 && GBY.servidor && !gearState().own.includes('servidor')) gearGive(GBY.servidor, 'Por tu servicio'); }
+const costoDe = ([t, k, p]) => Math.max(price(p), t === 'r' ? SELL[k] || 0 : 0); /* con todos los descuentos, comprar nunca sale menos que lo que pagan por eso mismo */
 function price(n) { let f = servV() >= 3 ? .9 : 1; if (S && S.hx) { f *= 1 - frX('gent', .15); const v = vilNearest(60); if (v) { const l = repLv(v.name); f *= l >= 5 ? .9 : l >= 4 ? .95 : 1; } if (S.haggle) f *= .8; } return Math.max(1, Math.round(n * f)); }
 function money() { return svP().inv.money || 0; }
 
@@ -14420,8 +14421,9 @@ function secretHint() { const M = SEC.mod; if (!M || !SEC.list.length) return; c
 const prendaQ = r => GEAR.find(x => x.r === r && !x.x && !gearState().own.includes(x.id)); /* la próxima prenda de esa rareza que le falta: se ve cuál es antes de pagar */
 function svShop(kind) {
   const sh = SHOPS[kind]; if (!sh) return; const el = document.getElementById('v3sheet'), s = svP(); S.joy.x = 0; S.joy.y = 0; h3do(['M_Lengthy_Head_Nod'], 1.7);
+  S.haggle = false; /* se regatea en cada puesto: antes quedaba prendido en todas las tiendas, sin verse */
   const draw = () => {
-    const rows = sh.buy.map(([t, k, p], i) => { const cost = price(p); let label = '', ico = '', owned = false;
+    const rows = sh.buy.map(([t, k, p], i) => { const cost = costoDe([t, k, p]); let label = '', ico = '', owned = false;
       let tip = ''; if (t === 'T') { const [ty, tt] = k.split(':'), P = t7P()[ty]; label = t7Name(ty, +tt) + ' · nivel ' + tt; ico = T7[ty].ic; owned = P[tt] != null && P[tt] !== 0; tip = t7Ficha(ty, +tt); }
       else if (t === 't') { label = TOOLS[k][0]; ico = TOOLS[k][1]; owned = s.tools.includes(k); }
       else if (t === 'r') { label = RES[k][0]; ico = RES[k][1]; }
@@ -14434,7 +14436,7 @@ function svShop(kind) {
       ${(() => { const e = epHTML(kind); return e ? '<h4 class="x-h">Misión épica</h4>' + e : ''; })()}<h4 class="x-h">Comprar</h4>${rows}${fixes ? '<h4 class="x-h">Arreglar herramientas</h4>' + fixes : ''}${sh.sell.length ? `<h4 class="x-h">Vender</h4>${sells || '<p class="sv-tip">No tenés nada que te compren acá.</p>'}` : ''}<p class="sv-tip">En tiempos de Jesús se pagaba con denarios: un denario era el jornal de un día de trabajo (Mateo 20:2).</p></div>`;
     el.querySelector('.bag-x').onclick = () => { el.hidden = true; };
     el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { S.haggle = b.dataset.h === '1'; draw(); });
-    el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const [t, k, p] = sh.buy[+b.dataset.b], cost = price(p); if (money() < cost) return; if (S.hx && kind === 'mercado') { const vv = vilNearest(60); if (S.haggle) { if (vv) repAdd(vv.name, -1); behav('regateos'); } else { if (vv) repAdd(vv.name, 1); axGain('gent', 1); behav('pagoJusto'); } }
+    el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const [t, k, p] = sh.buy[+b.dataset.b], cost = costoDe([t, k, p]); if (money() < cost) return; if (S.hx && kind === 'mercado') { const vv = vilNearest(60); if (S.haggle) { if (vv) repAdd(vv.name, -1); behav('regateos'); } else { if (vv) repAdd(vv.name, 1); axGain('gent', 1); behav('pagoJusto'); } }
       if (t === 'T') { const [ty, tt] = k.split(':'); if (!t7Grant(ty, +tt)) return; svAdd('money', -cost); svToast(`${T7[ty].ic} Compraste ${lc1(t7Name(ty, +tt))}. ${t7Ficha(ty, +tt)}`, 'Compraste una herramienta nueva.'); }
       else if (t === 't') { if (s.tools.includes(k)) return; svAdd('money', -cost); svGiveTool(k, 'Compraste'); }
       else if (t === 'r') { svAdd('money', -cost); svAdd(k, 1); }
