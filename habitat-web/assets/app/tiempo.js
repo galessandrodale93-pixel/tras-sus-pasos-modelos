@@ -161,4 +161,13 @@
   T.montar = function (el, v) { if (raiz !== el) { raiz = el; el.addEventListener('click', clic); } if (v === 'estadisticas') vistaStats(); else vistaTiempo(); };
   T.soltar = function () { clearInterval(tic); };
   document.addEventListener('visibilitychange', function () { var c = T.corre(); if (!document.hidden && c && !c.pausa) pantalla(true); });
+  // un tiempo contado desde el widget de la app llega en la dirección: ?tiempo=orar.<inicio en ms>.<segundos>. Se suma una sola vez.
+  (function () {
+    var q = /[?&]tiempo=(orar|adorar|leer|escribir)\.(\d{13})\.(\d{1,5})(?=&|$)/.exec(location.search); if (!q) return;
+    try { history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])tiempo=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
+    var i = +q[2], s = +q[3], id = 't' + i, ya = Date.now(); if (s < 5 || s > 86400 || i > ya + 6e4 || i < ya - 7 * 864e5) return;
+    if (todos().some(function (x) { return x.id === id; })) return;
+    var m = T.meta() * 60, antes = T.hoy(), ok = guardar({ id: id, a: q[1], c: 'solo', i: i, s: s, n: '' });
+    window.addEventListener('load', function () { setTimeout(function () { toast(!ok ? LLENO : antes < m && T.hoy() >= m ? dura(s) + '. ¡Llegaste a tu meta de hoy! 🙌🏽' : 'Guardado: ' + dura(s)); }, 400); });
+  })();
 })();
