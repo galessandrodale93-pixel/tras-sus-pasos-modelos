@@ -8726,12 +8726,14 @@ function camSpot(at, off) { const busy = (x, z) => (S.lore || []).some(l => l.la
   return vivoAt(at, off); }
 function camWp(rid) { const n = CAM.npc[rid]; if (n) guiaWp(n.x, n.z, n.nm); }
 /* la escena del camino */
+/* en qué orden se ofrecen las dos respuestas: alterna según la etapa y el camino, fijo (si vuelve a entrar las ve igual), para que haya que leerlas */
+function camOrden(rid, b) { return (Object.keys(CAMS).indexOf(rid) + String(b).charCodeAt(0)) % 2 ? ['good', 'meh'] : ['meh', 'good']; }
 function camScene(rid) {
   const st = camP()[rid], d = st && camDef(rid, st.b), N = CAM.npc[rid]; if (!d || !N || st.s !== 'go') return;
   const cast = camCast(d, N.o);
   const mk = L => L.map(([who, t]) => ({ who, t }));
   const opt = (k) => { const R = d[k]; return { t: R.t, fn: () => camPick(rid, k), then: mk(R.then) }; };
-  camRun(cast, mk(d.hi).concat([{ who: d.ask[0], ask: d.ask[1], o: [opt('good'), opt('meh')] }]), () => camAfter(rid));
+  camRun(cast, mk(d.hi).concat([{ who: d.ask[0], ask: d.ask[1], o: camOrden(rid, st.b).map(opt) }]), () => camAfter(rid));
 }
 function camPick(rid, k) { const st = camP()[rid], d = camDef(rid, st.b), R = d[k]; st.r = k; if (R.pay) camPay(); st.s = R.task ? 'task' : 'fin'; G().save(); }
 function camPay() { try { if (S.hx) { const s = svP(); if ((s.inv.bread || 0) > 0) svAdd('bread', -1); else if ((s.inv.money || 0) >= 5) svAdd('money', -5); } } catch (e) {} }
