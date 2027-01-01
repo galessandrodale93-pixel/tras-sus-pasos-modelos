@@ -1356,11 +1356,6 @@ const ARM = { 'personajes': [1, 'Preparando a los personajes', 16, 7000], 'veget
 const respiro = () => new Promise(ok => { let f = 0; const z = () => { if (!f) { f = 1; ok(); } }; setTimeout(z, 250); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(z, 0))); });
 function buildStep(n) { BSTEP.log.push([n, Math.round(performance.now())]); try { console.log('[armado]', n); } catch (e) {} try { if (BSTEP.u) BSTEP.u.arm(n); } catch (e) {} window.__armado = BSTEP.log; try { localStorage.setItem('tsp:armado', JSON.stringify(BSTEP.log.map(([a, t]) => [a, t - BSTEP.log[0][1]]))); } catch (e) {} }
 const withTO = (p, ms, n) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('tiempo: ' + n)), ms))]);
-function buildFail(U, e) {
-  console.warn('armado', e); const ov = U && U.ov; if (!ov) return; const box = document.createElement('div'); box.className = 'lb-fail';
-  box.innerHTML = `<b>No pudimos armar el mundo en este aparato.</b><p>Paso: ${esc((BSTEP.log[BSTEP.log.length - 1] || ['inicio'])[0])}. Probá de nuevo con la calidad Baja: se ve más simple, pero anda en cualquier celular.</p><button type="button" class="lb-go">Entrar en calidad Baja</button>`;
-  (ov.querySelector('.lb-in') || ov).appendChild(box); box.querySelector('button').onclick = () => { try { localStorage.setItem('tsp:q', 'bajo'); } catch (er) {} location.reload(); };
-}
 async function build() {
   H3.npcs = []; CROWD.ppl = []; CROWD.live = []; await heroLoad(); buildStep('terreno y casas');
   const g = G(), hx = g.branch === 'ados', root = document.getElementById('view3d'), _c = root.classList.toggle('hx', hx), cv = document.getElementById('c3d');
@@ -10923,8 +10918,7 @@ function posTick(dt) { S.posT = (S.posT || 0) - dt; if (S.posT > 0) return; S.po
 addEventListener('pagehide', () => posSave(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) posSave(true); });
 /* ---------- entrada pública ---------- */
 let loading = null, builtFor = null;
-function v3fail(msg) { document.body.classList.remove('v3boot'); let box = document.getElementById('v3fail'); if (!box) { box = document.createElement('div'); box.id = 'v3fail'; box.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#14110C;color:#F3E6D6;font:600 16px Nunito,sans-serif;text-align:center;padding:24px'; document.body.appendChild(box); }
-  box.innerHTML = '<div style="max-width:420px"><p style="font-size:19px;font-weight:800;margin:0 0 10px">No pudimos abrir el mundo</p><p style="margin:0 0 18px;opacity:.85">' + msg + '</p><button type="button" style="border:0;border-radius:99px;padding:12px 22px;background:#E9B44C;color:#2A1B08;font:800 15px Nunito,sans-serif;cursor:pointer">Probar de nuevo</button></div>'; box.querySelector('button').onclick = () => location.reload(); }
+function v3fail(msg, baja, paso) { G().falla(msg, baja, paso); } /* el cartel vive en game.js: también hace falta cuando este archivo no baja */
 async function show3d(on) {
   // el visor cuelga directo del body: si queda dentro de una sección con transform, 'fixed' se mide contra esa sección y aparecen franjas a los costados en el celular
   try { const rt = document.getElementById('view3d'); if (rt && rt.parentElement !== document.body) document.body.appendChild(rt); const sh = document.getElementById('v3sheet'); if (sh && sh.parentElement !== document.body) document.body.appendChild(sh); } catch (e) {}
@@ -10933,9 +10927,9 @@ async function show3d(on) {
   if (!on) { document.body.classList.remove('v3boot'); root.hidden = true; btn.innerHTML = '<span>Vista 3D</span>'; document.body.classList.remove('v3on'); G().syncMap(); return; }
   root.hidden = false; document.body.classList.add('v3on'); btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Mapa</span>';
   const g = G(), key = g.branch + '|' + g.P().id + '|' + JSON.stringify(g.P().avatar);
-  if (!THREE) { if (!loading) loading = import(THREE_URL); try { THREE = await loading; } catch (e) { loading = null; v3fail('Revisá la conexión a internet y volvé a intentar.'); return; } }
+  if (!THREE) { if (!loading) loading = import(THREE_URL); try { THREE = await withTO(loading, 60000, 'motor'); } catch (e) { loading = null; v3fail('Revisá la conexión a internet y volvé a intentar.'); return; } }
   r2hooks(); let LBU = null; if (builtFor !== key || !S) { if (!window.__noLobby && !/[?&]lobby=0/.test(location.search)) { try { LBU = await lobby(); } catch (e) { console.warn('lobby', e); } } if (S) { S.renderer.dispose(); S = null; } builtFor = key; BSTEP.u = LBU; BSTEP.log = []; const vivo = new Promise(q => { BSTEP.vivo = q; });
-    let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; buildFail(LBU, e); if (!LBU) v3fail('Probá de nuevo. Si sigue pasando, elegí la calidad Baja en el menú.'); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
+    let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; console.warn('armado', e); if (LBU) LBU.close(); v3fail('Cerrá otras pestañas o apps y volvé a intentar.', true, (BSTEP.log[BSTEP.log.length - 1] || ['inicio'])[0]); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
       /* la sala se abre recién cuando el mundo ya se dibujó: antes se cerraba justo cuando el celular hacía el primer cuadro (lo más pesado) y quedaba la pantalla quieta sin explicación */
       if (LBU && ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => { BSTEP.u = null; LBU.close(); try { modoAplicar(); } catch (e) {} }); } if (ok) setTimeout(r2summary, 6000); }
   else { const n = g.NODES[g.P().pos], [x, z] = (S.npos && S.npos[n.id]) || toV(n.x, n.y); S.av.position.set(x, 0, z); S.sig = ''; S.onStop = g.P().pos; S.quiet = false; }
