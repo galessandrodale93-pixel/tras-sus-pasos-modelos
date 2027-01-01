@@ -221,3 +221,4 @@ html.rc-on .lang-aviso,html.rc-on .lang-dd,html.rc-on .burger{visibility:hidden}
 .modo-app .dr-po~.nt-sec::before{content:"";display:block;height:calc(64px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:699px) and (max-height:700px){.dr-po .wrap{padding-block:calc(100px + env(safe-area-inset-top,0px)) 14px}.dr-po .nt-ti{margin-top:8px}.dr-po .nt-ti+blockquote{margin-top:18px}.dr-po .nt-ac{margin-top:6px}}
+.st-in{margin:46px 0 30px;color:#10251d}
