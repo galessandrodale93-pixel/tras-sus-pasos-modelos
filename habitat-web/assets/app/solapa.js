@@ -8,6 +8,7 @@
     '#hbSol::before,#hbSol::after{content:"";position:absolute;left:0;right:0;height:5px;border-block:1.5px solid var(--gold-2)}#hbSol::before{top:16px}#hbSol::after{bottom:16px}' +
     '#hbSol span{writing-mode:vertical-rl;transform:rotate(180deg);font:500 20px/1 var(--serif);white-space:nowrap;transition:opacity .25s}#hbSol:focus-visible{outline:2px solid var(--gold);outline-offset:2px}' +
     '#hbSol svg{position:absolute;left:5px;top:50%;width:18px;height:18px;margin-top:-9px;opacity:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s}' +
+    '@media(max-width:699px){#hbSol{top:50%}}' +
     '@media(max-width:999px){#hbSol.cj{transform:translateX(16px);box-shadow:none;clip-path:inset(calc(50% - 38px) 0 calc(50% - 38px) 0 round 12px 0 0 12px)}#hbSol.cj span{opacity:0}#hbSol.cj svg{opacity:1}}' +
     '@media(min-width:1000px){#hbSol{top:50%;height:290px;width:58px}#hbSol span{font-size:23px}#hbSol:hover{transform:translateX(-8px)}}' +
     '#hbLib{position:fixed;inset:0;z-index:98;visibility:hidden;pointer-events:none;overflow:hidden}#hbLib.on{visibility:visible;pointer-events:auto}#hbLib>div{position:absolute;inset:0;transform:translateX(calc(100% + 64px));will-change:transform}' +
@@ -37,5 +38,8 @@
   window.addEventListener('pageshow', function (e) { if (e.persisted) limpia(); });
   // en el celular se lee unos segundos y después queda chiquita, con el librito
   // (el recorrido inicial la tapa: espera a que termine)
-  var t = 0, z = setInterval(function () { if (document.querySelector('.rc-l') || document.hidden) { t = 0; return; } if (++t > 14) { B.classList.add('cj'); clearInterval(z); } }, 500);
+  // (se abre una sola vez, a quien recién llega: después arranca chiquita, para no tapar la pantalla)
+  var KS = 'habitat:solapa', vista = false; try { vista = localStorage.getItem(KS) === '1' || localStorage.getItem('habitat:recorrido3') != null; } catch (e) {}
+  if (vista) { B.classList.add('cj'); return; }
+  var t = 0, z = setInterval(function () { if (document.querySelector('.rc-l') || document.hidden) { t = 0; return; } if (++t > 14) { B.classList.add('cj'); clearInterval(z); try { localStorage.setItem(KS, '1'); } catch (e) {} } }, 500);
 })();
