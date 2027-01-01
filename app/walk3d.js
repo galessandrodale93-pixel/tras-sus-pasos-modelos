@@ -1662,6 +1662,11 @@ function modoAplicar() {
 function rotAvance(f, txt, ms) { const e = document.querySelector('.v3rot'); if (!e) return; const c = e.querySelector('.rt-c'); if (!c) return; c.hidden = f === false; if (f === false) return; if (f != null) { const i = c.querySelector('i'); i.style.transition = `transform ${ms || 300}ms cubic-bezier(.15,.6,.3,1)`; i.style.transform = `translateX(${Math.max(0, Math.min(1, f)) * 100 - 100}%)`; } if (txt != null) c.querySelector('small').textContent = txt; }
 /* el mismo cartel tapa los botones de la sala: los que hagan falta salen también ahí. rotBot() los saca */
 function rotBot(L) { const b = document.querySelector('.v3rot .rt-b'); if (!b) return; b.innerHTML = ''; b.hidden = !L; (L || []).forEach(([t, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.onclick = f; b.appendChild(x); }); }
+/* «Girar la pantalla»: solo donde el navegador puede trabarla acostada (Android, en pantalla completa; funciona aunque el giro del sistema esté trabado). El primer toque del juego ya lo intenta: esto lo repite si falló o si salió de pantalla completa */
+function rotGira(el) {
+  const b = el.querySelector('.rt-l'), d = document, r = d.documentElement, o = window.screen && screen.orientation, fs = r.requestFullscreen || r.webkitRequestFullscreen; if (!b || !fs || !o || !o.lock || /iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+  b.hidden = false; b.onclick = async () => { b.disabled = true; try { if (!(d.fullscreenElement || d.webkitFullscreenElement)) await fs.call(r, { navigationUI: 'hide' }); await o.lock('landscape'); } catch (e) { b.hidden = true; } b.disabled = false; }; /* si este navegador no lo deja, queda la indicación de los ajustes */
+}
 function lobbyUI(kid) {
   const ov = document.createElement('div'); ov.className = 'v3lobby' + (kid ? ' kid' : ''); const H = HOWTO[kid ? 'kids' : 'hero'];
   const im = (LB_IMG[kid ? 'kids' : 'hero'] || []).map(n => `url(${DLM.r2}app/lobby/${n}),url(${DLW.root}app/lobby/${n})`);
@@ -14486,6 +14491,7 @@ window.W3 = { salir: mpSalir, _i: () => ({ Z7, FARM, decGeo, LIFE, THREE, S, PG,
 /* En el celular se juega solo apaisado: si está en vertical, un cartel pide girarlo (en Android, al pasar a pantalla completa, además se traba en horizontal). */
 (() => {
   const el = document.createElement('div'); el.className = 'v3rot'; el.setAttribute('role', 'alert');
-  el.innerHTML = '<div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="46" r="2" fill="currentColor"/><path d="M50 30a16 16 0 0 1-6 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41 42l3 3 3-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Girá el celular</b><span>Tras Sus Pasos se juega con el celu acostado.</span><p class="rt-c" hidden><s><i></i></s><small></small></p><em class="rt-b" hidden></em></div>';
+  el.innerHTML = '<div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="46" r="2" fill="currentColor"/><path d="M50 30a16 16 0 0 1-6 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41 42l3 3 3-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Girá el celular</b><span>Tras Sus Pasos se juega con el celu acostado.</span><button type="button" class="rt-l" hidden>Girar la pantalla</button><small class="rt-g">¿No gira? Destrabá la rotación en los ajustes rápidos del celular.</small><p class="rt-c" hidden><s><i></i></s><small></small></p><em class="rt-b" hidden></em></div>';
+  rotGira(el);
   const add = () => { if (!document.body.contains(el)) document.body.appendChild(el); }; if (document.body) add(); else addEventListener('DOMContentLoaded', add);
 })();

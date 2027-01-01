@@ -1032,7 +1032,10 @@ body[data-branch="kids"] .kh-pill b{color:#FFD25E}
   body.v3on .v3rot span{font-weight:700;font-size:15px;color:#F3E6CC;max-width:260px}
   body.v3on .v3rot .rt-b{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px;font-style:normal}
   body.v3on .v3rot .rt-b[hidden]{display:none}
-  body.v3on .v3rot .rt-b button{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:linear-gradient(180deg,#FFE7A6,#E7AE45);color:#2A1A06;font:900 16px "Nunito",sans-serif;cursor:pointer}
+  body.v3on .v3rot .rt-g{font-weight:600;font-size:13px;line-height:1.35;color:#D9C69C;max-width:260px}
+  body.v3on .v3rot .rt-l{margin-top:4px}
+  body.v3on .v3rot .rt-l[hidden]{display:none}
+  body.v3on .v3rot .rt-l,body.v3on .v3rot .rt-b button{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:linear-gradient(180deg,#FFE7A6,#E7AE45);color:#2A1A06;font:900 16px "Nunito",sans-serif;cursor:pointer}
   body.v3on .v3rot .rt-b button+button{background:rgba(255,231,166,.14);color:#FFE7A6}
 }
 @keyframes v3rot{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
