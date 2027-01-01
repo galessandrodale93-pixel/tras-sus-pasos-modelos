@@ -42,13 +42,13 @@ const raiz=t=>new Set((t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 function propone(){const ps=partes(),lib=S.modo==='libre',pa=parr(),R=ps.map(p=>raiz((lib?pa.slice(p.a,p.b).join(' '):V.slice(p.a,p.b).map((_,i)=>plano(p.a+i)).join(' '))+' '+(p.d.t||'')+' '+(p.d.n||'')));
  const de=v=>lib?null:ps.find(p=>v>p.a&&v<=p.b),ini=ps[0]?.k||'ab',fin=ps.at(-1)?.k||'ci';
  const fijo={dios:['ab','Lo primero que Dios te dijo puede abrir la prédica.'],vengo:['ab','Es de donde venís vos.'],tema:['ab','Presenta de qué vas a hablar.'],e0:['ab','Ubica a la gente en la escena.'],e1:['ab','Da el contexto antes de entrar al texto.'],quiso:[ini,'Conviene que se entienda temprano.'],h0:['ab','Acerca a tu gente a la historia.'],h1:[ini,'Hay que explicarlo antes de seguir.'],h2:[fin,'Es la verdad que vale para hoy.'],hoy:['ci','Lleva el mensaje a la vida de tu gente.'],jesus:['ci','Termina con los ojos en Jesús.']};
- let n=0;piezas().filter(p=>!p.l).forEach(p=>{let l,q;const m=p.t.match(/^v\. (\d+)/)||p.t.match(/ · v\. (\d+)/),fr=p.t.match(/«(.+?)»/),x=m&&de(+m[1]-vn(0)+1);
+ let n=0;piezas().filter(p=>!p.l).forEach(p=>{let l,q;const J=PJ||PJ15,ci=!/«/.test(p.t)&&(citaDe(p.t)||citaDe(p.x)),m=p.t.match(/^v\. (\d+)/)||p.t.match(/ · v\. (\d+)/)||(ci&&ci.a&&ci.b===J.b&&ci.c===J.c?[0,ci.a]:null),fr=p.t.match(/«(.+?)»/),x=m&&de(+m[1]-vn(0)+1);
   if(x){l=x.k;q='Habla del versículo '+m[1]+'.'}
   else if((!PJ||esJ15(PJ))&&p.id==='h4'&&de(6)){l=de(6).k;q='Habla de las ramas que se quitan (v. 6).'}
   else if(fijo[p.id])[l,q]=fijo[p.id];
   else{const tx=(p.id[0]==='n'?p.t+' ':'')+p.x+' '+p.r,A=raiz(tx+(fr?' '+fr[1]:'')),T=R.map(r=>[...A].filter(w=>r.has(w)).map(w=>[w,1/R.filter(z=>z.has(w)).length])),sc=T.map(t=>t.reduce((a,b)=>a+b[1],0)),b=sc.length?sc.indexOf(Math.max(...sc)):-1;
    if(b>=0&&sc[b]>0){const w=T[b].sort((a,c)=>c[1]-a[1])[0][0],pal=(tx.match(/[a-zñáéíóúü]{5,}/gi)||[]).find(y=>raiz(y).has(w));l=ps[b].k;q=`Comparte «${(pal||w).toLowerCase()}» con esta parte.`}
-   else{l='no';q='No encontré con qué parte unirlo. Puede quedar como estudio.'}}
+   else return}// lo que no se reconoce queda sin ubicar, a la vista: lo decide el predicador
   S.lug[p.id]=l;S.prop[p.id]=q;S.ord=S.ord.filter(y=>y!==p.id).concat(p.id);n++});return n}
 // Devocional: un día por cada pieza de la prédica, con las palabras del predicador
 const DIA=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'],DQ=[[t=>`¿Dónde ves ${t} en tu vida esta semana?`,'ayuda a tu gente a llevarlo a su propia vida'],[t=>`¿Qué te muestra ${t} de cómo es Dios?`,'pone los ojos en Dios antes que en uno mismo'],[t=>`¿Qué te cuesta creer o vivir de ${t}?`,'da lugar para ser sincero con Dios'],[t=>`¿A quién le haría bien escuchar ${t}?`,'mueve a compartir el mensaje'],[t=>`Pensando en ${t}, ¿qué querés dejar en las manos de Jesús?`,'invita a entregarlo en oración']];
@@ -243,7 +243,7 @@ del:d=>{const a=JSON.stringify(S);S.notas=S.notas.filter(n=>n.id!=d.id);save();q
 modo:d=>{S.modo=d.v;save();quieto()},ref:()=>{quieto();if(parr().length<2)aviso('Separá tus ideas con un salto de línea y vas a poder cortarlas.');else app.querySelector('.hj')?.scrollIntoView({block:'start',behavior:'smooth'})},
 cor:d=>{const i=+d.i,l=S.modo==='libre',C=l?S.cl:S.cp,k=l?'l':'p';if(C.includes(i)){const a=JSON.stringify(S),ps=partes(),x=ps.find(p=>p.a===i),y=ps[x.i-1],D=S.partes[y.k]={...y.d};D.t=D.t||x.d.t;for(const f of['n','e'])D[f]=[y.d[f],x.d[f]].filter(Boolean).join('\n');delete S.partes[x.k];delete S.pas[x.k];delete S.rn[x.k];for(const id in S.lug)if(S.lug[id]===x.k)S.lug[id]=y.k;C.splice(C.indexOf(i),1);save();quieto();aviso('Uniste dos partes.',a)}else{C.push(i);save();quieto()}},
 reun:()=>go('reu',{salt:[]}),
-prop:()=>{const a=JSON.stringify(S),n=propone();go('jun');aviso(`Te propuse lugar para ${n} cosas.`,a)},
+prop:()=>{const a=JSON.stringify(S),n=propone(),f=piezas().filter(p=>!p.l).length;if(!n){aviso('Estas no sé con qué parte unirlas. Ubicalas vos, de a una.');return}go('jun');aviso(`Te propuse lugar para ${n>1?n+' cosas':'una cosa'}.${f?f>1?` Quedan ${f} para que las ubiques vos.`:' Queda una para que la ubiques vos.':''}`,a)},
 con:d=>{const v=(S.pas[d.k]||'').trim();if(v&&!CON.some(c=>c[1]===v)){aviso('Ya tenés tu conector. Borralo si querés probar otro.');return}S.pas[d.k]=CON[d.j][1];save();quieto();$('#z-'+d.k).focus({preventScroll:true})},
 fig:d=>{S.fig=+d.i;save();quieto();$('#fg').scrollIntoView({block:'start',behavior:'smooth'})},
 rit:d=>{S.rs=+d.i;S.rn={};save();quieto();$('#mir').scrollIntoView({block:'start',behavior:'smooth'})},
