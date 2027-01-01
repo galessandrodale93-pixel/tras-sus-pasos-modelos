@@ -44,8 +44,8 @@ const CLAS=[["Charles Simeon","Sobre Juan 15:1-2",["Cristo es la vid: nuestra un
 ["Charles Spurgeon","Sobre Juan 15:5, «Sin mí nada», 1881",["Un anhelo de esperanza","Un temblor de temor","Una visión de fracaso total","Una voz de sabiduría","Un canto de contentamiento"],"Tomó una sola frase y la recorrió por lo que despierta en el que escucha.","https://www.spurgeon.org/resource-library/sermons/without-christ-nothing"]];
 const USOS=["Todos","Bosquejos","Ilustraciones","Sermones","Homilética","Comentarios","Exégesis","Hermenéutica","Oratoria"];
 const LIB=[
-["Horae Homileticae","Charles Simeon",1,"#23483b","Más de 2.500 bosquejos que recorren toda la Biblia.","Para ver cómo dividir un pasaje.",1],
-["Exposiciones de las Sagradas Escrituras","Alexander Maclaren",1,"#5b2a2e","Sermones expositivos con divisiones muy claras.","Para aprender a sacar los puntos del texto mismo.",1],
+["Bosquejos para sermones sobre toda la Biblia","Charles Simeon",1,"#23483b","Más de 2.500 bosquejos que recorren toda la Biblia.","Para ver cómo dividir un pasaje.",1],
+["Exposiciones de la Sagrada Escritura","Alexander Maclaren",1,"#5b2a2e","Sermones expositivos con divisiones muy claras.","Para aprender a sacar los puntos del texto mismo.",1],
 ["Sermones","Charles Spurgeon",3,"#1f3f5b","Miles de sermones predicados en Londres durante casi 40 años.","Para ver cómo un sermón lleva a Jesús.",1],
 ["El Ilustrador Bíblico","Joseph Exell",2,"#6a4a1e","Ilustraciones, anécdotas y extractos de sermones por versículo.","Para encontrar un ejemplo que ayude a entender.",0],
 ["El Comentario del Púlpito","Spence y Exell",1,"#3a3355","Explicación del texto y, aparte, ideas para predicarlo.","Para cuando tenés el pasaje y buscás por dónde entrarle.",0],

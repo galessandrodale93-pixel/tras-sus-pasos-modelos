@@ -1,5 +1,5 @@
 // El recorrido del año, por libros o por temas, y la hoja de cada mes para el pastor
-let MV=-1,HM=null;
+let MV=-1,HM=null,AN9=0;
 const may=s=>s[0].toUpperCase()+s.slice(1);
 const enMes=(a,m)=>reco().filter(r=>+r.f.slice(0,4)===a&&(m<0||+r.f.slice(5,7)===m+1)).sort((x,y)=>x.f<y.f?-1:1);
 const orden=l=>{const c={};l.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1])};
@@ -9,7 +9,7 @@ const cuantasP=n=>n===1?'1 prédica':n+' prédicas';
 const lista1=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);const a=d.getFullYear(),m=d.getMonth();return enMes(a,m).length&&!lee('taller-hojas-1',{})[a+'-'+m]?[a,m]:null};
 const avisoMes=()=>{const l=lista1();return l?`<button class="nue1" data-a="hoj" data-y="${l[0]}" data-m="${l[1]}"><b>Tu hoja de ${MES[l[1]]} está lista</b><span>Mirala y compartila con tu equipo</span></button>`:''};
 // cada tema con su imagen; los que suma el predicador llevan una tapa de cuero
-const foto=t=>{const z=TEM.findIndex(x=>x[0]===t),i=TEM[z]?.[2]??z;return i<0?`background:linear-gradient(150deg,${COL8[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8]})`:`background-image:url(/predicar/img/temas.webp);background-size:500% 400%;background-position:${i%5*25}% ${Math.floor(i/5)*33.3333}%`};
+const foto=t=>{if(t==='La ascensión')return 'background:url(/biblioteca/ascension/6.webp) 50% 62%/cover';const z=TEM.findIndex(x=>x[0]===t),i=TEM[z]?.[2]??z;return i<0?`background:linear-gradient(150deg,${COL8[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8]})`:`background-image:url(/predicar/img/temas.webp);background-size:500% 400%;background-position:${i%5*25}% ${Math.floor(i/5)*33.3333}%`};
 const veces=n=>n===1?'1 vez':n+' veces';
 const tarj=(t,n,i)=>`<button class="tj ${n?'y':''}" style="--d:${Math.min(i,10)*60}ms" data-a="tem" data-t="${E(t)}"><i style="${foto(t)}"></i><b>${E(t)}</b>${n?`<span>${veces(n)}</span>`:''}</button>`;
 const GEN=['#4a3a14,#8a6b33','#3a1a14,#8a5240','#0f2f30,#3f7d76','#2c1630,#7d4757','#0f2733,#3d6b7d','#1c2a14,#5d6d40'];
@@ -18,7 +18,8 @@ const esperan=T=>{const ya=new Set(T.flatMap(r=>r.s||[])),s=Math.floor(Date.now(
 const fila=r=>{const m=MES[+r.f.slice(5,7)-1];return `<button data-a="${(r.s||[]).length?'rli':'rdo'}" data-i="${r.l}" data-id="${r.id}"><i style="${foto((r.s||[])[0]||'La Palabra')}"></i><span><b>${E(r.t||'Prédica en '+L66[r.l][0])}</b><small>${+r.f.slice(8)} de ${m} · ${L66[r.l][0]}</small></span></button>`};
 const PA3=[['Anotás','qué predicaste cada semana','<path d="M20 4C12 4 7 9 6 17l-2 3M6 17c6 1 12-3 14-13M9 13l5-4"/>'],['Descubrís','de qué viniste hablando y qué falta','<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'],['Compartís','una hoja del mes con tu iglesia','<path d="M12 15V3M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8"/>']];
 const tres3=()=>`<ol class="pa3">${PA3.map(x=>`<li><svg viewBox="0 0 24 24" aria-hidden="true">${x[2]}</svg><p><b>${x[0]}</b>${x[1]}</p></li>`).join('')}</ol>`;
-const recorrido=()=>{const T=enMes(ANO,-1),te=orden(T.flatMap(r=>r.s||[])),li=Object.fromEntries(orden(T.map(r=>L66[r.l][0]))),nl=Object.keys(li).length,ms=[...Array(12).keys()].reverse().filter(m=>enMes(ANO,m).length),otros=reco().some(r=>+r.f.slice(0,4)!==ANO);let k=0;
+// si en el año que empieza todavía no hay ninguna, se abre en el último que sí tiene
+const recorrido=()=>{if(!AN9&&reco().length){AN9=1;const a=reco().map(r=>+r.f.slice(0,4)).filter(y=>y<=ANO);if(a.length&&!a.includes(ANO))ANO=Math.max(...a)}const T=enMes(ANO,-1),te=orden(T.flatMap(r=>r.s||[])),li=Object.fromEntries(orden(T.map(r=>L66[r.l][0]))),nl=Object.keys(li).length,ms=[...Array(12).keys()].reverse().filter(m=>enMes(ANO,m).length),otros=reco().some(r=>+r.f.slice(0,4)!==ANO);let k=0;
 const gs=BIB.slice(0,5).map(g=>[g[0],g[1]]);gs.push(['Cartas y Apocalipsis',[...BIB[5][1],...BIB[6][1]]]);
 return `${cabe('Lo tuyo','Tus prédicas','Anotá las que vas dando, y mirá de qué viene escuchando tu iglesia.',DIB.crono)}<div class="cx wc rcv">
 ${T.length?'':tres3()}<button class="b g anc" data-a="sup">Anotar una prédica</button>${avisoMes()}
@@ -52,7 +53,7 @@ const ti=s=>{y+=58;tx(s.toUpperCase(),`600 27px ${SA}`,'#d9b878',44);y+=10};
 if(pinta){g.save();g.translate(W/2-60,y);g.scale(5,5);g.fillStyle='#f0a93f';g.shadowColor='rgba(255,160,60,.8)';g.shadowBlur=50;g.fill(new Path2D(FLA));g.restore()}y+=150;
 tx(may(MES[D.m]),`500 130px ${SE}`,'#f6f0e4',140);tx(`${D.a} · ${cuantasP(D.R.length)}`,`500 34px ${SA}`,'#d8cfb8',50);
 if(D.te.length){ti('De qué hablamos');D.te.slice(0,6).forEach(([t],i)=>tx(t,`500 ${i?58:78}px ${SE}`,i?'#f3e2ba':'#ffd995',i?68:88,2))}
-ti('Las prédicas');D.R.slice(0,8).forEach(r=>{tx(r.t||'Prédica en '+L66[r.l][0],`500 48px ${SE}`,'#f6f0e4',56,2);tx(L66[r.l][0],`500 28px ${SA}`,'#c3c9bc',50)});
+ti('Las prédicas');D.R.slice(0,8).forEach(r=>{tx(r.t||'Prédica en '+L66[r.l][0],`500 48px ${SE}`,'#f6f0e4',56,2);tx(L66[r.l][0],`500 28px ${SA}`,'#c3c9bc',50)});if(D.R.length>8)tx(`y ${D.R.length-8} más`,`500 34px ${SA}`,'#e9d5a8',56);
 ti('Para seguir leyendo');D.fu.forEach((f,i)=>tx(`Semana ${i+1}: ${f[0]}`,`500 46px ${SE}`,'#f3e2ba',62,2));
 y+=60;tx('«Así será mi palabra que sale de mi boca: no volverá a mí vacía»',`italic 500 42px ${SE}`,'#e9d5a8',54);tx('Isaías 55:11',`600 26px ${SA}`,'#d9b878',50);y+=40;tx('PREACHEROOM',`500 40px ${SE}`,'#d9b878',60);return y+90};
 const h=Math.max(1350,Math.ceil(dib(0)));c.height=h;const f=g.createLinearGradient(0,0,0,h);f.addColorStop(0,'#0a1410');f.addColorStop(.35,'#1b3a2e');f.addColorStop(1,'#0a1410');g.fillStyle=f;g.fillRect(0,0,W,h);g.strokeStyle='rgba(217,184,120,.55)';g.lineWidth=2;g.strokeRect(40,40,W-80,h-80);dib(1);return c}
@@ -67,5 +68,5 @@ hpn:async()=>{const D=datosMes(HM),c=await pinto(D);c.toBlob(async b=>{try{const
 lis:()=>{const nu=!S.fes;go('pul',{fes:1});if(nu){const n=lee('taller-hitos-1',0)+1;pon('taller-hitos-1',n);festeja(n)}}};
 // festejos
 const WM={rec:recorrido,hoja:hojaMes};
-const festeja=n=>{abre('Tu prédica está lista',`<div class="ora1"><img class="es2" src="/predicar/img/esdras-s.webp" alt="Esdras te felicita"><h4>${n===1?'¡Terminaste tu primer sermón!':`¡Otro sermón listo! Ya son ${n}`}</h4>${S.idea.trim()?`<p class="ide1">${E(S.idea)}</p>`:''}<p>${n===1?'Escuchaste el texto, buscaste la idea y le diste forma con tus palabras. ¡Qué alegría verte llegar hasta acá!':'Volviste al texto, y otra vez le diste forma con tus palabras. ¡Qué alegría!'}</p><p class="hab">${ORA}</p><button class="b g anc" data-a="cerrar">Ver mi prédica</button><button class="b anc" style="margin-top:12px" data-a="igq">Crear el devocional para mi iglesia</button></div>`);ho.classList.add('pop')};
+const festeja=n=>{abre('Tu prédica está lista',`<div class="ora1"><img class="es2" src="/predicar/img/esdras-s.webp" alt="Esdras te felicita"><h4>${n===1?'¡Tu primera prédica en Preacheroom!':`¡Otro sermón listo! Ya son ${n}`}</h4>${S.idea.trim()?`<p class="ide1">${E(S.idea)}</p>`:''}<p>${n===1?'Escuchaste el texto, buscaste la idea y le diste forma con tus palabras. ¡Qué alegría verte llegar hasta acá!':'Volviste al texto, y otra vez le diste forma con tus palabras. ¡Qué alegría!'}</p><button class="b g anc" data-a="cerrar">Ver mi prédica</button><button class="b anc" style="margin-top:12px" data-a="igq">Crear el devocional para mi iglesia</button><p class="hab">${ORA}</p></div>`);ho.classList.add('pop')};
 const bendice=()=>abre('Que dé su fruto',`<div class="ora1"><div class="gra">${flama}</div><h4>¡Gracias por predicar!</h4><p>${ORA}</p><p class="ver1">«Así será mi palabra que sale de mi boca: no volverá a mí vacía»<cite>Isaías 55:11</cite></p><button class="b g anc" data-a="cerrar">Amén</button></div>`);
