@@ -389,13 +389,14 @@ async function pushCloud(){
 /* jugó en dos aparatos y cada copia tiene algo que la otra no (una parada hecha sin señal, por ejemplo): a la que va adelante («a») se le suma lo que solo está en la otra.
    Son cosas que una vez hechas quedan: paradas, misiones, desafíos aprobados, estrellas, objetos, lugares secretos y prendas. Lo que se gasta (dinero, comida, casa) queda como en «a». Devuelve si sumó algo */
 function une(a,b){let n=0;const m=Math.max,O=k=>a[k]=a[k]||{},L=k=>a[k]=a[k]||[];
-  for(const k of ['done','missions','items','secrets'])for(const x in b[k]||{})if(!O(k)[x]&&(b[k][x]||!(x in a[k]))){a[k][x]=b[k][x];n++;}
+  for(const k of ['done','missions','items','secrets','vida'])for(const x in b[k]||{})if(!O(k)[x]&&(b[k][x]||!(x in a[k]))){a[k][x]=b[k][x];n++;}
   for(const x in b.games||{})if(b.games[x]>(O('games')[x]||0)){a.games[x]=b.games[x];n++;}
-  for(const x in b.exams||{}){const e=b.exams[x],y=O('exams')[x];if(e&&(!y||e.passed&&!y.passed)){a.exams[x]=e;n++;}}
-  for(const x in b.regions||{}){const e=b.regions[x],y=O('regions')[x];if(e&&(!y||e.complete&&!y.complete)){a.regions[x]={...y,...e,trivia:m(e.trivia||0,y&&y.trivia||0)};n++;}}
+  for(const x in b.exams||{}){const e=b.exams[x],y=O('exams')[x];if(e&&(!y||e.passed&&!y.passed)){a.exams[x]=e;n++;}else if(e&&!e.passed===!y.passed)for(const k of ['best','pts'])if(e[k]>(y[k]||0)){y[k]=e[k];n++;}}
+  for(const x in b.regions||{}){const e=b.regions[x],y=O('regions')[x];if(e&&(!y||e.complete&&!y.complete)){a.regions[x]={...y,...e,trivia:m(e.trivia||0,y&&y.trivia||0)};n++;}else if(e&&y.complete&&e.stars>(y.stars||0)){y.stars=e.stars;n++;}}
   for(const k of ['visited','medals','maps','verses'])for(const x of b[k]||[])if(!L(k).includes(x)){a[k].push(x);n++;}
   for(const [k,c] of [['badges','course'],['relics','n']])for(const x of b[k]||[])if(x&&!L(k).some(y=>y[c]===x[c])){a[k].push(x);n++;}
-  const bolsa=(a.surv&&a.surv.bag&&a.surv.bag.own)||[];for(const x of (b.gear&&b.gear.own)||[]){const g=O('gear');g.own=g.own||[];if(!g.own.includes(x)&&!bolsa.includes(x)){g.own.push(x);n++;}}
+  const bolsa=(a.surv&&a.surv.bag&&a.surv.bag.own)||[];for(const x of [...(b.gear&&b.gear.own)||[],...(b.surv&&b.surv.bag&&b.surv.bag.own)||[]]){const g=O('gear');g.own=g.own||[];if(!g.own.includes(x)&&!bolsa.includes(x)){g.own.push(x);n++;}}
+  for(const k of ['trivia','bonus','best','lvSeen','playMs'])if((b[k]||0)>(a[k]||0))n++;
   if(n){if(a.mact&&(a.missions||{})[a.mact.id])a.mact=null;const gv=m(avance(a),avance(b))+1;for(const k of ['trivia','bonus','best','lvSeen','playMs'])a[k]=m(a[k]||0,b[k]||0);a.gv=gv;}return n>0;}
 function fromItem(it){
   let st={},loc=null,av={};
@@ -2930,10 +2931,10 @@ function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pat
 function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
 /* ===== Botón «atrás» del celular: cierra lo que esté abierto. En el mundo, sin nada abierto, pregunta antes de salir (y si se toca de nuevo, sale).
    Se agrega un solo paso al historial («juego») arriba del de la página («base»); cuando el navegador vuelve a «base» es que tocaron atrás. ===== */
-let atrasOn=false,atrasT=0,yendo=false;
+let atrasOn=false,atrasT=0,yendo=false,puesto=(()=>{try{return !!history.state&&history.state.tsp==='juego';}catch(e){return false;}})();/* la página se recargó: el paso ya estaba. Se mira acá, al abrir: entrar al juego borra la marca (setBranch, startDemo) */
 /* a la portada, limpia: primero vuelve al paso de la página y reemplaza ese. Si no, atrás en la portada volvía a entrar al juego (#jugar-kids) en lugar de salir */
 function alInicio(){const u=location.pathname+location.search,va=()=>location.replace(u);yendo=true;if(!atrasOn){va();return;}atrasOn=false;addEventListener('popstate',va,{once:true});setTimeout(va,700);history.back();}
-function atrasArma(){if(atrasOn||yendo)return;try{if(history.state&&history.state.tsp==='juego'){atrasOn=true;return;}/* la página se recargó: el paso ya está puesto */history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
+function atrasArma(){if(atrasOn||yendo)return;try{if(puesto){puesto=false;history.replaceState({tsp:'juego'},'');atrasOn=true;return;}history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
 function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,todos=s=>[...document.querySelectorAll(s)].filter(ve),un=s=>todos(s).pop();
   /* la ✕ (o el «Volver») que se puede tocar en este momento: la que no tiene nada encima */
   const x=todos('.kh-x,.khp.hard .kh-home,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
@@ -2944,7 +2945,7 @@ function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,t
 function atrasPide(){const kid=branch!=='ados',d=document.createElement('div');d.id='atrasPide';d.className='khp'+(kid?' kid':' hx');
   d.innerHTML='<div class="kh-in" role="dialog" aria-modal="true" aria-label="¿Querés salir del juego?"><h3>¿Querés salir del juego?</h3><p>Lo que hiciste queda guardado.</p><div class="kh-act"><button type="button" class="kh-go">Seguir jugando</button></div><button type="button" class="kh-later">Volver al inicio</button></div>';
   document.body.appendChild(d);d.querySelector('.kh-go').onclick=()=>d.remove();d.querySelector('.kh-later').onclick=()=>{guardaYa();alInicio();};}
-addEventListener('popstate',e=>{if(!atrasOn||!e.state||e.state.tsp!=='base')return;atrasOn=false;atrasT=Date.now();
+addEventListener('popstate',e=>{puesto=false;if(!atrasOn||!e.state||e.state.tsp!=='base')return;atrasOn=false;atrasT=Date.now();
   if(document.getElementById('atrasPide')){history.back();return;}
   if(!atrasCierra()){if(!current){history.back();return;}atrasPide();}
   if(current||$('#authView').hidden===false||$('#createView').hidden===false)atrasArma();});
