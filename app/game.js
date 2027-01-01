@@ -2927,18 +2927,20 @@ function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pat
 function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
 /* ===== Botón «atrás» del celular: cierra lo que esté abierto. En el mundo, sin nada abierto, pregunta antes de salir (y si se toca de nuevo, sale).
    Se agrega un solo paso al historial («juego») arriba del de la página («base»); cuando el navegador vuelve a «base» es que tocaron atrás. ===== */
-let atrasOn=false,atrasT=0;
-function atrasArma(){if(atrasOn)return;try{history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
+let atrasOn=false,atrasT=0,yendo=false;
+/* a la portada, limpia: primero vuelve al paso de la página y reemplaza ese. Si no, atrás en la portada volvía a entrar al juego (#jugar-kids) en lugar de salir */
+function alInicio(){const u=location.pathname+location.search,va=()=>location.replace(u);yendo=true;if(!atrasOn){va();return;}atrasOn=false;addEventListener('popstate',va,{once:true});setTimeout(va,700);history.back();}
+function atrasArma(){if(atrasOn||yendo)return;try{if(history.state&&history.state.tsp==='juego'){atrasOn=true;return;}/* la página se recargó: el paso ya está puesto */history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
 function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,todos=s=>[...document.querySelectorAll(s)].filter(ve),un=s=>todos(s).pop();
   /* la ✕ (o el «Volver») que se puede tocar en este momento: la que no tiene nada encima */
   const x=todos('.kh-x,.khp.hard .kh-home,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
-  const ex=un('.exam');if(ex){const l=ex.querySelector('.ex-later');if(l)l.click();else{ex.remove();refreshMap();}return true;}/* el intento queda guardado: se sigue donde quedó */
+  const ex=un('.exam');if(ex){const l=ex.querySelector('.ex-later')||(ex.querySelector('.ex-end.pass')&&ex.querySelector('.ex-go'));if(l)l.click();else{ex.remove();refreshMap();}return true;}/* superado: es como tocar «Continuar», se abre la etapa. En la mitad, el intento queda guardado: se sigue donde quedó */
   const h=un('.hst');if(h){const g=h.querySelector('.hst-go');if(g)g.click();return true;}
   const m=un('#menu');if(m){m.hidden=true;return true;}const rv=un('#v3reveal');if(rv){rv.click();return true;}const cs=un('.cine-ui.on .cine-skip');if(cs){cs.click();return true;}
   return !!un('#v3sheet,.khp');}
 function atrasPide(){const kid=branch!=='ados',d=document.createElement('div');d.id='atrasPide';d.className='khp'+(kid?' kid':' hx');
   d.innerHTML='<div class="kh-in" role="dialog" aria-modal="true" aria-label="¿Querés salir del juego?"><h3>¿Querés salir del juego?</h3><p>Lo que hiciste queda guardado.</p><div class="kh-act"><button type="button" class="kh-go">Seguir jugando</button></div><button type="button" class="kh-later">Volver al inicio</button></div>';
-  document.body.appendChild(d);d.querySelector('.kh-go').onclick=()=>d.remove();d.querySelector('.kh-later').onclick=()=>{guardaYa();location.replace(location.pathname+location.search);};}
+  document.body.appendChild(d);d.querySelector('.kh-go').onclick=()=>d.remove();d.querySelector('.kh-later').onclick=()=>{guardaYa();alInicio();};}
 addEventListener('popstate',e=>{if(!atrasOn||!e.state||e.state.tsp!=='base')return;atrasOn=false;atrasT=Date.now();
   if(document.getElementById('atrasPide')){history.back();return;}
   if(!atrasCierra()){if(!current){history.back();return;}atrasPide();}
@@ -3432,7 +3434,7 @@ function enterMap(){
 function mundoFalla(msg,baja,paso){document.body.classList.remove('v3boot');let box=document.getElementById('v3fail');if(!box){box=document.createElement('div');box.id='v3fail';box.setAttribute('role','alert');box.style.cssText='position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:auto;background:#14110C;color:#F3E6D6;font:600 16px Nunito,sans-serif;text-align:center;padding:16px 24px';document.body.appendChild(box);}
   let q='';try{q=localStorage.getItem('tsp:q')||'';}catch(e){}const conBaja=!!baja&&q!=='bajo',b=(a,t,pr)=>`<button type="button" data-f="${a}" style="border:0;border-radius:99px;min-height:48px;padding:0 22px;background:${pr?'#E9B44C':'rgba(243,230,214,.14)'};color:${pr?'#2A1B08':'#F3E6D6'};font:800 15px Nunito,sans-serif;cursor:pointer">${t}</button>`;
   box.innerHTML=`<div style="max-width:460px"><p style="font-size:19px;font-weight:800;margin:0 0 10px">No pudimos abrir el mundo</p><p style="margin:0 0 18px;opacity:.85">${paso?`<span hidden data-notr>Paso: ${esc(paso)}. </span>`:''/* para el contador de pasos de la web: en qué etapa del armado se cortó */}${conBaja?'Con la calidad Baja se ve más simple, pero anda en cualquier celular.':msg}</p><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${conBaja?b('baja','Probar en calidad Baja',1):''}${b('otra','Probar de nuevo',!conBaja)}${b('inicio','Volver al inicio')}</div></div>`;
-  box.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const a=x.dataset.f;try{if(a==='baja')localStorage.setItem('tsp:q','bajo');}catch(e){}if(a==='inicio'){try{sessionStorage.removeItem('kh:sigue');}catch(e){}location.replace(location.pathname+location.search);}/* sin el # se abre la portada, limpia */else location.reload();});}
+  box.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const a=x.dataset.f;try{if(a==='baja')localStorage.setItem('tsp:q','bajo');}catch(e){}if(a==='inicio'){try{sessionStorage.removeItem('kh:sigue');}catch(e){}alInicio();}else location.reload();});}
 $('#menuBtn').onclick=()=>{voMenu();$('#menu').hidden=false;};
 $('#hudLv').onclick=$('#hudTitle').onclick=()=>openProg();
 /* foto de la cuenta en el HUD (Hero: cada chico entra con su propia cuenta) */
