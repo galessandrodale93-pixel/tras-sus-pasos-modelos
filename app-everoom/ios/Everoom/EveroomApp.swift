@@ -18,16 +18,16 @@ struct EveroomApp: App {
     }
 }
 
-/// Recibe los toques en el widget y en el aviso: everoom://versiculo/18.23.1
+/// Recibe los toques en los widgets y en el aviso: everoom://abrir/18.23.1 (versículo), c42.3 (capítulo), l0.1 (lección), e4 (pregunta para Esdras)
 final class Navegacion: ObservableObject {
     static let shared = Navegacion()
     @Published var versiculo: String?
 
     init() { if let q = UserDefaults.standard.string(forKey: "abrir") { versiculo = Navegacion.valido(q) } } // para las capturas automáticas
 
-    static func valido(_ q: String) -> String? { q.range(of: #"^\d{1,2}\.\d{1,3}\.\d{1,3}$"#, options: .regularExpression) != nil ? q : nil }
+    static func valido(_ q: String) -> String? { q.range(of: #"^(\d{1,2}\.\d{1,3}\.\d{1,3}|l(\d{1,2}\.\d)?|c\d{1,2}\.\d{1,3}|e\d{0,2})$"#, options: .regularExpression) != nil ? q : nil }
     func abrir(_ url: URL) {
-        guard url.scheme == "everoom", url.host == "versiculo", let q = Navegacion.valido(url.lastPathComponent) else { return }
+        guard url.scheme == "everoom", url.host == "abrir", let q = Navegacion.valido(url.lastPathComponent) else { return }
         versiculo = q
     }
 }

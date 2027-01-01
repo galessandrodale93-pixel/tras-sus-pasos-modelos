@@ -54,7 +54,11 @@
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>CormorantGaramond-Regular.ttf</string>
+		<string>EverCormorant-SemiBold.ttf</string>
+		<string>EverCormorant-Medium.ttf</string>
+		<string>EverCormorant-Italic.ttf</string>
+		<string>EverRaleway-Medium.ttf</string>
+		<string>EverRaleway-SemiBold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

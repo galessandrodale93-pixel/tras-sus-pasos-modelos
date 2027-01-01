@@ -40,7 +40,7 @@ abstract class Tocable : AppWidgetProvider() {
   }
 
   private fun pinta(c: Context, m: AppWidgetManager, id: Int) {
-    val o = m.getAppWidgetOptions(id), v = c.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+    val o = m.getAppWidgetOptions(id); val v = c.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
     val w = o.getInt(if (v) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
     val h = o.getInt(if (v) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
     m.updateAppWidget(id, vista(c, if (w > 60 && h > 60) Tam(w, h) else base))
@@ -70,7 +70,7 @@ object Dibujo {
 
   /** Acomoda las partes una debajo de otra en una caja de ancho × alto (dp) y las achica juntas hasta que entren. */
   fun texto(c: Context, v: RemoteViews, id: Int, ancho: Int, alto: Int, partes: List<Parte>, medio: Boolean = false, abajo: Boolean = false, alCentro: Boolean = true) {
-    val d = c.resources.displayMetrics.density, esc = d * c.resources.configuration.fontScale.coerceIn(0.9f, 1.25f)
+    val d = c.resources.displayMetrics.density; val esc = d * c.resources.configuration.fontScale.coerceIn(0.9f, 1.25f)
     val w = (ancho.coerceAtLeast(40) * d).toInt(); val h = (alto.coerceAtLeast(16) * d).toInt()
     var k = 1f; var L: List<StaticLayout>; var aire: List<Float>
     while (true) {

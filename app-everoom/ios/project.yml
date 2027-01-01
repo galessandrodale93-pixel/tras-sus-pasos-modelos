@@ -21,7 +21,11 @@ targets:
       - path: Everoom
       - path: Comun
       - path: Recursos
-      - path: Letras
+      - path: ../../widgets-comun/swift
+      - path: ../../widgets-comun/assets/letras
+        buildPhase: resources
+      - path: ../../widgets-comun/res/drawable-nodpi
+        buildPhase: resources
       - path: Datos
       - path: web
         type: folder
@@ -31,6 +35,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.everoom
         PRODUCT_NAME: Everoom
         INFOPLIST_FILE: Everoom/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Grupo.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -44,11 +49,16 @@ targets:
       - path: EverWidget
       - path: Comun
       - path: Datos
-      - path: Letras
+      - path: ../../widgets-comun/swift
+      - path: ../../widgets-comun/assets/letras
+        buildPhase: resources
+      - path: ../../widgets-comun/res/drawable-nodpi
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.everoom.widget
         PRODUCT_NAME: EverWidget
         INFOPLIST_FILE: EverWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Grupo.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES

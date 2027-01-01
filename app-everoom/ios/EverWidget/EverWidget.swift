@@ -1,37 +1,19 @@
-// Widget «Versículo del día»: en la pantalla de inicio (tres tamaños) y en la de bloqueo. No necesita internet.
+// Los widgets de Everoom en la pantalla de inicio y en la de bloqueo.
 import WidgetKit
 import SwiftUI
 
-struct Proveedor: TimelineProvider {
-    func placeholder(in c: Context) -> Entrada { Entrada(date: Date(), v: Versiculo.de()) }
-    func getSnapshot(in c: Context, completion h: @escaping (Entrada) -> Void) { h(placeholder(in: c)) }
-    func getTimeline(in c: Context, completion h: @escaping (Timeline<Entrada>) -> Void) {
-        let a = Date(), L = [Entrada(date: a, v: Versiculo.de(a))] + (1...7).map { i in let f = Versiculo.cambio(a, i); return Entrada(date: f, v: Versiculo.de(f.addingTimeInterval(60))) }
-        h(Timeline(entries: L, policy: .atEnd))
-    }
-}
+private struct Familia<V: View>: View { @Environment(\.widgetFamily) var fam; let v: (WidgetFamily) -> V; var body: some View { v(fam) } }
 
-struct Vista: View {
-    @Environment(\.widgetFamily) var fam
-    let e: Entrada
-    var body: some View {
-        Cuerpo(fam: fam, v: e.v).widgetURL(e.v.enlace).modifier(Fondo(casa: ![.accessoryInline, .accessoryRectangular].contains(fam)))
-    }
-}
-
-struct Fondo: ViewModifier {
-    let casa: Bool
-    func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) { content.containerBackground(for: .widget) { if casa { verdeWidget } } }
-        else if casa { content.padding(16).background(verdeWidget) } else { content }
-    }
-}
+struct WVersiculo: Widget { var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "versiculo", provider: PorDia()) { e in Familia { PiezaVersiculo(fam: $0, dia: e.date) } }.configurationDisplayName("Versículo del día").description("Un versículo por día. Pasá a otro con las flechas o tocalo para estudiarlo.").supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline]) } }
+struct WPregunta: Widget { var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "pregunta", provider: PorDia()) { e in Familia { PiezaPregunta(fam: $0, dia: e.date) } }.configurationDisplayName("Pregunta del día").description("Contestá ahí mismo y mirá la explicación.").supportedFamilies([.systemMedium, .systemLarge]) } }
+struct WPalabra: Widget { var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "palabra", provider: PorDia()) { e in Familia { PiezaPalabra(fam: $0, dia: e.date) } }.configurationDisplayName("Palabra del día").description("Una palabra del hebreo o del griego. Tocala y mirá qué significa.").supportedFamilies([.systemSmall, .systemMedium]) } }
+struct WLampara: Widget { var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "lampara", provider: PorDia()) { e in Familia { PiezaLampara(fam: $0, dia: e.date) } }.configurationDisplayName("Tu lámpara").description("Tus días de estudio y por dónde seguir.").supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular]) } }
+struct WEsdras: Widget { var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "esdras", provider: PorDia()) { e in Familia { PiezaEsdras(fam: $0, dia: e.date) } }.configurationDisplayName("Preguntale a Esdras").description("Tres preguntas nuevas por día para empezar a charlar.").supportedFamilies([.systemMedium, .systemLarge]) } }
 
 @main
-struct EverWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "versiculo", provider: Proveedor()) { Vista(e: $0) }
-            .configurationDisplayName("Versículo del día").description("Un versículo nuevo cada día. Tocalo para estudiarlo en Everoom.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
-    }
-}
+struct EverWidget: WidgetBundle { var body: some Widget { WVersiculo(); WPregunta(); WPalabra(); WLampara(); WEsdras() } }

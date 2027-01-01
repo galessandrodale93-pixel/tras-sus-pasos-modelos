@@ -9,7 +9,7 @@ struct Pantalla: View {
 
     var body: some View {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "widgets") { muestra } else { app } // «-widgets 1»: los tres tamaños, para revisarlos sin ponerlos a mano
+        if UserDefaults.standard.integer(forKey: "widgets") > 0 { muestra } else { app } // «-widgets 1» a 5: para revisarlos sin ponerlos a mano
         #else
         app
         #endif
@@ -17,12 +17,21 @@ struct Pantalla: View {
 
     #if DEBUG
     private var muestra: some View {
-        let e = Entrada(date: Date(), v: Versiculo.de())
-        return VStack(spacing: 20) {
-            tamano(.systemSmall, 170, 170, e); tamano(.systemMedium, 364, 170, e); tamano(.systemLarge, 364, 382, e)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.75)).ignoresSafeArea()
+        let d = Date(), g = UserDefaults.standard.integer(forKey: "widgets"), c = Grupo.caja
+        if g == 1 { ["pregunta.clave", "palabra.vista", "versiculo.dia", "pregunta.dia", "palabra.dia"].forEach { c.removeObject(forKey: $0) } }
+        if g == 3 { let b = Datos.todo.preguntas[gira(Versiculo.dia(d), Datos.todo.preguntas.count)].b; c.removeObject(forKey: "pregunta.clave"); Toques.hacer("elige", "\(b)"); Toques.hacer("ver", ""); Toques.hacer("versiculo", "1") }
+        if g >= 2 { let h = Dias.hoy(); Datos.guardar(["dias": [h, h - 1, h - 2, h - 4, h - 5].map(Dias.texto), "leccion": "0.1", "cap": "44.8", "libro": "Romanos 8"]) }
+        return VStack(spacing: 14) {
+            switch g {
+            case 1: caja(364, 170) { PiezaVersiculo(fam: .systemMedium, dia: d) }; caja(364, 170) { PiezaPregunta(fam: .systemMedium, dia: d) }; HStack(spacing: 24) { caja(170, 170) { PiezaVersiculo(fam: .systemSmall, dia: d) }; caja(170, 170) { PiezaPalabra(fam: .systemSmall, dia: d) } }; caja(364, 170) { PiezaPalabra(fam: .systemMedium, dia: d) }
+            case 2: caja(364, 170) { PiezaLampara(fam: .systemMedium, dia: d) }; caja(364, 170) { PiezaEsdras(fam: .systemMedium, dia: d) }; HStack(spacing: 24) { caja(170, 170) { PiezaLampara(fam: .systemSmall, dia: d) }; caja(170, 170) { PiezaVersiculo(fam: .systemSmall, dia: d) } }
+            case 3: caja(364, 170) { PiezaVersiculo(fam: .systemMedium, dia: d) }; caja(364, 170) { PiezaPregunta(fam: .systemMedium, dia: d) }; HStack(spacing: 24) { caja(170, 170) { PiezaPalabra(fam: .systemSmall, dia: d) }; caja(170, 170) { PiezaLampara(fam: .systemSmall, dia: d) } }; caja(364, 170) { PiezaPalabra(fam: .systemMedium, dia: d) }
+            case 4: caja(364, 382) { PiezaPregunta(fam: .systemLarge, dia: d) }; caja(364, 382) { PiezaEsdras(fam: .systemLarge, dia: d) }
+            default: caja(364, 382) { PiezaVersiculo(fam: .systemLarge, dia: d) }
+            }
+        }.environment(\.enMuestra, true).frame(maxWidth: .infinity, maxHeight: .infinity).background(LinearGradient(colors: [Color(red: 0.91, green: 0.87, blue: 0.79), Color(red: 0.30, green: 0.44, blue: 0.41)], startPoint: .topLeading, endPoint: .bottomTrailing)).ignoresSafeArea()
     }
-    private func tamano(_ f: WidgetFamily, _ w: CGFloat, _ h: CGFloat, _ e: Entrada) -> some View { Cuerpo(fam: f, v: e.v).padding(16).frame(width: w, height: h).background(verdeWidget).clipShape(RoundedRectangle(cornerRadius: 24)) }
+    private func caja<V: View>(_ w: CGFloat, _ h: CGFloat, @ViewBuilder _ v: () -> V) -> some View { v().frame(width: w, height: h) }
     #endif
 
     private var app: some View {
@@ -138,6 +147,7 @@ final class Coordinador: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptM
         case "cambiar":
             let h = d["hash"] as? String ?? ""; r(true, nil)
             carga(local: d["local"] as? Bool ?? false, h.range(of: #"^#[a-z]{1,20}$"#, options: .regularExpression) != nil ? h : "")
+        case "progreso": Datos.guardar(d); r(true, nil)
         case "vibrar": UIImpactFeedbackGenerator(style: (d["ms"] as? Double ?? 10) > 30 ? .medium : .light).impactOccurred(); r(true, nil)
         default: r(nil, "desconocida")
         }
