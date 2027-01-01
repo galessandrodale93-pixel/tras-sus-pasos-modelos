@@ -10752,6 +10752,14 @@ function autoEnter() {
   const m = S.markers[best]; a.x = m.position.x; a.z = m.position.z; S.freeMoving = false;
   p.pos = best; g.save(); S.sig = ''; g.arrive(best); refresh();
 }
+/* si algo creció o se cargó justo donde estás (el árbol que talaste, una roca), el lugar libre más cercano; no cruza paredes ni otra cosa que esté en el medio */
+function libreCerca(x, z, cur) {
+  const L = S.cols.filter(b => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) < 60), enc = new Set(L.filter(b => blockedAt(x, z, [b]))), otros = L.filter(b => !enc.has(b));
+  const lado = (X, Z) => { for (const b of enc) if (b.r == null) { const q = b.x1 - b.x0 < b.z1 - b.z0, c = q ? (b.x0 + b.x1) / 2 : (b.z0 + b.z1) / 2; if (((q ? x : z) >= c) !== ((q ? X : Z) >= c)) return false; } return true; };
+  for (let d = .2; d < 5; d += .2) for (let k = 0; k < 24; k++) { const sx = Math.sin(k / 24 * 6.283), sz = Math.cos(k / 24 * 6.283), X = x + sx * d, Z = z + sz * d;
+    if (blockedAt(X, Z) || !lado(X, Z) || (cur != null && (solidAbove(X, Z, cur) || edgeDrop(X, Z, cur)))) continue; let via = true; for (let t = .15; t < d && via; t += .15) if (blockedAt(x + sx * t, z + sz * t, otros)) via = false; if (via) return [X, Z]; }
+  return null;
+}
 function freeWalk(dt) {
   if (S.walking) { S.freeMoving = false; return; }
   if (ARR.on && ARR.on.k === 'saltar' && !S.hx) { S.freeMoving = false; return; } /* en el arroyo se avanza de piedra en piedra */
@@ -10765,7 +10773,7 @@ function freeWalk(dt) {
   const curG = groundAt(a.x, a.z, S.gy); // el suelo donde estás parado (no la altura suavizada de la cámara)
   const ok = (x, z) => S.pocket ? pocketOk(x, z) : (Math.abs(x) < XW - 12 || inTrail(x, z) || seaOk(x, z)) && z > fr && z < z0 && !blockedAt(x, z) && !solidAbove(x, z, S.gy) && !edgeDrop(x, z, curG) && !descUp(a.x, a.z, x, z);
   let nx = a.x + mx * sp, nz = a.z + mz * sp;
-  if (!ok(nx, nz)) { if (nz <= fr && performance.now() - (S.wallT || 0) > 6000) { S.wallT = performance.now(); G().toast('Hasta acá llega el camino por ahora.'); } if (ok(nx, a.z)) nz = a.z; else if (ok(a.x, nz)) nx = a.x; else { nx = a.x; nz = a.z; } }
+  if (!ok(nx, nz)) { if (nz <= fr && performance.now() - (S.wallT || 0) > 6000) { S.wallT = performance.now(); G().toast('Hasta acá llega el camino por ahora.'); } if (ok(nx, a.z)) nz = a.z; else if (ok(a.x, nz)) nx = a.x; else { nx = a.x; nz = a.z; if (!S.pocket && blockedAt(nx, nz) && !(S.libT > performance.now())) { const q = libreCerca(nx, nz, curG); if (q) { nx = q[0]; nz = q[1]; } else S.libT = performance.now() + 1500; } } }
   if (nx !== a.x || nz !== a.z) S.anduvo = 1; a.x = nx; a.z = nz; S.freeMoving = true; S.quiet = true; wake(); autoEnter(); if (!S.freeMoving) return;
   const camWorld = S.yaw + S.camYaw, ty = Math.atan2(mx, mz); let d = ty - S.yaw; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
   S.yaw += d * Math.min(1, dt * 10); S.camYaw = camWorld - S.yaw; S.av.rotation.y = S.yaw;
