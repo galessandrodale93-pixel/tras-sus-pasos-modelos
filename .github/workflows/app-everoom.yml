@@ -1,0 +1,101 @@
+name: App de Everoom (Android y iPhone)
+# Arma las dos apps de app-everoom/, las abre en un celular de prueba y deja las capturas en las ramas everoom-android-salida y everoom-ios-salida.
+# No sube nada a las tiendas. La app de prueba (.apk) y el paquete para Google Play (.aab, sin firma) quedan como archivos de la ejecución.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-everoom]
+    paths: ["app-everoom/**", ".github/workflows/app-everoom.yml"]
+permissions:
+  contents: write
+concurrency: { group: "app-everoom-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app-everoom
+            habitat-web/assets
+            habitat-web/biblioteca
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Juntar lo que va adentro
+        run: node app-everoom/herramientas/armar-web.mjs app-everoom/android/app/src/main/assets/web
+      - name: Armar
+        working-directory: app-everoom/android
+        env: { EVE_CODE: "${{ github.run_number }}" }
+        run: |
+          mkdir -p /tmp/s
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+          gradle --no-daemon assembleDebug bundleRelease > /tmp/armado.txt 2>&1 || { grep -E "^e:|error:|FAILED|What went wrong" -A3 /tmp/armado.txt | head -60; tail -40 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
+      - name: Abrirla en un Android de prueba
+        if: env.fallo == ''
+        timeout-minutes: 25
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null || true
+          echo no | avdmanager create avd -n e -k "system-images;android-35;google_apis;x86_64" -d pixel_6 > /dev/null
+          (emulator -avd e -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > /tmp/emu.txt 2>&1 &)
+          timeout 400 adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; sleep 15
+          adb shell "setprop persist.sys.locale es-AR; settings put system system_locales es-AR" || true
+          node app-everoom/pruebas/android.mjs app-everoom/android/app/build/outputs/apk/debug/app-debug.apk /tmp/s 2>&1 | tee /tmp/s/prueba.txt; r=${PIPESTATUS[0]}
+          adb logcat -d | grep -iE "everoom|chromium" | tail -150 > /tmp/s/registro.txt || true
+          [ "$r" = 0 ] || echo "fallo=1" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: everoom-android
+          path: |
+            app-everoom/android/app/build/outputs/apk/debug/*.apk
+            app-everoom/android/app/build/outputs/bundle/release/*.aab
+      - name: Guardar capturas en everoom-android-salida
+        if: always()
+        run: |
+          cd /tmp/s && git init -q && git checkout -q -b everoom-android-salida && echo "${{ github.run_number }}" > version.txt
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "Everoom para Android, prueba (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" everoom-android-salida
+          [ -z "$fallo" ]
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app-everoom
+            habitat-web/assets
+            habitat-web/biblioteca
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Juntar lo que va adentro
+        run: |
+          node app-everoom/herramientas/armar-web.mjs app-everoom/ios/web
+          mkdir -p app-everoom/ios/Datos && cp app-everoom/ios/web/versiculos.json app-everoom/ios/Datos/
+          brew install xcodegen > /dev/null
+          sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || true; xcodebuild -version
+      - name: Armar para el simulador
+        working-directory: app-everoom/ios
+        run: |
+          mkdir -p /tmp/s; EVEROOM_TEAM="" xcodegen generate
+          xcodebuild -project Everoom.xcodeproj -scheme Everoom -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build > /tmp/armado.txt 2>&1 || { grep -E "error:" /tmp/armado.txt | sort -u | head -60; tail -30 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+          grep -E "error:|warning: .*\.swift" /tmp/armado.txt | sort -u > /tmp/s/errores.txt || true; tail -40 /tmp/armado.txt > /tmp/s/armado.txt
+      - name: Abrirla en un iPhone de prueba
+        if: env.fallo == ''
+        timeout-minutes: 15
+        run: bash app-everoom/pruebas/iphone.sh /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app /tmp/s
+      - name: Guardar capturas en everoom-ios-salida
+        if: always()
+        run: |
+          cd /tmp/s && git init -q && git checkout -q -b everoom-ios-salida && echo "${{ github.run_number }}" > version.txt
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "Everoom para iPhone, prueba (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" everoom-ios-salida
+          [ -z "$fallo" ]

@@ -1,0 +1,53 @@
+# App de Everoom para iPhone. El proyecto de Xcode se genera con XcodeGen en la Mac de GitHub (workflow app-everoom.yml).
+# web/ y Datos/ los arma herramientas/armar-web.mjs antes de compilar; no se guardan en el repositorio.
+name: Everoom
+options:
+  bundleIdPrefix: org.habitatcfm
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${EVEROOM_TEAM}
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Everoom:
+    type: application
+    platform: iOS
+    sources:
+      - path: Everoom
+      - path: Comun
+      - path: Recursos
+      - path: Datos
+      - path: web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.everoom
+        PRODUCT_NAME: Everoom
+        INFOPLIST_FILE: Everoom/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - target: EverWidget
+        embed: true
+  EverWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: EverWidget
+      - path: Comun
+      - path: Datos
+      - path: Letras
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.habitatcfm.everoom.widget
+        PRODUCT_NAME: EverWidget
+        INFOPLIST_FILE: EverWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES

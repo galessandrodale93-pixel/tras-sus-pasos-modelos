@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Everoom</string>
+  <string name="widget_nombre">Versículo del día</string>
+  <string name="widget_detalle">Un versículo nuevo cada día. Tocalo para estudiarlo en Everoom.</string>
+  <string name="canal_versiculo">Versículo del día</string>
+  <color name="fondo">#10251D</color>
+  <color name="crema">#F6F0E4</color>
+  <color name="oro">#D9B878</color>
+  <style name="Everoom" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:colorAccent">#B8904F</item>
+  </style>
+  <style name="Everoom.Inicio" parent="Theme.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/fondo</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/ic_frente</item>
+    <item name="postSplashScreenTheme">@style/Everoom</item>
+  </style>
+</resources>
