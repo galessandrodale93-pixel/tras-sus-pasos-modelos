@@ -12354,13 +12354,13 @@ function bldGhost(t) {
 function bldSfx(k) { try { const A = fxCtx(), t0 = A.currentTime, o = A.createOscillator(), gn = A.createGain(); o.type = k === 0 ? 'square' : 'triangle'; const f = k === 0 ? [140, 110] : k === 2 ? [320, 160] : [200, 80]; o.frequency.setValueAtTime(f[0], t0); o.frequency.exponentialRampToValueAtTime(f[1], t0 + .14); gn.gain.setValueAtTime(.0001, t0); gn.gain.exponentialRampToValueAtTime(k === 0 ? .06 : .22, t0 + .01); gn.gain.exponentialRampToValueAtTime(.0001, t0 + .2); o.connect(gn); gn.connect(A.destination); o.start(t0); o.stop(t0 + .22); } catch (e) {} }
 function bldPlace() {
   const T = bldTarget(); if (T.err) { bldMsg(T.err, 1); bldSfx(0); return; } const b = BP[BLD.t]; if (S.hx) svPay(b.cost); else kmPay(b.cost);
-  const e = [BLD.t, T.x, T.z, T.y, BLD.r]; bldP().push(e); if (b.thin) { const c = bldCamRight(), al = BLD.r % 2 ? [0, 1] : [1, 0], sg = (al[0] * c[0] + al[1] * c[1]) < 0 ? -1 : 1; BLD.pin = { x: T.x + al[0] * sg, z: T.z + al[1] * sg }; } /* cercos y muros finos: el lugar pasa solo al siguiente de la fila */ BLD.list = bldP().slice(); BLD.pops.push({ e, s: 0, sc: .2 }); bldSync(); bldSfx(1);
+  const e = [BLD.t, T.x, T.z, T.y, BLD.r]; if (S.hx && legOn('bezalel')) e[5] = 1; /* pagada a la mitad: al sacarla se devuelve lo que costó */ bldP().push(e); if (b.thin) { const c = bldCamRight(), al = BLD.r % 2 ? [0, 1] : [1, 0], sg = (al[0] * c[0] + al[1] * c[1]) < 0 ? -1 : 1; BLD.pin = { x: T.x + al[0] * sg, z: T.z + al[1] * sg }; } /* cercos y muros finos: el lugar pasa solo al siguiente de la fila */ BLD.list = bldP().slice(); BLD.pops.push({ e, s: 0, sc: .2 }); bldSync(); bldSfx(1);
   try { if (typeof fireSparks === 'function') fireSparks(T.x, T.y + .1, T.z, 8); } catch (er) {} h3do(['M_Box_Idle', 'Interact', 'PickUp_Table'], .8, 0, 1.6);
   if (S.hx) { svXP(1); ofiXP(b.cost.block || b.cost.losa ? 'can' : 'car', 1); svUI(); } bldMilestone(); G().save(); bldHud(); obraCambio();
 }
 function bldRemove() {
   const T = bldTarget(); if (T.rem == null) { bldMsg('Acá no hay nada tuyo para sacar.', 1); bldSfx(0); return; } const L = bldP(), e = L[T.rem]; L.splice(T.rem, 1); BLD.list = L.slice();
-  if (S.hx) { Object.entries(BP[e[0]].cost).forEach(([k, n]) => svAdd(k, n)); svUI(); } else kmPay(BP[e[0]].cost, -1); bldSync(); bldSfx(2); G().save(); bldHud(); obraCambio();
+  if (S.hx) { Object.entries(BP[e[0]].cost).forEach(([k, n]) => svAdd(k, e[5] ? Math.ceil(n / 2) : n)); svUI(); } else kmPay(BP[e[0]].cost, -1); bldSync(); bldSfx(2); G().save(); bldHud(); obraCambio();
 }
 function bldMilestone() {
   const p = G().P(), nk = S.hx ? 'bldNH' : 'bldNK'; p[nk] = (p[nk] || 0) + 1; const n = p[nk];
