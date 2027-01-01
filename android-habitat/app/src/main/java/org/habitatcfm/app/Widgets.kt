@@ -32,7 +32,8 @@ object Widgets {
   fun de(n: String): Tocable = todos.firstOrNull { it.javaClass.simpleName.equals("Widget$n", true) } ?: todos[0]
   fun refrescar(c: Context) = todos.forEach { it.refrescar(c) }
   fun guardado(c: Context) = c.getSharedPreferences("widgets", Context.MODE_PRIVATE)
-  fun ir(c: Context, ruta: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(WEB + ruta)).setClass(c, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  /** Con app=1 la web sabe que está en la app: se queda acá adentro, sin pasar al subdominio de cada espacio. */
+  fun ir(c: Context, ruta: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(WEB + ruta).let { if (it.getQueryParameter("app") == null) it.buildUpon().appendQueryParameter("app", "1").build() else it }).setClass(c, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
   fun abrir(c: Context, ruta: String): PendingIntent = PendingIntent.getActivity(c, 0, ir(c, ruta), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   fun programar(c: Context) {
     val p = PendingIntent.getBroadcast(c, 0, Intent(c, Despertador::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE); val am = c.getSystemService(AlarmManager::class.java)
