@@ -293,7 +293,7 @@ par:d=>{L0.vi=1;const c=+d.c,k=+d.k,p=L0.pa;L0.er=null;if(p&&p[0]===c&&p[1]===k)
 ver0:()=>{L0.vi=1;const x=LEC[L0.i].e[L0.c[0]];let ok=true;if(x[0]==='o'||x[0]==='h')ok=L0.el[0]===0;if(x[0]==='r')ok=L0.el.every((k,p)=>x[2][k]===x[2][p]);if(x[0]==='w'){const m=x[2].split(/\s+/).map((w,i)=>w.includes('[')?i:-1).filter(i=>i>=0);ok=m.length===L0.el.length&&m.every(i=>L0.el.includes(i))}
  if(x[0]==='e'){L0.tx=$('#le').value.trim();if(!L0.tx){AP0.sg();return}const a=lee(KA,{});(a.e??={})[LEC[L0.i].k]=L0.tx;pon(KA,a)}
  L0.st=ok?1:2;if(ok)L0.ya++;quieto()},
-sg:()=>{const x=LEC[L0.i].e[L0.c[0]],k=L0.c.shift();if(L0.st===2)L0.c.push(k);else if(!L0.st)L0.ya++;L0.tx='';L0.pa=L0.er=null;if(!L0.c.length){const a=lee(KA,{});(a.h??={})[LEC[L0.i].k]=1;a.u=LEC[L0.i].a;const h0=dia0(new Date());if(!(a.d??=[]).includes(h0))a.d.push(h0);pon(KA,a);proxAp()}else sig0();pinta();scrollTo(0,0)},
+sg:()=>{const x=LEC[L0.i].e[L0.c[0]],k=L0.c.shift();if(L0.st===2)L0.c.push(k);else if(!L0.st)L0.ya++;L0.tx='';L0.pa=L0.er=null;if(!L0.c.length){const a=lee(KA,{});(a.h??={})[LEC[L0.i].k]=1;window.HabitatAnio?.una('lp',LEC[L0.i].k);a.u=LEC[L0.i].a;const h0=dia0(new Date());if(!(a.d??=[]).includes(h0))a.d.push(h0);pon(KA,a);proxAp()}else sig0();pinta();scrollTo(0,0)},
 cur:d=>{go('cur',{cu:+d.i});proxAp()},
 prb:(d,b)=>{const p=b.parentNode;p.querySelectorAll('button').forEach(x=>{x.disabled=true;x.className=x.dataset.k==='0'?'bien':x===b?'mal':''});p.nextElementSibling.hidden=false;p.nextElementSibling.querySelector('b').textContent=d.k==='0'?'¡Eso es!':'Casi'}
 });
