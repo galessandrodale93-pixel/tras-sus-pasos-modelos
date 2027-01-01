@@ -10,8 +10,10 @@ android {
     versionCode Integer.parseInt(System.getenv('HAB_CODE') ?: '1')
     versionName '1.0.' + (System.getenv('HAB_CODE') ?: '1')
   }
-  sourceSets { main { java.srcDirs += '../../widgets-comun/kotlin'; res.srcDirs += '../../widgets-comun/res'; assets.srcDirs += '../../widgets-comun/assets' } }
-  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+  sourceSets { main { java.srcDirs += '../../widgets-comun/kotlin'; res.srcDirs += '../../widgets-comun/res'; assets.srcDirs += '../../widgets-comun/assets' }; ensayo.setRoot('src/debug') }
+  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') }
+    // igual a la que va a Google Play (achicada), con la llave de prueba y el muestrario, para revisarla en un Android simulado
+    ensayo { initWith release; signingConfig signingConfigs.debug; matchingFallbacks = ['release'] } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = '17' }
   lint { abortOnError false }

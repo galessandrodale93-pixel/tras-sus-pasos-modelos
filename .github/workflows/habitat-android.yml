@@ -1,11 +1,12 @@
 name: App de Habitat para Android
-# Arma la app de Android (carpeta android-habitat/): un .aab para Google Play (sin firmar; se firma aparte con la llave de subida) y un .apk de prueba.
+# Arma la app de Android (carpeta android-habitat/): un .aab para Google Play y un .apk de prueba.
+# El .aab sale firmado si el repositorio tiene los secretos HABITAT_FIRMA (la llave de subida .p12 en base64) y HABITAT_FIRMA_CLAVE; si faltan, sale sin firmar y se firma aparte.
 # Los deja en la rama habitat-android-salida.
 on:
   workflow_dispatch:
   push:
     branches: [app-habitat]
-    paths: ["android-habitat/**", ".github/workflows/habitat-android.yml"]
+    paths: ["android-habitat/**", "widgets-comun/**", ".github/workflows/habitat-android.yml"]
 permissions:
   contents: write
 jobs:
@@ -16,21 +17,36 @@ jobs:
         with:
           sparse-checkout: |
             android-habitat
+            widgets-comun
+            habitat-web/assets
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
       - name: Armar
         working-directory: android-habitat
         env: { HAB_CODE: "${{ github.run_number }}" }
         run: |
+          node ../widgets-comun/devocionales.mjs app/src/main/assets/devocionales.json
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
           gradle --no-daemon bundleRelease assembleDebug > /tmp/armado.txt 2>&1 || { tail -60 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
+      - name: Firmar
+        if: env.fallo == ''
+        env: { FIRMA: "${{ secrets.HABITAT_FIRMA }}", CLAVE: "${{ secrets.HABITAT_FIRMA_CLAVE }}" }
+        run: |
+          [ -n "$FIRMA" ] && [ -n "$CLAVE" ] || { echo "Sin llave: queda sin firmar"; exit 0; }
+          umask 077; printf %s "$FIRMA" | base64 -d > "$RUNNER_TEMP/h.p12"
+          jarsigner -keystore "$RUNNER_TEMP/h.p12" -storetype PKCS12 -storepass:env CLAVE -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$RUNNER_TEMP/Habitat-para-Google-Play.aab" android-habitat/app/build/outputs/bundle/release/*.aab habitat > /dev/null
+          rm -f "$RUNNER_TEMP/h.p12"; jarsigner -verify "$RUNNER_TEMP/Habitat-para-Google-Play.aab" | grep -q "jar verified"
       - name: Guardar en habitat-android-salida
+        if: always()
         run: |
           mkdir -p /tmp/s && cd /tmp/s && git init -q && git checkout -q -b habitat-android-salida
           tail -80 /tmp/armado.txt > armado.txt
           cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/bundle/release/*.aab habitat-sin-firma.aab || true
+          cp "$RUNNER_TEMP/Habitat-para-Google-Play.aab" . 2>/dev/null || true
           cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/apk/debug/*.apk habitat-prueba.apk || true
           echo "${{ github.run_number }}" > version.txt
           git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "App de Habitat armada (${GITHUB_SHA::7})"

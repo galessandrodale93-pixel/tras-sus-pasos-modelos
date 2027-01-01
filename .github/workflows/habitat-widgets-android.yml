@@ -30,8 +30,8 @@ jobs:
         run: |
           mkdir -p /tmp/s; node ../widgets-comun/devocionales.mjs app/src/main/assets/devocionales.json
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
-          gradle --no-daemon assembleDebug bundleRelease > /tmp/armado.txt 2>&1 || { grep -E "^e:|error:|FAILED|What went wrong" -A3 /tmp/armado.txt | head -60; echo "fallo=1" >> "$GITHUB_ENV"; }
-          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; grep -E "^e:|error:" /tmp/armado.txt > /tmp/s/errores.txt || true; ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
+          gradle --no-daemon assembleEnsayo bundleRelease > /tmp/armado.txt 2>&1 || { grep -E "^e:|error:|FAILED|What went wrong" -A3 /tmp/armado.txt | head -60; echo "fallo=1" >> "$GITHUB_ENV"; }
+          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; grep -E "^e:|error:" /tmp/armado.txt > /tmp/s/errores.txt || true; ls -la app/build/outputs/apk/ensayo app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
       - name: Abrirla en un Android de prueba
         if: env.fallo == ''
         timeout-minutes: 25
@@ -45,14 +45,14 @@ jobs:
           timeout 120 adb wait-for-device || { cat /tmp/emu.txt | tee /tmp/s/emu.txt; exit 1; }
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; sleep 15
           adb shell "setprop persist.sys.locale es-AR; settings put system system_locales es-AR" || true
-          node widgets-comun/prueba-habitat.mjs android-habitat/app/build/outputs/apk/debug/app-debug.apk /tmp/s 2>&1 | tee /tmp/s/prueba.txt; r=${PIPESTATUS[0]}
+          node widgets-comun/prueba-habitat.mjs android-habitat/app/build/outputs/apk/ensayo/app-ensayo.apk /tmp/s 2>&1 | tee /tmp/s/prueba.txt; r=${PIPESTATUS[0]}
           adb logcat -d | grep -iE "habitat|chromium" | tail -150 > /tmp/s/registro.txt || true
           [ "$r" = 0 ] || echo "fallo=1" >> "$GITHUB_ENV"
       - name: Guardar capturas en habitat-widgets-salida
         if: always()
         run: |
           cd /tmp/s && git init -q && git checkout -q -b habitat-widgets-salida && echo "${{ github.run_number }}" > version.txt
-          cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/apk/debug/app-debug.apk habitat-prueba.apk || true
+          cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/apk/ensayo/app-ensayo.apk habitat-prueba.apk || true
           git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "Widgets de Habitat, prueba (${GITHUB_SHA::7})"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" habitat-widgets-salida
           [ -z "$fallo" ]
