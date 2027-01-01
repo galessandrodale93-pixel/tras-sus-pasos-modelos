@@ -975,6 +975,7 @@ const isDone=id=>{const p=P();return id in p.done;};
 const visited=id=>{const n=NODES[id];return n.kind==='ch'?isDone(id):P().visited.includes(id);};
 const gateLock=id=>{try{return window.KH_GATE?window.KH_GATE(id):null;}catch(e){return null;}};
 const reachable=id=>visited(id)||id===P().pos||((ADJ[id]||[]).some(visited)&&!gateLock(id));
+const SECRETOS=32; /* los de story/secrets.js, que acá no se carga; la prueba 53 avisa si cambia */
 function regionReq(r){const R=REGIONS[r].id,ids=k=>`${R}-${k}`;const main=['n1','n2','n3','n4','n5'].filter(k=>isDone(ids(k))).length,forks=['fA','fB'].filter(k=>isDone(ids(k))).length;return {done:main+Math.min(1,forks),total:6};}
 const curRegion=()=>{const n=NODES[P().pos];return n.kind==='start'?0:n.r;};
 /* títulos por rango de nivel (1 a 75) */
@@ -3424,7 +3425,7 @@ function openProg(){
   el.innerHTML=`<div class="prog-in" role="dialog" aria-label="Mi progreso"><button class="prog-x" aria-label="Cerrar">✕</button>
     <div class="prog-top"><label class="prog-phw" title="Cambiar mi foto">${ph?`<img class="prog-ph" src="${esc(ph)}" alt="" referrerpolicy="no-referrer">`:`<svg class="prog-ph" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg>`}<span class="prog-cam">📷</span><input type="file" accept="image/*" class="prog-file" hidden></label><div><small>${esc(p.name||'')}</small><b>Nivel ${n}</b><span>${esc(rank)}</span><button class="prog-chg" type="button">${ph?'Cambiar foto':'Poner mi foto'}</button>${p.photo?'<button class="prog-chg prog-del" type="button">Quitar</button>':''}</div></div>
     <div class="prog-xp"><div class="prog-bar"><i style="width:${Math.round((T-a)/(b-a)*100)}%"></i></div><small>${fmt(T-a)} de ${fmt(b-a)} puntos para el nivel ${n+1}</small></div>
-    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Desafíos</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/12</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
+    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Desafíos</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/${SECRETOS}</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
     <h3>Tu camino</h3><p class="prog-now">Estás en la etapa ${r+1} de ${REGIONS.length} · <b>${esc(REGIONS[r].name)}</b></p><div class="prog-bar sm"><i style="width:${Math.round(q.done/q.total*100)}%"></i></div>
     <ol class="prog-st">${st}</ol>
     <button class="prog-med" data-a="med">🏅 Ver mis medallas</button></div>`;
