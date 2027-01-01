@@ -44,13 +44,13 @@ const tam = () => manda({ q: 'tam', w: innerWidth, h: innerHeight });
 const tapa = e => e.target && e.target.closest && e.target.closest('button,a,input,select,#v3fail,.khp');
 function toca(e) { if (!K || !K.ya || !modo || tapa(e)) return; if (modo === 'portada' && !document.body.classList.contains('kpport')) return; audio(); manda({ q: 'toca', x: e.clientX, y: e.clientY }); if (modo === 'carga' && e.cancelable) e.preventDefault(); }
 function mueve(e) { if (modo === 'carga' && (e.pointerType !== 'mouse' || e.buttons)) manda({ q: 'mueve', x: e.clientX }); }
-function suelta() { if (modo === 'carga') manda({ q: 'suelta' }); }
+function suelta(e) { if (AC && modo && e && e.type === 'pointerup') audio(); /* en el celular el permiso para sonar llega al levantar el dedo */ if (modo === 'carga') manda({ q: 'suelta' }); }
 function tecla(e) { if (modo !== 'carga' || e.code !== 'Space' || tapa(e)) return; e.preventDefault(); if (e.type === 'keyup') suelta(); else if (!e.repeat) { audio(); manda({ q: 'toca', x: innerWidth / 2, y: innerHeight / 2 }); } }
 function oculta() { if (document.hidden) { suelta(); if (mus) mus.pause(); } else if (mus && modo) mus.play().catch(() => {}); }
 
 /* ---------- sonido: notas hechas en el momento y la música de cada juego ---------- */
 const NOT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
-function audio() { if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => {}); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); sal = AC.createGain(); sal.gain.value = .5; sal.connect(AC.destination); } catch (e) {} if (!mus) musica(modo === 'carga' ? rama : 'kids'); }
+function audio() { if (mus && mus.paused && !document.hidden) mus.play().catch(() => {}); if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => {}); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); sal = AC.createGain(); sal.gain.value = .5; sal.connect(AC.destination); } catch (e) {} if (!mus) musica(modo === 'carga' ? rama : 'kids'); }
 /* la música se baja antes y se guarda entera: el iPhone no toca un audio que el servidor no le da por partes, y así suena en el mismo toque */
 const MP3 = {}; const bajaMusica = () => ['kids', 'hero'].forEach(r => { if (!MP3[r]) { MP3[r] = ' '; fetch(base + r + '.mp3').then(q => q.ok ? q.blob() : Promise.reject()).then(b => { MP3[r] = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); if (AC && !mus && modo && (modo === 'carga' ? rama : 'kids') === r) musica(r); }).catch(() => { MP3[r] = ''; }); } });
 function musica(r) { try { const u = MP3[r]; if (!u || u === ' ') return; if (!mus) { mus = new Audio(); mus.loop = true; } if (mus.src !== u) mus.src = u; mus.volume = .35; mus.play().catch(() => {}); } catch (e) {} }
