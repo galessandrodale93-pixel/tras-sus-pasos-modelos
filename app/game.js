@@ -2880,7 +2880,7 @@ function entradaLibre(){
   const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
   $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
   $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));jugarLibre(quiere);});
-  $('#profNote').textContent='Empezá sin cuenta: tu avance se guarda después de la primera parada.';profPie('Ya tengo cuenta',()=>openAuth());
+  $('#profNote').textContent='Empezá sin cuenta. Después de la primera parada creás una y seguís desde ahí.';profPie('Ya tengo cuenta',()=>openAuth());
 }
 function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;}
