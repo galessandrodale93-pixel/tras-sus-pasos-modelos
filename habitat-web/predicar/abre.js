@@ -16,7 +16,7 @@ const APE={
 };
 let VA=null,FA=0;
 // el clip se baja entero antes de sonar, como en la Biblioteca: arranca parejo y anda igual en iPhone. El próximo se va bajando mientras se mira el camino
-const BAP={},bajaAp=k=>BAP[k]??=fetch(`/predicar/video/l${k}.mp4`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>URL.createObjectURL(new Blob([b],{type:'/predicar/video/mp4'}))).catch(()=>`/predicar/video/l${k}.mp4`);
+const BAP={},bajaAp=k=>BAP[k]??=fetch(`/predicar/video/l${k}.mp4`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>URL.createObjectURL(new Blob([b],{type:'video/mp4'}))).catch(()=>`/predicar/video/l${k}.mp4`);
 const proxAp=()=>{const i=sigue();if(i>=0&&hayAp(i))bajaAp(LEC[i].k)};
 const hayAp=i=>{const l=LEC[i];return l&&!l.r&&APE[l.k]&&!hecha(l.k)};
 const cierraAp=()=>{const v=VA;VA=null;suena(0);cancelAnimationFrame(FA);v?.pause();const D=document.getElementById('ape0');if(D){D.classList.add('sa');D.inert=true;setTimeout(()=>D.remove(),500)}document.body.classList.remove('conape')};

@@ -13,7 +13,7 @@ const PAS=[
 [48.95,'Cuando me necesites, tocá acá. ¿Con qué empezamos?',['#ab .gb'],0]];
 // Esdras filmado, en una sola toma. El clip trae arriba la imagen y abajo la silueta: se unen acá, y así flota sin fondo en cualquier teléfono, como en Everoom
 const CLIP='/predicar/video/esdras-recorrido.mp4';let VID=null,TEL=null,BLO=null;
-const baja1=()=>BLO??=fetch(CLIP).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{BLO=URL.createObjectURL(new Blob([b],{type:'/predicar/video/mp4'}));if(VID&&VID.paused)VID.src=BLO;return BLO}).catch(()=>{BLO=CLIP});
+const baja1=()=>BLO??=fetch(CLIP).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{BLO=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));if(VID&&VID.paused)VID.src=BLO;return BLO}).catch(()=>{BLO=CLIP});
 const toma=()=>{if(!VID){VID=document.createElement('video');VID.playsInline=true;VID.setAttribute('playsinline','');VID.preload='auto';VID.src=typeof BLO==='string'?BLO:CLIP}return VID};
 // la voz sale por el parlante aunque el teléfono esté en silencio, y siempre en un video nuevo: el que arrancó mudo a veces sigue mudo
 const suena=on=>{try{if(navigator.audioSession)navigator.audioSession.type=on?'playback':'auto'}catch(e){}};
