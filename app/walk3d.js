@@ -1671,7 +1671,7 @@ function rotAvance(f, txt, ms) { const e = document.querySelector('.v3rot'); if 
 function rotBot(L) { const b = document.querySelector('.v3rot .rt-b'); if (!b) return; b.innerHTML = ''; b.hidden = !L; (L || []).forEach(([t, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.onclick = f; b.appendChild(x); }); }
 /* «Girar la pantalla»: solo donde el navegador puede trabarla acostada (Android, en pantalla completa; funciona aunque el giro del sistema esté trabado). El primer toque del juego ya lo intenta: esto lo repite si falló o si salió de pantalla completa */
 function rotGira(el) {
-  const b = el.querySelector('.rt-l'), d = document, r = d.documentElement, o = window.screen && screen.orientation, fs = r.requestFullscreen || r.webkitRequestFullscreen; if (!b || !fs || !o || !o.lock || /iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+  const b = el.querySelector('.rt-l'), d = document, r = d.documentElement, o = window.screen && screen.orientation, fs = r.requestFullscreen || r.webkitRequestFullscreen; if (!b || !fs || !o || !o.lock || (d.fullscreenEnabled === false && !d.webkitFullscreenEnabled) /* navegadores de adentro de otras apps */ || /iPhone|iPad|iPod/.test(navigator.userAgent)) return;
   b.hidden = false; b.onclick = async () => { b.disabled = true; try { if (!(d.fullscreenElement || d.webkitFullscreenElement)) await fs.call(r, { navigationUI: 'hide' }); await o.lock('landscape'); } catch (e) { b.hidden = true; } b.disabled = false; }; /* si este navegador no lo deja, queda la indicación de los ajustes */
 }
 function lobbyUI(kid) {
