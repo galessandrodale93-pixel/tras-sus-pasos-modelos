@@ -28,8 +28,11 @@ export const ready = LANG === 'es' ? Promise.resolve() :
     REV = new Map(); for (const k in j) if (typeof j[k] === 'string' && !k.includes('{')) { const v = norm(j[k]); if (!REV.has(v)) REV.set(v, k); }
   }).catch(() => { D = new Map(); });
 
+/* el nombre de quien juega no se traduce («¡Hola, Ana!» no es «Hi, Anna!»); el juego lo da en window.TSP_YO */
+let YO = ''; function yo() { let n = ''; try { n = norm((window.TSP_YO && window.TSP_YO()) || ''); } catch (e) {} if (n !== YO) { YO = n; CACHE.clear(); } }
 /* busca la traducción de un texto ya normalizado; null si no hay */
 function look(k) {
+  if (YO && k === YO) return k;
   if (CACHE.has(k)) return CACHE.get(k);
   let r = D.get(k);
   if (r == null) { const nums = []; const kn = k.replace(/\d+(?:[.,]\d+)*/g, m => { nums.push(m); return '{n}'; }); if (nums.length) { const x = D.get(kn); if (x != null) { let i = 0; r = x.replace(/\{n\}/g, () => nums[i++] || ''); } } }
@@ -57,7 +60,7 @@ export function es(s) { return REV && s ? REV.get(norm(s)) || null : null; }
 export function t(s, quiet) {
   if (!D || !s || typeof s !== 'string') return s;
   const k = norm(s); if (!k || !/[A-Za-zÀ-ÿ]/.test(k)) return s;
-  const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0];
+  yo(); const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0];
   let r = look(k);
   if (r == null) { if (!quiet && !OUT.has(k)) MISS.add(k); return s; }
   return lead + r + trail;

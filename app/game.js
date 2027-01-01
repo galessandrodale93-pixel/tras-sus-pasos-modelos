@@ -24,7 +24,7 @@ if(ios){const w=()=>document.body?setTimeout(show,2500):setTimeout(w,300);w();}}
 function tspGate(){let q=null;try{q=new URLSearchParams(location.search).get('tester');}catch(e){}try{if(q==='galilea2611')localStorage.setItem('tsp:tester','1');if(q==='salir')localStorage.removeItem('tsp:tester');}catch(e){}if(q!=null){try{const u=new URL(location.href);u.searchParams.delete('tester');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}}let ok=q==='galilea2611';try{ok=ok||localStorage.getItem('tsp:tester')==='1';}catch(e){}if(ok)return true;/* lanzamiento: desde el 12/12/2026 entra todo el mundo, sin código */if(Date.now()>=Date.parse('2026-12-12T00:00:00-03:00'))return true;if(tspApp()){tspAppGate();return false;}const raw=(location.hash||'').replace('#','');location.replace('https://www.habitat-cfm.org/kids-hero.html'+(/kids/.test(raw)?'#kids':'#hero'));return false;}
 const TSP_OK=tspGate();
 /* idiomas: español por defecto; el resto sale de app/i18n/<idioma>.json (ver app/i18n.js) */
-const I18N=await import('./i18n.js');await I18N.ready;const TT=s=>I18N.t(s);
+const I18N=await import('./i18n.js');await I18N.ready;const TT=s=>I18N.t(s);window.TSP_YO=()=>current&&current.name;
 // Tras Sus Pasos: lógica del juego (servida desde el repositorio; el sitio de Wix solo carga este archivo)
 // guarda los archivos del juego en el aparato (service worker propio; Wix usa /sw.js)
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/localhost|127\.0\.0\.1/.test(location.hostname)){const reg=()=>navigator.serviceWorker.register('/tsp-sw.js',window.TSP_SW_SCOPE?{scope:window.TSP_SW_SCOPE}:undefined).catch(()=>{});if(document.readyState==='complete')reg();else window.addEventListener('load',reg);}}catch(e){}
@@ -2952,7 +2952,7 @@ async function renderFamily(){
   famBusy=false;
   if(!ps.length){el.innerHTML='<p class="fam-empty">Todavía no hay personajes. Elegí Kids o Hero más arriba para crear el primero.</p>';return;}
   ps.sort((a,b)=>total(b)-total(a));
-  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/${REGIONS.length} etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
+  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b data-notr>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/${REGIONS.length} etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
   el.querySelectorAll('.fam-card').forEach(c=>c.onclick=()=>{const p=ps.find(x=>x.id===c.dataset.id);if(!p)return;setBranch(p.rama);contacto().then(ok=>{if(!ok)return;profiles=ps.filter(x=>x.rama===p.rama);current=p;enterMap();});});
 }
 $('#family').addEventListener('click',e=>{if(e.target.closest('[data-act="login"]'))openAuth();});
