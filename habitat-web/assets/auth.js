@@ -57,6 +57,45 @@
     var x = get('habitat:alta'), r = window.HABITAT_RUTA || '/campus.html';
     location.href = 'https://www.habitat-cfm.org/ingresar.html?ret=' + encodeURIComponent(r) + '&con=' + con + (x && x.n ? '&nov=1' : ''); return true;
   }
+  /* Google con la credencial de Habitat: la pantalla de Google dice habitat-cfm.org en lugar de Wix.com (src/pages/api/google-ingreso.ts).
+     Google vuelve a /ingresar.html con un código; el servidor lo valida y devuelve un pase de Wix, que se cambia por la sesión igual que en el ingreso con mail.
+     Si está apagado, no contesta o a esa cuenta le toca, sigue el ingreso de Wix de siempre. */
+  var KG = 'gg-habitat', CAB = null; // sin «habitat:» adelante: así no viaja a los subdominios (espacios.js)
+  function gPrueba() { try { if (/[?&]google=prueba/.test(location.search)) sessionStorage.setItem(KG + '-prueba', '1'); return sessionStorage.getItem(KG + '-prueba') === '1'; } catch (e) { return false; } }
+  function gConfig() {
+    if (CAB) return CAB;
+    CAB = new Promise(function (ok) {
+      var t = setTimeout(function () { CAB = null; ok(''); }, 2500);
+      fetch('/api/google-ingreso', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { clearTimeout(t); ok(j.id && (j.on || gPrueba()) ? j.id : ''); }).catch(function () { clearTimeout(t); CAB = null; ok(''); });
+    });
+    return CAB;
+  }
+  // devuelve la dirección de Google, o '' si corresponde el ingreso de Wix. kh: el pedido del juego, para terminar allá
+  async function gUrl(kh) {
+    if (location.origin !== 'https://www.habitat-cfm.org' || now() - (get(KG + '-wix') || 0) < 5184000) return '';
+    var id = await gConfig(); if (!id) return '';
+    var v = rnd(48), s = 'g.' + rnd(24), h = async function (x) { return b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))); };
+    // cada pedido se guarda con su propia marca: dos pestañas a la vez no se pisan. Los de más de 15 minutos se borran
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KG + ':') === 0 && !(now() - ((get(k) || {}).t || 0) < 900)) set(k, null); }); } catch (e) {}
+    set(KG + ':' + s, { v: v, t: now(), kh: kh || null }); if (!get(KG + ':' + s)) return '';
+    return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: id, redirect_uri: 'https://www.habitat-cfm.org/ingresar.html', response_type: 'code', scope: 'openid email profile', state: s, nonce: await h('nonce.' + v), code_challenge: await h(v), code_challenge_method: 'S256', prompt: 'select_account' });
+  }
+  async function gWix(kh) { if (kh) { var r = await post('/_api/redirects-api/v1/redirect-session', { auth: { authRequest: Object.assign({ idp: GOOGLE }, kh) } }, await visitor()); location.href = r.redirectSession.fullUrl; } else await redirect({ idp: GOOGLE }); }
+  // vuelta de Google. true: ya está yendo a otra página
+  async function gVuelta() {
+    var q = new URLSearchParams(location.search), s = q.get('state') || '';
+    if (!/^g\./.test(s)) return false;
+    history.replaceState(null, '', location.pathname);
+    var p = get(KG + ':' + s); set(KG + ':' + s, null);
+    if (!p || now() - p.t > 900) throw new Error('state');
+    if (q.get('error') || !q.get('code')) { if (p.kh) { location.replace('/jugar.html'); return true; } var c = new Error('cancelado'); c.cancelo = q.get('error') === 'access_denied'; throw c; }
+    var j = {};
+    try { var r = await fetch('/api/google-ingreso', { method: 'POST', signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: q.get('code'), v: p.v }) }); j = await r.json(); } catch (e) { j = { wix: 1 }; }
+    if (!j.s) { if (j.siempre) set(KG + '-wix', now()); await gWix(p.kh); return true; } // en este dispositivo, la próxima (60 días) va directo por ahí
+    if (p.kh) { var k = await post('/_api/redirects-api/v1/redirect-session', { auth: { authRequest: Object.assign({ sessionToken: j.s }, p.kh) } }, await visitor()); location.href = k.redirectSession.fullUrl; }
+    else await redirect({ sessionToken: j.s });
+    return true;
+  }
   async function redirect(extra) {
     var p = await pkce();
     var req = Object.assign({ redirectUri: CB, clientId: CLIENT, codeChallenge: p.challenge, codeChallengeMethod: 'S256', responseMode: 'fragment', responseType: 'code', scope: 'offline_access', state: p.state }, extra);
@@ -95,7 +134,21 @@
       if (r.state === 'SUCCESS') return redirect({ sessionToken: r.sessionToken });
       H._st = r.stateToken || H._st; return r.state;
     },
-    loginGoogle() { return porLaWeb('google') ? Promise.resolve() : redirect({ idp: GOOGLE }); },
+    async loginGoogle() { if (porLaWeb('google')) return; var u = await gUrl(); if (u) location.href = u; else await redirect({ idp: GOOGLE }); },
+    // Kids & Hero arma su propio pedido a Wix (app/game.js): si es con Google, se cambia por la dirección de Google de Habitat y termina en el juego
+    enJuego() {
+      var f = window.fetch;
+      window.fetch = async function (u, o) {
+        try {
+          if (/\/redirect-session$/.test(String(u)) && o && typeof o.body === 'string' && o.body.indexOf(GOOGLE) > 0) {
+            var a = JSON.parse(o.body).auth.authRequest, kh = Object.assign({}, a); delete kh.idp;
+            var g = a.idp === GOOGLE && a.redirectUri === 'https://www.habitat-cfm.org/jugar.html' ? await gUrl(kh) : '';
+            if (g) return new Response(JSON.stringify({ redirectSession: { fullUrl: g } }), { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+        } catch (e) {}
+        return f.apply(window, arguments);
+      };
+    },
     loginFacebook() { return porLaWeb('facebook') ? Promise.resolve() : redirect({ idp: FACEBOOK }); },
     async recover(email) {
       await post('/_api/iam/recovery/v1/send-email', { email: email, redirect: { url: CB, clientId: CLIENT } }, await visitor());
@@ -106,6 +159,7 @@
       return r.state || 'OK';
     },
     async callback() {
+      if (await gVuelta()) return null;
       var q = new URLSearchParams(location.hash.slice(1));
       if (!q.get('code') && !q.get('error')) return false;
       history.replaceState(null, '', location.pathname);
@@ -141,7 +195,7 @@
       location.href = '/index.html';
     },
     // deja lista la sesión de visita, así Google y Facebook abren más rápido al tocarlos
-    prepara: function () { return visitor().then(function () {}, function () {}); },
+    prepara: function () { if (location.origin === 'https://www.habitat-cfm.org') gConfig(); return visitor().then(function () {}, function () {}); },
     loggedIn() { return !!get(KM); },
     async api(method, url, body) {
       var a = await auth();

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/campus.css">
 <link rel="manifest" href="/app.webmanifest"><link rel="stylesheet" href="/assets/app/modo.css"><script src="/assets/app/modo.js"></script>
-<style>.lg-tb{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:rgba(16,37,29,.07)}.lg-tb button{min-height:42px;border:0;border-radius:999px;background:none;font:600 .92rem var(--sans);color:var(--ink);cursor:pointer}.lg-tb [aria-pressed=true]{background:#fff;box-shadow:0 2px 8px rgba(16,37,29,.14)}.lg-card [hidden],.lg-card.cod :is(.lg-tb,.g-btn,.or){display:none!important}.lg-card #lgGo{justify-content:center;text-align:center}</style>
+<style>.lg-tb{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:rgba(16,37,29,.07)}.lg-tb button{min-height:42px;border:0;border-radius:999px;background:none;font:600 .92rem var(--sans);color:var(--ink);cursor:pointer}.lg-tb [aria-pressed=true]{background:#fff;box-shadow:0 2px 8px rgba(16,37,29,.14)}.lg-card [hidden],.lg-card.cod :is(.lg-tb,.g-btn,.or){display:none!important}.lg-card.esp :is(.lg-tb,.lg-nv,.g-btn,.or,.row,.fg,#lgGo){display:none!important}.lg-card #lgGo{justify-content:center;text-align:center}</style>
 </head>
 <body data-solid="1" class="campus">
 <header class="top"><div class="wrap">
@@ -61,13 +61,16 @@
 <div class="bt"><span>© <span id="yr">2026</span> Habitat · Centro de Formación Ministerial</span><span><a href="/privacidad.html">Política de privacidad</a></span><span>Hecho con amor para Su presencia</span></div>
 </div></footer>
 <script src="/assets/site.js"></script>
-<script src="/assets/auth.js?v=3"></script>
+<script src="/assets/auth.js?v=4"></script>
 <script>
 (function(){
 try{if(sessionStorage.getItem('kh:compuCon')){document.title='Ingresar a Kids & Hero';}}catch(e){}
 var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false,cr=false,cod=false,mail=!!new URLSearchParams(location.search).get('crear');/* eligió «Usar mi mail» en un cartel que ya le ofrecía Google y Facebook: al crear la cuenta ve directo los campos */
 var NOM={in:'Entrar',cr:'Crear mi cuenta'},$i=function(i){return document.getElementById(i);};
 var NV=$i('lgNv');NV.onchange=function(){A.novedades(NV.checked);};
+/* mientras se completa el ingreso se ve solo el aviso. Dentro de Instagram o Facebook, Google no deja ingresar: ahí van Facebook y el mail */
+function entrando(v){document.querySelector('.lg-card').classList.toggle('esp',v);}
+var dentro=/Instagram|FBAN|FBAV|FB_IAB|Line\/|; wv\)/.test(navigator.userAgent);if(dentro)$i('gBtn').style.display='none';
 function msg(t,ok){m.textContent=t||'';m.className='lg-msg'+(ok?' ok':'');}
 function busy(b,t){go.disabled=b;go.textContent=b?(cr?'Un momento…':'Entrando…'):(t||(cod?'Confirmar':cr?NOM.cr:NOM.in));}
 function otras(v){[$i('gBtn'),$i('fBtn'),document.querySelector('.or')].forEach(function(x){x.hidden=!v;});$i('lgMas').hidden=v;}
@@ -93,8 +96,9 @@ if(FT){/* venimos del mail «Restablecer contraseña»: la persona crea su contr
   try{var st=await A.newPassword(FT,a);if(st&&st!=='SUCCESS'){msg('Listo, ya cambiaste tu contraseña. Ahora entrá con tu email y la contraseña nueva.',true);setTimeout(function(){location.replace('/ingresar.html');},2500);}}
   catch(x){var t=JSON.stringify(x.body||{});msg(/expired|invalid|token/i.test(t)?'Este link ya venció o se usó. Pedí uno nuevo con «¿Olvidaste tu contraseña?».':/password/i.test(t)?'Esa contraseña no se puede usar. Probá con otra más larga.':'No pudimos guardar la contraseña. Probá de nuevo.');go.disabled=false;go.textContent='Guardar y entrar';if(/expired|invalid|token/i.test(t)){setTimeout(function(){location.replace('/ingresar.html');},4000);}}
  };
-}else
-A.callback().then(function(done){if(done||A.loggedIn())return ret();var q=new URLSearchParams(location.search),k=q.get('con');if(k!=='google'&&k!=='facebook')return;/* viene de Everoom, Deeperoom o Preacheroom: sigue directo a Google o Facebook */A.novedades(q.get('nov')==='1');history.replaceState(null,'','/ingresar.html'+(window.__ret?'?ret='+encodeURIComponent(window.__ret):''));msg('Abriendo '+(k==='google'?'Google':'Facebook')+'…',true);return(k==='google'?A.loginGoogle():A.loginFacebook()).catch(function(){msg('No pudimos abrirlo. Probá de nuevo con el botón o con tu mail.');});}).catch(function(x){msg('No pudimos completar el ingreso'+(x&&x.message&&x.message!=='state'?' ('+x.message+')':'')+'. Probá de nuevo.');});
+}else{
+if(/[?&]state=g\./.test(location.search)){entrando(true);msg('Entrando…',true);}
+A.callback().then(function(done){if(done===null)return;/* viene de Google y sigue a Wix, que lo trae de vuelta con la sesión */if(done||A.loggedIn())return ret();entrando(false);var q=new URLSearchParams(location.search),k=q.get('con');if(k!=='google'&&k!=='facebook')return;/* viene de Everoom, Deeperoom o Preacheroom: sigue directo a Google o Facebook */A.novedades(q.get('nov')==='1');history.replaceState(null,'','/ingresar.html'+(window.__ret?'?ret='+encodeURIComponent(window.__ret):''));msg('Abriendo '+(k==='google'?'Google':'Facebook')+'…',true);return(k==='google'?A.loginGoogle():A.loginFacebook()).catch(function(){msg('No pudimos abrirlo. Probá de nuevo con el botón o con tu mail.');});}).catch(function(x){entrando(false);if(x&&x.cancelo){msg('El ingreso con Google quedó sin terminar. Probá de nuevo o usá tu mail.');return;}msg('No pudimos completar el ingreso'+(x&&x.message&&!/^(state|cancelado)$/.test(x.message)?' ('+x.message+')':'')+'. Probá de nuevo.');});}
 $i('lgMas').onclick=function(){mail=false;otras(true);$i('gBtn').focus();};
 $i('fBtn').onclick=function(){msg('');A.loginFacebook().catch(function(){msg('No pudimos abrir Facebook. Probá de nuevo en un momento.');});};
 document.getElementById('gBtn').onclick=function(){msg('');A.loginGoogle().catch(function(){msg('No pudimos abrir Google. Probá de nuevo en un momento.');});};

@@ -25,7 +25,9 @@ assert m, 'game.js'
 pin = m.group(1)
 vf = os.path.join(D, 'version.txt')
 if os.path.exists(vf) and re.fullmatch(r'[0-9a-f]{40}', open(vf).read().strip()): pin = open(vf).read().strip()
-loader = ('<script>window.TSP_WIX=location.origin+"/kh/wix";window.TSP_SW_SCOPE="/jugar";'
+# «Seguir con Google» usa la credencial de Habitat cuando está prendida (assets/auth.js, enJuego); si no, sigue el ingreso de Wix
+loader = ('<script src="/assets/auth.js"></script><script>try{HabitatAuth.enJuego();}catch(e){}</script>'
+          '<script>window.TSP_WIX=location.origin+"/kh/wix";window.TSP_SW_SCOPE="/jugar";'
           '(function(){var R="https://tsp-assets.galessandrodale-93.workers.dev/j/",F="https://rawcdn.githack.com/galessandrodale93-pixel/tras-sus-pasos-modelos/",PIN="' + pin + '";'
           'function go(v){if(window.__tspGo)return;window.__tspGo=1;var s=document.createElement("script");s.type="module";s.src=R+v+"/app/game.js";'
           's.onerror=function(){var t=document.createElement("script");t.type="module";t.src=F+v+"/app/game.js";t.onerror=function(){window.khNoAbre&&khNoAbre();};document.body.appendChild(t);};document.body.appendChild(s);}'
