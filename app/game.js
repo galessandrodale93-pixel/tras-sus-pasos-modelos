@@ -351,11 +351,18 @@ let saveL=null,saveP=null;
 function saveLocal(){clearTimeout(saveL);saveL=null;const p=saveP;saveP=null;if(!p)return;try{localStorage.setItem(CACHE+':'+p.id,serialize(p));}catch(e){}}
 function save(){
   if(!current)return;
+  playTick();current.gv=Math.max((current.gv||0)+1,current.playMs||0);/* hasta qué momento de juego llega este guardado: fromItem se queda con el más avanzado */
   if(saveP&&saveP!==current)saveLocal();saveP=current;
   if(!saveL)saveL=setTimeout(saveLocal,400);
   clearTimeout(saveT);saveT=setTimeout(pushCloud,1200);
 }
-addEventListener('pagehide',()=>{if(saveL)saveLocal();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveL)saveLocal();});
+/* tiempo jugado: se cuenta cada 15 s, en cada guardado y al salir; la sala de carga no gasta las horas gratis */
+var playT=Date.now();
+function playTick(sale){const n=Date.now(),d=n-playT;playT=n;if(!current||(document.hidden&&!sale)||d>60000||document.querySelector('.v3lobby'))return;current.playMs=(current.playMs||0)+d;}
+/* al salir o esconderse se guarda siempre (también los minutos caminados sin ningún logro). Si otra pestaña de este aparato ya guardó algo más nuevo, no se pisa */
+function guardaYa(){if(!document.hidden||!playTick.h)playTick(true);playTick.h=document.hidden;if(!saveP&&current){try{const o=JSON.parse(localStorage.getItem(CACHE+':'+current.id)||'null');if(o&&(avance(o)>avance(current)||(o.playMs||0)>(current.playMs||0)))return;}catch(e){}saveP=current;}saveLocal();}
+const avance=p=>p.gv!=null?p.gv:(p.playMs||0);
+addEventListener('pagehide',()=>guardaYa());document.addEventListener('visibilitychange',()=>{if(document.hidden)guardaYa();else{playT=Date.now();playTick.h=false;}});
 /* resumen legible para el Campus (campo "campus" de la colección Perfiles, JSON):
    horas de juego, etapas, exámenes (aprobado, nota, intentos), nivel, insignias, dones (elecciones de rol) y frutos (acciones) */
 function campusSummary(p){const ex=p.exams||{},exams={};REGIONS.forEach(R=>{const e=ex[R.id];if(e)exams[R.id]={etapa:R.name,aprobado:!!e.passed,nota:e.best||0,de:e.of||0,intentos:e.tries||(e.hist||[]).length||1,fecha:e.at||null};});
@@ -381,7 +388,9 @@ function fromItem(it){
   try{loc=JSON.parse(localStorage.getItem(CACHE+':'+it._id)||'null');}catch(e){}
   try{av=JSON.parse(it.avatar||'{}');}catch(e){}
   const cloud={...blank(),...st},local=loc?{...blank(),...loc}:null;
-  const useLocal=local&&Object.keys(local.done).length+gamesTotal(local)>Object.keys(cloud.done).length+gamesTotal(cloud);
+  /* gana la copia que llegó más lejos en el juego. Empate (o perfiles viejos, sin horas): la que tiene más hecho, y después la de más minutos */
+  const hecho=p=>Object.keys(p.done).length+gamesTotal(p)+Object.keys(p.missions||{}).length+Object.keys(p.exams||{}).length;
+  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0;
   return {...(useLocal?local:cloud),id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2796,7 +2805,7 @@ async function hstScroll(full){const M=await hstLoad();if(!M)return;const st=hst
 function hstEspera(){const p=P(),q=p.inicio;if(document.getElementById('v3reveal'))return true;if(q?(q.fin||!q.on):Object.keys(p.done||{}).length)return false;if(q&&q.g)return Date.now()-(q.gt||0)<4500;HST.w=HST.w||Date.now();return Date.now()-HST.w<45000;}
 function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
 setInterval(()=>{try{if(branch!=='ados'||!current)return;const p=P(),r=curRegion(),R=REGIONS[r];if(R&&!hstP().open[R.id]&&!HST.q.some(x=>x[0]==='open'&&x[1]===r))HST.q.push(['open',r]);hstPump();}catch(e){}},2500);
-let playT=Date.now();setInterval(()=>{const n=Date.now(),d=n-playT;playT=n;if(!current||document.hidden||d>60000||document.querySelector('.v3lobby'))return;/* la sala de carga no gasta las horas gratis */current.playMs=(current.playMs||0)+d;},15000);
+setInterval(()=>playTick(),15000);
 setInterval(()=>{try{if(branch==='ados'||!current||!window.W3||!W3.dawnScene||!W3.cineOk2)return;const R=REGIONS[curRegion()],st=hstP();if(R&&R.id==='resurreccion'&&!st.dawn&&W3.cineOk2()){st.dawn=1;save();W3.dawnScene();}}catch(e){}},3000);
 function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);if(branch!=='ados'&&REGIONS[r]&&REGIONS[r].id==='cruz'&&window.W3&&W3.crossScene){const st=hstP();if(!st.kcross){st.kcross=1;save();setTimeout(()=>W3.crossScene(true),1200);}}
   const p=P(),R=REGIONS[r].id,ids=ORDER.map(k=>`${R}-${k}`).filter(isDone),okN=ids.filter(id=>p.done[id]).length,acc=ids.length?okN/ids.length:0;
@@ -2875,7 +2884,7 @@ function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
-function salirDeSala(){try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
+function salirDeSala(){guardaYa();try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
 function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala)openAuth(true);else entradaLibre();}
 function goBack(){goHome();}
