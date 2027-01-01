@@ -6262,7 +6262,7 @@ const mercTengo = o => Object.entries(o || {}).every(([k, n]) => (t7Inv(svP().in
 const mercLimpio = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 3)) if (MERC_K.includes(k)) { const n = Math.floor(numOk(o[k], 0, 50)); if (n) r[k] = n; } return r; };
 /* sacar exacto lo que se da (sin descuentos de leyendas: es un cambio entre personas) */
 function mercSacar(o) { const s = svP(); for (let [k, n] of Object.entries(o)) { if (R7_POOL[k]) { for (const x of R7_POOL[k]) { const u = Math.min(n, s.inv[x] || 0); if (u) { svAdd(x, -u); n -= u; } if (!n) break; } } else svAdd(k, -n); } }
-function mercDevolver() { const P = MERC.pend; if (!P) return; clearTimeout(P.t); MERC.pend = null; for (const [k, n] of Object.entries(P.da)) svAdd(k, n); G().save(); svUI(); const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.merc')) mercPintar(); }
+function mercDevolver() { const P = MERC.pend; if (!P) return; clearTimeout(P.t); MERC.pend = null; for (const [k, n] of Object.entries(P.da)) svAdd(k, n, 1); G().save(); svUI(); const el = document.getElementById('v3sheet'); if (el && !el.hidden && el.querySelector('.merc')) mercPintar(); }
 function mercMsg(m) {
   if (m.t === 'merc') { MERC.L = (Array.isArray(m.l) ? m.l : []).slice(0, 40).map(o => ({ id: String(o.id || '').slice(0, 24), mia: !!o.mia, n: String(o.n || '').slice(0, 16), tribu: TRIBU[o.tribu] ? o.tribu : '', da: mercLimpio(o.da), pide: mercLimpio(o.pide), at: numOk(o.at, 0, 9e15) }));
     if (MERC.pend) { if (MERC.L.some(o => o.mia && JSON.stringify(o.da) === JSON.stringify(MERC.pend.da))) { clearTimeout(MERC.pend.t); MERC.pend = null; } else if (MERC.pend.chk) { mercDevolver(); G().toast('El mercado no recibió tu oferta: tus materiales volvieron a la mochila.'); } }
@@ -6270,9 +6270,9 @@ function mercMsg(m) {
   if (m.t === 'mercAviso') { if (MERC.pend && m.k !== 'ya') mercDevolver();
     if (m.k === 'ya' || m.k === 'rapido') MP.conn && setTimeout(() => MP.conn && MP.conn.send({ t: 'mercVer' }), 900);
     G().toast({ rapido: 'Despacio 🙂 Probá de nuevo en un segundo.', mal: 'No se pudo publicar: máximo 3 ofertas tuyas a la vez, de 1 a 50 de cada cosa.', lleno: 'El mercado está lleno. Probá en un rato.', ya: 'Esa oferta ya no está.' }[m.k] || 'No se pudo.'); return; }
-  if (m.t === 'mercOk') { const da = mercLimpio(m.da), rec = mercLimpio(m.recibe); mercSacar(da); for (const [k, n] of Object.entries(rec)) svAdd(k, n); G().save(); svUI();
+  if (m.t === 'mercOk') { const da = mercLimpio(m.da), rec = mercLimpio(m.recibe); mercSacar(da); for (const [k, n] of Object.entries(rec)) svAdd(k, n, 2); G().save(); svUI();
     misPop('🤝 ¡Cambio hecho!', 'Le diste ' + mercTx(da) + ' a ' + String(m.n || '').slice(0, 16) + ' y recibiste ' + mercTx(rec) + '.'); return; }
-  if (m.t === 'mercRecibe') { const it = mercLimpio(m.items); for (const [k, n] of Object.entries(it)) svAdd(k, n); G().save(); svUI();
+  if (m.t === 'mercRecibe') { const it = mercLimpio(m.items); for (const [k, n] of Object.entries(it)) svAdd(k, n, 2); G().save(); svUI();
     G().toast(m.k === 'cambio' ? '🤝 ' + String(m.quien || 'Alguien').slice(0, 16) + ' tomó tu oferta: recibiste ' + mercTx(it) + '.' : m.k === 'vence' ? '🏪 Tu oferta venció: ' + mercTx(it) + ' volvió a tu mochila.' : '🏪 Quitaste tu oferta: ' + mercTx(it) + ' volvió a tu mochila.'); }
 }
 const MERC_F = { da: {}, pide: {}, tab: 'ver' };
@@ -6380,7 +6380,7 @@ function mpAdd(id, info) {
   MP.players[id] = { info, av, tag, tgt: { x: av.position.x, y: 0, z: av.position.z, yaw: 0 }, st: { pose: null, waveT: 0, jy: 0 }, moving: false, bubble: null, bT: 0 };
   if (MP.mundo && MMO.l.some(x => x.id === id)) setTimeout(mmoMarcas, 0); if (MP.mundo && MMO.carryId === id) setTimeout(() => mmoCarga(id), 0);
 }
-function mpDel(id) { if (MP.pend && MP.pend[id]) { try { Object.entries(MP.pend[id].give).forEach(([k, n]) => svAdd(k, n)); G().save(); } catch (e) {} delete MP.pend[id]; } if (TALK.calls[id]) { try { TALK.calls[id].close(); } catch (e) {} delete TALK.calls[id]; } if (TALK.aus[id]) { TALK.aus[id].srcObject = null; delete TALK.aus[id]; } const p = MP.players[id]; if (!p) return; if (S) S.scene.remove(p.av); delete MP.players[id]; }
+function mpDel(id) { if (MP.pend && MP.pend[id]) { try { Object.entries(MP.pend[id].give).forEach(([k, n]) => svAdd(k, n, 1)); G().save(); } catch (e) {} delete MP.pend[id]; } if (TALK.calls[id]) { try { TALK.calls[id].close(); } catch (e) {} delete TALK.calls[id]; } if (TALK.aus[id]) { TALK.aus[id].srcObject = null; delete TALK.aus[id]; } const p = MP.players[id]; if (!p) return; if (S) S.scene.remove(p.av); delete MP.players[id]; }
 function mpOn(m) {
   const p = MP.players[m.id]; if (!p) return;
   if (m.t === 'st') { const [x, y0, z, yaw, mv, pose, wv, jy] = m.s; let y = y0;
@@ -11373,7 +11373,8 @@ async function attrOpen() { try { if (document.getElementById('view3d').hidden) 
 function ptsFree() { const a = atP(); return Math.max(0, (Math.min(LV_MAX, lvlNow()) - 1) * ATTR_PER_LV - (a.spent || 0)); }
 function humHalo() { const g = new THREE.Group(), r = new THREE.Mesh(new THREE.TorusGeometry(.32, .025, 8, 32), new THREE.MeshBasicMaterial({ color: '#FFD25E', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); r.rotation.x = Math.PI / 2; r.position.y = 2.15; g.add(r); g.name = 'humHalo'; return g; }
 function svXP(n) { const p = G().P(); if (legOn('coronavida')) n *= 1.25; p.bonus = (p.bonus || 0) + Math.round(n * (S && S.hx ? 1 + frX('ale', .15, .05, .1) + atr('sab') * .2 : 1 + atr('sab') * .2)); }
-function svAdd(k, n) { if (k === 'money' && n > 0 && G() && G().khLocked && G().khLocked()) return; if (k === 'money' && n > 0 && legOn('samuel')) n = Math.round(n * 1.25); const s = svP(); if (n > 0 && R7_OF[k] && R7_OF[k][0] === 'fish') s.fishN = (s.fishN || 0) + n; s.inv[k] = Math.max(0, (s.inv[k] || 0) + n); }
+/* mio: no se ganó ahora. 1 = ya era tuyo (cofre, bolsa, cambio que vuelve), 2 = te lo da otra persona. Entra justo lo que es: sin el aumento de la Túnica de Samuel y sin contar como pesca */
+function svAdd(k, n, mio) { if (k === 'money' && n > 0 && mio !== 1 && G() && G().khLocked && G().khLocked()) return; if (k === 'money' && n > 0 && !mio && legOn('samuel')) n = Math.round(n * 1.25); const s = svP(); if (n > 0 && !mio && R7_OF[k] && R7_OF[k][0] === 'fish') s.fishN = (s.fishN || 0) + n; s.inv[k] = Math.max(0, (s.inv[k] || 0) + n); }
 /* con los Brazaletes de Bezalel, los materiales (no los denarios) cuestan la mitad */
 const svN = (k, n) => k !== 'money' && n > 0 && legOn('bezalel') ? Math.ceil(n / 2) : n;
 function svHas(need) { const s = svP(), I = t7Inv(s.inv); return Object.entries(need).every(([k, n]) => (I[k] || 0) >= svN(k, n)); }
@@ -12768,7 +12769,7 @@ function bagTimer() {
   if (el.textContent !== txt) el.textContent = txt; el.hidden = false; el.classList.toggle('urg', !b.guard && L <= 30);
 }
 function svPickBag() {
-  h3do(['M_Picking_Up', 'PickUp_Table'], 2.4, .8, 1.3); const s = svP(), b = s.bag, gs = gearState(); if (!b) return; Object.entries(b.inv).forEach(([k, n]) => svAdd(k, n)); b.tools.forEach(t => { if (!s.tools.includes(t)) s.tools.push(t); });
+  h3do(['M_Picking_Up', 'PickUp_Table'], 2.4, .8, 1.3); const s = svP(), b = s.bag, gs = gearState(); if (!b) return; Object.entries(b.inv).forEach(([k, n]) => svAdd(k, n, 1)); b.tools.forEach(t => { if (!s.tools.includes(t)) s.tools.push(t); });
   b.own.forEach(id => { if (!gs.own.includes(id)) gs.own.push(id); }); Object.assign(gs.eq, b.eq); s.bag = null; if (S.sv.bag) S.scene.remove(S.sv.bag.g); S.sv.bag = null; G().save(); reLook && reLook(); svToast('🎒 ¡Recuperaste tus cosas!'); svUI(); bagTimer();
 }
 
@@ -12828,7 +12829,7 @@ function invSurv(body) {
   body.querySelector('[data-a="eat"]').onclick = () => { svEat(); invSurv(body); }; body.querySelector('[data-a="craft"]').onclick = () => svCraft();
   const st = body.querySelector('[data-a="store"]'), tk = body.querySelector('[data-a="take"]');
   if (st) st.onclick = () => { if (!nearHome()) { svToast('Tenés que estar en tu casa para usar el cofre.'); return; } Object.entries(s.inv).forEach(([k, n]) => { s.chest[k] = (s.chest[k] || 0) + n; }); s.inv = {}; G().save(); invSurv(body); };
-  if (tk) tk.onclick = () => { if (!nearHome()) { svToast('Tenés que estar en tu casa para usar el cofre.'); return; } Object.entries(s.chest).forEach(([k, n]) => svAdd(k, n)); s.chest = {}; G().save(); invSurv(body); };
+  if (tk) tk.onclick = () => { if (!nearHome()) { svToast('Tenés que estar en tu casa para usar el cofre.'); return; } Object.entries(s.chest).forEach(([k, n]) => svAdd(k, n, 1)); s.chest = {}; G().save(); invSurv(body); };
 }
 function perksHtml(k) { const f = FRUITS.find(x => x[0] === k) || (k === 'sab' ? SABI : null); if (!f) return ''; const t = ft(k), ov = Math.min(FR6, Math.round((atP().ov || {})[k] || 0)); const nx = t < 5 ? `Con ${(t + 1) * 20}: ${esc(f[3][t])}` : !FR_POSE[k] || t >= 7 ? '' : t === 5 ? `Escalón 6, practicando este fruto al máximo (${ov} de ${FR6}): ${esc(f[3][5])}` : `Escalón 7, con una misión épica de ${esc(f[1].toLowerCase())}: ${esc(f[3][6])}`; return `<span class="sv-perk">${t ? `✓ ${esc(f[3][t - 1])}` : ''}${nx ? `${t ? ' · ' : ''}${nx}` : ''}</span>`; }
 function invAttr(body) {
@@ -12863,7 +12864,7 @@ function xRelay(c, m) { m.id = c.peer; if (!m.to || m.to === myId()) { mpX(m); i
 function mpX(m) {
   if (m.k === 'offer') return xOfferIn(m);
   if (m.k === 'offerOk') return xOfferOk(m);
-  if (m.k === 'offerNo') { const pd = MP.pend && MP.pend[m.id]; if (!pd) return; delete MP.pend[m.id]; Object.entries(pd.give).forEach(([k, n]) => svAdd(k, n)); G().save(); svUI && svUI(); G().toast(pName(m.id) + ' no aceptó el intercambio. Te devolvimos tus cosas.'); return; }
+  if (m.k === 'offerNo') { const pd = MP.pend && MP.pend[m.id]; if (!pd) return; delete MP.pend[m.id]; Object.entries(pd.give).forEach(([k, n]) => svAdd(k, n, 1)); G().save(); svUI && svUI(); G().toast(pName(m.id) + ' no aceptó el intercambio. Te devolvimos tus cosas.'); return; }
   if (m.k === 'gift') return xGiftIn(m);
   if (m.k === 'obraL') return obraIn(m);
   if (m.k === 'obraM') return obraMIn(m);
@@ -12946,10 +12947,10 @@ function xOfferIn(m) {
   const el = document.getElementById('v3sheet'), gift = !Object.keys(m.want || {}).length;
   el.innerHTML = `<div class="inv hx"><div class="inv-h"><b>${gift ? 'Un regalo' : 'Propuesta de intercambio'}</b></div><p class="sv-tip"><b>${esc(pName(m.id))}</b> te ${gift ? 'regala' : 'ofrece'}: ${esc(lst(m.give))}.</p>${gift ? '' : `<p class="sv-tip">A cambio te pide: ${esc(lst(m.want))}.</p>`}<div class="sv-row"><button class="x-ok">${gift ? 'Recibir' : 'Aceptar'}</button><button class="x-no">No, gracias</button></div></div>`;
   el.hidden = false;
-  el.querySelector('.x-ok').onclick = () => { if (!svHas(m.want || {})) { G().toast('No tenés lo que te piden.'); return; } svPay(m.want || {}); Object.entries(m.give || {}).forEach(([k, n]) => svAdd(k, n)); G().save(); svUI(); xSend({ k: 'offerOk', to: m.id, want: m.want }); el.hidden = true; G().toast(gift ? '¡Recibiste el regalo!' : '¡Intercambio hecho!'); };
+  el.querySelector('.x-ok').onclick = () => { if (!svHas(m.want || {})) { G().toast('No tenés lo que te piden.'); return; } svPay(m.want || {}); Object.entries(m.give || {}).forEach(([k, n]) => svAdd(k, n, 2)); G().save(); svUI(); xSend({ k: 'offerOk', to: m.id, want: m.want }); el.hidden = true; G().toast(gift ? '¡Recibiste el regalo!' : '¡Intercambio hecho!'); };
   el.querySelector('.x-no').onclick = () => { xSend({ k: 'offerNo', to: m.id, give: m.give }); el.hidden = true; };
 }
-function xOfferOk(m) { const pd = MP.pend && MP.pend[m.id]; if (!pd) return; delete MP.pend[m.id]; Object.entries(pd.want).forEach(([k, n]) => svAdd(k, n)); G().save(); svUI(); G().toast(pName(m.id) + ' aceptó. ' + (Object.keys(pd.want).length ? 'Recibiste ' + lst(pd.want) + '.' : '¡Gracias por tu generosidad!')); }
+function xOfferOk(m) { const pd = MP.pend && MP.pend[m.id]; if (!pd) return; delete MP.pend[m.id]; Object.entries(pd.want).forEach(([k, n]) => svAdd(k, n, 2)); G().save(); svUI(); G().toast(pName(m.id) + ' aceptó. ' + (Object.keys(pd.want).length ? 'Recibiste ' + lst(pd.want) + '.' : '¡Gracias por tu generosidad!')); }
 
 /* ---------- humildad: dar puntos de tus atributos ---------- */
 function humToday() { const s = svP(), a = atP(), day = Math.floor(s.play / SV.DAY); if (a.hDay !== day) { a.hDay = day; a.hN = 0; a.hTo = []; } return a; }
@@ -13143,7 +13144,7 @@ const SERV_PERKS = [
 ];
 function servV() { return svOn() ? (atP().serv || 0) : 0; }
 function servAdd(n, why) { const a = atP(); a.serv = (a.serv || 0) + n; G().save(); if (a.serv >= 15 && GBY.servidor && !gearState().own.includes('servidor')) gearGive(GBY.servidor, 'Por tu servicio'); }
-const costoDe = ([t, k, p]) => Math.max(price(p), t === 'r' ? SELL[k] || 0 : 0); /* con todos los descuentos, comprar nunca sale menos que lo que pagan por eso mismo */
+const costoDe = ([t, k, p]) => Math.max(price(p), t === 'r' ? Math.ceil((SELL[k] || 0) * (gearState().own.includes('samuel') ? 1.25 : 1)) : 0); /* con todos los descuentos, comprar nunca sale menos que lo que pagan por eso mismo (quien tiene la Túnica de Samuel cobra un 25 % más, y se la puede poner después de comprar) */
 function price(n) { let f = servV() >= 3 ? .9 : 1; if (S && S.hx) { f *= 1 - frX('gent', .15); const v = vilNearest(60); if (v) { const l = repLv(v.name); f *= l >= 5 ? .9 : l >= 4 ? .95 : 1; } if (S.haggle) f *= .8; } return Math.max(1, Math.round(n * f)); }
 function money() { return svP().inv.money || 0; }
 
