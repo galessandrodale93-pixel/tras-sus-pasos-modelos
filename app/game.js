@@ -2837,7 +2837,7 @@ function showLevelUp(r){
    <div><div class="big" id="luScore">0</div><span class="muted" style="font-size:14px;font-weight:800">puntos en esta etapa</span></div>
    <div class="stats"><div class="stat glass"><b>${st.correct}/${st.answered}</b><span>Correctas</span></div><div class="stat glass"><b>${fmt(gpts)}</b><span>En juegos</span></div><div class="stat glass"><b>${p.best}</b><span>Mejor racha</span></div></div>${mh}
    <div class="btns"><button class="primary" id="luGo">${next?'Seguir hacia '+next.name:'Ver el ranking'}</button></div>
-   ${next?'':'<p class="muted" style="margin:0;font-size:14px;font-weight:700">Terminaste la versión de prueba. Las próximas etapas llegan pronto.</p>'}</div>`;
+   ${next?'':'<p class="muted" style="margin:0;font-size:14px;font-weight:700">¡Terminaste Tras sus pasos! La historia de Jesús sigue en sus discípulos: la vas a vivir en el próximo curso, Hechos.</p>'}</div>`;
   $('#levelup').hidden=false;const sc=$('#luScore');
   setTimeout(()=>countTo(sc,0,(tpts+gpts)*PX,1300,()=>{const b=sc.getBoundingClientRect();sparks(b.left+Math.random()*b.width,b.top+Math.random()*b.height,6,1.2);}),300);
   $('#luGo').onclick=()=>{$('#levelup').hidden=true;$('#dim').classList.remove('on');if(next){toast(`Etapa ${r+2}: ${next.name}. Tocá la primera parada.`);}else{renderRank();show('rankView');}};
@@ -2915,7 +2915,7 @@ async function renderFamily(){
   famBusy=false;
   if(!ps.length){el.innerHTML='<p class="fam-empty">Todavía no hay personajes. Elegí Kids o Hero más arriba para crear el primero.</p>';return;}
   ps.sort((a,b)=>total(b)-total(a));
-  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/3 etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
+  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/${REGIONS.length} etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
   el.querySelectorAll('.fam-card').forEach(c=>c.onclick=()=>{const p=ps.find(x=>x.id===c.dataset.id);if(!p)return;setBranch(p.rama);contacto().then(ok=>{if(!ok)return;profiles=ps.filter(x=>x.rama===p.rama);current=p;enterMap();});});
 }
 $('#family').addEventListener('click',e=>{if(e.target.closest('[data-act="login"]'))openAuth();});
@@ -3400,7 +3400,7 @@ function openProg(){
   el.innerHTML=`<div class="prog-in" role="dialog" aria-label="Mi progreso"><button class="prog-x" aria-label="Cerrar">✕</button>
     <div class="prog-top"><label class="prog-phw" title="Cambiar mi foto">${ph?`<img class="prog-ph" src="${esc(ph)}" alt="" referrerpolicy="no-referrer">`:`<svg class="prog-ph" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg>`}<span class="prog-cam">📷</span><input type="file" accept="image/*" class="prog-file" hidden></label><div><small>${esc(p.name||'')}</small><b>Nivel ${n}</b><span>${esc(rank)}</span><button class="prog-chg" type="button">${ph?'Cambiar foto':'Poner mi foto'}</button>${p.photo?'<button class="prog-chg prog-del" type="button">Quitar</button>':''}</div></div>
     <div class="prog-xp"><div class="prog-bar"><i style="width:${Math.round((T-a)/(b-a)*100)}%"></i></div><small>${fmt(T-a)} de ${fmt(b-a)} puntos para el nivel ${n+1}</small></div>
-    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Exámenes</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/12</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
+    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Desafíos</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/12</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
     <h3>Tu camino</h3><p class="prog-now">Estás en la etapa ${r+1} de ${REGIONS.length} · <b>${esc(REGIONS[r].name)}</b></p><div class="prog-bar sm"><i style="width:${Math.round(q.done/q.total*100)}%"></i></div>
     <ol class="prog-st">${st}</ol>
     <button class="prog-med" data-a="med">🏅 Ver mis medallas</button></div>`;
@@ -3426,7 +3426,7 @@ async function renderRank(){
   catch(e){el.innerHTML='<li class="empty glass">No pudimos cargar el ranking. Revisá la conexión.</li>';return;}
   items=items.filter(i=>(i.puntos||0)>0);
   const me=P()&&P().rankId;
-  el.innerHTML=items.length?items.map((it,k)=>{let av={};try{av=JSON.parse(it.avatar||'{}');}catch(e){}av={g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av};return `<li class="glass ${it._id===me?'me':''}"><span class="pos">${k+1}</span><svg width="42" height="42" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(av)}</svg><span class="nm">${esc(it.apodo||'Jugador')}<small>${+it.etapas||0} de 3 etapas</small></span><span class="sc">${fmt(it.puntos||0)}</span></li>`;}).join(''):'<li class="empty glass" style="display:block">Todavía está vacío. Jugá tu primera parada y aparecés acá.</li>';
+  el.innerHTML=items.length?items.map((it,k)=>{let av={};try{av=JSON.parse(it.avatar||'{}');}catch(e){}av={g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av};return `<li class="glass ${it._id===me?'me':''}"><span class="pos">${k+1}</span><svg width="42" height="42" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(av)}</svg><span class="nm">${esc(it.apodo||'Jugador')}<small>${+it.etapas||0} de ${REGIONS.length} etapas</small></span><span class="sc">${fmt(it.puntos||0)}</span></li>`;}).join(''):'<li class="empty glass" style="display:block">Todavía está vacío. Jugá tu primera parada y aparecés acá.</li>';
 }
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pushCloud();});
 
