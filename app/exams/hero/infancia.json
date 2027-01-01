@@ -338,7 +338,8 @@
    "a": 0,
    "exp": "En el templo había un hombre justo y devoto llamado Simeón.",
    "ref": "Lucas 2:25",
-   "id": "inf-24"
+   "id": "inf-24",
+   "espera": "voz"
   },
   {
    "t": "mc",
@@ -558,34 +559,6 @@
    "id": "inf-m02"
   },
   {
-   "t": "mc",
-   "q": "¿Cuál es la primera frase de Jesús que registran los evangelios?",
-   "o": [
-    "Que tenía que estar en la casa de su Padre",
-    "Que el reino de Dios estaba cerca",
-    "Que lo siguieran",
-    "Que era el pan de vida"
-   ],
-   "a": 0,
-   "exp": "A los doce años, en el templo, les respondió eso a sus padres.",
-   "ref": "Lucas 2:49",
-   "id": "inf-m03"
-  },
-  {
-   "t": "mc",
-   "q": "¿Qué significa tékton, la palabra griega que se usa para el oficio de Jesús?",
-   "o": [
-    "Constructor",
-    "Pescador",
-    "Maestro",
-    "Pastor"
-   ],
-   "a": 0,
-   "exp": "Lo conocían como el carpintero; tékton es un constructor que trabajaba madera y piedra.",
-   "ref": "Marcos 6:3",
-   "id": "inf-m04"
-  },
-  {
    "t": "tf",
    "q": "Según Marcos, Jesús tuvo hermanos llamados Santiago, José, Judas y Simón, y también hermanas.",
    "a": true,
@@ -630,20 +603,6 @@
    "exp": "Jesús creció rezando las oraciones de Israel, como el Shemá.",
    "ref": "Deuteronomio 6:4-5",
    "id": "inf-m07"
-  },
-  {
-   "t": "app",
-   "q": "Hay una tarea de tu casa que siempre esquivás. ¿Qué harías si querés crecer como Jesús en Nazaret?",
-   "o": [
-    "La hacés sin que te la pidan y sin anunciarlo",
-    "Esperás a que alguien más la haga",
-    "La hacés solo si te pagan",
-    "La hacés y la publicás para que todos vean"
-   ],
-   "a": 0,
-   "exp": "Dios también obra en lo cotidiano. Ese es el desafío de esta etapa.",
-   "ref": "Lucas 2:51-52",
-   "id": "inf-m08"
   }
  ]
 }
