@@ -53,6 +53,7 @@ Everoom es de Habitat CFM, un centro de formación ministerial de Buenos Aires.
 - Cuenta: nombre y mail, para ingresar. Viajan cifrados. Se pueden borrar.
 - Preguntas a Esdras: las procesa Anthropic; se guardan 90 días sin nombre ni cuenta, y se puede elegir que no se guarden.
 - Registro del año (días y cantidad de lecturas): ligado a la cuenta.
+- Mi año: el versículo y las metas quedan en la cuenta. Una meta puede hablar de salud, familia o trabajo, y se declara.
 - Notas y subrayados: solo en el celular.
 - Sin publicidad, sin rastreo, sin compras.
 - Contenido generado con inteligencia artificial: sí (Esdras), con forma de avisar de una respuesta.
