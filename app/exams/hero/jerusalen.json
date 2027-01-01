@@ -679,20 +679,6 @@
    "id": "jer-m06"
   },
   {
-   "t": "mc",
-   "q": "¿Cuál fue el nuevo mandamiento que Jesús dio en la última cena?",
-   "o": [
-    "Que se amen unos a otros como él los amó",
-    "Que guarden el sábado",
-    "Que no coman cerdo",
-    "Que vayan al templo cada día"
-   ],
-   "a": 0,
-   "exp": "Lo dijo después de lavarles los pies.",
-   "ref": "Juan 13:34",
-   "id": "jer-m07"
-  },
-  {
    "t": "app",
    "q": "En tu casa hay una tarea humilde que nadie quiere hacer. ¿Qué harías como Jesús con la toalla?",
    "o": [

@@ -649,20 +649,6 @@
   },
   {
    "t": "mc",
-   "q": "¿A quién le prometió Jesús que estaría con él en el paraíso?",
-   "o": [
-    "A uno de los criminales, arrepentido",
-    "A Pilato",
-    "Al oficial romano",
-    "A Pedro"
-   ],
-   "a": 0,
-   "exp": "Gracia para un criminal arrepentido a último momento.",
-   "ref": "Lucas 23:43",
-   "id": "cru-m03"
-  },
-  {
-   "t": "mc",
    "q": "La frase Dios mío, Dios mío, ¿por qué me has abandonado? es el comienzo de…",
    "o": [
     "El Salmo 22",
@@ -702,14 +688,6 @@
    "exp": "Es el versículo de esta etapa.",
    "ref": "Romanos 5:8",
    "id": "cru-m06"
-  },
-  {
-   "t": "tf",
-   "q": "Al pie de la cruz, Jesús encomendó a su mamá al cuidado de Juan.",
-   "a": true,
-   "exp": "Cuidó a su madre en medio del dolor.",
-   "ref": "Juan 19:26-27",
-   "id": "cru-m07"
   },
   {
    "t": "app",

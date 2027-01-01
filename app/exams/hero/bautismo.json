@@ -582,40 +582,12 @@
    "id": "bau-m02"
   },
   {
-   "t": "mc",
-   "q": "¿Cuántos días ayunó Jesús en el desierto?",
-   "o": [
-    "Cuarenta",
-    "Siete",
-    "Doce",
-    "Tres"
-   ],
-   "a": 0,
-   "exp": "Después del ayuno vinieron las tres tentaciones.",
-   "ref": "Mateo 4:2",
-   "id": "bau-m03"
-  },
-  {
    "t": "tf",
    "q": "En la segunda tentación el diablo también citó un salmo, pero sacado de contexto.",
    "a": true,
    "exp": "Por eso no alcanza con citar la Biblia: hay que entenderla bien, como hizo Jesús.",
    "ref": "Mateo 4:6",
    "id": "bau-m04"
-  },
-  {
-   "t": "mc",
-   "q": "¿De qué libro sacó Jesús sus tres respuestas al diablo?",
-   "o": [
-    "Deuteronomio",
-    "Salmos",
-    "Isaías",
-    "Génesis"
-   ],
-   "a": 0,
-   "exp": "Las tres respuestas vienen de Deuteronomio 6 a 8.",
-   "ref": "Deuteronomio 6–8",
-   "id": "bau-m05"
   },
   {
    "t": "tf",

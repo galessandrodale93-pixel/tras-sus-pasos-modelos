@@ -564,20 +564,6 @@
    "id": "mil-41"
   },
   {
-   "t": "mc",
-   "q": "¿Para qué escribió Juan las señales en su evangelio?",
-   "o": [
-    "Para que creamos que Jesús es el Mesías, el Hijo de Dios, y tengamos vida",
-    "Para asustar a los romanos",
-    "Para que aprendamos a hacer milagros",
-    "Para contar la historia de Israel"
-   ],
-   "a": 0,
-   "exp": "Cada señal es como un cartel en el camino: hay que seguir hacia donde apunta.",
-   "ref": "Juan 20:31",
-   "id": "mil-m01"
-  },
-  {
    "t": "order",
    "q": "Ordená las siete señales como aparecen en el evangelio de Juan",
    "items": [
@@ -639,28 +625,6 @@
    "exp": "Por eso sus oyentes entendían que Jesús hablaba como Dios.",
    "ref": "Éxodo 3:14",
    "id": "mil-m05"
-  },
-  {
-   "t": "tf",
-   "q": "Cuando le bajaron el paralítico por el techo, Jesús primero le perdonó los pecados y después lo sanó.",
-   "a": true,
-   "exp": "Mostró que tenía autoridad para perdonar, algo que solo Dios puede hacer.",
-   "ref": "Marcos 2:1-12",
-   "id": "mil-m06"
-  },
-  {
-   "t": "mc",
-   "q": "¿Qué devolvía Jesús, además de la salud, cuando sanaba a alguien excluido?",
-   "o": [
-    "Su lugar en la familia y en la comunidad",
-    "Su dinero perdido",
-    "Un puesto en el templo",
-    "Nada más que la salud"
-   ],
-   "a": 0,
-   "exp": "Por eso le dijo hija a la mujer, tocó a los leprosos y llamó a Bartimeo delante de todos.",
-   "ref": "Marcos 5:34",
-   "id": "mil-m07"
   },
   {
    "t": "app",

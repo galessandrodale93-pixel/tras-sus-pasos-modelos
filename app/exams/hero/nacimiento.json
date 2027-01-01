@@ -607,20 +607,6 @@
    "id": "nac-m03"
   },
   {
-   "t": "mc",
-   "q": "¿Qué significa el nombre Jesús?",
-   "o": [
-    "El Señor salva",
-    "Dios con nosotros",
-    "Hijo de David",
-    "Príncipe de paz"
-   ],
-   "a": 0,
-   "exp": "Jesús significa el Señor salva. Emanuel, el otro nombre, significa Dios está con nosotros.",
-   "ref": "Mateo 1:21-23",
-   "id": "nac-m04"
-  },
-  {
    "t": "tf",
    "q": "La palabra que usa Juan para decir que Jesús vino a vivir entre nosotros es la misma que se usaba para armar una carpa.",
    "a": true,
@@ -641,26 +627,6 @@
    "exp": "La encarnación es el centro de la Navidad: Dios se hizo hombre.",
    "ref": "Juan 1:14",
    "id": "nac-m06"
-  },
-  {
-   "t": "match",
-   "q": "Uní cada regalo de los magos con lo que significaba",
-   "p": [
-    [
-     "Oro",
-     "Rey"
-    ],
-    [
-     "Incienso",
-     "Dios"
-    ],
-    [
-     "Mirra",
-     "Su muerte"
-    ]
-   ],
-   "exp": "Los regalos anunciaban quién era el niño: rey, Dios y el que iba a morir por nosotros.",
-   "id": "nac-m07"
   },
   {
    "t": "app",
