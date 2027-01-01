@@ -1,0 +1,12 @@
+ok  con cuenta: ['google', 'canje', 'wix con pase', 'novedades False']
+ok  cuenta nueva con novedades: ['google', 'canje', 'wix con pase', 'novedades True']
+ok  apagado: ['wix 0e6a', 'novedades False']
+ok  respaldo: ['google', 'canje', 'wix 0e6a', 'novedades False']
+ok  cancelado: se ven los botones y la dirección queda limpia
+ok  aviso de los 2 minutos en deeperoom: ['google', 'canje', 'wix con pase', 'novedades False']
+ok  aviso de los 2 minutos en everoom: ['google', 'canje', 'wix con pase', 'novedades False']
+ok  aviso de los 2 minutos en preacheroom: ['google', 'canje', 'wix con pase', 'novedades False']
+ok  aviso de los 2 minutos en www: ['google', 'canje', 'wix con pase', 'novedades False']
+ok  dentro de Instagram: Facebook y mail, sin Google
+ok  restablecer la contraseña con una sesión guardada sigue en su formulario
+Google: todo bien
