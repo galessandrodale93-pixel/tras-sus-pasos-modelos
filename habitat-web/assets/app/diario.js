@@ -177,7 +177,7 @@ async function abrir() {
 }
 async function montar(donde) {
   el = donde;
-  if (!A || !A.loggedIn()) { el.innerHTML = (function (p) { return p ? '<blockquote style="max-width:560px;margin:0 auto 18px;text-align:center;font:500 21px/1.45 var(--serif)">' + esc(p.versiculo) + ' <cite style="display:block;font:600 15px/1.4 var(--sans,inherit);margin-top:8px">' + esc(p.cita) + '</cite></blockquote>' : ''; })(nuevo()) + '<p class="cx-empty" style="text-align:center">' + (nuevo() ? 'Este versículo te espera. Ingresá, y escribí lo que Dios te habló: tu diario se guarda en tu cuenta.' : 'Tu diario se guarda en tu cuenta.') + '</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
+  if (!A || !A.loggedIn()) { el.innerHTML = (function (p) { return p ? '<blockquote style="max-width:560px;margin:0 auto 18px;text-align:center;font:500 21px/1.45 var(--serif)">' + esc(p.versiculo) + ' <cite style="display:block;font:600 15px/1.4 var(--sans,inherit);margin-top:8px">' + esc(p.cita) + '</cite></blockquote>' : ''; })(nuevo()) + '<p class="cx-empty" style="text-align:center">' + (nuevo() ? 'Este versículo te espera. Ingresá, y escribí lo que Dios te habló: tu diario se guarda en tu cuenta.' : 'Escribí de día lo que Dios te habla, y a la noche leelo antes de dormir. Se guarda en tu cuenta y solo lo ves vos.') + '</p><p style="text-align:center"><a class="btn btn-gold" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
   if ($('.dj')) { el.querySelectorAll('textarea').forEach(crece); if (falto()) otra(); else if (yo) alDia(); return; }
   mes = new Date(); mes = new Date(mes.getFullYear(), mes.getMonth(), 1); marco();
   el.addEventListener('click', async function (ev) {
@@ -187,7 +187,7 @@ async function montar(donde) {
     if (a === 'lupa') { var i = $('#djQ'); i.hidden = !i.hidden; if (i.hidden) { if (busca) { i.value = ''; busca = ''; L = []; cargar(); } } else { salvarTodo(); i.focus(); } }
     if (a === 'ed') { if (abierto && abierto._sucia) await guardar(abierto); abierto = e; pintar(); var t = $('#dj-ed'); if (t) { t.focus(); } }
     if (a === 'leer') noche([e]);
-    if (a === 'noche') { await Promise.race([salvarTodo(), new Promise(function (r) { setTimeout(r, 2500); })]); var V = L.filter(lleno), k = V.length ? dk(V[0].f) : ''; noche(V.filter(function (x) { return dk(x.f) === k; })); }
+    if (a === 'noche') { await Promise.race([salvarTodo(), new Promise(function (r) { setTimeout(r, 2500); })]); var V = L.filter(lleno); if (!V.length && !busca) try { V = (await delMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))).filter(lleno); } catch (x) {} var k = V.length ? dk(V[0].f) : ''; noche(V.filter(function (x) { return dk(x.f) === k; })); }
     if (a === 'wm' || a === 'wa') { var o = b.textContent; b.textContent = 'preparando…'; try { await descargar(a === 'wm' ? 'mes' : 'anio'); b.textContent = o; } catch (x) { b.textContent = 'no se pudo, tocá de nuevo'; } }
   });
   await abrir();
