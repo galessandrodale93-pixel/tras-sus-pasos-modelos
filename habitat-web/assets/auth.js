@@ -27,7 +27,7 @@
      Lo que ya está en la cuenta (s) se borra del aparato; lo que falta subir se aparta con el nombre de su dueño y vuelve cuando esa persona ingresa. */
   function apartaAnio() { ['d', 'e', 'p', 'm'].forEach(function (x) { var k = 'habitat:anio-' + x, L = get(k), t; if (!L || !L.o) return; t = localStorage.getItem(k); localStorage.removeItem(k); if (!L.s) try { localStorage.setItem(k + ':' + L.o + ':' + Date.now(), t); } catch (e) { try { localStorage.setItem(k, t); } catch (x) {} } }); try { document.dispatchEvent(new CustomEvent('habitat:metas')); } catch (e) {} }
   // cada ingreso lleva su marca: así una pestaña vieja de otra persona no se confunde con quien está ahora
-  function cierraSesion() { set(KM, null); set('habitat:ses', null); apartaAnio(); set('ev-charla', null); } // ev-charla: la charla con Esdras de Everoom, que solo vive en el aparato
+  function cierraSesion() { set(KM, null); set('habitat:ses', null); apartaAnio(); set('ev-charla', null); set('hb-dr', null); } // ev-charla: la charla con Esdras de Everoom, que solo vive en el aparato; hb-dr: la pregunta a medio escribir
 
   async function visitor() {
     var t = get(K);
