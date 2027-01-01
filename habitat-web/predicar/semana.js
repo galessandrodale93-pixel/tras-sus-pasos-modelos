@@ -29,7 +29,9 @@ const borra0=()=>{try{sessionStorage.removeItem(KB)}catch(e){}},anota0=x=>{if(!x
 const borr0=()=>{let b=null;try{b=JSON.parse(sessionStorage.getItem(KB))}catch(e){}if(!b||!b.x)return '';const f=firm0();if(!b.f||b.f===f){anota0(b.x);return b.x}if(!f){borra0();return ''}
  // la sesión se renovó, o es otra persona: se espera a saber de quién es la cuenta
  if(window.PreacheroomCuenta?.estado()!=='ok')return '';if(b.o&&b.o===due0()){anota0(b.x);return b.x}borra0();return ''};
-document.addEventListener('input',e=>{if(e.target.id==='ch-x')anota0(e.target.value)});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='ch-x')anota0(t.value);
+ // «Después de predicar» se guarda mientras se escribe
+ const k={'rc-h':'hizo','rc-o':'otra'}[t.id],id=k&&ho.querySelector('[data-a=rds]')?.dataset.id;if(id)pon(KT,reco().map(x=>x.id==id?{...x,[k]:t.value}:x))});
 const AS={
 tip:d=>{TI=+d.i;const x=$('#ch-x').value;quieto();$('#ch-x').value=x},
 chg:()=>{const e=$('#ch-x'),x=e.value.trim();if(!x){e.focus();aviso('Escribí algo y lo guardo en tu cuaderno.');return}if(!pon(KC,[{id:Date.now(),t:TI,x},...chis()]))return;borra0();if(S.v==='home'){e.value='';e.blur();const v=$('#ch-v');v.hidden=false;v.classList.remove('va');void v.offsetWidth;v.querySelector('p').textContent=x;v.classList.add('va')}else quieto();S.v==='home'?avisoC('Quedó en tu Cuaderno.'):aviso('Guardado. Es la primera de tu lista.')},
