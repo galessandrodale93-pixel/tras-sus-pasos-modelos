@@ -606,7 +606,7 @@ function waterNormalTex() {
 // reflejo del cielo: una sola vez, un cielo claro de mediodía
 function waterEnv(renderer) {
   if (WATER.env) return WATER.env; const sc = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 12), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 vP;void main(){float h=max(vP.y,0.);gl_FragColor=vec4(mix(vec3(.86,.9,.93),vec3(.32,.56,.86),pow(h,.6)),1.);}' });
-  sc.add(new THREE.Mesh(g, m)); const pm = new THREE.PMREMGenerator(renderer); WATER.env = pm.fromScene(sc, 0, .1, 100).texture; pm.dispose(); g.dispose(); m.dispose(); return WATER.env;
+  sc.add(new THREE.Mesh(g, m)); const pm = new THREE.PMREMGenerator(renderer); WATER.rt = pm.fromScene(sc, 0, .1, 100); WATER.env = WATER.rt.texture; pm.dispose(); g.dispose(); m.dispose(); return WATER.env;
 }
 function waterMat(hx, flow) {
   const nm = waterNormalTex().clone(), cn = waterNormalTex().clone(); nm.needsUpdate = cn.needsUpdate = true; nm.repeat.set(1, 1); cn.repeat.set(1, 1);
@@ -656,7 +656,7 @@ function skyLoad(sky, kids, r) {
 // luz del cielo para los materiales (PMREM), una vez por fase
 function skyEnv() {
   if (!S || !SKY.t0 || !SKY.t1 || QUAL.lv === 0) return; const r = S.renderer; if (!SKY.gen) SKY.gen = new THREE.PMREMGenerator(r);
-  [0, 1].forEach(i => { if (SKY.env[i]) return; const src = SKY['t' + i].clone(); src.colorSpace = THREE.SRGBColorSpace; src.mapping = THREE.EquirectangularReflectionMapping; src.offset.x = -SKY.rot[i] / 6.2831853; src.needsUpdate = true; SKY.env[i] = SKY.gen.fromEquirectangular(src).texture; });
+  [0, 1].forEach(i => { if (SKY.env[i]) return; const src = SKY['t' + i].clone(); src.colorSpace = THREE.SRGBColorSpace; src.mapping = THREE.EquirectangularReflectionMapping; src.offset.x = -SKY.rot[i] / 6.2831853; src.needsUpdate = true; const rt = SKY.gen.fromEquirectangular(src); (SKY.rt = SKY.rt || []).push(rt); SKY.env[i] = rt.texture; });
   if (S.dayI != null) S.scene.environment = SKY.env[S.dayI] || null;
 }
 // parte una malla grande (terreno, montañas) en franjas a lo largo de z que comparten los mismos buffers: la cámara recorta lo que no ve
@@ -10964,14 +10964,22 @@ addEventListener('pagehide', () => posSave(true)); document.addEventListener('vi
 /* antes de armar otro mundo en la misma página (crear la cuenta, cambiar de jugador o pasar de Kids a Hero) se suelta el anterior: si no, el celular cargaba con los dos.
    Lo compartido (modelos, texturas guardadas) no se vacía: dispose() libera la copia de la placa de video y el mundo nuevo la vuelve a subir */
 function soltarMundo() {
-  const v = S, sc = v.scene, R = v.renderer; S = null; S0 = null;
+  const v = S; S = null; S0 = null;
+  /* lo que se dibuja una sola vez y vivía en ese mundo se arma de nuevo en el próximo: si no, la persona de «Tu camino», la caña, la luz de las poses, la pieza por construir y el aviso «Seguí la luz» no aparecían */
+  CAM.npc = {}; CAM.ring = CAM.carry = null; CAM.run = 0; POSE.rays = null; POSE.cine = 0; TOOLH.line = TOOLH.bob = TOOLH.net = TOOLH.fish = null; BLD.ghost = BLD.gt = null; P3.dawn = P3.run = null; INI.luz = 0; MUEVE.t = 0;
+  try { soltarPiezas(v); } catch (e) { console.warn('soltar mundo', e); } /* soltar nunca puede frenar la entrada: si algo falla, el mundo nuevo se arma igual */
+  try { v.renderer.dispose(); } catch (e) {}
+  for (const k of Object.keys(v)) if (k !== 'renderer') v[k] = null;
+}
+function soltarPiezas(v) {
+  const sc = v.scene;
   try { if (v.perd) v.cv.removeEventListener('webglcontextlost', v.perd); } catch (e) {}
   const suya = o => { o = o && (o.sp || o); if (!o || !o.parent) return true; while (o.parent) o = o.parent; return o === sc; }; for (const L of [LBOB, POILB, PLS.L, ATLAS.roman.list, ATLAS.foam.list]) { const q = L.filter(o => !suya(o)); L.length = 0; for (const o of q) L.push(o); } poiLbTick.act = [];
   const ya = new Set(), fuera = o => { if (!o || ya.has(o) || !o.dispose) return; ya.add(o); try { o.dispose(); } catch (e) {} };
-  sc.traverse(o => { fuera(o.geometry); for (const m of o.material ? [].concat(o.material) : []) { if (!m || ya.has(m)) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) fuera(t); } for (const k in m.uniforms || {}) { const t = (m.uniforms[k] || {}).value; if (t && t.isTexture) fuera(t); } fuera(m); } if (o.shadow && o.shadow.map) { fuera(o.shadow.map); o.shadow.map = null; } });
+  sc.traverse(o => { if (o.isInstancedMesh) fuera(o); /* sus matrices también están en la placa */ if (o.skeleton) fuera(o.skeleton); fuera(o.geometry); for (const m of o.material ? [].concat(o.material) : []) { if (!m || ya.has(m)) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) fuera(t); } for (const k in m.uniforms || {}) { const t = (m.uniforms[k] || {}).value; if (t && t.isTexture) fuera(t); } fuera(m); } if (o.shadow && o.shadow.map) { fuera(o.shadow.map); o.shadow.map = null; } });
   if (v.fxC) { (v.fxC.passes || []).forEach(fuera); fuera(v.fxC); }
-  /* los reflejos del cielo los dibujó el mundo anterior: se hacen de nuevo */ for (const k in SKY.env) { const t = SKY.env[k]; fuera(t && (t.renderTarget || t)); } fuera(SKY.gen); SKY.env = {}; SKY.gen = null; fuera(WATER.env); WATER.env = null; P3.dawn = P3.run = null;
-  R.dispose(); for (const o of sc.children) o.parent = null; sc.children = []; for (const k of Object.keys(v)) if (k !== 'renderer') v[k] = null;
+  /* los reflejos del cielo los dibujó el mundo anterior: se hacen de nuevo */ (SKY.rt || []).forEach(fuera); fuera(SKY.gen); SKY.env = {}; SKY.rt = []; SKY.gen = null; fuera(WATER.rt); WATER.env = WATER.rt = null;
+  for (const o of sc.children) o.parent = null; sc.children = [];
 }
 /* ---------- entrada pública ---------- */
 let loading = null, builtFor = null;
