@@ -1,5 +1,5 @@
 // El recorrido del año, por libros o por temas, y la hoja de cada mes para el pastor
-let MV=-1,HM=null;
+let MV=-1,HM=null,AN9=0;
 const may=s=>s[0].toUpperCase()+s.slice(1);
 const enMes=(a,m)=>reco().filter(r=>+r.f.slice(0,4)===a&&(m<0||+r.f.slice(5,7)===m+1)).sort((x,y)=>x.f<y.f?-1:1);
 const orden=l=>{const c={};l.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1])};
@@ -18,7 +18,8 @@ const esperan=T=>{const ya=new Set(T.flatMap(r=>r.s||[])),s=Math.floor(Date.now(
 const fila=r=>{const m=MES[+r.f.slice(5,7)-1];return `<button data-a="${(r.s||[]).length?'rli':'rdo'}" data-i="${r.l}" data-id="${r.id}"><i style="${foto((r.s||[])[0]||'La Palabra')}"></i><span><b>${E(r.t||'Prédica en '+L66[r.l][0])}</b><small>${+r.f.slice(8)} de ${m} · ${L66[r.l][0]}</small></span></button>`};
 const PA3=[['Anotás','qué predicaste cada semana','<path d="M20 4C12 4 7 9 6 17l-2 3M6 17c6 1 12-3 14-13M9 13l5-4"/>'],['Descubrís','de qué viniste hablando y qué falta','<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'],['Compartís','una hoja del mes con tu iglesia','<path d="M12 15V3M7.500 7.500 12 3l4.500 4.500M5 12v8h14v-8"/>']];
 const tres3=()=>`<ol class="pa3">${PA3.map(x=>`<li><svg viewBox="0 0 24 24" aria-hidden="true">${x[2]}</svg><p><b>${x[0]}</b>${x[1]}</p></li>`).join('')}</ol>`;
-const recorrido=()=>{const T=enMes(ANO,-1),te=orden(T.flatMap(r=>r.s||[])),li=Object.fromEntries(orden(T.map(r=>L66[r.l][0]))),nl=Object.keys(li).length,ms=[...Array(12).keys()].reverse().filter(m=>enMes(ANO,m).length),otros=reco().some(r=>+r.f.slice(0,4)!==ANO);let k=0;
+// si en el año que empieza todavía no hay ninguna, se abre en el último que sí tiene
+const recorrido=()=>{if(!AN9&&reco().length){AN9=1;const a=reco().map(r=>+r.f.slice(0,4)).filter(y=>y<=ANO);if(a.length&&!a.includes(ANO))ANO=Math.max(...a)}const T=enMes(ANO,-1),te=orden(T.flatMap(r=>r.s||[])),li=Object.fromEntries(orden(T.map(r=>L66[r.l][0]))),nl=Object.keys(li).length,ms=[...Array(12).keys()].reverse().filter(m=>enMes(ANO,m).length),otros=reco().some(r=>+r.f.slice(0,4)!==ANO);let k=0;
 const gs=BIB.slice(0,5).map(g=>[g[0],g[1]]);gs.push(['Cartas y Apocalipsis',[...BIB[5][1],...BIB[6][1]]]);
 return `${cabe('Lo tuyo','Tus prédicas','Anotá las que vas dando, y mirá de qué viene escuchando tu iglesia.',DIB.crono)}<div class="cx wc rcv">
 ${T.length?'':tres3()}<button class="b g anc" data-a="sup">Anotar una prédica</button>${avisoMes()}
