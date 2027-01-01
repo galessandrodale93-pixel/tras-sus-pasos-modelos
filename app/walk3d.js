@@ -6958,7 +6958,7 @@ function gearGive(it, why) {
   if (it.r === 'l' && MP.code) { try { mpSend({ t: 'leg', id: MP.peer && MP.peer.id, g: it.id }); } catch (e) {} }
   if (S && S.av) S.av.userData.leg = undefined;
   const el = document.getElementById('v3pop'); if (!el) return; const R = RAR[it.r];
-  el.innerHTML = `<span class="ic" style="background:${R[1]}33;border:1px solid ${R[1]}">${icoGear(it)}</span><span class="tx"><small style="color:${R[1]}">${esc(why)} · ${R[0]}</small><b>${esc(it.name)}</b><em class="gp-tip">Ponétela desde la mochila</em></span>`;
+  el.innerHTML = `<span class="ic" style="background:${R[1]}33;border:1px solid ${R[1]}">${icoGear(it)}</span><span class="tx"><small style="color:${R[1]}">${esc(why)} · ${R[0]}</small><b>${esc(it.name)}</b><em class="gp-tip">Está en tu mochila</em></span>`;
   el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(pop.t); pop.t = setTimeout(() => { el.classList.remove('on'); el.hidden = true; }, 4200);
   tone3d(); const b = document.getElementById('v3bag'); if (b) { b.classList.remove('nw'); void b.offsetWidth; b.classList.add('nw'); }
 }
