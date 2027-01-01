@@ -53,7 +53,7 @@ const ti=s=>{y+=58;tx(s.toUpperCase(),`600 27px ${SA}`,'#d9b878',44);y+=10};
 if(pinta){g.save();g.translate(W/2-60,y);g.scale(5,5);g.fillStyle='#f0a93f';g.shadowColor='rgba(255,160,60,.8)';g.shadowBlur=50;g.fill(new Path2D(FLA));g.restore()}y+=150;
 tx(may(MES[D.m]),`500 130px ${SE}`,'#f6f0e4',140);tx(`${D.a} · ${cuantasP(D.R.length)}`,`500 34px ${SA}`,'#d8cfb8',50);
 if(D.te.length){ti('De qué hablamos');D.te.slice(0,6).forEach(([t],i)=>tx(t,`500 ${i?58:78}px ${SE}`,i?'#f3e2ba':'#ffd995',i?68:88,2))}
-ti('Las prédicas');D.R.slice(0,8).forEach(r=>{tx(r.t||'Prédica en '+L66[r.l][0],`500 48px ${SE}`,'#f6f0e4',56,2);tx(L66[r.l][0],`500 28px ${SA}`,'#c3c9bc',50)});
+ti('Las prédicas');D.R.slice(0,8).forEach(r=>{tx(r.t||'Prédica en '+L66[r.l][0],`500 48px ${SE}`,'#f6f0e4',56,2);tx(L66[r.l][0],`500 28px ${SA}`,'#c3c9bc',50)});if(D.R.length>8)tx(`y ${D.R.length-8} más`,`500 34px ${SA}`,'#e9d5a8',56);
 ti('Para seguir leyendo');D.fu.forEach((f,i)=>tx(`Semana ${i+1}: ${f[0]}`,`500 46px ${SE}`,'#f3e2ba',62,2));
 y+=60;tx('«Así será mi palabra que sale de mi boca: no volverá a mí vacía»',`italic 500 42px ${SE}`,'#e9d5a8',54);tx('Isaías 55:11',`600 26px ${SA}`,'#d9b878',50);y+=40;tx('PREACHEROOM',`500 40px ${SE}`,'#d9b878',60);return y+90};
 const h=Math.max(1350,Math.ceil(dib(0)));c.height=h;const f=g.createLinearGradient(0,0,0,h);f.addColorStop(0,'#0a1410');f.addColorStop(.35,'#1b3a2e');f.addColorStop(1,'#0a1410');g.fillStyle=f;g.fillRect(0,0,W,h);g.strokeStyle='rgba(217,184,120,.55)';g.lineWidth=2;g.strokeRect(40,40,W-80,h-80);dib(1);return c}
