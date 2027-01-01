@@ -11701,7 +11701,7 @@ function t7Start(k, i, tier) {
   const d = tl - tier, key = k + i;
   if (d <= -2) { const now = performance.now(); if (!st.t7warn || st.t7warn.key !== key || now - st.t7warn.t > 6000) { st.t7warn = { key, t: now }; svToast(`⚠️ Tu ${lc1(t7Name(type, tl))} no va a aguantar: ${rn} pide una herramienta de nivel ${tier - 1} o más. Si igual querés intentar, tocá otra vez y se va a romper.`, 'Esta herramienta no va a aguantar. Si igual querés intentar, tocá otra vez y se va a romper.'); return; } st.t7warn = null; }
   st.work = { k, i, type, tl, tier, d, hits: 0, need: t7Need(d, tier), t: 0, n: 0, brk: d <= -2 ? 3 : 0, label: `${T.ing} ${rn}` };
-  S.joy.x = 0; S.joy.y = 0; svToast(`${T.ic} ${T.ing} ${rn} con ${lc1(t7Name(type, tl))}. Sigue solo; movete o tocá E para parar.` + (d === -1 ? ' Le cuesta: se va a gastar rápido.' : ''), 'Trabajando. Sigue solo; movete o tocá E para parar.'); svUI();
+  S.joy.x = 0; S.joy.y = 0; svToast(`${T.ic} ${T.ing} ${rn} con ${lc1(t7Name(type, tl))}. Sigue solo; caminá o tocá otra vez para parar.` + (d === -1 ? ' Le cuesta: se va a gastar rápido.' : ''), 'Trabajando. Sigue solo; caminá o tocá otra vez para parar.'); svUI();
 }
 function t7Wear(type, t, n) { const P = t7P()[type]; if (P[t] == null || P[t] < 0) return false; P[t] = Math.max(0, P[t] - n); if (P[t] === 0) { delete P[t]; return true; } return false; }
 function t7Tick(dt) {
@@ -11986,7 +11986,7 @@ function jobStart(n, jk) { const J = JOB[jk], c = J.c(n); if (!(c > 0)) return f
   let tier = 1, tl = 0, d = 0, res = J.res(n), lab = J.ing;
   const JT = typeof J.ty === 'function' ? J.ty(n) : J.ty, JG = typeof J.g === 'function' ? J.g(n) : J.g, cost = jk === 'z7' ? Z7.nodes[n.i].cost : null;
   if (JT) { tier = J.tier(n); tl = t7Best(JT); const rn = lc1(R7[JG].n[tier - 1]); if (!tl) { svToast(`${T7[JT].ic} Necesitás ${lc1(t7Name(JT, 1))} o una mejor. Se consigue en el puesto del oficio.`, 'Necesitás una herramienta. Se consigue en el puesto del oficio.'); return true; } d = tl - tier; if (d <= -2) { svToast(`⚠️ Tu ${lc1(t7Name(JT, tl))} no alcanza: ${rn} pide una herramienta de nivel ${tier - 1} o más.`, 'Esta herramienta no va a aguantar. Si igual querés intentar, tocá otra vez y se va a romper.'); return true; } if (cost && !svHas(cost)) { svToast('🧺 Para teñir necesitás lana: una por cada pieza.'); return true; } res = r7k(JG, tier); lab = `${cost ? 'Tiñendo' : T7[JT].ing} ${rn}`; }
-  S.sv.work = { job: 1, jk, nn: n, c, k: 'job', n: 0, hits: 0, need: t7Need(d, tier), t: 0, label: lab, res, base: J.res(n), ty: JT, tl, tier, d, cost }; S.joy.x = 0; S.joy.y = 0; svToast(`${J.ic} ${J.ing}. Sigue solo; movete o tocá E para parar.`, 'Trabajando. Sigue solo; movete o tocá E para parar.'); svUI(); return true; }
+  S.sv.work = { job: 1, jk, nn: n, c, k: 'job', n: 0, hits: 0, need: t7Need(d, tier), t: 0, label: lab, res, base: J.res(n), ty: JT, tl, tier, d, cost }; S.joy.x = 0; S.joy.y = 0; svToast(`${J.ic} ${J.ing}. Sigue solo; caminá o tocá otra vez para parar.`, 'Trabajando. Sigue solo; caminá o tocá otra vez para parar.'); svUI(); return true; }
 /* terminar el trabajo: al completar se hace la acción de siempre (que deja el lugar vacío hasta que vuelva); si parás antes, te llevás lo que juntaste */
 function jobEnd(w, full) { if (full) { try { svAct(Object.assign({}, w.nn, { go: 1 })); } catch (e) {} if (w.res !== w.base) { svAdd(w.base, -w.c); svAdd(w.res, w.c); } return; } if (w.n) svAdd(w.res, w.n); svToast(w.n ? `${JOB[w.jk].ic} Paraste: juntaste ${w.n}.` : 'Paraste de trabajar.'); }
 function jobTick(w, dt) {
