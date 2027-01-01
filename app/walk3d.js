@@ -1705,7 +1705,7 @@ function lobbyUI(kid) {
   mb.onclick = () => { if (!L2.length) return; if (!mus) { mus = new Audio(L2[Math.floor(Math.random() * L2.length)]); mus.loop = true; mus.volume = .5; } on = !on; if (on) mus.play().catch(() => {}); else mus.pause(); mb.innerHTML = on ? '🔊 <span>Música</span>' : '🔇 <span>Música</span>'; mb.classList.toggle('on', on); };
   const U = { ov, $, bar: $('.lb-bar i'), num: $('.lb-n'), go: $('.lb-go'), note: $('.lb-note'), dl: $('.lb-dl'),
     /* armado del mundo: la barra avanza sola hacia el final de cada etapa. Se mueve con transform, así sigue andando aunque el celular esté ocupado */
-    et: 0, arm(n) { const a = ARM[n]; if (!a || a[0] <= this.et) return; const q = $('.la-bar i'), calma = $('.la-calma'); this.et = a[0]; ov.classList.add('armando'); this.num.textContent = a[1]; rotAvance(a[2] / 100, `${a[1]} · ${a[0]}/6`, a[3]); $('.la-paso').textContent = a[0] + '/6'; calma.textContent = a[0] === 6 ? 'Último paso: la pantalla puede quedarse quieta unos segundos. Es normal, ya entrás.' : 'Sigue avanzando. La primera vez puede tardar hasta un minuto.'; calma.classList.toggle('ya', a[0] === 6); q.style.transition = `transform ${a[3]}ms cubic-bezier(.15,.6,.3,1)`; q.style.transform = `translateX(${a[2] - 100}%)`; },
+    et: 0, arm(n) { const a = ARM[n]; if (!a || a[0] <= this.et) return; this.etapa = a; const q = $('.la-bar i'), calma = $('.la-calma'); this.et = a[0]; ov.classList.add('armando'); this.num.textContent = a[1]; rotAvance(a[2] / 100, `${a[1]} · ${a[0]}/6`, a[3]); $('.la-paso').textContent = a[0] + '/6'; calma.textContent = a[0] === 6 ? 'Último paso: la pantalla puede quedarse quieta unos segundos. Es normal, ya entrás.' : 'Sigue avanzando. La primera vez puede tardar hasta un minuto.'; calma.classList.toggle('ya', a[0] === 6); q.style.transition = `transform ${a[3]}ms cubic-bezier(.15,.6,.3,1)`; q.style.transform = `translateX(${a[2] - 100}%)`; },
     prog(f, txt) { if (f == null) ov.classList.add('armando'); else ov.classList.remove('armando'); if (f == null) this.bar.parentNode.classList.add('ind'); else { this.bar.parentNode.classList.remove('ind'); this.bar.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; } if (txt != null) this.num.textContent = txt; rotAvance(f, f == null ? txt : f >= 1 ? '¡Listo! Mundo guardado ✓' : `Cargando el mundo · ${Math.round(f * 100)}%`); },
     close() { rotAvance(false); rotBot(); T.forEach(clearInterval); try { localStorage.setItem('tsp:howto', '1'); } catch (e) {} ov.classList.add('out'); document.body.classList.remove('v3lb'); if (mus) { const m = mus; const f = setInterval(() => { m.volume = Math.max(0, m.volume - .05); if (m.volume <= 0) { clearInterval(f); m.pause(); } }, 60); } setTimeout(() => ov.remove(), 750); } };
   return U;
@@ -1716,7 +1716,10 @@ export function lobbyPreview(kid) { const U = lobbyUI(!!kid); U.prog(.62, 'Prepa
 function lobbyTier() { let manual = false; try { const m = localStorage.getItem('tsp:q'); manual = !!m && m !== 'auto'; } catch (e) {} const lv = qEarly(); if (manual) return lv; return Math.min(matchMedia('(pointer: coarse)').matches ? 1 : 2, lv); }
 // devuelve la sala abierta (para cerrarla cuando el mundo está armado) o null
 async function lobby() {
-  const kid = G().branch !== 'ados'; const U = lobbyUI(kid); U.prog(null, 'Preparando el mundo…');
+  const kid = G().branch !== 'ados'; const U = lobbyUI(kid);
+  /* mientras carga, la pesca en el lago tapa la sala (app/pesca). Quien viene a la sala de un amigo ve la sala de siempre */
+  try { let sala = ''; try { sala = sessionStorage.getItem('tsp:join') || ''; } catch (e) {} const pz = await withTO(import(new URL('./pesca/pesca.js', import.meta.url).href), 6000, 'pesca'); if (sala) pz.quita(); else { const nuevo = !Object.keys(G().P().done || {}).length; pz.une(U, kid ? 'kids' : 'hero', nuevo, !nuevo); } } catch (e) { console.warn('pesca', e); }
+  U.prog(null, 'Preparando el mundo…');
   if (LOBBY.done || !('caches' in window)) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   let list = null, c = null, miss = [], files = [];
   try { list = await withTO(dlList(lobbyTier()), 15000, 'lista'); files = list.files; c = await caches.open(DLW.cache); const have = new Set((await c.keys()).map(r => r.url)); miss = files.filter(([u]) => !have.has(u)); } catch (e) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
@@ -1730,13 +1733,13 @@ async function lobby() {
     let tries = 0, fuera = false;
     /* entrar sin esperar el final: lo que falte se pide al jugar (y se sigue bajando atrás) */
     const igual = () => { if (fuera) return; fuera = true; U.alt.hidden = U.go.hidden = true; rotBot(); U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); LOBBY.done = true; resolve(U); };
-    const ofrece = () => { if (!U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); } U.alt.hidden = false; };
+    const ofrece = () => { if (U.suelta) U.suelta(); if (!U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); } U.alt.hidden = false; };
     const run = async () => { U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); const base = tot - miss.reduce((a, f) => a + f[1], 0);
       let quieto = 0; const reloj = setInterval(() => { if (fuera || (quieto += 1) < 20) return; clearInterval(reloj); ofrece(); U.alt.onclick = igual; U.note.textContent = 'La descarga viene lenta. Podés esperar, o entrar igual: el juego carga lo que falte mientras jugás.'; rotBot([['Entrar igual', igual]]); }, 1000); /* 20 s sin avanzar: se ofrece una salida */
       const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Preparando tu mundo · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
       clearInterval(reloj); if (fuera) { if (!fail.length) purge(); return; }
       if (fail.lleno) { LOBBY.done = true; U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); U.note.textContent = dlSinLugar(fail); U.prog(null, 'Armando el mundo…'); resolve(U); return; }
-      if (fail.length > (fail.no || 0)) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
+      if (fail.length > (fail.no || 0)) { miss = fail; tries++; if (U.suelta) U.suelta(); U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
         rotAvance(null, 'Se cortó la conexión.'); const B = [['Reintentar', run]];
         // después de dos intentos se puede entrar igual
         if (tries >= 2) { const va = () => { igual(); dlFetch(c, miss, () => {}).then(f => { if (!f.length) purge(); }).catch(() => {}); }; ofrece(); U.alt.onclick = va; U.note.textContent += ' O entrá igual: el juego carga lo que falte mientras jugás.'; B.push(['Entrar igual', va]); }
@@ -10983,7 +10986,7 @@ function soltarPiezas(v) {
 }
 /* ---------- entrada pública ---------- */
 let loading = null, builtFor = null;
-function v3fail(msg, baja, paso) { G().falla(msg, baja, paso); } /* el cartel vive en game.js: también hace falta cuando este archivo no baja */
+function v3fail(msg, baja, paso) { try { if (window.KP) window.KP.quita(); } catch (e) {} G().falla(msg, baja, paso); } /* el cartel vive en game.js: también hace falta cuando este archivo no baja */
 async function show3d(on) {
   // el visor cuelga directo del body: si queda dentro de una sección con transform, 'fixed' se mide contra esa sección y aparecen franjas a los costados en el celular
   try { const rt = document.getElementById('view3d'); if (rt && rt.parentElement !== document.body) document.body.appendChild(rt); const sh = document.getElementById('v3sheet'); if (sh && sh.parentElement !== document.body) document.body.appendChild(sh); } catch (e) {}
@@ -10997,7 +11000,7 @@ async function show3d(on) {
     let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; console.warn('armado', e); if (LBU) LBU.close(); v3fail('Cerrá otras pestañas o apps y volvé a intentar.', true, (BSTEP.log[BSTEP.log.length - 1] || ['inicio'])[0]); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
       /* la sala se abre recién cuando el mundo ya se dibujó: antes se cerraba justo cuando el celular hacía el primer cuadro (lo más pesado) y quedaba la pantalla quieta sin explicación */
       if (LBU && ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => { BSTEP.u = null; LBU.close(); try { modoAplicar(); } catch (e) {} }); } if (ok) setTimeout(r2summary, 6000); }
-  else { S.sig = ''; S.quiet = false; } /* al volver de Medallas o del menú, el personaje sigue donde estaba */
+  else { S.sig = ''; S.quiet = false; try { if (window.KP) window.KP.quita(); } catch (e) {} } /* al volver de Medallas o del menú, el personaje sigue donde estaba */
   resize(); refresh(); bagBtn(); try { fanInit(); miniInit(); bagHud(); } catch (e) { console.warn('hud', e); } setTimeout(fullHint, 1500); setTimeout(iosHint, 1800); setTimeout(fidDaily, 5000); document.body.classList.remove('v3boot');
 }
 /* vista previa del personaje en la pantalla de creación: el mismo modelo 3D del juego, girando, y una foto de la cara para los íconos */
