@@ -1545,11 +1545,12 @@ async function dlFetch(c, files, prog) {
     try { const r = await Promise.race([fetch(src, { mode: 'cors', signal: ac.signal }), mudo]); if (!r.ok) return null; const rd = r.body && r.body.getReader && r.body.getReader(), L = []; if (!rd) return [r, await Promise.race([r.blob(), mudo])];
       for (;;) { vive(); const x = await Promise.race([rd.read(), mudo]); if (x.done) break; L.push(x.value); } return [r, new Blob(L)]; } finally { clearTimeout(tm); } };
   const one = async ([u, n]) => { const ext = (u.split('?')[0].split('.').pop() || '').toLowerCase();
-    for (const src of dlSrc(u)) { try { const z = await baja(src); if (!z) continue; const [r, b] = z; if (!b.size && n) continue; await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); return true; } catch (e) {} } return false; };
+    for (const src of dlSrc(u)) { try { const z = await baja(src); if (!z) continue; const [r, b] = z; if (!b.size && n) continue; try { await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); } catch (e) { fail.lleno = e && e.name === 'QuotaExceededError' ? 2 : 1; q.length = 0; return false; } /* bajó bien y no se pudo guardar: volver a bajarlo no arregla nada */ return true; } catch (e) {} } return false; };
   const work = async () => { while (q.length) { const f = q.shift(); if (await one(f)) got += f[1]; else fail.push(f); const s = (performance.now() - t0) / 1000, sp = got / Math.max(.5, s); prog && prog(got, tot, sp, (tot - got) / Math.max(1, sp)); } };
   await Promise.all(Array.from({ length: 8 }, work)); return fail;
 }
 const dlFmt = (got, tot, sp, eta) => `${(got / 1048576).toFixed(0)} de ${(tot / 1048576).toFixed(0)} MB · ${(got / tot * 100).toFixed(0)}% · ${(sp / 1048576).toFixed(1)} MB/s · faltan ${eta > 90 ? Math.ceil(eta / 60) + ' min' : Math.ceil(eta) + ' s'}`;
+const dlSinLugar = f => f.lleno === 2 ? 'En este aparato no queda lugar para guardar el mundo: se carga mientras jugás.' : 'No se pudo guardar el mundo en este aparato: se carga mientras jugás.';
 async function dlList(lv) {
   const man = await (await fetch(DLW.root + 'app/assets.json', { cache: 'no-store' })).json(), T = ['bajo', 'medio', 'alto', 'ultra'][lv];
   const paths = man.tiers[T] || [], abs = man.abs || []; return { files: paths.map(p => [(ABASE && DLM.r2ok.test(p) ? ABASE : DLW.root) + p, man.size[p] || 0]).concat(abs.map(([u, n]) => [u, n])), mb: man.mb[T] };
@@ -1572,7 +1573,7 @@ async function dlWorld() {
     const { files, mb } = await dlList(lv), c = await caches.open(DLW.cache), have = new Set((await c.keys()).map(r => r.url)), miss = files.filter(([u]) => !have.has(u));
     txt.textContent = `Calidad ${QL[lv]} · ${mb.toFixed(0)} MB en total. Después el juego carga al instante y funciona sin internet.`;
     const fl = await dlFetch(c, miss, (g, t, sp, eta) => { bar.style.width = (g / t * 100).toFixed(1) + '%'; num.textContent = dlFmt(g, t, sp, eta); }); const fail = fl.length;
-    if (!stop) { let used = ''; try { const e = await navigator.storage.estimate(); used = ` (${(e.usage / 1048576).toFixed(0)} MB guardados en este aparato)`; } catch (e) {} txt.textContent = fail ? `Se guardó casi todo; ${fail} archivos fallaron. Podés volver a intentarlo.` : `¡Listo! El mundo quedó guardado${used}. La próxima vez arranca al instante, aunque no tengas internet.`; ov.querySelector('.v3dl-x').textContent = 'Cerrar'; ov.querySelector('.v3dl-x').onclick = () => { ov.hidden = true; }; }
+    if (!stop) { let used = ''; try { const e = await navigator.storage.estimate(); used = ` (${(e.usage / 1048576).toFixed(0)} MB guardados en este aparato)`; } catch (e) {} txt.textContent = fl.lleno ? dlSinLugar(fl) : fail ? `Se guardó casi todo; ${fail} archivos fallaron. Podés volver a intentarlo.` : `¡Listo! El mundo quedó guardado${used}. La próxima vez arranca al instante, aunque no tengas internet.`; ov.querySelector('.v3dl-x').textContent = 'Cerrar'; ov.querySelector('.v3dl-x').onclick = () => { ov.hidden = true; }; }
   } catch (e) { txt.textContent = 'No se pudo descargar ahora. Revisá la conexión y probá de nuevo.'; }
   DLW.busy = false;
 }
@@ -1718,6 +1719,7 @@ async function lobby() {
       let quieto = 0; const reloj = setInterval(() => { if (fuera || (quieto += 1) < 20) return; clearInterval(reloj); ofrece(); U.alt.onclick = igual; U.note.textContent = 'La descarga viene lenta. Podés esperar, o entrar igual: el juego carga lo que falte mientras jugás.'; rotBot([['Entrar igual', igual]]); }, 1000); /* 20 s sin avanzar: se ofrece una salida */
       const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Descargando mundo en máxima calidad · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
       clearInterval(reloj); if (fuera) { if (!fail.length) purge(); return; }
+      if (fail.lleno) { LOBBY.done = true; U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); U.note.textContent = dlSinLugar(fail); U.prog(null, 'Armando el mundo…'); resolve(U); return; }
       if (fail.length) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
         rotAvance(null, 'Se cortó la conexión.'); const B = [['Reintentar', run]];
         // después de dos intentos se puede entrar igual
