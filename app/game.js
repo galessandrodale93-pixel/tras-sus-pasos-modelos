@@ -118,7 +118,7 @@ bautismo:{
  fB:{place:'El agua',title:'Juan se sorprende',fork:1,scene:'bau_fB',
   text:'Jesús llega desde Galilea y le pide a Juan que lo bautice. Juan se sorprende y le contesta algo inesperado.',
   game:{type:'tf',title:'Verdadero o falso',how:'Respondé rápido si cada frase es verdadera o falsa.',pairs:['dove','lamb','honey','bee','scroll','star','sheep','orb'],sky:['#A9D4F8','#EAF6FF'],river:.75,mover:'cart',land:'#C9DE9C',lane:'#E7D3A2'},
-  ch:{t:'who',quote:'Yo soy el que necesita que tú me bautices, entonces, ¿por qué vienes tú a mí?',options:['Juan el Bautista','Pedro','Andrés','Nicodemo'],answer:'Juan el Bautista',exp:'Juan reconoce que Jesús es mayor que él. Jesús le responde que así conviene cumplir toda justicia, y Juan lo bautiza.',ref:'Mateo 3:13-15'}},
+  ch:{t:'who',quote:'Yo soy el que necesita que tú me bautices, entonces, ¿por qué vienes tú a mí?',options:['Juan el Bautista','Pedro','Andrés','José de Arimatea'],answer:'Juan el Bautista',exp:'Juan reconoce que Jesús es mayor que él. Jesús le responde que así conviene cumplir toda justicia, y Juan lo bautiza.',ref:'Mateo 3:13-15'}},
  n4:{place:'El Jordán',title:'Cielos abiertos',scene:'bau_n4',
   text:'Jesús sale del agua, el cielo se abre y el Espíritu de Dios desciende como una paloma. Entonces se escucha una voz.',
   game:{type:'rhythm',title:'Cantos de alegría',how:'Tocá cada carril cuando la luz llega al círculo.',pads:['dove','star','orb','lamb'],sky:['#8FC6F7','#FFF6DA'],player:'dove'},
@@ -144,7 +144,7 @@ galilea:{
  fA:{place:'El lago',title:'Redes llenas',fork:1,scene:'gal_fA',
   text:'Simón pescó toda la noche y no sacó nada. Jesús le pide que vuelva al lago y tire las redes otra vez, en lo profundo.',
   game:{type:'row',title:'Remá mar adentro',how:'Tocá a la izquierda y a la derecha, alternando, para remar. Esquivá las piedras y llegá a lo profundo.',sky:['#7FB8E0','#D9EEFA']},
-  ch:{t:'who',quote:'Maestro, hemos trabajado mucho durante toda la noche y no hemos pescado nada; pero si tú lo dices, echaré las redes nuevamente.',options:['Simón Pedro','Andrés','Juan','Mateo'],answer:'Simón Pedro',exp:'Simón obedeció aunque estaba cansado, y las redes se llenaron de tantos peces que comenzaron a romperse. Desde ese día dejó todo para seguir a Jesús.',ref:'Lucas 5:5-11'}},
+  ch:{t:'who',quote:'Maestro, hemos trabajado mucho durante toda la noche y no hemos pescado nada; pero si tú lo dices, echaré las redes nuevamente.',options:['Simón Pedro','Andrés','Juan el Bautista','Mateo'],answer:'Simón Pedro',exp:'Simón obedeció aunque estaba cansado, y las redes se llenaron de tantos peces que comenzaron a romperse. Desde ese día dejó todo para seguir a Jesús.',ref:'Lucas 5:5-11'}},
  fB:{place:'El pozo de Jacob',title:'Agua viva',fork:1,scene:'gal_fB',
   text:'Camino a Galilea, Jesús pasa por Samaria. Cansado del viaje, se sienta junto al pozo de Jacob al mediodía y le habla a una mujer que viene a sacar agua.',
   game:{type:'pipes',title:'Agua para el pueblo',how:'Tocá los caños para girarlos y llevá el agua desde el pozo hasta el pueblo.',sky:['#F6D28E','#FFF2D6']},
@@ -200,7 +200,7 @@ parabolas:{
  n3:{place:'Camino a Jericó',title:'El buen samaritano',scene:'par_n3',
   text:'Un maestro de la ley le pregunta a Jesús quién es su prójimo. Jesús le cuenta de un hombre herido al costado del camino… y de quién se detuvo a ayudarlo.',
   game:{type:'kind',title:'Ser un buen prójimo',how:'Leé cada situación y tocá rápido la respuesta que muestra amor.',sky:['#F6D28E','#FFF2D6']},
-  ch:{t:'who',quote:'El que mostró compasión.',options:['El experto en la ley','Un sacerdote','Un levita','Pedro'],answer:'El experto en la ley',exp:'Jesús le preguntó cuál de los tres había sido el prójimo del herido, y el experto en la ley respondió bien. Jesús le pidió que hiciera lo mismo.',ref:'Lucas 10:36-37'}},
+  ch:{t:'who',quote:'El que mostró compasión.',options:['El experto en la ley','Un sacerdote','Un levita','El dueño de la posada'],answer:'El experto en la ley',exp:'Jesús le preguntó cuál de los tres había sido el prójimo del herido, y el experto en la ley respondió bien. Jesús le pidió que hiciera lo mismo.',ref:'Lucas 10:36-37'}},
  fA:{place:'Lejos de casa',title:'El hijo pródigo',fork:1,scene:'par_fA',
   text:'Un hijo pide su herencia, se va lejos y la gasta toda. Con hambre y sin nada, decide volver a la casa de su padre, pensando qué le va a decir.',
   game:{type:'rotate',title:'El camino a casa',how:'Tocá cada pieza para girarla hasta armar la imagen.',sky:['#F7B99A','#FFE6CF']},
@@ -264,7 +264,7 @@ cruz:{
  fA:{place:'La cruz del medio',title:'El ladrón arrepentido',fork:1,scene:'cr_fA',
   text:'Uno de los criminales se burla de Jesús. El otro lo reprende, reconoce que Jesús no hizo nada malo y le pide que se acuerde de él cuando venga en su reino.',
   game:{type:'hold',title:'Acordate de mí',how:'Mantené apretado para que suba la luz y soltá justo cuando esté en la franja dorada.',sky:['#8C8FDB','#FFD4C2']},
-  ch:{t:'mc',q:'¿Qué le prometió Jesús al criminal que se arrepintió?',options:['Que ese mismo día estaría con él en el paraíso','Que lo bajaría de la cruz','Que le daría mucho dinero','No le prometió nada'],answer:'Que ese mismo día estaría con él en el paraíso',exp:'Nunca es tarde para volverse a Jesús. Ese hombre solo confió en él, y Jesús lo recibió.',ref:'Lucas 23:39-43'}},
+  ch:{t:'mc',q:'¿Qué le prometió Jesús al criminal que se arrepintió?',options:['Que ese mismo día estaría con él en el paraíso','Que lo bajaría de la cruz','Que le daría mucho dinero','Que sus enemigos fueran castigados'],answer:'Que ese mismo día estaría con él en el paraíso',exp:'Nunca es tarde para volverse a Jesús. Ese hombre solo confió en él, y Jesús lo recibió.',ref:'Lucas 23:39-43'}},
  fB:{place:'Al pie de la cruz',title:'María y Juan',fork:1,scene:'cr_fB',
   text:'Cerca de la cruz están María, la madre de Jesús, y Juan, el discípulo que él amaba. Aun en medio de su dolor, Jesús se ocupa de su mamá y la deja al cuidado de Juan.',
   game:{type:'puzzle',title:'A su casa',how:'Arrastrá cada pieza a su lugar para armar la imagen antes de que termine el tiempo.',sky:['#F3D3B0','#FFF2E2']},
@@ -298,7 +298,7 @@ resurreccion:{
  fB:{place:'La orilla del lago',title:'El desayuno en la playa',fork:1,scene:'res_fB',
   text:'Siete discípulos pescaron toda la noche sin sacar nada. Al amanecer, alguien desde la orilla les dice que echen la red a la derecha… ¡y la red se llena!',
   game:{type:'snake',title:'La red llena',how:'Deslizá o tocá para girar la barca. Juntá peces y no choques con tu propia red.',sky:['#BFE0FF','#FFF3DD']},
-  ch:{t:'mc',q:'¿Cuántos peces grandes sacaron en la red?',options:['153','12','40','7'],answer:'153',exp:'Era Jesús. Les tenía preparado un fuego con pescado y pan, y los invitó a desayunar.',ref:'Juan 21:1-14'}},
+  ch:{t:'mc',q:'¿Cuántos peces grandes sacaron en la red?',options:['153','120','40','300'],answer:'153',exp:'Era Jesús. Les tenía preparado un fuego con pescado y pan, y los invitó a desayunar.',ref:'Juan 21:1-14'}},
  n4:{place:'Un monte en Galilea',title:'La gran misión',scene:'res_n4',
   text:'Jesús le preguntó tres veces a Pedro si lo amaba y le confió a sus ovejas. Después, en un monte de Galilea, les dio a sus discípulos una misión para todos los tiempos.',
   game:{type:'chain',title:'La buena noticia',how:'Tocá una sola vez donde quieras: la buena noticia se contagia de persona en persona. Llegá a la meta.',sky:['#A7CFF7','#FFE4AE']},
@@ -2667,7 +2667,7 @@ jerusalen:[
  {t:'verse',parts:['Pues el Hijo del Hombre vino a ',0,' y a salvar a los que están ',1,'.'],blanks:['buscar','perdidos'],bank:['buscar','juzgar','perdidos','sanos','castigar','lejos'],exp:'Jesús terminó el encuentro con Zaqueo con esta frase que resume su misión.',ref:'Lucas 19:10'},
  {t:'tf',q:'Después de conocer a Jesús, Zaqueo devolvió lo que había robado y dio la mitad de sus bienes a los pobres.',a:true,exp:'El encuentro con Jesús cambió su corazón y su bolsillo.',ref:'Lucas 19:8'},
  {t:'mc',q:'¿En qué animal entró Jesús a Jerusalén?',o:['Un burrito','Un caballo blanco','Un camello','Un carro de guerra'],a:0,exp:'Así se cumplió lo anunciado por el profeta Zacarías: el rey llega humilde.',ref:'Mateo 21:5 · Zacarías 9:9'},
- {t:'mc',q:'¿Qué gritaba la gente cuando Jesús entró a Jerusalén?',o:['¡Bendiciones al que viene en el nombre del Señor!','¡Crucifícalo!','¡Viva el César!','¡Fuera de aquí!'],a:0,exp:'«¡Alaben a Dios por el Hijo de David! ¡Bendiciones al que viene en el nombre del Señor!»',ref:'Mateo 21:9'},
+ {t:'mc',q:'¿Qué gritaba la gente cuando Jesús entró a Jerusalén?',o:['¡Bendiciones al que viene en el nombre del Señor!','¡Crucifícalo!','¡Preparen el camino para la venida del Señor!','¡Fuera de aquí!'],a:0,exp:'«¡Alaben a Dios por el Hijo de David! ¡Bendiciones al que viene en el nombre del Señor!»',ref:'Mateo 21:9'},
  {t:'tf',q:'La gente murmuró cuando Jesús fue a la casa de Zaqueo.',a:true,exp:'La gente murmuraba, pero Zaqueo cambió.',ref:'Lucas 19:7'},
  {t:'tf',q:'Jesús les lavó los pies a todos menos a Judas.',a:false,exp:'Jesús lavó los pies incluso de Judas, que lo iba a traicionar.',ref:'Juan 13:1-17'},
  {t:'tf',q:'Lavar los pies era un trabajo de sirvientes.',a:true,exp:'Empezó a lavarles los pies, un trabajo de sirvientes.',ref:'Juan 13:1-17'},
@@ -2726,7 +2726,10 @@ function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='refl
   const fresh=sh(gr.filter(x=>!L.has(x.id))),old=sh(gr.filter(x=>L.has(x.id))),n=Math.min(N-(kids?0:1),gr.length);
   /* variedad: primero una de cada tipo, después el resto */
   const out=[],types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v));if(x&&out.length<n)out.push(x);}
-  for(const x of fresh)if(out.length<n&&!out.includes(x))out.push(x);for(const x of old)if(out.length<n)out.push(x);
+  /* Kids: como mucho la mitad con la correcta más larga que las demás; si no, eligiendo siempre la más larga se aprobaba sin escuchar */
+  const larga=x=>x.t==='mc'&&x.o.every((o,i)=>i===x.a||o.length<x.o[x.a].length),cabe=x=>!kids||!larga(x)||out.filter(larga).length<N/2;
+  for(const L1 of [fresh,old])for(const x of L1)if(out.length<n&&!out.includes(x)&&cabe(x))out.push(x);
+  for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x))out.push(x);
   const o=sh(out);if(!kids&&ref.length)o.push(ref[Math.floor(Math.random()*ref.length)]);return o;}
 function openExam(r,onPass){
   const R=REGIONS[r];if(!EXAMS[R.id]){onPass();return;}
