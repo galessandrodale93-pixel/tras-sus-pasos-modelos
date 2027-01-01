@@ -81,6 +81,8 @@
     + '.ea-d{border:0;border-radius:22px;padding:26px 22px 20px;width:min(400px,calc(100vw - 28px));max-height:90vh;overflow:auto;background:var(--paper,#fbf8f2);color:var(--text,#22302a)}.ea-d::backdrop{background:rgba(10,26,22,.82)}.ea-d h3{font-size:27px;margin:0 0 10px}.ea-d p{font-size:16px;line-height:1.55;margin:0 0 16px}.ea-d .b{width:100%;margin-top:10px;letter-spacing:.04em;text-transform:none;font-size:15px}.ea-d [role=alert]{margin:8px 0 0;color:#a3402f;font-size:15px}.ea-d [role=alert]:empty{display:none}.ea-d textarea{width:100%;margin-top:10px}.ea-o{display:flex;align-items:center;gap:12px;min-height:46px;font-size:16px}.ea-o input{width:22px;height:22px;min-height:0;margin:0;accent-color:#2f6f6a}'
     + '.ea-av{display:block;min-height:44px;margin:2px 0 8px;color:var(--mut);font:500 14px var(--sa);text-decoration:underline;text-underline-offset:4px}'
     + '.ea-sin .cu26 [data-a26],.ea-sin .cu26 label,.ea-sin .cu26 .ya26{display:none!important}.ea-x{display:none}.ea-sin .ea-x{display:block}';
+  // en las páginas de la cuenta no van el menú ni la barra de la app de Habitat, y siempre se puede volver
+  if (!EVEROOM) css += 'nav.ab,.burger,header.top .nav{display:none!important}header.top .lang-dd{display:none!important}.ea-v{position:fixed;z-index:60;right:14px;top:10px;min-height:44px;padding:0 18px;border:1px solid rgba(246,240,228,.45);border-radius:99px;background:#10251d;color:#f6f0e4;font:600 14px Raleway,sans-serif}';
   function estilo() {
     var r = document.head || document.documentElement; // muy al principio todavía no existe nada en la página
     if (!r) { var o = new MutationObserver(function () { if (document.documentElement) { o.disconnect(); estilo(); } }); o.observe(document, { childList: true }); return; }
@@ -155,7 +157,8 @@
   estilo();
   function listo() {
     var m = $('meta[name=viewport]'); if (IOS && m && !/viewport-fit/.test(m.content)) m.content += ',viewport-fit=cover';
-    pinta(); if (!EVEROOM) return;
+    pinta();
+    if (!EVEROOM) { var v = document.createElement('button'); v.type = 'button'; v.className = 'ea-v'; v.textContent = 'Volver a Everoom'; v.onclick = function () { location.href = '/biblioteca.html'; }; document.body.appendChild(v); return; }
     window.EveroomApp.estado(); if (C.abrir) abrir(C.abrir);
     new MutationObserver(tarjeta).observe($('#vista'), { childList: true });
     new MutationObserver(tarjeta).observe(document.body, { attributes: true, attributeFilter: ['data-v'] });
