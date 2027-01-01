@@ -77,9 +77,9 @@ class WidgetDevocional : DeHabitat(R.layout.widget_devocional) {
     val d = Devocional.hoy(c); val g = Widgets.guardado(c); val ver = if (g.getLong("devo.dia", 0) == Dias.hoy()) g.getInt("devo.ver", 0) else 0
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_mar, t)
     val bajo = t.h < 205; intArrayOf(R.id.rotulo, R.id.leer).forEach { setViewVisibility(it, if (bajo) View.GONE else View.VISIBLE) } // en un espacio bajo gana lugar el texto; el toque igual abre el devocional
-    val alto = t.h - 32 - 40 - 14 - if (bajo) 0 else 40; val a = (alto * .36f).toInt()
-    Dibujo.texto(c, this, R.id.titulo, t.w - 32, a, listOf(Parte(d.getString("t"), Dibujo.TITULO, 28f, CREMA, junto = .9f)))
-    val txt = when (ver) { 1 -> listOf(Parte(d.optString("q"), Dibujo.TEXTO, 20f, CREMA, junto = .95f)); 2 -> listOf(Parte(d.optString("o"), Dibujo.CURSIVA, 20f, CREMA, junto = .95f)); else -> listOf(Parte("“${d.getString("v").trimEnd('.', ',', ';')}”", Dibujo.TEXTO, 20f, CREMA, 3f, .95f), Parte(d.getString("r"), Dibujo.FIRME, 13f, ORO)) }
+    val alto = t.h - 32 - 40 - 14 - if (bajo) 0 else 40; val alta = t.h > 300; val a = (alto * if (alta) .26f else .36f).toInt(); val n = if (alta) 29f else 20f
+    Dibujo.texto(c, this, R.id.titulo, t.w - 32, a, listOf(Parte(d.getString("t"), Dibujo.TITULO, if (alta) 42f else 28f, CREMA, junto = .9f)))
+    val txt = when (ver) { 1 -> listOf(Parte(d.optString("q"), Dibujo.TEXTO, n, CREMA, junto = .95f)); 2 -> listOf(Parte(d.optString("o"), Dibujo.CURSIVA, n, CREMA, junto = .95f)); else -> listOf(Parte("“${d.getString("v").trimEnd('.', ',', ';')}”", Dibujo.TEXTO, n, CREMA, 3f, .95f), Parte(d.getString("r"), Dibujo.FIRME, if (alta) 17f else 13f, ORO)) }
     Dibujo.texto(c, this, R.id.texto, t.w - 32, alto - a, txt)
     intArrayOf(R.id.t0, R.id.t1, R.id.t2).forEachIndexed { i, id -> setInt(id, "setBackgroundResource", if (i == ver) R.drawable.w_pestana_on else 0); setTextColor(id, if (i == ver) 0xFF10251D.toInt() else CREMA); setOnClickPendingIntent(id, boton(c, "ver", "$i")) }
     Widgets.abrir(c, "/intimidad.html#devocional").let { setOnClickPendingIntent(R.id.leer, it); setOnClickPendingIntent(R.id.caja, it) }
@@ -107,7 +107,10 @@ class WidgetTiempo : DeHabitat(R.layout.widget_tiempo) {
     val g = Widgets.guardado(c); val es = g.getInt("t.es", 0); val a = g.getString("t.a", "orar") ?: "orar"; val corre = es == 1 || es == 2
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_alba, t); setTextViewText(R.id.hoy, "")
     setViewVisibility(R.id.elegir, if (es == 0) View.VISIBLE else View.GONE); setViewVisibility(R.id.corre, if (es == 0) View.GONE else View.VISIBLE); setViewVisibility(R.id.reloj, if (corre) View.VISIBLE else View.GONE)
-    val alto = t.h - 32 - 14 - 12 - (if (es == 0) 76 else 40) - (if (corre) 64 else 0) + (if (t.h < 175) 14 else 0); setViewVisibility(R.id.rotulo, if (t.h < 175) View.GONE else View.VISIBLE)
+    val alto = t.h - 32 - 14 - 12 - (if (es == 0) 76 else 40) - (if (corre) 64 else 0) + (if (t.h < 175) 14 else 0); val bajo = t.h < 190
+    // con poco alto, mientras corre el reloj, el rótulo dice qué se está haciendo y el reloj gana el lugar
+    setViewVisibility(R.id.rotulo, if (t.h < 175 && !corre) View.GONE else View.VISIBLE); setTextViewText(R.id.rotulo, if (bajo && corre) (if (es == 2) "EN PAUSA" else nombre(a).uppercase()) else "TIEMPO CON DIOS")
+    setViewVisibility(R.id.texto, if (bajo && corre) View.GONE else View.VISIBLE); setTextViewTextSize(R.id.reloj, android.util.TypedValue.COMPLEX_UNIT_SP, if (bajo) 40f else 46f)
     if (es == 0) Dibujo.texto(c, this, R.id.texto, t.w - 32, alto, listOf(Parte("¿Qué vas a hacer con Él?", Dibujo.TITULO, 28f, CREMA, junto = .9f)))
     else if (corre) {
       Dibujo.texto(c, this, R.id.texto, t.w - 32, alto, listOf(Parte(if (es == 2) "En pausa" else nombre(a), Dibujo.TITULO, 28f, CREMA, junto = .9f)), abajo = true)
