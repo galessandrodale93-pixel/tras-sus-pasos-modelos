@@ -22,33 +22,47 @@ async function pedir(filter) {
 }
 var rango = function (a, b) { return { $and: [{ fecha: { $gte: { $date: a.toISOString() } } }, { fecha: { $lt: { $date: b.toISOString() } } }] }; };
 var delMes = function (m) { return pedir(rango(new Date(m.getFullYear(), m.getMonth(), 1), new Date(m.getFullYear(), m.getMonth() + 1, 1))); };
-/* si la misma hoja se escribió en otro aparato, se junta: nunca se pisa lo escrito */
-function juntar(rem, base, loc) {
-  rem = rem || ''; if (rem === base || rem === loc || loc.indexOf(rem) >= 0) return loc; if (rem.indexOf(loc) >= 0) return rem;
-  // si en el otro aparato solo se agregó algo, se suma eso solo, al final
-  if (base) { var a = 0, z = 0, m = Math.min(base.length, rem.length); while (a < m && base[a] === rem[a]) a++; while (z < m - a && base[base.length - 1 - z] === rem[rem.length - 1 - z]) z++; if (a + z === base.length) { var n = rem.slice(a, rem.length - z).trim(); return loc.indexOf(n) >= 0 ? loc : loc + '\n\n' + n; } }
-  return rem + '\n\n' + loc;
+/* Si la misma hoja se escribió en otro aparato, se junta y nunca se pisa: lo que sumó cada uno queda en su lugar.
+   Solo si los dos cambiaron el mismo pedazo quedan las dos versiones. rem: lo de la cuenta · base: lo último que tenían igual · loc: lo de acá.
+   cambio() dice qué hacerle a loc: [desde, cuántas letras saca, qué pone], o null si no hay nada que sumar. */
+function zona(b, t) { var a = 0, z = 0, m = Math.min(b.length, t.length); while (a < m && b[a] === t[a]) a++; while (z < m - a && b[b.length - 1 - z] === t[t.length - 1 - z]) z++;
+  var fin = function (x, i) { return i < 0 || i >= x.length || /\s/.test(x[i]); };
+  if (b !== t) { while (a && !fin(b, a - 1) && !(fin(b, a) && fin(t, a))) a--; while (z && !fin(b, b.length - z) && !(fin(b, b.length - z - 1) && fin(t, t.length - z - 1))) z--; } // por palabras enteras
+  return { a: a, b: b.length - z, x: t.slice(a, t.length - z) }; }
+function cambio(rem, base, loc) {
+  rem = rem || ''; base = base || ''; if (rem === base || loc.indexOf(rem) >= 0) return null;
+  var r = zona(base, rem), l = zona(base, loc), mismo = r.a === r.b && l.a === l.b && r.a === l.a;
+  if (!mismo && r.b <= l.a) return [r.a, r.b - r.a, r.x];
+  if (!mismo && l.b <= r.a) return [r.a + loc.length - base.length, r.b - r.a, r.x];
+  if (mismo) { if (l.x.indexOf(r.x.trim()) >= 0) return null; if (r.x.indexOf(l.x.trim()) >= 0) return [l.a, l.x.length, r.x]; return [l.a + l.x.length, 0, '\n\n' + r.x.trim() + (/^\S/.test(base.slice(l.a)) ? '\n\n' : '')]; }
+  var n = rem.split('\n').filter(function (x) { return x.trim() && loc.indexOf(x.trim()) < 0 && base.indexOf(x.trim()) < 0; }).join('\n'); return n ? [loc.length, 0, '\n\n' + n] : null;
 }
-/* lo que llegó de otro aparato entra también en el cuadro, alrededor de lo propio y sin mover el cursor */
-function suma(e, de, a) {
-  var i = a.slice(-de.length) === de ? a.length - de.length : a.indexOf(de), t = e._ta;
-  var an = a.slice(0, i), ds = a.slice(i + de.length); e.texto = an + (e.texto || '') + ds;
-  if (!t || !t.isConnected) return; var c = document.activeElement === t && [t.selectionStart + an.length, t.selectionEnd + an.length]; t.value = e.texto; if (c) t.setSelectionRange(c[0], c[1]); crece(t);
+var aplica = function (t, c) { return c ? t.slice(0, c[0]) + c[2] + t.slice(c[0] + c[1]) : t; };
+/* lo que llegó de otro aparato entra también en el cuadro, aunque se siga escribiendo, y el cursor queda donde estaba */
+function suma(e, de, c) {
+  var v = e.texto || '', p = c[0], q = c[1], x = c[2], t = e._ta; if (v !== de) { var w = zona(de, v); if (p >= w.b) p += v.length - de.length; else if (p + q > w.a) { p = v.length; q = 0; x = '\n\n' + x.trim(); } }
+  var sac = v.slice(p, p + q), ix = Math.max(0, x.indexOf(sac.trim()) - sac.search(/\S|$/)), va = function (s) { return s <= p ? s : s >= p + q ? s + x.length - q : p + ix + s - p; }; e.texto = aplica(v, [p, q, x]);
+  if (!t || !t.isConnected) return; var s = document.activeElement === t && [va(t.selectionStart), va(t.selectionEnd)]; t.value = e.texto; if (s) t.setSelectionRange(s[0], s[1]); crece(t);
 }
 var citaVe = function (e) { var c = e._ta && e._ta.isConnected && e._ta.parentNode.querySelector('.dj-ci'); if (!c) return; c.querySelectorAll('input').forEach(function (i) { i.value = e[i.dataset.k] || ''; }); if (e.cita || e.versiculo) { c.hidden = false; var b = c.parentNode.querySelector('[data-x=cita]'); if (b) b.remove(); } };
 /* lo que todavía no llegó a la cuenta: un lugar por hoja y por persona, así una hoja no pisa a la otra */
 var pend = function () { var p = ls(KB, null); return (Array.isArray(p) ? p : p ? [p] : []).filter(function (x) { return x && x.f; }); }, llave = function (x) { return x.k || x.id || dk(new Date(x.f)); };
 var saca = function (k) { var p = pend().filter(function (x) { return x.o !== yo || llave(x) !== k; }); return pon(KB, p.length ? p : null); };
+/* Si los dos aparatos guardan en el mismo momento, el último tapa al otro. Por eso se recuerda lo que había antes de guardar (_ant) y un rato después se mira:
+   si lo de acá no está, se junta otra vez partiendo de ahí. */
+function comun(e, rem) { return e._ant != null && rem !== e._base && rem.indexOf(zona(e._ant, e._base || '').x.trim()) < 0 ? e._ant : e._base; }
+async function repasa(e) { if (e._sucia || e._ant == null) return; try { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (!r || e._sucia) return; if ((r.texto || '') === e._base) { e._ant = null; return; } e._sucia = true; guardar(e); } catch (x) {} }
 function guardar(e) { // de a uno por hoja, en orden
   clearTimeout(e._t); e._t = 0;
   e._cola = (e._cola || Promise.resolve()).then(async function () {
-    if (!e._sucia) return; e._sucia = false; var txt = e.texto || '';
+    if (!e._sucia) return; e._sucia = false; clearTimeout(e._v); var txt = e.texto || '', an = null;
     try {
-      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, r.texto === e._env ? r.texto : e._base, txt); if (j !== txt) { suma(e, txt, j); txt = j; } if (!e._tc && ((r.cita || '') !== (e.cita || '') || (r.versiculo || '') !== (e.versiculo || ''))) { e.cita = r.cita; e.versiculo = r.versiculo; citaVe(e); } if (r.papel && !e._tp) e.papel = true; } }
+      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { an = r.texto || ''; var j = cambio(r.texto, r.texto === e._env ? r.texto : comun(e, an), txt); if (j) { suma(e, txt, j); txt = aplica(txt, j); } if (!e._tc && ((r.cita || '') !== (e.cita || '') || (r.versiculo || '') !== (e.versiculo || ''))) { e.cita = r.cita; e.versiculo = r.versiculo; citaVe(e); } if (r.papel && !e._tp) e.papel = true; } }
       else if (!lleno(e)) return;
       // si la vez anterior se guardó pero se cortó la respuesta, la hoja ya está: se sigue en esa
       if (!e._id && e._env) { var ya = (await pedir(rango(new Date(new Date(e.f).setHours(0, 0, 0, 0)), new Date(new Date(e.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title && x.texto === e._env; })[0]; if (ya) e._id = ya._id; }
-      e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null;
+      e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null; e._ant = an;
+      if (an != null && !e._sucia) e._v = setTimeout(function () { repasa(e); }, 2500);
       if (!e._sucia) { saca(e._k); estado(e, 'Guardado'); } else guardar(e);
     } catch (x) { e._sucia = true; estado(e, e._lleno ? 'Sin conexión y sin lugar en el aparato: copiá lo que escribiste' : 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
   });
@@ -61,7 +75,7 @@ async function rescatar() { // lo último que no llegó a guardarse
 }
 async function unaMas(b) {
   var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title; })[0];
-  var o = r || { f: new Date(b.f) }; o.texto = juntar(o.texto, b.base, b.texto); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
+  var o = r || { f: new Date(b.f) }; o.texto = aplica(b.texto, cambio(o.texto, b.base, b.texto)); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
   if (lleno(o)) await X.saveEntry(o); saca(llave(b));
 }
 
@@ -83,6 +97,7 @@ function marco() {
   $('#djQ').addEventListener('input', function () { var v = this.value.trim(), t = ++turno; busca = v; clearTimeout(marco.t); marco.t = setTimeout(async function () { if (!v) return cargar(); var T; try { T = await pedir(); } catch (e) { return falla(); } if (t !== turno) return; var n = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }; L = T.filter(function (e) { return n([e.title, e.texto, e.cita, e.versiculo, e.clase].join(' ')).indexOf(n(v)) >= 0; }); pintar(); }, 350); });
 }
 function falla() {
+  $('#djM').textContent = busca ? 'Resultados' : MES[mes.getMonth()] + ' ' + mes.getFullYear();
   var q = yo || (ls('habitat:sinc', null) || {}).o, hay = !busca && pend().some(function (x) { return x.o === q; });
   $('#djL').innerHTML = '<div class="cx-empty" style="text-align:center"><p>No pudimos cargar tu diario. Revisá la conexión.' + (hay ? ' Lo último que escribiste está guardado en este aparato.' : '') + '</p><p style="margin-top:14px"><button type="button" class="btn btn-line" data-a="otra">Probar de nuevo</button></p></div>';
 }
