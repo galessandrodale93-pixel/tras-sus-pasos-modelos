@@ -1559,7 +1559,7 @@ async function dlList(lv) {
 async function dlAsk() {
   try { if (localStorage.getItem('tsp:dlAsk') || matchMedia('(pointer: coarse)').matches || !('caches' in window)) return; localStorage.setItem('tsp:dlAsk', '1'); } catch (e) { return; }
   let mb = 0; try { mb = (await dlList(QUAL.lv)).mb; } catch (e) { return; }
-  const ov = document.createElement('div'); ov.className = 'v3dl'; ov.innerHTML = `<div class="v3dl-in"><b>Tras sus pasos</b><p class="v3dl-t">¿Querés descargar todo el mundo ahora (${mb.toFixed(0)} MB, calidad ${QL[QUAL.lv]})? Así jugás sin cortes y la próxima vez arranca al instante, aun sin internet.</p><div class="v3dl-b"><button class="v3dl-x v3dl-go">Descargar mundo completo</button> <button class="v3dl-x v3dl-no">Jugar ya</button></div></div>`;
+  const ov = document.createElement('div'); ov.className = 'v3dl'; ov.innerHTML = `<div class="v3dl-in"><b>Tras sus pasos</b><p class="v3dl-t">¿Querés descargar todo el mundo ahora (${mb.toFixed(0)} MB, calidad ${QL[QUAL.lv]})? Así jugás sin cortes y la próxima vez no hay que bajarlo de nuevo.</p><div class="v3dl-b"><button class="v3dl-x v3dl-go">Descargar mundo completo</button> <button class="v3dl-x v3dl-no">Jugar ya</button></div></div>`;
   document.body.appendChild(ov); ov.querySelector('.v3dl-no').onclick = () => ov.remove(); ov.querySelector('.v3dl-go').onclick = () => { ov.remove(); dlWorld(); };
 }
 async function dlWorld() {
@@ -1571,9 +1571,9 @@ async function dlWorld() {
   try {
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
     const { files, mb } = await dlList(lv), c = await caches.open(DLW.cache), have = new Set((await c.keys()).map(r => r.url)), miss = files.filter(([u]) => !have.has(u));
-    txt.textContent = `Calidad ${QL[lv]} · ${mb.toFixed(0)} MB en total. Después el juego carga al instante y funciona sin internet.`;
+    txt.textContent = `Calidad ${QL[lv]} · ${mb.toFixed(0)} MB en total. Es una sola vez: la próxima no hay que bajarlo de nuevo.`;
     const fl = await dlFetch(c, miss, (g, t, sp, eta) => { bar.style.width = (g / t * 100).toFixed(1) + '%'; num.textContent = dlFmt(g, t, sp, eta); }); const fail = fl.length;
-    if (!stop) { let used = ''; try { const e = await navigator.storage.estimate(); used = ` (${(e.usage / 1048576).toFixed(0)} MB guardados en este aparato)`; } catch (e) {} txt.textContent = fl.lleno ? dlSinLugar(fl) : fail ? `Se guardó casi todo; ${fail} archivos fallaron. Podés volver a intentarlo.` : `¡Listo! El mundo quedó guardado${used}. La próxima vez arranca al instante, aunque no tengas internet.`; ov.querySelector('.v3dl-x').textContent = 'Cerrar'; ov.querySelector('.v3dl-x').onclick = () => { ov.hidden = true; }; }
+    if (!stop) { let used = ''; try { const e = await navigator.storage.estimate(); used = ` (${(e.usage / 1048576).toFixed(0)} MB guardados en este aparato)`; } catch (e) {} txt.textContent = fl.lleno ? dlSinLugar(fl) : fail ? `Se guardó casi todo; ${fail} archivos fallaron. Podés volver a intentarlo.` : `¡Listo! El mundo quedó guardado${used}. La próxima vez no hay que bajarlo de nuevo.`; ov.querySelector('.v3dl-x').textContent = 'Cerrar'; ov.querySelector('.v3dl-x').onclick = () => { ov.hidden = true; }; }
   } catch (e) { txt.textContent = 'No se pudo descargar ahora. Revisá la conexión y probá de nuevo.'; }
   DLW.busy = false;
 }
@@ -1671,7 +1671,7 @@ function lobbyUI(kid) {
     <div class="lb-top"><button class="lb-mus" aria-label="Tocar para música">🎵 <span>Música</span></button></div>
     <div class="lb-cap" aria-hidden="true"><i></i><b></b><span></span></div>
     <div class="lb-in">
-      <div class="lb-head">${logo}<b class="lb-title">Tras sus pasos</b>${st ? `<p class="lb-stage"><span>${kid ? 'Seguís en' : 'Etapa ' + st.n + ' de ' + st.total}</span> ${esc3(st.name)}</p>` : `<p class="lb-sub">${kid ? '¡Vamos a caminar la historia de Jesús!' : 'Recorré la tierra donde caminó Jesús.'}</p>`}</div>
+      <div class="lb-head">${logo}<b class="lb-title">Tras sus pasos</b>${st ? `<p class="lb-stage"><span>${kid ? (st.nuevo ? 'Empezás en' : 'Seguís en') : 'Etapa ' + st.n + ' de ' + st.total}</span> ${esc3(st.name)}</p>` : `<p class="lb-sub">${kid ? '¡Vamos a caminar la historia de Jesús!' : 'Recorré la tierra donde caminó Jesús.'}</p>`}</div>
       ${modoHTML(kid)}
       <blockquote class="lb-vs" aria-live="polite"><p></p><cite></cite></blockquote>
       <div class="lb-cards" hidden></div>
@@ -1696,7 +1696,7 @@ function lobbyUI(kid) {
   return U;
 }
 // para revisar el diseño de la sala sin esperar una carga (desde la consola)
-export function lobbyPreview(kid) { const U = lobbyUI(!!kid); U.prog(.62, 'Descargando mundo en máxima calidad · 62%'); U.go.hidden = false; U.go.textContent = kid ? '¡A jugar!' : 'Entrar al mundo'; U.go.classList.add('ready'); U.go.onclick = () => U.close(); return U; }
+export function lobbyPreview(kid) { const U = lobbyUI(!!kid); U.prog(.62, 'Preparando tu mundo · 62%'); U.go.hidden = false; U.go.textContent = kid ? '¡A jugar!' : 'Entrar al mundo'; U.go.classList.add('ready'); U.go.onclick = () => U.close(); return U; }
 // calidad que se baja en la sala: la elegida por el jugador; en automático, hasta Medio en celular y hasta Alto en compu (Ultra con 4K solo si lo eligió)
 function lobbyTier() { let manual = false; try { const m = localStorage.getItem('tsp:q'); manual = !!m && m !== 'auto'; } catch (e) {} const lv = qEarly(); if (manual) return lv; return Math.min(matchMedia('(pointer: coarse)').matches ? 1 : 2, lv); }
 // devuelve la sala abierta (para cerrarla cuando el mundo está armado) o null
@@ -1709,7 +1709,7 @@ async function lobby() {
   const purge = () => { try { const keep = new Set(files.map(f => f[0])); c.keys().then(K => K.forEach(rq => { const m = rq.url.match(DLM.rx); if (m && DLM.r2ok.test(rq.url.slice(m[0].length)) && !keep.has(rq.url)) c.delete(rq); })); } catch (e) {} };
   if (!miss.length) { LOBBY.done = true; purge(); U.prog(null, 'Armando el mundo…'); return U; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-  U.note.textContent = `Se guarda el mundo completo en máxima calidad (${MB(tot)} MB). Solo la primera vez: después entrás al instante, aun sin internet.`;
+  U.note.textContent = `Se guarda el mundo en este aparato (${MB(tot)} MB). Es una sola vez: la próxima no hay que bajarlo de nuevo.`;
   return new Promise(resolve => {
     let tries = 0, fuera = false;
     /* entrar sin esperar el final: lo que falte se pide al jugar (y se sigue bajando atrás) */
@@ -1717,7 +1717,7 @@ async function lobby() {
     const ofrece = () => { if (!U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); } U.alt.hidden = false; };
     const run = async () => { U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); const base = tot - miss.reduce((a, f) => a + f[1], 0);
       let quieto = 0; const reloj = setInterval(() => { if (fuera || (quieto += 1) < 20) return; clearInterval(reloj); ofrece(); U.alt.onclick = igual; U.note.textContent = 'La descarga viene lenta. Podés esperar, o entrar igual: el juego carga lo que falte mientras jugás.'; rotBot([['Entrar igual', igual]]); }, 1000); /* 20 s sin avanzar: se ofrece una salida */
-      const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Descargando mundo en máxima calidad · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
+      const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Preparando tu mundo · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
       clearInterval(reloj); if (fuera) { if (!fail.length) purge(); return; }
       if (fail.lleno) { LOBBY.done = true; U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); U.note.textContent = dlSinLugar(fail); U.prog(null, 'Armando el mundo…'); resolve(U); return; }
       if (fail.length) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
