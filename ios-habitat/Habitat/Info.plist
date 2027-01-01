@@ -60,5 +60,13 @@
 	<string>Habitat te deja elegir fotos y videos para tu perfil y para compartir en Comunidad.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Habitat guarda en tus fotos las imágenes que decidas descargar.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>EverCormorant-SemiBold.ttf</string>
+		<string>EverCormorant-Medium.ttf</string>
+		<string>EverCormorant-Italic.ttf</string>
+		<string>EverRaleway-Medium.ttf</string>
+		<string>EverRaleway-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [app-everoom]
-    paths: ["app-everoom/ios/**", "app-everoom/comun/**", "app-everoom/fuentes/**", "app-everoom/herramientas/**", "app-everoom/pruebas/iphone.sh", ".github/workflows/app-everoom-ios.yml"]
+    paths: ["app-everoom/ios/**", "app-everoom/comun/**", "app-everoom/fuentes/**", "app-everoom/herramientas/**", "app-everoom/widgets/**", "widgets-comun/**", "app-everoom/pruebas/iphone.sh", ".github/workflows/app-everoom-ios.yml"]
 permissions:
   contents: write
 concurrency: { group: "app-everoom-ios-${{ github.ref }}", cancel-in-progress: true }
@@ -18,6 +18,7 @@ jobs:
         with:
           sparse-checkout: |
             app-everoom
+            widgets-comun
             habitat-web/assets
             habitat-web/biblioteca
       - uses: actions/setup-node@v4
@@ -25,7 +26,7 @@ jobs:
       - name: Juntar lo que va adentro
         run: |
           node app-everoom/herramientas/armar-web.mjs app-everoom/ios/web
-          mkdir -p app-everoom/ios/Datos && cp app-everoom/ios/web/versiculos.json app-everoom/ios/Datos/
+          mkdir -p app-everoom/ios/Datos && cp app-everoom/ios/web/versiculos.json app-everoom/ios/web/widgets.json app-everoom/ios/Datos/
           brew install xcodegen > /dev/null
           sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || true; xcodebuild -version
       - name: Armar para el simulador

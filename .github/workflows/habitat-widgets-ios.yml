@@ -1,0 +1,40 @@
+name: Widgets de la app de Habitat para iPhone
+# Arma la app de Habitat (ios-habitat) con sus widgets, saca capturas en un iPhone simulado y las deja en la rama habitat-widgets-ios-salida. No sube nada a las tiendas.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-everoom]
+    paths: ["ios-habitat/**", "widgets-comun/**", ".github/workflows/habitat-widgets-ios.yml"]
+permissions:
+  contents: write
+concurrency: { group: "habitat-widgets-ios-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ios-habitat
+            widgets-comun
+      - name: Armar para el simulador
+        working-directory: ios-habitat
+        run: |
+          mkdir -p /tmp/s; brew install xcodegen > /dev/null; sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || true; HABITAT_TEAM="" xcodegen generate
+          xcodebuild -project Habitat.xcodeproj -scheme Habitat -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build > /tmp/armado.txt 2>&1 || { grep -E "error:" /tmp/armado.txt | sort -u | head -60; echo "fallo=1" >> "$GITHUB_ENV"; }
+          grep -E "error:|warning: .*\.swift" /tmp/armado.txt | sort -u > /tmp/s/errores.txt || true; tail -30 /tmp/armado.txt > /tmp/s/armado.txt
+      - name: Capturas
+        if: env.fallo == ''
+        timeout-minutes: 12
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; L=[x for k,v in d.items() if 'iOS' in k for x in v]; print(next((x['udid'] for n in ('iPhone 16 Pro Max','iPhone 16 Plus','iPhone 16') for x in L if x['name']==n), L[0]['udid']))")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b > /dev/null; xcrun simctl install "$DEV" /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app
+          for i in 1 2 3; do xcrun simctl terminate "$DEV" org.habitatcfm.app 2>/dev/null || true; xcrun simctl launch "$DEV" org.habitatcfm.app -widgets $i; sleep 5; xcrun simctl io "$DEV" screenshot "/tmp/s/widgets-$i.png"; done
+      - name: Guardar capturas en habitat-widgets-ios-salida
+        if: always()
+        run: |
+          cd /tmp/s && git init -q && git checkout -q -b habitat-widgets-ios-salida && echo "${{ github.run_number }}" > version.txt
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "Widgets de Habitat para iPhone, prueba (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" habitat-widgets-ios-salida
+          [ -z "$fallo" ]

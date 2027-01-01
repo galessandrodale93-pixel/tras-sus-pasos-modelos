@@ -2,20 +2,46 @@
 // (avisos a la hora de orar, vibración, compartir y el widget del devocional del día).
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @main
 struct HabitatApp: App {
     @UIApplicationDelegateAdaptor(Delegado.self) var delegado
     @StateObject private var nav = Navegacion.shared
 
+    @ViewBuilder private var raiz: some View {
+        #if DEBUG
+        if UserDefaults.standard.integer(forKey: "widgets") > 0 { Muestra(g: UserDefaults.standard.integer(forKey: "widgets")) } else { Pantalla() }
+        #else
+        Pantalla()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            Pantalla()
+            raiz
                 .environmentObject(nav)
                 .onOpenURL { url in nav.abrir(url) }
         }
     }
 }
+
+#if DEBUG
+/// «-widgets 1» a 3: los widgets dentro de la app, para revisarlos sin ponerlos a mano.
+private struct Muestra: View {
+    let g: Int
+    var body: some View {
+        let d = Date(), e = Entrada(date: d, devo: Fuente.ejemplo); Grupo.caja.set(g - 1, forKey: "devo.ver"); Grupo.caja.set(Dias.hoy(), forKey: "devo.dia")
+        (g == 1 ? Reloj() : Reloj(es: g == 2 ? 1 : 3, a: "orar", ini: d.timeIntervalSince1970 - 754, desde: d.timeIntervalSince1970 - 754, ac: g == 2 ? 0 : 754)).guarda()
+        return VStack(spacing: 14) {
+            PiezaDevocional(fam: .systemMedium, e: e).frame(width: 364, height: 170)
+            PiezaTiempo(fam: .systemMedium, dia: d).frame(width: 364, height: 170)
+            HStack(spacing: 24) { PiezaDevocional(fam: .systemSmall, e: e).frame(width: 170, height: 170); PiezaTiempo(fam: .systemSmall, dia: d).frame(width: 170, height: 170) }
+            PiezaAccesos(fam: .systemMedium, dia: d).frame(width: 364, height: 170)
+        }.environment(\.enMuestra, true).frame(maxWidth: .infinity, maxHeight: .infinity).background(LinearGradient(colors: [Color(red: 0.91, green: 0.87, blue: 0.79), Color(red: 0.30, green: 0.44, blue: 0.41)], startPoint: .topLeading, endPoint: .bottomTrailing)).ignoresSafeArea()
+    }
+}
+#endif
 
 /// Recibe los toques en los avisos y los enlaces habitat://… (widget) y le dice a la web adónde ir.
 final class Navegacion: ObservableObject {
@@ -37,6 +63,13 @@ final class Navegacion: ObservableObject {
             switch host {
             case "devocional": destino = URL(string: "/intimidad.html?app=1#devocional", relativeTo: Navegacion.base)?.absoluteURL
             case "orar": destino = URL(string: "/intimidad.html?app=1#tiempo", relativeTo: Navegacion.base)?.absoluteURL
+            case "intercesion", "diario": destino = URL(string: "/intimidad.html?app=1#" + host, relativeTo: Navegacion.base)?.absoluteURL
+            case "tiempo":
+                // Un tiempo contado desde el widget: orar.inicio.segundos. La web lo suma a «Mi tiempo».
+                let t = url.lastPathComponent
+                guard t.range(of: #"^(orar|adorar|leer|escribir)\.\d{13}\.\d{1,6}$"#, options: .regularExpression) != nil else { return }
+                destino = URL(string: "/intimidad.html?app=1&tiempo=\(t)#tiempo", relativeTo: Navegacion.base)?.absoluteURL
+                if Reloj.hoy.es == 3 { Reloj().guarda(); WidgetCenter.shared.reloadTimelines(ofKind: "tiempo") }
             case "ruta":
                 // Solo páginas de Habitat: una dirección con doble barra llevaría a otro sitio.
                 let camino = "/" + url.path.drop(while: { $0 == "/" || $0 == "\\" })
