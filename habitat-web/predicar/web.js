@@ -12,7 +12,7 @@ ing:()=>abre('Tu cuenta',`<p style="margin-top:14px">Con tu cuenta de Habitat, t
 const conDatos=async(m,b)=>{await HabitatAuth.api('GET','/members/v1/members/my');const t=JSON.parse(localStorage.getItem('habitat:mtok')||'{}').a;const r=await fetch('/api/predicador',{method:m,headers:{'Content-Type':'application/json','x-habitat-auth':t||''},body:b?JSON.stringify(b):undefined});if(!r.ok)throw Error(r.status);return r.json()};
 // el ingreso a los 2 minutos está en assets/app/ingreso.js, igual que en Deeperoom
 const arranca0=()=>{window.valio=()=>{};
-if(conCta()){if(!lee(KP,{}).esta)conDatos('GET').then(r=>{pon(KP,{...r.datos});if(['reg','mis'].includes(S.v))quieto()}).catch(()=>{});return}
+if(conCta()){if(!lee(KP,{}).esta)conDatos('GET').then(r=>{pon(KP,{...r.datos});if(['reg','mis'].includes(S.v))sigue0()}).catch(()=>{});return}
 if(lee(KP,{}).mail)localStorage.removeItem(KP);
 window.antesDeIngresar=()=>{save();try{sessionStorage.setItem('pr-vuelve',JSON.stringify({v:S.v,sig:S.sig??null}))}catch(e){}}};
 document.addEventListener('preacheroom:datos',()=>{if(window.toma0)toma0()});
