@@ -1,0 +1,30 @@
+CopySwiftLibs /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Habitat.debug.dylib --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Frameworks --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/PlugIns --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/SystemExtensions --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/dd/Build/Intermediates.noindex/Habitat.build/Debug-iphonesimulator/Habitat.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ValidateEmbeddedBinary /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/PlugIns/HabitatWidget.appex (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/PlugIns/HabitatWidget.appex -info-plist-path /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Info.plist
+
+AppIntentsSSUTraining (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Info.plist --temp-dir-path /tmp/dd/Build/Intermediates.noindex/Habitat.build/Debug-iphonesimulator/Habitat.build/ssu --bundle-id org.habitatcfm.app --product-path /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app --extracted-metadata-path /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app/Metadata.appintents --metadata-file-list /tmp/dd/Build/Intermediates.noindex/Habitat.build/Debug-iphonesimulator/Habitat.build/Habitat.DependencyMetadataFileList --archive-ssu-assets
+2027-01-01 16:32:32.521 appintentsnltrainingprocessor[2631:11126] Parsing options for appintentsnltrainingprocessor
+2027-01-01 16:32:32.524 appintentsnltrainingprocessor[2631:11126] Starting AppIntents SSU YAML Generation
+2027-01-01 16:32:32.539 appintentsnltrainingprocessor[2631:11126] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    builtin-RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app
+
+Validate /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    builtin-validationUtility /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app -infoplist-subpath Info.plist
+
+Touch /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app (in target 'Habitat' from project 'Habitat')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/ios-habitat
+    /usr/bin/touch -c /tmp/dd/Build/Products/Debug-iphonesimulator/Habitat.app
+
+** BUILD SUCCEEDED **
+
