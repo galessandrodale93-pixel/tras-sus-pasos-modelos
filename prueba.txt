@@ -1,0 +1,42 @@
+BIEN abre con internet · https://www.habitat-cfm.org/biblioteca.html#inicio
+BIEN tarjeta de la app
+BIEN la tarjeta se ve
+BIEN aviso a la hora elegida · {"avisos":{"on":true,"hora":"07:30"},"permiso":"si","widget":{"puesto":false,"puede":true},"version":"1.0.6"}
+BIEN alarma puesta en el celular
+BIEN los datos iguales salen de la app
+Failed to write while dumping service activity: Broken pipe
+BIEN Deeperoom se abre afuera
+BIEN y Everoom sigue donde estaba
+BIEN abre sin internet en el versículo del widget
+BIEN sigue la nota
+BIEN letras propias sin internet
+BIEN sin internet: leer
+BIEN fotos sin internet: leer · Juan 3
+BIEN sin internet: enciclopedia
+BIEN fotos sin internet: enciclopedia · Enciclopedia bíblica
+BIEN sin internet: atlas
+BIEN fotos sin internet: atlas · Atlas bíblico
+BIEN sin internet: crono
+BIEN fotos sin internet: crono · Cronología de la Biblia
+BIEN Biblia guardada rv1909
+BIEN Biblia guardada vbl
+BIEN Biblia guardada pdt
+BIEN Biblia guardada bes
+BIEN Biblia guardada rv1865
+BIEN Biblia guardada bll
+BIEN a los 2 minutos pide ingresar, sin internet
+BIEN vuelve la red
+BIEN y pide la cuenta de siempre
+BIEN esa pantalla tampoco muestra Google
+BIEN llega el aviso
+BIEN widget puesto
+BIEN la lámpara recibe los días
+BIEN la lámpara sabe por dónde seguir
+BIEN el widget abre lecciones
+BIEN y queda ahí
+BIEN el widget abre un capítulo
+BIEN y queda ahí
+BIEN el widget abre una pregunta para Esdras
+BIEN y queda ahí
+BIEN la pregunta se contesta en la pantalla de inicio
+BIEN sin cierres inesperados

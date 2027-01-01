@@ -1,0 +1,45 @@
+BIEN 41
+abre con internet https://www.habitat-cfm.org/biblioteca.html#inicio
+tarjeta de la app 
+la tarjeta se ve 
+aviso a la hora elegida {"avisos":{"on":true,"hora":"07:30"},"permiso":"si","widget":{"puesto":false,"puede":true},"version":"1.0.6"}
+alarma puesta en el celular 
+los datos iguales salen de la app 
+Deeperoom se abre afuera 
+y Everoom sigue donde estaba 
+abre sin internet en el versículo del widget 
+sigue la nota 
+letras propias sin internet 
+sin internet: leer 
+fotos sin internet: leer Juan 3
+sin internet: enciclopedia 
+fotos sin internet: enciclopedia Enciclopedia bíblica
+sin internet: atlas 
+fotos sin internet: atlas Atlas bíblico
+sin internet: crono 
+fotos sin internet: crono Cronología de la Biblia
+Biblia guardada rv1909 
+Biblia guardada vbl 
+Biblia guardada pdt 
+Biblia guardada bes 
+Biblia guardada rv1865 
+Biblia guardada bll 
+a los 2 minutos pide ingresar, sin internet 
+vuelve la red 
+y pide la cuenta de siempre 
+esa pantalla tampoco muestra Google 
+llega el aviso 
+widget puesto 
+la lámpara recibe los días 
+la lámpara sabe por dónde seguir 
+el widget abre lecciones 
+y queda ahí 
+el widget abre un capítulo 
+y queda ahí 
+el widget abre una pregunta para Esdras 
+y queda ahí 
+la pregunta se contesta en la pantalla de inicio 
+sin cierres inesperados 
+
+MAL 0
+
