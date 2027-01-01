@@ -203,3 +203,5 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 @media(max-height:480px){.po .baj{display:none}.po h1{top:14svh}.po .sub0{top:calc(14svh + 84px);max-width:60ch}.po .oir0{top:calc(14svh + 146px)}}
 /* la línea dorada no se lee a través del botón */
 .po .oir0{background:rgba(9,18,14,.94)}
+/* al imprimir la prédica sale solo la hoja */
+@media print{body:has(.pu) :is(#nav,#ab,#av,#hlo,#glo,.hd,.sol),body:has(.pu) #app>.w>:not(.pu){display:none!important}body:has(.pu),body:has(.pu) #app,body:has(.pu) #app>.w{background:#fff;padding:0!important;max-width:none}.pu{border:0;margin:0;padding:0;font-size:15pt;color:#000}.pu h3{break-after:avoid}.pu p{orphans:2;widows:2}}
