@@ -12,7 +12,7 @@ object Sitio {
   const val WEB = "https://www.habitat-cfm.org"
   const val INICIO = "$WEB/biblioteca.html"
   private val MIA = setOf("www.habitat-cfm.org", "habitat-cfm.org")
-  private val ADENTRO = Regex("/(biblioteca|ingresar|privacidad|borrar-cuenta)(\\.html)?")
+  private val ADENTRO = Regex("/(biblioteca|ingresar|mi-anio|privacidad|borrar-cuenta)(\\.html)?")
   // el ingreso de Wix pasa por sus propias direcciones antes de volver a Habitat
   private val INGRESO = listOf("wix.com", "wixapis.com")
 

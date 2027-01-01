@@ -11,7 +11,7 @@ enum Sitio {
     // el ingreso de Wix pasa por sus propias direcciones antes de volver a Habitat
     static func vaAdentro(_ u: URL) -> Bool {
         guard u.scheme == "https", let h = u.host?.lowercased() else { return false }
-        if esMia(u) { return u.path.range(of: #"^/(biblioteca|ingresar|privacidad|borrar-cuenta)(\.html)?$"#, options: .regularExpression) != nil || u.path.hasPrefix("/_") }
+        if esMia(u) { return u.path.range(of: #"^/(biblioteca|ingresar|mi-anio|privacidad|borrar-cuenta)(\.html)?$"#, options: .regularExpression) != nil || u.path.hasPrefix("/_") }
         return ["wix.com", "wixapis.com"].contains { h == $0 || h.hasSuffix("." + $0) }
     }
 }
