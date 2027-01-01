@@ -30,15 +30,15 @@ object Sitio {
   private val DATOS = Regex("/biblioteca/(datos|b|g)/.+\\.json")
 
   /** null = que lo traiga internet. */
-  fun contestar(c: Context, r: WebResourceRequest, hayRed: Boolean): WebResourceResponse? {
+  fun contestar(c: Context, r: WebResourceRequest, hayRed: Boolean, prueba: Boolean): WebResourceResponse? {
     val u = r.url
     if (!esMia(u)) return null
     val p = u.path.orEmpty()
-    if (!hayRed && p.startsWith("/api/")) return respuesta(503, "application/json", "{\"motivo\":\"red\"}".toByteArray())
+    if ((!hayRed || prueba) && p.startsWith("/api/")) return respuesta(503, "application/json", "{\"motivo\":\"red\"}".toByteArray())
     if (r.method != "GET" || p.contains("..")) return null
     // los datos que son los mismos que trae la app no se vuelven a bajar
     val mismos = DATOS.matches(p) && u.getQueryParameter("v") == BuildConfig.DATOS
-    if (hayRed && !mismos) return null
+    if (hayRed && !mismos && !prueba) return null
     val f = if (p == "/biblioteca") "/biblioteca.html" else p
     return try {
       WebResourceResponse(TIPOS[f.substringAfterLast('.')] ?: "application/octet-stream", if (f.endsWith("woff2") || f.endsWith("webp") || f.endsWith("jpg") || f.endsWith("png")) null else "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), c.assets.open("web$f"))

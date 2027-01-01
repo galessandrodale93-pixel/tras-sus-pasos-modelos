@@ -16,7 +16,7 @@ async function pagina() { // la página de la app, por el canal de depuración d
   } catch { await dor(1000); } } throw Error('la app no abre');
 }
 const espera = async (g, s, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await g.js(s)) return true; } catch {} await dor(500); } return false; };
-const abrir = q => sh(`am start -W -n ${P}/.Principal${q ? ' --es q ' + q : ''}`), cerrar = () => sh('am force-stop ' + P), avion = si => sh('cmd connectivity airplane-mode ' + (si ? 'enable' : 'disable'));
+const abrir = q => sh(`am start -W -n ${P}/.Principal --ez prueba true${q ? ' --es q ' + q : ''}`), cerrar = () => sh('am force-stop ' + P), avion = si => sh('cmd connectivity airplane-mode ' + (si ? 'enable' : 'disable'));
 const toca = async re => { for (let i = 0; i < 8; i++) { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true'); const x = sh('cat /sdcard/u.xml'); for (const m of x.matchAll(/<node [^>]*>/g)) { const t = /text="([^"]*)"/.exec(m[0])?.[1] + '|' + /content-desc="([^"]*)"/.exec(m[0])?.[1]; if (re.test(t)) { const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m[0]).slice(1).map(Number); sh(`input tap ${(b[0] + b[2]) >> 1} ${(b[1] + b[3]) >> 1}`); return true; } } await dor(1000); } return false; };
 
 adb('install', '-r', APK); adb('root'); await dor(3000); adb('wait-for-device');
@@ -28,10 +28,9 @@ abrir(); g = await pagina(); ok('tarjeta de la app', await espera(g, "!!document
 await g.js("document.querySelector('.ea-se').scrollIntoView();scrollBy(0,-90)"); await dor(1500); foto('03-en-tu-celular');
 const e1 = await g.js("EveroomApp.llamar('avisos',{on:true,hora:'07:30'})"); ok('aviso a la hora elegida', e1?.avisos?.on && e1.avisos.hora === '07:30' && e1.permiso === 'si', JSON.stringify(e1)); ok('alarma puesta en el celular', sh('dumpsys alarm').includes(P));
 ok('los datos iguales salen de la app', await g.js("performance.getEntriesByType('resource').filter(x=>/v-bll/.test(x.name)).length>0&&fetch('/biblioteca/datos/v-bll.json?v='+'2701a').then(r=>r.headers.get('cache-control')==='no-store')"));
-// 2. lo que no es Everoom se abre afuera; el ingreso queda adentro y sin Google
+// 2. lo que no es Everoom se abre afuera; Everoom queda donde estaba. La web en vivo no se visita: le pide a este celular de prueba que demuestre que es una persona, y eso no se toca
 await g.js("location.href='/intimidad.html'"); await dor(4000); ok('Deeperoom se abre afuera', !/everoom/.test(sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"'))); foto('04-afuera'); abrir(); await dor(1500);
 g.cierra(); g = await pagina(); ok('y Everoom sigue donde estaba', /biblioteca/.test(await g.js('location.pathname')));
-await g.js("location.href='/ingresar.html?ret=%2Fbiblioteca.html'"); ok('ingreso adentro', await espera(g, "!!document.getElementById('gBtn')")); await dor(2500); ok('sin Google ni Facebook', await g.js("[...document.querySelectorAll('#gBtn,#fBtn')].every(x=>getComputedStyle(x).display==='none')")); foto('05-ingreso'); sh('input keyevent 4'); await dor(3000);
 // 3. sin internet, desde cero
 g.cierra(); cerrar(); avion(1); await dor(3000); abrir('42.3.16'); g = await pagina();
 ok('abre sin internet en el versículo del widget', await espera(g, "document.body.dataset.v==='verso'&&/Juan 3:16/.test(document.body.innerText)")); ok('sigue la nota', /Nota de prueba/.test(await g.js("localStorage['hb-nt']"))); await dor(3500); foto('06-sin-internet-versiculo');

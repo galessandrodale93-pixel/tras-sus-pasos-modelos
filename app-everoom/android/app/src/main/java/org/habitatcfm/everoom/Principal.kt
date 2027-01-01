@@ -40,6 +40,7 @@ class Principal : ComponentActivity() {
   @Volatile private var hayRed = true
   private var fallo = false // la red figura conectada pero la página no abrió
   private var lista = false
+  private var prueba = false // versión de prueba: la página sale de lo guardado aunque haya internet, sin visitar la web
   private var alPermiso: (() -> Unit)? = null
   private val capa by lazy { assets.open("web/app.js").bufferedReader().use { it.readText() } }
   private val pedir = registerForActivityResult(ActivityResultContracts.RequestPermission()) { alPermiso?.invoke(); alPermiso = null }
@@ -67,6 +68,7 @@ class Principal : ComponentActivity() {
     hayRed = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     cm.registerDefaultNetworkCallback(redes)
     raiz.postDelayed({ lista = true }, 6000) // nunca más de 6 segundos con la pantalla de entrada
+    prueba = BuildConfig.DEBUG && intent.getBooleanExtra("prueba", false)
     armar(versiculo(intent))
     Aviso.programar(this)
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -100,7 +102,7 @@ class Principal : ComponentActivity() {
   }
 
   private inner class Cliente : WebViewClient() {
-    override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = Sitio.contestar(this@Principal, r, hayRed)
+    override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = Sitio.contestar(this@Principal, r, hayRed, prueba)
 
     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
       val u = r.url
