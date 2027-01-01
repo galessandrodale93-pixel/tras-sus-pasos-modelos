@@ -1,11 +1,11 @@
-// Everoom, Deeperoom, Preacheroom y Mi año: contador anónimo de visitas (assets/espacios-pasos.js). Una fila por visita en EspPasos, sin nombres, mails ni identificador del aparato.
+// Everoom, Deeperoom y Preacheroom: contador anónimo de visitas (assets/espacios-pasos.js). Una fila por visita en EspPasos, sin nombres, mails ni identificador del aparato.
 // POST lo manda cada espacio. GET ?dias=1|7|30|0 [&equipo=1] es el panel «Visitas», solo para la dirección.
 import type { APIRoute } from "astro";
 import { q, guardar, todos, hoyAR } from "../../lib/sem";
 import { correoEquipo } from "../../lib/cuenta";
 import { ajena, frenar } from "../../lib/esdrasBase";
 
-const COL = "EspPasos", ESP = ["everoom", "deeperoom", "preacheroom", "mianio"], AP = ["Android", "iPhone", "Otro celular", "Computadora"];
+const COL = "EspPasos", ESP = ["everoom", "deeperoom", "preacheroom"], AP = ["Android", "iPhone", "Otro celular", "Computadora"];
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const n = (v: unknown, max: number) => { const x = Number(v); return isFinite(x) ? Math.max(0, Math.min(max, Math.round(x))) : 0; };
 // Frenos por conexión, holgados para el wifi de una iglesia: avisos por minuto, y visitas nuevas por minuto y por hora. Una visita manda un aviso cada 5 segundos como mucho.
