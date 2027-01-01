@@ -1,4 +1,4 @@
-/* Panel «Visitas»: cuántos entran a Everoom, Deeperoom y Preacheroom, de dónde vienen, qué abren y cuántos ingresan. Lee /api/espacios-pasos (contador anónimo, assets/espacios-pasos.js). */
+/* Panel «Visitas»: cuántos entran a Everoom, Deeperoom, Preacheroom y Mi año, de dónde vienen, qué abren y cuántos ingresan. Lee /api/espacios-pasos (contador anónimo, assets/espacios-pasos.js). */
 (function () {
   var A = window.HabitatAuth, $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -9,10 +9,11 @@
   // este aparato es de la dirección: sus visitas quedan aparte
   function marca() { try { localStorage.setItem('hb-equipo', '1'); } catch (e) {} }
   var F = { e: '', d: 1, eq: false }, V = [], EST = [], HOY = '', pedido = 0;
-  var ESP = { everoom: 'Everoom', deeperoom: 'Deeperoom', preacheroom: 'Preacheroom' };
+  var ESP = { everoom: 'Everoom', deeperoom: 'Deeperoom', preacheroom: 'Preacheroom', mianio: 'Mi año' };
   var ORI = { directo: 'Enlace directo o app de mail', mail: 'Mail en la compu', habitat: 'Web de Habitat', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', buscador: 'Buscador', app: 'App de Habitat', otra: 'Otra web' };
   var PAR = {
     everoom: { inicio: 'Inicio', leer: 'Leer la Biblia', verso: 'Estudio de un versículo', buscar: 'Buscador', estudios: 'Lista de estudios', camino: 'Aprender', explorar: 'Explorar', crono: 'Línea de tiempo', atlas: 'Mapas', viajes: 'Viajes', familias: 'Genealogía', enciclopedia: 'Enciclopedia', strong: 'Hebreo y griego', conexiones: 'Conexiones', biblioteca: 'Los libros', padres: 'Padres de la Iglesia', mesa: 'Mesa de estudio', nombres: 'Nombres', intimidad: 'Mi tiempo' },
+    mianio: { inicio: 'Mi año' },
     deeperoom: { inicio: 'Tiempo', tiempo: 'Tiempo', devocional: 'Devocional', intercesion: 'Intercesión', estadisticas: 'Estadísticas', diario: 'Mi diario' },
     preacheroom: { home: 'Portada', inicio: 'Portada', prep: 'Preparar la prédica', apr: 'Aprender a predicar', lec: 'Una lección', cua: 'Cuaderno', cur: 'Un curso', rec: 'Mis prédicas', estante: 'Los libros', hoja: 'Hoja del mes', reg: 'Guardar la prédica', mesa: 'La mesa (los 4 pasos)', exe: 'Ir más profundo: el texto', her: 'Ir más profundo: hoy', reu: 'Reunir todo', jun: 'Todo junto', rit: 'El ritmo', tec: 'Técnicas', poa: 'Maestro, profeta y artista', mis: 'Las que está armando', edi: 'Con sus palabras', rep: 'El repaso', pul: 'Al púlpito', dev: 'El devocional', dvp: 'Cómo le llega a su gente', igl: 'Los datos de su iglesia', pla: 'La plantilla con QR', leo: 'Leyendo un libro' }
   };
@@ -61,6 +62,6 @@
     if (!A.loggedIn()) { try { sessionStorage.setItem('habitat:ret', '/visitas.html'); } catch (e) {} location.replace('/ingresar.html'); return; }
     try { EST = await fetch('/biblioteca/datos/estudios.json').then(function (r) { return r.json(); }); } catch (e) {}
     try { await trae(); marca(); } catch (e) { $('#ttHola').textContent = e.status === 403 ? 'Este panel es de la dirección' : 'No se pudo cargar el panel'; $('#ttWho').textContent = e.status === 403 ? 'Las visitas las ven los directores de Habitat.' : 'Revisá tu conexión y recargá la página.'; $('.tt-main').innerHTML = ''; return; }
-    $('#ttHola').textContent = 'Visitas'; $('#ttWho').textContent = 'Everoom, Deeperoom y Preacheroom';
+    $('#ttHola').textContent = 'Visitas'; $('#ttWho').textContent = 'Everoom, Deeperoom, Preacheroom y Mi año';
   })();
 })();
