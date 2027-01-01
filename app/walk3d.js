@@ -10932,7 +10932,7 @@ function idle(dt) {
 // dónde quedó el jugador: se guarda cada pocos segundos para volver al mismo lugar si el celular recarga la página (falta de memoria, cierre de pestaña)
 function posKey() { const g = G(); return 'tsp:pos2:' + (g.branch || '') + ':' + ((g.P() || {}).id || 'p'); } /* pos2: el mundo se estiró, las posiciones viejas ya no sirven */
 function posSave(force) { if (!S || !S.av || S.walking || S.pocket || S.inRoom) return; try { const g = G(), a = S.av.position; localStorage.setItem(posKey(), JSON.stringify({ n: g.P().pos, x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +S.yaw.toFixed(3), t: Date.now() })); } catch (e) {} }
-function posLoad() { try { const q = JSON.parse(localStorage.getItem(posKey()) || 'null'); if (!q || q.n !== G().P().pos || Date.now() - q.t > 3 * 864e5 || !(Math.abs(q.x) < XB) || !isFinite(q.z) || blockedAt(q.x, q.z)) return null; return q; } catch (e) { return null; } }
+function posLoad() { try { const q = JSON.parse(localStorage.getItem(posKey()) || 'null'); if (!q || q.n !== G().P().pos || Date.now() - q.t > 3 * 864e5 || !(Math.abs(q.x) < XW - 12) || !isFinite(q.z)) return null; if (blockedAt(q.x, q.z)) { const l = libreCerca(q.x, q.z); if (!l) return null; q.x = l[0]; q.z = l[1]; } return q; } catch (e) { return null; } }
 function posTick(dt) { S.posT = (S.posT || 0) - dt; if (S.posT > 0) return; S.posT = 3; posSave(); }
 addEventListener('pagehide', () => posSave(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) posSave(true); });
 /* ---------- entrada pública ---------- */
@@ -10951,7 +10951,7 @@ async function show3d(on) {
     let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; console.warn('armado', e); if (LBU) LBU.close(); v3fail('Cerrá otras pestañas o apps y volvé a intentar.', true, (BSTEP.log[BSTEP.log.length - 1] || ['inicio'])[0]); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
       /* la sala se abre recién cuando el mundo ya se dibujó: antes se cerraba justo cuando el celular hacía el primer cuadro (lo más pesado) y quedaba la pantalla quieta sin explicación */
       if (LBU && ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => { BSTEP.u = null; LBU.close(); try { modoAplicar(); } catch (e) {} }); } if (ok) setTimeout(r2summary, 6000); }
-  else { const n = g.NODES[g.P().pos], [x, z] = (S.npos && S.npos[n.id]) || toV(n.x, n.y); S.av.position.set(x, 0, z); S.sig = ''; S.onStop = g.P().pos; S.quiet = false; }
+  else { S.sig = ''; S.quiet = false; } /* al volver de Medallas o del menú, el personaje sigue donde estaba */
   resize(); refresh(); bagBtn(); try { fanInit(); miniInit(); bagHud(); } catch (e) { console.warn('hud', e); } setTimeout(fullHint, 1500); setTimeout(iosHint, 1800); setTimeout(fidDaily, 5000); document.body.classList.remove('v3boot');
 }
 /* vista previa del personaje en la pantalla de creación: el mismo modelo 3D del juego, girando, y una foto de la cara para los íconos */
@@ -12684,6 +12684,7 @@ function svTickHunger(dt) {
   if (s.sat <= 0) svFaint();
 }
 function svFaint() {
+  if (S.pocket) pocketExit(); /* en un lugar secreto: cae en la entrada, así la bolsa se puede buscar y al levantarse camina */
   // la bolsa queda donde caíste (2 min; Control propio 40+ suma 1 min). Con Amor 50+ alguien que ayudaste la cuida y no desaparece.
   const s = svP(), p = G().P(), gs = gearState(); S.down = 1; S.pose = null; S.joy.x = 0; S.joy.y = 0;
   const keep = new Set(gs.own.filter(id => GBY[id] && GBY[id].r === 'u')), prot = Math.floor(humV() / 5); gs.own.map(id => GBY[id]).filter(x => x && x.r !== 'u').sort((a, b) => 'lerc'.indexOf(a.r) - 'lerc'.indexOf(b.r)).slice(0, prot).forEach(x => keep.add(x.id));
