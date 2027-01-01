@@ -1,4 +1,4 @@
-# App de Everoom para iPhone. El proyecto de Xcode se genera con XcodeGen en la Mac de GitHub (workflow app-everoom.yml).
+# App de Everoom para iPhone. El proyecto de Xcode se genera con XcodeGen en la Mac de GitHub (workflow app-everoom-ios.yml).
 # web/ y Datos/ los arma herramientas/armar-web.mjs antes de compilar; no se guardan en el repositorio.
 name: Everoom
 options:
