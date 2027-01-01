@@ -31,6 +31,14 @@ struct Dibujo: View {
     var body: some View { if let i = Foto.imagen(n) { Image(uiImage: i).resizable().scaledToFit() } }
 }
 
+/// Un ícono del sistema, o uno propio si el nombre empieza con «propio-».
+struct Icono: View {
+    let n: String, t: CGFloat
+    var body: some View {
+        if n.hasPrefix("propio-"), let i = Foto.imagen(n.replacingOccurrences(of: "-", with: "_")) { Image(uiImage: i.withRenderingMode(.alwaysTemplate)).resizable().scaledToFit().frame(width: t + 7, height: t + 7) } else { Image(systemName: n).font(.system(size: t)) }
+    }
+}
+
 // MARK: botones
 @available(iOS 17.0, *)
 struct Toque: AppIntent {

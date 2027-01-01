@@ -141,7 +141,7 @@
   });
 
   // ---------- abrir lo que se tocó en un widget o en el aviso: un versículo, un capítulo (c42.3), una lección (l0.1) o una pregunta para Esdras (e4)
-  var PREG = []; // las preguntas de widgets/preguntas-esdras.json; las pone armar-web.mjs
+  var LIBROS = [], PREG = []; // las preguntas de widgets/preguntas-esdras.json; las pone armar-web.mjs
   function abrir(q) {
     if (!/^(\d{1,2}\.\d{1,3}\.\d{1,3}|l(\d{1,2}\.\d)?|c\d{1,2}\.\d{1,3}|e\d{0,2})$/.test(q || '')) return;
     var i = 0, t = setInterval(function () {
@@ -149,10 +149,10 @@
       clearInterval(t); var k = q[0], r = q.slice(1);
       if (k === 'e') return esdras(PREG[+r] && r ? PREG[+r] : '');
       if (k === 'l') return leccion(r);
-      toque('go', k === 'c' ? r + '.1' : q, k === 'c');
+      toque('go', k === 'c' ? r : q);
     }, 100);
   }
-  function toque(d, v, cap) { if (cap && typeof abre === 'function') { var p = v.split('.').map(Number); abre(p[0], p[1]); return; } var b = document.createElement('button'); b.hidden = true; b.dataset[d] = v; document.body.appendChild(b); b.click(); b.remove(); }
+  function toque(d, v) { var b = document.createElement('button'); b.hidden = true; b.dataset[d] = v; document.body.appendChild(b); b.click(); b.remove(); }
   function leccion(r) { location.hash = '#camino'; var i = 0, t = setInterval(function () { var e = $('#vista [data-n9]'); if (!e && ++i < 80) return; clearInterval(t); if (e && r) toque('n9', r); }, 100); }
   // la pregunta queda escrita: la manda la persona
   function esdras(p) { var i = 0, t = setInterval(function () { var g = $('#gb'), q = $('#gq'); if ((!g || !q) && ++i < 80) return; clearInterval(t); if (!q) return; if ($('#gu').hidden) g.click(); setTimeout(function () { if (p) { q.value = p; q.dispatchEvent(new Event('input', { bubbles: true })); } q.focus(); }, 500); }, 100); }
@@ -160,7 +160,8 @@
   // ---------- lo que muestra el widget de la lámpara: días de estudio, lección que sigue y capítulo abierto
   function progreso() {
     if (!EVEROOM) return; var js = function (k) { try { return JSON.parse(dato(k) || '{}') || {}; } catch (e) { return {}; } }, c = js('hb-cam'), s = js('hb-st'), n = '', l = '';
-    try { n = LB[s.b] ? LB[s.b] + ' ' + s.c : ''; } catch (e) {} try { var x = sig9(); l = x ? x.join('.') : ''; } catch (e) {}
+    if (LIBROS[s.b] && s.c) n = LIBROS[s.b] + ' ' + s.c;
+    for (var k = 0, h = c.h || {}; k < 80 && !l; k++) { var u = ((c.u || 0) + Math.floor(k / 5)) % 16; if (!h[u + '.' + k % 5]) l = u + '.' + k % 5; } // la misma cuenta que «sig9» de la web
     llamar('progreso', { dias: Object.keys(c.d || {}).filter(function (k) { return c.d[k]; }).sort().slice(-400), leccion: l, cap: n ? s.b + '.' + s.c : '', libro: n }).catch(calla);
   }
 

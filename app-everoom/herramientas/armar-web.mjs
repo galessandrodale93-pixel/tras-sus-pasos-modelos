@@ -40,7 +40,7 @@ if (preguntas.length < 60) throw Error('Quedaron pocas preguntas para el widget:
 const lex = new Map(D('lexico.json').map(x => [x[0], x])), esdras = W('preguntas-esdras.json');
 const palabras = W('palabras.json').map(([k, t, s, q, n, h]) => { const x = lex.get(k); if (!x) throw Error('Falta en el léxico: ' + k); return { h: (h || x[1]).normalize('NFD').replace(/[\u0591-\u05AF\u05BD]/g, '').normalize('NFC'), t, s, q, r: cita(...q.split('.').map(Number)), n, g: k[0] === 'G' }; }).sort((a, b) => pesa(a.t) - pesa(b.t));
 fs.writeFileSync(path.join(SAL, 'widgets.json'), JSON.stringify({ preguntas, palabras, esdras }));
-{ const f = path.join(SAL, 'app.js'), t = fs.readFileSync(f, 'utf8'); if (!t.includes('var PREG = []')) throw Error('app.js cambió: PREG'); fs.writeFileSync(f, t.replace('var PREG = []', () => 'var PREG = ' + JSON.stringify(esdras))); }
+{ const f = path.join(SAL, 'app.js'), t = fs.readFileSync(f, 'utf8'); if (!t.includes('var LIBROS = [], PREG = []')) throw Error('app.js cambió: PREG'); if (D('camino.json').length !== 16) throw Error('Cambió la cantidad de temas de Aprender: revisar progreso() en app.js'); fs.writeFileSync(f, t.replace('var LIBROS = [], PREG = []', () => `var LIBROS = ${JSON.stringify(LB)}, PREG = ${JSON.stringify(esdras)}`)); }
 fs.writeFileSync(path.join(SAL, 'version.json'), JSON.stringify({ datos: dv }));
 let n = 0, p = 0; const mide = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) mide(f); else { n++; p += fs.statSync(f).size; } } }; mide(SAL);
 console.log(`Listo: ${n} archivos, ${(p / 1e6).toFixed(0)} MB, datos ${dv}, ${lista.length} versículos del día`);

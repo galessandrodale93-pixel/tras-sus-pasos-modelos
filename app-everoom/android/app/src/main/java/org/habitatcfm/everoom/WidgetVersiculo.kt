@@ -45,7 +45,7 @@ abstract class DeEveroom(private val layout: Int) : Tocable() {
 class WidgetVersiculo : DeEveroom(R.layout.widget_versiculo) {
   override fun toca(c: Context, que: String, dato: String) { if (que == "mas") Widgets.correr(c, "versiculo", dato.toIntOrNull() ?: 0) }
   override fun vista(c: Context, t: Tam) = vistas(c).apply {
-    val n = Widgets.corrido(c, "versiculo"); val v = Versiculo.de(c, mas = n); val bajo = t.h < 150; val angosto = t.w < 220
+    val n = Widgets.corrido(c, "versiculo"); val v = Versiculo.de(c, mas = n); val angosto = t.w < 220; val bajo = t.h < 150 || angosto
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_versiculo, t)
     setTextViewText(R.id.rotulo, if (n == 0) "VERSÍCULO DEL DÍA" else "OTRO VERSÍCULO"); setTextViewText(R.id.cita, v.cita)
     setViewVisibility(R.id.arriba, if (bajo) View.GONE else View.VISIBLE); setViewVisibility(R.id.estudiar, if (angosto) View.GONE else View.VISIBLE)
@@ -125,7 +125,7 @@ class WidgetLampara : DeEveroom(R.layout.widget_lampara) {
     val L = (0..6).map { val d = hoy - s + it; if (d in hechos) 1 else if (d in cub) 2 else 0 }
     Dibujo.semana(c, this, R.id.semana, L, s, 34, true, "Esta semana estudiaste ${L.count { it == 1 }} días")
     val lec = p.optString("leccion"); val cap = p.optString("cap")
-    setTextViewText(R.id.leccion, if (prendida) "Otra lección" else "Hacer una lección"); setOnClickPendingIntent(R.id.leccion, Widgets.abrir(c, if (lec.isEmpty()) "l0.0" else "l$lec"))
+    setTextViewText(R.id.leccion, if (angosto && n > 0) (if (n == 1) "1 día" else "$n días seguidos") else if (prendida) "Otra lección" else "Hacer una lección"); setOnClickPendingIntent(R.id.leccion, Widgets.abrir(c, if (lec.isEmpty()) "l0.0" else "l$lec"))
     setViewVisibility(R.id.seguir, if (angosto) View.GONE else View.VISIBLE); setTextViewText(R.id.seguir, p.optString("libro").let { if (it.isEmpty()) "Leer Juan 1" else "Seguir en $it" }); setOnClickPendingIntent(R.id.seguir, Widgets.abrir(c, "c" + cap.ifEmpty { "42.1" }))
     setOnClickPendingIntent(R.id.caja, Widgets.abrir(c, "l"))
   }

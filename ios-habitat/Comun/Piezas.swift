@@ -17,7 +17,7 @@ enum Toques {
 /// El tiempo con Dios que se cuenta desde el widget. es: 0 libre, 1 corre, 2 en pausa, 3 terminado.
 struct Reloj: Codable {
     var es = 0, a = "orar", ini = 0.0, desde = 0.0, ac = 0.0
-    static let ACT: [(String, String, String, String)] = [("orar", "Orar", "Orando", "hands.and.sparkles"), ("adorar", "Adorar", "Adorando", "music.note"), ("leer", "Leer", "Leyendo", "book"), ("escribir", "Escribir", "Escribiendo", "pencil")]
+    static let ACT: [(String, String, String, String)] = [("orar", "Orar", "Orando", "propio-orar"), ("adorar", "Adorar", "Adorando", "music.note"), ("leer", "Leer", "Leyendo", "book"), ("escribir", "Escribir", "Escribiendo", "pencil")]
     static var hoy: Reloj { Grupo.caja.data(forKey: "reloj").flatMap { try? JSONDecoder().decode(Reloj.self, from: $0) } ?? Reloj() }
     func guarda() { Grupo.caja.set(try? JSONEncoder().encode(self), forKey: "reloj") }
     var lleva: Double { ac + (es == 1 ? Date().timeIntervalSince1970 - desde : 0) }
@@ -101,7 +101,7 @@ struct PiezaTiempo: View {
 struct Ficha: View {
     let icono: String, t: String, n: CGFloat
     var body: some View {
-        VStack(spacing: 5) { Image(systemName: icono).font(.system(size: n + 5)).frame(height: n + 8); Text(t).font(Letra.firme(n)).lineLimit(1).minimumScaleFactor(0.7) }.foregroundColor(Tono.crema).frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 5) { Icono(n: icono, t: n + 5).frame(height: n + 8); Text(t).font(Letra.firme(n)).lineLimit(1).minimumScaleFactor(0.7) }.foregroundColor(Tono.crema).frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white.opacity(0.13))).overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Tono.crema.opacity(0.2))).contentShape(Rectangle())
     }
 }

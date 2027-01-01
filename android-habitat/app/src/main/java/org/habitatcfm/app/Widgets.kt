@@ -76,7 +76,8 @@ class WidgetDevocional : DeHabitat(R.layout.widget_devocional) {
   override fun vista(c: Context, t: Tam) = vistas(c).apply {
     val d = Devocional.hoy(c); val g = Widgets.guardado(c); val ver = if (g.getLong("devo.dia", 0) == Dias.hoy()) g.getInt("devo.ver", 0) else 0
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_mar, t)
-    val alto = t.h - 32 - 40 - 40 - 14; val a = (alto * .36f).toInt()
+    val bajo = t.h < 205; intArrayOf(R.id.rotulo, R.id.leer).forEach { setViewVisibility(it, if (bajo) View.GONE else View.VISIBLE) } // en un espacio bajo gana lugar el texto; el toque igual abre el devocional
+    val alto = t.h - 32 - 40 - 14 - if (bajo) 0 else 40; val a = (alto * .36f).toInt()
     Dibujo.texto(c, this, R.id.titulo, t.w - 32, a, listOf(Parte(d.getString("t"), Dibujo.TITULO, 28f, CREMA, junto = .9f)))
     val txt = when (ver) { 1 -> listOf(Parte(d.optString("q"), Dibujo.TEXTO, 20f, CREMA, junto = .95f)); 2 -> listOf(Parte(d.optString("o"), Dibujo.CURSIVA, 20f, CREMA, junto = .95f)); else -> listOf(Parte("“${d.getString("v").trimEnd('.', ',', ';')}”", Dibujo.TEXTO, 20f, CREMA, 3f, .95f), Parte(d.getString("r"), Dibujo.FIRME, 13f, ORO)) }
     Dibujo.texto(c, this, R.id.texto, t.w - 32, alto - a, txt)
@@ -106,7 +107,7 @@ class WidgetTiempo : DeHabitat(R.layout.widget_tiempo) {
     val g = Widgets.guardado(c); val es = g.getInt("t.es", 0); val a = g.getString("t.a", "orar") ?: "orar"; val corre = es == 1 || es == 2
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_alba, t); setTextViewText(R.id.hoy, "")
     setViewVisibility(R.id.elegir, if (es == 0) View.VISIBLE else View.GONE); setViewVisibility(R.id.corre, if (es == 0) View.GONE else View.VISIBLE); setViewVisibility(R.id.reloj, if (corre) View.VISIBLE else View.GONE)
-    val alto = t.h - 32 - 14 - 12 - (if (es == 0) 76 else 40) - (if (corre) 64 else 0)
+    val alto = t.h - 32 - 14 - 12 - (if (es == 0) 76 else 40) - (if (corre) 64 else 0) + (if (t.h < 175) 14 else 0); setViewVisibility(R.id.rotulo, if (t.h < 175) View.GONE else View.VISIBLE)
     if (es == 0) Dibujo.texto(c, this, R.id.texto, t.w - 32, alto, listOf(Parte("¿Qué vas a hacer con Él?", Dibujo.TITULO, 28f, CREMA, junto = .9f)))
     else if (corre) {
       Dibujo.texto(c, this, R.id.texto, t.w - 32, alto, listOf(Parte(if (es == 2) "En pausa" else nombre(a), Dibujo.TITULO, 28f, CREMA, junto = .9f)), abajo = true)
@@ -141,6 +142,7 @@ class WidgetAccesos : DeHabitat(R.layout.widget_accesos) {
   override fun vista(c: Context, t: Tam) = vistas(c).apply {
     val k = Calendar.getInstance(); val dia = listOf("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")[k.get(Calendar.DAY_OF_WEEK) - 1]; val mes = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ")[k.get(Calendar.MONTH)]
     Dibujo.foto(c, this, R.id.foto, R.drawable.fondo_mar, t)
+    setViewVisibility(R.id.texto, if (t.h < 185) View.GONE else View.VISIBLE)
     Dibujo.texto(c, this, R.id.texto, t.w - 28, 34, listOf(Parte("$dia ${k.get(Calendar.DAY_OF_MONTH)} de $mes", Dibujo.TITULO, 24f, CREMA)))
     RUTAS.forEach { (id, r) -> setOnClickPendingIntent(id, Widgets.abrir(c, r)) }; setOnClickPendingIntent(R.id.caja, Widgets.abrir(c, "/index.html?app=1"))
   }
