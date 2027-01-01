@@ -10764,6 +10764,7 @@ function wireJoy() {
   base.onpointerup = base.onpointercancel = e => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; S.joy.x = 0; S.joy.y = 0; };
   addEventListener('keydown', e => { if (!S || document.getElementById('view3d').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return; /* escribiendo, las letras son letras */ const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'Shift'].includes(k)) { S.keys[k] = true; if (k !== 'Shift') e.preventDefault(); } if (k === 'x' && !e.repeat && false) doSit(); });
   addEventListener('keyup', e => { if (!S) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; S.keys[k] = false; });
+  addEventListener('blur', () => { if (S) S.keys = {}; axHold(false); }); /* al cambiar de ventana nadie suelta la tecla: sin esto el personaje seguía caminando (o trabajando) solo */
   document.getElementById('v3bag').onclick = () => openBag('eq'); bagBtn();
 }
 
