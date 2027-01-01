@@ -730,7 +730,7 @@ const cSel=(i,voz2)=>{const x=CD.d[i],T=CD.d,S=$('#cf');CS=i;const L=T.map((_,k)
 let K7=LS('k7','h'),F7=LS('f7',-1),V7=0,L7=[],n7=0,t7=0;
 const im7=i=>IH30[CD.d[i][4]]||IE30[CD.e.indexOf(eta(CD.d[i][2]))],lv7=()=>K7=='h'?1:2,sua7=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
 const sube7=()=>{const t=$('.pa7').getBoundingClientRect().top-78;if(Math.abs(t)>8)scrollBy({top:t,behavior:sua7()})};
-const an55=x=>{const t=x[5].replace(/^Alrededor del? /,'c. ').replace(/\.$/,'');return/^(c\. )?\d/.test(t)&&t.length<20?t:'c. '+anio(x[2])};/* el mismo año que dice su ficha */
+const an55=x=>{const t=x[5].replace(/^Alrededor del? /,'c. ');return/^(c\. )?\d/.test(t)&&t.length<20?t:'c. '+anio(x[2])};/* el mismo año que dice su ficha */
 const pano7=()=>{const T=CD.d;if(!CD.c.some(c=>c[0]==K7))K7='h';if(T[F7]?.[0]!=K7)F7=-1;const to=T.map((_,i)=>i).filter(i=>T[i][0]==K7),oc=to.filter(i=>T[i][1]>lv7()).length;L7=to.filter(i=>V7||T[i][1]<=lv7()||i==F7).sort((a,b)=>T[a][2]-T[b][2]||a-b);if(F7<0)F7=L7[0];n7=L7.indexOf(F7);
  return`<div class="ch" id="cl2" role="group" aria-label="Qué querés recorrer" style="margin-top:16px">${CD.c.map(([k,n])=>`<button data-k7="${k}" aria-pressed="${k==K7}">${n}</button>`).join('')}</div>
  <section class="pa7" aria-label="Toda la historia"><div class="fo7"><img alt=""><img alt=""></div><div class="tx7" aria-live="polite"><small></small><h3></h3><p></p><div class="ac7"><button class="b g" id="co7">Conocer más</button><button class="re7"></button></div></div><nav><button class="ic" id="an7" aria-label="Anterior">‹</button><button class="ic" id="si7" aria-label="Siguiente">›</button></nav>
