@@ -9069,7 +9069,8 @@ function recapMenu() {
 /* cuándo aparece solo: a fin de año (26 de diciembre al 10 de enero), en julio el del primer semestre, al empezar cada mes el del mes que pasó y cada 7 días el de la semana. Uno por vez y solo si jugó algunos días */
 function recapDue() {
   const H = histP(), now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), mk = mK(now), today = dK(now);
-  if (!H.inicio) { H.inicio = today; H.wl = today; H.ml = mk; H.sl = mk; H.yl = String(m === 0 ? y - 1 : y); return null; }
+  if (!H.inicio) { H.inicio = today; H.wl = today; H.ml = mk; H.sl = mk; H.yl = String(y - 1); H.yl2 = 1; return null; }
+  if (!H.yl2) { H.yl2 = 1; if (H.yl === String(H.inicio).slice(0, 4)) H.yl = String(+H.yl - 1); } /* a los que ya jugaban se les había anotado el resumen del año como mostrado el primer día: no le salía a nadie */
   const yr = String((m === 0 && d <= 10) ? y - 1 : y), finAnio = (m === 11 && d >= 26) || (m === 0 && d <= 10);
   if (finAnio && H.yl !== yr && Object.values(H.dias).reduce((a, b) => a + b, 0) >= 4) { H.yl = yr; H.ml = mk; H.wl = today; return ['anio', m === 0]; }
   if (m === 6 && H.sl !== mk && H.inicio < y + '-06') { const n = Object.keys(H.dias).filter(k => k >= y + '-01' && k <= y + '-06').reduce((a, k) => a + H.dias[k], 0); H.sl = mk; if (n >= 4) { H.ml = mk; H.wl = today; return ['semestre', true]; } }
