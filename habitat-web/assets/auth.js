@@ -65,7 +65,7 @@
   function gConfig() {
     if (CAB) return CAB;
     CAB = new Promise(function (ok) {
-      var t = setTimeout(function () { CAB = null; ok(''); }, 2500);
+      var t = setTimeout(function () { CAB = null; ok(''); }, 8000); // después de un rato sin visitas, el servidor tarda unos segundos en despertar
       fetch('/api/google-ingreso', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { clearTimeout(t); ok(j.id && (j.on || gPrueba()) ? j.id : ''); }).catch(function () { clearTimeout(t); CAB = null; ok(''); });
     });
     return CAB;
@@ -195,7 +195,7 @@
       location.href = '/index.html';
     },
     // deja lista la sesión de visita, así Google y Facebook abren más rápido al tocarlos
-    prepara: function () { if (location.origin === 'https://www.habitat-cfm.org') gConfig(); return visitor().then(function () {}, function () {}); },
+    prepara: function () { if (location.origin === 'https://www.habitat-cfm.org') gConfig(); else if (/\.habitat-cfm\.org$/.test(location.hostname)) fetch('https://www.habitat-cfm.org/api/google-ingreso', { mode: 'no-cors' }).catch(function () {}); /* lo despierta mientras la persona lee el cartel */ return visitor().then(function () {}, function () {}); },
     loggedIn() { return !!get(KM); },
     async api(method, url, body) {
       var a = await auth();
