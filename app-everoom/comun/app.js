@@ -54,6 +54,7 @@
   function avisar(resp) {
     var art = resp.closest('article'), h = art && art.querySelector('h2'), M = ['Dice algo equivocado', 'Me resultó ofensivo', 'Otra cosa'];
     var d = hoja('<h3>¿Qué pasó con esta respuesta?</h3><p>Lo lee el equipo de Habitat. Se manda la pregunta y la respuesta, sin tu nombre.</p>' + M.map(function (x) { return '<label class="ea-o"><input type="radio" name="ea-m" value="' + x + '"><span>' + x + '</span></label>'; }).join('') + '<textarea rows="3" maxlength="600" placeholder="Si querés, contanos más" aria-label="Contanos más"></textarea><p role="alert"></p><button class="b g" data-s="1">Enviar</button><button class="b" data-s="">Cancelar</button>');
+    d.addEventListener('change', function () { var a = d.querySelector('[role=alert]'); if (a) a.textContent = ''; });
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-s]'); if (!b) return; if (!b.dataset.s) return d.close();
       var m = d.querySelector('[name=ea-m]:checked'), al = d.querySelector('[role=alert]'); if (!m) { al.textContent = 'Elegí una de las tres opciones.'; return; }
@@ -116,9 +117,9 @@
   function rellena(s) {
     var A = E.avisos || {}, W = E.widget || {}, neg = A.on && E.permiso === 'no';
     s.innerHTML = '<div class="w"><div class="sch" style="margin-bottom:22px"><h2>Everoom en tu celular</h2></div><div class="ea-c">'
-      + '<div>' + sv('dia') + '<p><b id="ea-t1">Versículo del día</b><span>' + (neg ? 'Las notificaciones de Everoom están apagadas en tu celular.' : 'Te llega todos los días a la hora que elijas.') + '</span></p>' + (neg ? '<button type="button" class="b" data-e="ajustes">Prender</button>' : '<input type="checkbox" role="switch" class="ea-s" data-e="avisos" aria-labelledby="ea-t1"' + (A.on ? ' checked' : '') + '>') + (A.on && !neg ? '<label class="ho">A las <input type="time" value="' + (A.hora || '08:00') + '" data-e="hora"></label>' : '') + '</div>'
+      + '<div>' + sv('dia') + '<p><b id="ea-t1">Versículo del día</b><span>' + (neg ? 'Los avisos de Everoom están apagados en los ajustes de tu celular.' : 'Te llega todos los días a la hora que elijas.') + '</span></p>' + (neg ? '<i></i><div class="ho"><button type="button" class="b" data-e="ajustes">Abrir los ajustes</button></div>' : '<input type="checkbox" role="switch" class="ea-s" data-e="avisos" aria-labelledby="ea-t1"' + (A.on ? ' checked' : '') + '>') + (A.on && !neg ? '<label class="ho">A las <input type="time" value="' + (A.hora || '08:00') + '" data-e="hora"></label>' : '') + '</div>'
       + '<div>' + sv('wid') + '<p><b>Widget</b><span>' + (W.puesto ? 'Ya está en tu pantalla de inicio.' : IOS ? 'Mantené apretada la pantalla de inicio, tocá Editar, Agregar widget y buscá Everoom.' : 'El versículo del día en tu pantalla de inicio.') + '</span></p>' + (!IOS && !W.puesto && W.puede ? '<button type="button" class="b" data-e="widget">Agregar</button>' : '') + '</div>'
-      + '<div>' + sv('sin') + '<p><b>Sin conexión</b><span>6 Biblias en español, el hebreo y el griego, la enciclopedia y los mapas ya están en tu celular.</span></p></div></div>'
+      + '<div>' + sv('sin') + '<p><b>Sin conexión</b><span>Las 13 traducciones, el hebreo y el griego, la enciclopedia y los mapas ya están en tu celular.</span></p></div></div>'
       + '<div class="ea-cu">' + (dentro() ? '<button type="button" data-e="salir">Cerrar sesión</button><button type="button" data-e="borrar">Borrar mi cuenta</button>' : '') + '<button type="button" data-e="privacidad">Privacidad</button></div></div>';
   }
   function nuevo(x) { if (x && x.avisos) E = x; var s = $('.ea-se'); if (s) rellena(s); else tarjeta(); }

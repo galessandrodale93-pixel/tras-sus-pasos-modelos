@@ -1,10 +1,10 @@
 // Junta lo que la app lleva adentro para funcionar sin internet: la página de Everoom tal como está en habitat-web/, sus datos, fotos y letras.
 // node app-everoom/herramientas/armar-web.mjs <carpeta de salida>
-// Queda afuera lo muy pesado: comentarios (biblioteca/c), videos (vid), audio, las 7 versiones en otros idiomas (g/ot-*) y la guía de la Ascensión.
+// Queda afuera lo muy pesado: comentarios (biblioteca/c), videos (vid), audio y la guía de la Ascensión.
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI, '..', '..'), WEB = path.join(RAIZ, 'habitat-web'), SAL = path.resolve(process.argv[2] || 'web');
 if (fs.existsSync(SAL) && fs.readdirSync(SAL).length) throw Error('La carpeta de salida ya tiene algo: ' + SAL);
-const copia = (de, a = de, filtro) => fs.cpSync(path.join(WEB, de), path.join(SAL, a), { recursive: true, filter: filtro });
+const copia = de => fs.cpSync(path.join(WEB, de), path.join(SAL, de), { recursive: true });
 
 let html = fs.readFileSync(path.join(WEB, 'biblioteca.html'), 'utf8');
 const cambia = (que, por, nombre) => { if (!que.test(html)) throw Error('biblioteca.html cambió y no encuentro: ' + nombre); html = html.replace(que, por); };
@@ -15,8 +15,7 @@ fs.mkdirSync(SAL, { recursive: true });
 fs.writeFileSync(path.join(SAL, 'biblioteca.html'), html);
 
 for (const f of ['espacios.js', 'espacios-pasos.js', 'anio.js', 'auth.js', 'app/cuenta.js']) if (fs.existsSync(path.join(WEB, 'assets', f))) copia('assets/' + f);
-for (const d of ['datos', 'b', 'crono', 'img', 'img6']) copia('biblioteca/' + d);
-copia('biblioteca/g', 'biblioteca/g', f => !/\/ot-\d+\.json$/.test(f));
+for (const d of ['datos', 'b', 'g', 'crono', 'img', 'img6']) copia('biblioteca/' + d);
 fs.cpSync(path.join(AQUI, '..', 'fuentes'), path.join(SAL, 'fuentes'), { recursive: true });
 fs.copyFileSync(path.join(AQUI, '..', 'comun', 'app.js'), path.join(SAL, 'app.js'));
 

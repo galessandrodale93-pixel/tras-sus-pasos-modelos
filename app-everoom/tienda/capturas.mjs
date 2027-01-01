@@ -1,0 +1,16 @@
+// Arma las capturas de las tiendas a partir de fotos reales de la app. node capturas.mjs <node_modules> <carpeta con las fotos>
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const T = path.dirname(fileURLToPath(import.meta.url)), rq = createRequire(path.resolve(process.argv[2]) + '/x.js'), F = process.argv[3], { chromium } = rq('playwright-core'), sp = (await import(pathToFileURL(rq.resolve('@sparticuz/chromium')))).default;
+const b64 = (f, t) => `data:${t};base64,` + fs.readFileSync(f).toString('base64'), L = f => b64(path.join(T, '../fuentes', f), 'font/woff2');
+const C = [['inicio', 'Una biblioteca entera<br>en tu celular'], ['verso', 'Todo lo que hay<br>en un versículo'], ['v-Griego', 'El hebreo y el griego,<br>palabra por palabra'], ['atlas', 'Los lugares<br>en el mapa'], ['crono', 'La historia,<br>de punta a punta'], ['estudios', 'Estudios guiados,<br>día por día'], ['celular', 'Sin conexión y con<br>el versículo del día']].filter(c => fs.existsSync(`${F}/e-${c[0]}.png`));
+const b = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args });
+for (const [n, w, h, t] of [['android', 1080, 2160, 84], ['iphone', 1320, 2868, 104]]) { fs.mkdirSync(path.join(T, 'capturas', n), { recursive: true });
+  const g = await b.newPage({ viewport: { width: w, height: h } });
+  for (const [i, [f, x]] of C.entries()) {
+    await g.setContent(`<style>@font-face{font-family:C;src:url(${L('cormorant-garamond-latin-500-normal.woff2')})}*{margin:0;box-sizing:border-box}body{width:${w}px;height:${h}px;overflow:hidden;background:radial-gradient(90% 45% at 50% 0,#2b5849,transparent),linear-gradient(#183a2d,#0c1f18);text-align:center}h1{font:500 ${t}px/1.08 C;color:#f6f0e4;height:${h * .17}px;display:grid;place-items:center;padding-top:${h * .025}px}h1::after{content:"";width:${w * .11}px;height:4px;background:#d9b878;border-radius:9px}img{display:block;margin:${h * .018}px auto 0;width:${w * .8}px;border-radius:${w * .065}px;border:${w * .012}px solid #0a1712;box-shadow:0 40px 110px rgba(0,0,0,.5)}</style><h1><span>${x}</span></h1><img src="${b64(`${F}/e-${f}.png`, 'image/png')}">`);
+    await g.evaluate(() => document.fonts.ready); await g.screenshot({ path: path.join(T, 'capturas', n, `${i + 1}-${f.replace('v-', '').toLowerCase()}.png`) });
+  } await g.close(); }
+// imagen de portada de Google Play, 1024 x 500
+const g = await b.newPage({ viewport: { width: 1024, height: 500 } });
+await g.setContent(`<style>@font-face{font-family:C;src:url(${L('cormorant-garamond-latin-500-normal.woff2')})}@font-face{font-family:R;src:url(${L('raleway-latin-500-normal.woff2')})}*{margin:0}body{width:1024px;height:500px;overflow:hidden;background:#10251d url(${b64(path.join(T, '../../habitat-web/biblioteca/img6/biblioteca.webp'), 'image/webp')}) center 30%/cover}div{position:absolute;inset:0;background:rgba(10,26,22,.55);display:grid;place-content:center;justify-items:center;text-align:center;color:#f6f0e4}h1{font:500 112px/1 C;letter-spacing:.2em;margin-right:-.2em}p{font:500 27px/1.4 R;margin-top:22px;color:#ecdcb8}</style><div><h1>EVEROOM</h1><p>Estudiá la Biblia a fondo</p></div>`);
+await g.evaluate(() => document.fonts.ready); await g.screenshot({ path: path.join(T, 'portada-1024x500.png') }); await b.close();
