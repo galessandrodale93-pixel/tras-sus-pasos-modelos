@@ -13,7 +13,7 @@ const dia=(p,im,o={})=>({p,im,h:null,f:'',ok:0,t:'',m:['','',''],q:'',o:'',fin:0
 const D=()=>S.d[S.i],dd=()=>S.d.slice(0,S.n),txt=d=>d.m.map(x=>x.trim()).filter(Boolean).join('\n\n');
 const PAS=['f','t','x','q','o'],hecho=(d,k)=>k==='f'?d.ok:k==='x'?!!(d.xr&&txt(d)):k==='o'?d.fin:!!d[k].trim(),sigue=d=>PAS.find(k=>!hecho(d,k)),luz=d=>PAS.filter(k=>hecho(d,k)).length;
 const fra=d=>d.f?`«${d.f}»`:'';
-const limpia=s=>{s=s.replace(/«/g,'“').replace(/»/g,'”').replace(/\s+/g,' ').trim();const ab=(s.match(/“/g)||[]).length,ce=(s.match(/”/g)||[]).length;if(ab!==ce||s.includes('"'))s=s.replace(/[“”"]/g,'');else if(ab===1)s=s.replace(/^“([^”]*)”([.,;]?)$/,'$1$2');s=s.replace(/([?!])(”?)\./g,'$1$2').trim().replace(/[,;:]$/,'');const i=s.search(/\p{L}/u);return i<0?s:s.slice(0,i)+s[i].toUpperCase()+s.slice(i+1)};
+const limpia=s=>{s=s.replace(/«/g,'“').replace(/»/g,'”').replace(/\s+/g,' ').trim();const ab=(s.match(/“/g)||[]).length,ce=(s.match(/”/g)||[]).length;if(ab!==ce||s.includes('"'))s=s.replace(/[“”"]/g,'');else if(ab===1)s=s.replace(/^“([^”]*)”([.,;]?)$/,'$1$2');s=s.replace(/([?!])(”?)\./g,'$1$2').trim().replace(/[,;:]$/,'');if(s.includes('¡')&&!s.includes('!'))s=s.replace('¡','');if(s.includes('¿')&&!s.includes('?'))s=s.replace('¿','');const i=s.search(/\p{L}/u);return i<0?s:s.slice(0,i)+s[i].toUpperCase()+s.slice(i+1)};
 const ESD=`<img src="${RU}img/esdras-r.webp" alt="Esdras">`;
 const C=()=>CIG[S.ig.color]||CIG.verde;
 
