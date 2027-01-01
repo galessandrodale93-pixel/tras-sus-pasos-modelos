@@ -1706,7 +1706,7 @@ async function lobby() {
   let list = null, c = null, miss = [], files = [];
   try { list = await withTO(dlList(lobbyTier()), 15000, 'lista'); files = list.files; c = await caches.open(DLW.cache); const have = new Set((await c.keys()).map(r => r.url)); miss = files.filter(([u]) => !have.has(u)); } catch (e) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   const tot = files.reduce((a, f) => a + f[1], 0) || 1, MB = n => (n / 1048576).toFixed(0);
-  const purge = () => { try { const keep = new Set(files.map(f => f[0])); c.keys().then(K => K.forEach(rq => { const m = rq.url.match(DLM.rx); if (m && DLM.r2ok.test(rq.url.slice(m[0].length)) && !keep.has(rq.url)) c.delete(rq); })); } catch (e) {} };
+  const purge = () => { try { const keep = new Set(files.map(f => f[0])), ver = u => (/^https:\/\/(?:(?:rawcdn|raw)\.githack\.com\/galessandrodale93-pixel\/tras-sus-pasos-modelos|tsp-assets\.galessandrodale-93\.workers\.dev\/j)\/([0-9a-f]{7,40})\//.exec(u) || [])[1], mia = ver(DLW.root); c.keys().then(K => K.forEach(rq => { const m = rq.url.match(DLM.rx); if (mia && ver(rq.url) && ver(rq.url) !== mia) { c.delete(rq); return; } /* lo de versiones anteriores ya no lo pide nadie: cada publicación dejaba 3 MB de código y el suelo pintado */ if (m && DLM.r2ok.test(rq.url.slice(m[0].length)) && !keep.has(rq.url)) c.delete(rq); })); } catch (e) {} };
   if (!miss.length) { LOBBY.done = true; purge(); U.prog(null, 'Armando el mundo…'); return U; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   U.note.textContent = `Se guarda el mundo en este aparato (${MB(tot)} MB). Es una sola vez: la próxima no hay que bajarlo de nuevo.`;
