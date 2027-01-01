@@ -2243,3 +2243,13 @@ body.qbajo .cr-ring .tip{animation:none}
 /* portada: la puerta que ya se eligió en la web */
 .qj.libre.eleg .qj-c{box-shadow:0 0 0 5px #FFD873,0 0 26px 6px rgba(255,216,115,.55)}.qj.libre.eleg .qj-go{animation:lbPulse 1.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.qj.libre.eleg .qj-go{animation:none}}
+/* botones chicos: el dibujo no cambia, lo que responde al dedo llega a 42-44 px. Cada zona crece solo hacia donde no hay otro botón */
+.v3mis .mis-x,.v3pista .pz-x,.inv-h .bag-x,.v3cam button,.v3mapbtn,.ex-order button{position:relative}
+.v3mis .mis-x::after,.v3pista .pz-x::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+.v3more .mo-x{position:relative}.inv-h .bag-x::after,.v3more .mo-x::after{content:"";position:absolute;inset:-4px}
+.ex-order button::after{content:"";position:absolute;inset:-5px -4px}
+@media (max-height:520px){
+  .v3crest .cr-bag::after{content:"";position:absolute;inset:-8px -9px -8px -5px}
+  .v3mapbtn::after{content:"";position:absolute;inset:-9px 0}
+  .v3cam button::after{content:"";position:absolute;inset:-5px -3px}
+}
