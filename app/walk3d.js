@@ -1552,7 +1552,9 @@ async function dlFetch(c, files, prog) {
     try { const r = await Promise.race([fetch(src, { mode: 'cors', signal: ac.signal }), mudo]); if (!r.ok) return null; llega = true; const rd = r.body && r.body.getReader && r.body.getReader(), L = []; if (!rd) return [r, await Promise.race([r.blob(), mudo])];
       for (;;) { vive(); const x = await Promise.race([rd.read(), mudo]); if (x.done) break; L.push(x.value); } return [r, new Blob(L)]; } finally { clearTimeout(tm); } };
   const one = async ([u, n]) => { const ext = (u.split('?')[0].split('.').pop() || '').toLowerCase();
-    for (const src of dlSrc(u)) { try { const z = await baja(src, n); if (!z) continue; const [r, b] = z; if (!b.size && n) continue; try { await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); } catch (e) { fail.lleno = e && e.name === 'QuotaExceededError' ? 2 : 1; q.length = 0; return false; } /* bajó bien y no se pudo guardar: volver a bajarlo no arregla nada */ return true; } catch (e) {} } return false; };
+    for (const src of dlSrc(u)) { try { const z = await baja(src, n); if (!z) continue; const [r, b] = z; if (!b.size && n) continue; /* bajó bien: si no se puede guardar, volver a bajarlo no arregla nada. Sin lugar, se corta toda la descarga; un tropiezo suelto (pasa en iPhone) se intenta otra vez y se sigue, y al cuarto archivo se corta */
+      for (let k = 0; ; k++) { try { await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); break; } catch (e) {
+        const lleno = !!e && e.name === 'QuotaExceededError'; if (!lleno && !k) { await new Promise(s => setTimeout(s, 400)); continue; } if (!lleno && (fail.no = (fail.no || 0) + 1) < 4) return false; fail.lleno = lleno ? 2 : 1; q.length = 0; return false; } } return true; } catch (e) {} } return false; };
   const work = async () => { while (q.length) { const f = q.shift(); if (await one(f)) got += f[1]; else fail.push(f); const s = (performance.now() - t0) / 1000, sp = got / Math.max(.5, s); prog && prog(got, tot, sp, (tot - got) / Math.max(1, sp)); } };
   await Promise.all(Array.from({ length: 8 }, work)); return fail;
 }
@@ -1732,7 +1734,7 @@ async function lobby() {
       const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Preparando tu mundo · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
       clearInterval(reloj); if (fuera) { if (!fail.length) purge(); return; }
       if (fail.lleno) { LOBBY.done = true; U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); U.note.textContent = dlSinLugar(fail); U.prog(null, 'Armando el mundo…'); resolve(U); return; }
-      if (fail.length) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
+      if (fail.length > (fail.no || 0)) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
         rotAvance(null, 'Se cortó la conexión.'); const B = [['Reintentar', run]];
         // después de dos intentos se puede entrar igual
         if (tries >= 2) { const va = () => { igual(); dlFetch(c, miss, () => {}).then(f => { if (!f.length) purge(); }).catch(() => {}); }; ofrece(); U.alt.onclick = va; U.note.textContent += ' O entrá igual: el juego carga lo que falte mientras jugás.'; B.push(['Entrar igual', va]); }
