@@ -10,24 +10,27 @@
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var get = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   var set = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  var lista = function (k) { var v = get(k, []); return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; };
+  var LLENO = 'No hay más lugar para guardar en este aparato';
   var n2 = function (n) { return ('0' + n).slice(-2); };
   var dia = function (d) { d = new Date(d); return d.getFullYear() + '-' + n2(d.getMonth() + 1) + '-' + n2(d.getDate()); };
   var deDia = function (k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); };
   // las actividades que agrega cada uno: [{ id: 'p…', n: nombre, b: 1 si la quitó }]. Las quitadas siguen dando nombre a los tiempos viejos.
-  var acts = function (todas) { return ACT.concat(get(KX, []).filter(function (x) { return todas || !x.b; }).map(function (x) { return [x.id, x.n, '✨']; })); };
+  var acts = function (todas) { return ACT.concat(lista(KX).filter(function (x) { return todas || !x.b; }).map(function (x) { return [x.id, x.n, '✨']; })); };
   var nom = function (L, id) { var x = L.filter(function (a) { return a[0] === id; })[0]; return x || [id, id, '•']; };
   function reloj(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600); return (h ? h + ':' : '') + (h ? n2(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + n2(s % 60); }
   function dura(s) { var m = Math.round(s / 60); if (s > 0 && m < 1) return 'menos de 1 min'; var h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; }
-  var todos = function () { return get(K, []); };
+  var todos = function () { return lista(K).filter(function (x) { return isFinite(x.i) && isFinite(x.s); }); };
   var T = window.HabitatTiempo = {
     acts: acts, CON: CON, dura: dura,
-    corre: function () { return get(KC, null); },
+    corre: function () { var c = get(KC, null); return c && c.desde && isFinite(c.ac) ? c : null; },
     hoy: function () { var k = dia(new Date()); return todos().filter(function (x) { return dia(x.i) === k; }).reduce(function (a, x) { return a + x.s; }, 0); },
     meta: function () { return get(KM, 20); }
   };
   function seg(c) { return c.ac + (c.pausa ? 0 : (Date.now() - c.desde) / 1000); }
   T.seg = seg;
-  function guardar(x) { var L = todos(); L.push(x); L.sort(function (a, b) { return b.i - a.i; }); return set(K, L); }
+  // en lugar de: el que se está editando; va todo en una sola escritura, así si no entra queda como estaba
+  function guardar(x, enLugar) { var L = todos().filter(function (z) { return z.id !== enLugar; }); L.push(x); L.sort(function (a, b) { return b.i - a.i; }); return set(K, L); }
 
   var sel = get(KU, { a: 'orar', c: 'solo' }), per = 'semana', off = 0, tic = null, raiz = null, aviso = null, despierta = null;
   function toast(t) { if (window.HabitatApp) window.HabitatApp.toast(t); }
@@ -60,28 +63,28 @@
     var hk = dia(new Date());
     return '<a class="tm-st" href="#estadisticas"><span class="tx"><small>Mis estadísticas</small><b>' + (tot ? dura(tot) : 'Tu semana con Él') + '</b><em>' + (tot ? nd + (nd === 1 ? ' día' : ' días') + ' esta semana' : L.length ? 'Todavía sin tiempos esta semana' : 'Tus tiempos se van a dibujar acá') + '</em></span><span class="gr" aria-hidden="true">' + D.map(function (d, i) { return '<i class="' + (d[0] === hk ? 'hoy' : '') + '"><u style="height:' + (d[1] ? Math.max(10, d[1] / mx * 100) : 5) + '%;--i:' + i + '"' + (d[1] ? ' class="si"' : '') + '></u><s>' + d[2] + '</s></i>'; }).join('') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>';
   }
-  function empezar(a, c) { sel = { a: a, c: c }; set(KU, sel); set(KC, { a: a, c: c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false }); pantalla(true); vistaTiempo(); raiz.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  function empezar(a, c) { if (T.corre()) { vistaTiempo(); toast('Ya tenías un tiempo en curso'); return; } sel = { a: a, c: c }; set(KU, sel); if (!set(KC, { a: a, c: c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false })) { toast(LLENO); return; } vistaTiempo(); raiz.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 
   function hoja(html) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + html + '</form>'; document.body.appendChild(m); var f = m.querySelector('form'); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); }); var p = f.querySelector('input,select,button'); if (p) p.focus({ preventScroll: true }); return { m: m, f: f }; }
   var opc = function (L, v) { return L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
   function editar(x) {
     var nuevo = !x; x = x || { a: sel.a, c: sel.c, i: Date.now(), s: 900, n: '' }; var d = new Date(x.i);
     var o = hoja('<h3>' + (nuevo ? 'Cargar un tiempo' : 'Editar') + '</h3><label>Qué hiciste<select name="a">' + opc(acts().concat(acts(1).filter(function (a) { return a[0] === x.a && !acts().some(function (b) { return b[0] === a[0]; }); })), x.a) + '</select></label><label>Con quién<select name="c">' + opc(CON, x.c) + '</select></label><div class="dos"><label>Día<input type="date" name="d" max="' + dia(new Date()) + '" value="' + dia(d) + '" required></label><label>Minutos<input type="number" name="m" inputmode="numeric" min="1" max="1440" value="' + Math.max(1, Math.round(x.s / 60)) + '" required></label></div><label>Nota (opcional)<input name="n" maxlength="140" value="' + esc(x.n || '') + '" placeholder="Salmo 27, la célula…"></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>' + (nuevo ? '' : '<button type="button" class="ap-t" data-del>Borrar este tiempo</button>'));
-    o.f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(o.f), k = v.get('d'), i = k === dia(d) ? x.i : +deDia(k), y = { id: x.id || 't' + Date.now(), a: v.get('a'), c: v.get('c'), i: i, s: Math.round(+v.get('m') * 60), n: String(v.get('n') || '').trim() }; if (!nuevo && Math.round(x.s / 60) === +v.get('m')) y.s = x.s; if (!nuevo) set(K, todos().filter(function (z) { return z.id !== x.id; })); guardar(y); o.m.remove(); vistaTiempo(); toast('Guardado'); };
+    o.f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(o.f), k = v.get('d'), i = k === dia(d) ? x.i : +deDia(k), y = { id: x.id || 't' + Date.now(), a: v.get('a'), c: v.get('c'), i: i, s: Math.round(+v.get('m') * 60), n: String(v.get('n') || '').trim() }; if (!nuevo && Math.round(x.s / 60) === +v.get('m')) y.s = x.s; if (!guardar(y, nuevo ? null : x.id)) { toast(LLENO); return; } o.m.remove(); vistaTiempo(); toast('Guardado'); };
     var b = o.f.querySelector('[data-del]'); if (b) b.onclick = function () { if (b.dataset.ok) { set(K, todos().filter(function (z) { return z.id !== x.id; })); o.m.remove(); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo para borrar'; } };
   }
 
   function propias() {
-    var L = get(KX, []).filter(function (x) { return !x.b; });
+    var L = lista(KX).filter(function (x) { return !x.b; });
     var fila = function (x) { return '<label>' + (x ? 'Actividad' : L.length ? 'Agregar otra' : 'Nombre de la actividad') + '<input name="' + (x ? x.id : 'nueva') + '" maxlength="28" autocomplete="off" value="' + esc(x ? x.n : '') + '" placeholder="' + (x ? 'Vacío para quitarla' : 'Hablar en lenguas, ayunar, servir…') + '"></label>'; };
     var o = hoja('<h3>' + (L.length ? 'Tus actividades' : 'Agregar una actividad') + '</h3><p class="tm-px">' + (L.length ? 'Cambiá el nombre, o dejalo vacío para quitarla. Los tiempos que ya guardaste quedan.' : 'Ponele el nombre que quieras. Solo la ves vos.') + '</p>' + L.map(fila).join('') + (L.length < 12 ? fila(null) : '') + '<div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>');
     if (L.length) { var ni = o.f.elements.nueva; if (ni) ni.focus({ preventScroll: true }); }
     o.f.onsubmit = function (e) {
-      e.preventDefault(); var v = new FormData(o.f), T0 = get(KX, []), lim = function (t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 28); };
+      e.preventDefault(); var v = new FormData(o.f), T0 = lista(KX), lim = function (t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 28); };
       T0.forEach(function (x) { if (x.b || !v.has(x.id)) return; var n = lim(v.get(x.id)); if (n) x.n = n; else { x.b = 1; if (sel.a === x.id) sel.a = 'orar'; } });
       var n = lim(v.get('nueva')), igual = n && acts().filter(function (a) { return a[1].toLowerCase() === n.toLowerCase(); })[0], vieja = n && T0.filter(function (x) { return x.b && x.n.toLowerCase() === n.toLowerCase(); })[0];
       if (igual) sel.a = igual[0]; else if (vieja) { delete vieja.b; sel.a = vieja.id; } else if (n) { var id = 'p' + Date.now(); T0.push({ id: id, n: n }); sel.a = id; }
-      set(KX, T0.length ? T0 : null); set(KU, sel); o.m.remove(); vistaTiempo();
+      if (!set(KX, T0.length ? T0 : null)) { toast(LLENO); return; } set(KU, sel); o.m.remove(); vistaTiempo();
     };
   }
 
@@ -120,14 +123,17 @@
     else if (d.otra) { var p = d.otra.split('|'); empezar(p[0], p[1]); }
     else if ('pausa' in d && c) { if (c.pausa) { c.pausa = false; c.desde = Date.now(); } else { c.ac = seg(c); c.pausa = true; } set(KC, c); pantalla(!c.pausa); vistaTiempo(); }
     else if ('fin' in d && c) { var s = Math.round(seg(c)); if (s < 5) { toast('Recién empezaste'); return; }
-      if (guardar({ id: 't' + Date.now(), a: c.a, c: c.c, i: c.i, s: s, n: '' })) { set(KC, null); pantalla(false); vistaTiempo(); toast('Guardado: ' + dura(s)); } else toast('No se pudo guardar. Liberá espacio en el celular.'); }
+      if (guardar({ id: 't' + Date.now(), a: c.a, c: c.c, i: c.i, s: s, n: '' })) { set(KC, null); pantalla(false); vistaTiempo(); toast('Guardado: ' + dura(s)); } else toast(LLENO); }
     else if ('descartar' in d) { if (d.ok) { set(KC, null); pantalla(false); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo'; } }
     else if ('mano' in d) editar();
     else if (d.ed) { var x = todos().filter(function (z) { return z.id === d.ed; })[0]; if (x) editar(x); }
-    else if ('meta' in d) { var o = hoja('<h3>Tu meta de cada día</h3><label>Minutos por día<input type="number" name="m" inputmode="numeric" min="1" max="600" value="' + T.meta() + '" required></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>'); o.f.onsubmit = function (ev) { ev.preventDefault(); set(KM, +new FormData(o.f).get('m')); o.m.remove(); vistaTiempo(); }; }
+    else if ('meta' in d) { var o = hoja('<h3>Tu meta de cada día</h3><label>Minutos por día<input type="number" name="m" inputmode="numeric" min="1" max="600" value="' + T.meta() + '" required></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>'); o.f.onsubmit = function (ev) { ev.preventDefault(); if (!set(KM, +new FormData(o.f).get('m'))) { toast(LLENO); return; } o.m.remove(); vistaTiempo(); }; }
+    else if ('pausa' in d || 'fin' in d) vistaTiempo(); // se terminó en otra pestaña
     else if (d.per) { per = d.per; off = 0; vistaStats(); }
     else if (d.mv) { off = Math.min(0, off + +d.mv); vistaStats(); }
   }
+  // otra pestaña empezó, pausó, terminó o guardó un tiempo: esta lo muestra
+  window.addEventListener('storage', function (e) { if ([K, KC, KM, KX].indexOf(e.key) < 0 || !raiz || raiz.hidden || document.querySelector('.ap-m')) return; if (raiz.querySelector('.st-p')) vistaStats(); else vistaTiempo(); });
   T.montar = function (el, v) { if (raiz !== el) { raiz = el; el.addEventListener('click', clic); } if (v === 'estadisticas') vistaStats(); else vistaTiempo(); };
   T.soltar = function () { clearInterval(tic); };
   document.addEventListener('visibilitychange', function () { var c = T.corre(); if (!document.hidden && c && !c.pausa) pantalla(true); });
