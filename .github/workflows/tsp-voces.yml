@@ -48,20 +48,3 @@ jobs:
           path: ${{ matrix.lang == 'es' && 'app/voice/*.mp3' || format('app/voice/{0}/*.mp3', matrix.lang) }}
           retention-days: 3
           if-no-files-found: ignore
-  subir:
-    needs: grabar
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: /tmp/voces
-      - name: Juntar, indexar y subir
-        run: |
-          set -e
-          for d in /tmp/voces/voz-*; do l=$(basename $d | cut -d- -f2); o=app/voice/$l; [ "$l" = es ] && o=app/voice; mkdir -p $o; cp -n $d/*.mp3 $o/ 2>/dev/null || true; done
-          for l in . en pt; do [ -d app/voice/$l ] && python3 -c "import os,json,sys;d='app/voice/$l';json.dump(sorted(f[:-4] for f in os.listdir(d) if f.endswith('.mp3')),open(d+'/index.json','w'),separators=(',',':'))"; done
-          git config user.name "habitat-bot"; git config user.email "bot@habitat-cfm.org"
-          git add app/voice
-          git commit -qm "Voces del juego en español, inglés y portugués (Kokoro)" || exit 0
-          git pull -q --rebase origin main && git push -q origin HEAD:main
