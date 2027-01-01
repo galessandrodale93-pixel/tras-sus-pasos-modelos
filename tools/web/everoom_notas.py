@@ -17,7 +17,7 @@ def limpia(t):
     t = s(rf'\s*\({V} {N}\)', '', t)                                                                # (ver N)
     t = s(rf'\(({V}) {N}[;,] (?={U})(?:{V} )?(cf\. |cp\. )?', lambda m: '(' + (m[2] or m[1].split()[0] + ' '), t)   # (ver N; ver también ⟦…⟧)
     t = s(rf'[;,] (?:{V} )?{N}(?=\)|\.)', '', t)                                                    # (ver ⟦…⟧; N)
-    t = s(rf'(⟧) {V} {N}(?=\))', r'\1', t)
+    t = s(rf'(?:, )?(⟧) {V} {N}(?=\))', r'\1', t)
     t = s(rf', {V} {N}$', '.', t)
     P, R = [], t.split('•')
     for i, b in enumerate(R):                                                                          # cada renglón de la nota
