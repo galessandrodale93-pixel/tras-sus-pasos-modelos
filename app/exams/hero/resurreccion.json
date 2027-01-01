@@ -668,7 +668,8 @@
    ],
    "a": 0,
    "exp": "El cambio de los discípulos es una de las pistas más fuertes.",
-   "id": "res-m05"
+   "id": "res-m05",
+   "espera": "voz"
   },
   {
    "t": "mc",

@@ -2710,7 +2710,7 @@ async function exBank(id){const br=branch==='kids'?'kids':'hero',key=br+':'+id;i
   let ext=[],only=0;const urls=['https://raw.githubusercontent.com/galessandrodale93-pixel/tras-sus-pasos-modelos/main/app/exams/'+br+'/'+id+'.json'];try{urls.push(new URL('./exams/'+br+'/'+id+'.json',import.meta.url).href);}catch(e){}
   for(const u of urls){try{const r=await Promise.race([fetch(u,{cache:'no-cache'}),new Promise((_,j)=>setTimeout(()=>j(0),4000))]);if(r&&r.ok){const j=await r.json();ext=(Array.isArray(j)?j:j.questions||[]);if(j&&j.only&&ext.length>=12)only=1;break;}}catch(e){}}
   const stops=Object.values(STORY[id]||{}).map(n=>n&&n.ch).filter(c=>c&&(c.t==='mc'||c.t==='who'));
-  const all=(only?ext:[...(EXAMS[id]||[]),...stops,...ext]).map(exNorm).filter(exOk),seen=new Set();
+  const all=(only?ext:[...(EXAMS[id]||[]),...stops,...ext]).filter(x=>x&&!x.espera/* espera su voz nueva */).map(exNorm).filter(exOk),seen=new Set();
   return EXB[key]=all.filter(x=>!seen.has(x.id)&&seen.add(x.id));}
 /* arma un intento: N preguntas (Kids menos y más simples), sin repetir las del intento anterior si el banco alcanza, con una reflexión al final */
 function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='reflect'),gr=bank.filter(x=>x.t!=='reflect'&&(!kids||/^(mc|tf|match)$/.test(x.t))),L=new Set(last||[]),sh=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;};

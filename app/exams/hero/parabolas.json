@@ -638,7 +638,8 @@
    ],
    "a": 0,
    "exp": "Así se lee una parábola sin quedarse en la superficie.",
-   "id": "par-m02"
+   "id": "par-m02",
+   "espera": "voz"
   },
   {
    "t": "mc",

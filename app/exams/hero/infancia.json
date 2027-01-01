@@ -338,7 +338,8 @@
    "a": 0,
    "exp": "En el templo había un hombre justo y devoto llamado Simeón.",
    "ref": "Lucas 2:25",
-   "id": "inf-24"
+   "id": "inf-24",
+   "espera": "voz"
   },
   {
    "t": "mc",
