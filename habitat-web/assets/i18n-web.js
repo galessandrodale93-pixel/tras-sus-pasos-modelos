@@ -97,6 +97,7 @@
     if (r == null && k.indexOf(' · ') >= 0) { var any = false; g = k.split(' · ').map(function (x) { if (!/[A-Za-zÀ-ÿ]{2}/.test(x)) return x; var z = look(x); if (z != null) { any = true; return z; } return NAME.test(x) ? x : null; }); if (any && g.indexOf(null) < 0) r = g.join(' · '); }
     if (r == null) { var x2 = LOW[k.toLowerCase()]; if (x2 != null) r = /^[a-záéíóúñ]/.test(k) && /^[A-Z]/.test(x2) ? x2.charAt(0).toLowerCase() + x2.slice(1) : x2; }
     if (r == null && /, | y /.test(k) && !/[.!?¿¡:]/.test(k)) { var it = k.split(/, | y /); if (it.length > 1 && it.length < 12) { g = it.map(look); if (g.indexOf(null) < 0) r = g.slice(0, -1).join(', ') + ' ' + Y + ' ' + g[g.length - 1]; } }
+    if (r === undefined) r = null; // sin traducción: queda el texto en español
     CACHE[k] = r; return r;
   }
   function t(s) {
