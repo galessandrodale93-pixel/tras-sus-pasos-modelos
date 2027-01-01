@@ -22,6 +22,15 @@
   function dura(s) { var m = Math.round(s / 60); if (s > 0 && m < 1) return 'menos de 1 min'; var h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; }
   var todos = function () { return lista(K).filter(function (x) { return isFinite(x.i) && isFinite(x.s); }); };
   var T = window.HabitatTiempo = {
+    // ventana abierta: Tab da la vuelta adentro, Escape la cierra y el foco vuelve adonde estaba
+    encierra: function (m) {
+      var de = document.activeElement, q = m.remove, t = function (e) {
+        if (!m.isConnected) { document.removeEventListener('keydown', t); return; } if (e.key === 'Escape') { m.remove(); return; } if (e.key !== 'Tab') return;
+        var L = [].filter.call(m.querySelectorAll('a[href],button,input,select,textarea'), function (x) { return !x.disabled && x.offsetHeight; }), a = document.activeElement, i = L.indexOf(a); if (!L.length) return;
+        if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === L.length - 1)) { e.preventDefault(); (e.shiftKey ? L[L.length - 1] : L[0]).focus(); }
+      };
+      document.addEventListener('keydown', t); m.remove = function () { q.call(m); document.removeEventListener('keydown', t); if (de && de.isConnected && de.focus) de.focus({ preventScroll: true }); };
+    },
     acts: acts, CON: CON, dura: dura,
     corre: function () { var c = get(KC, null); return c && c.desde && isFinite(c.ac) ? c : null; },
     hoy: function () { var k = dia(new Date()); return todos().filter(function (x) { return dia(x.i) === k; }).reduce(function (a, x) { return a + x.s; }, 0); },
@@ -32,17 +41,17 @@
   // en lugar de: el que se está editando; va todo en una sola escritura, así si no entra queda como estaba
   function guardar(x, enLugar) { var L = todos().filter(function (z) { return z.id !== enLugar; }); L.push(x); L.sort(function (a, b) { return b.i - a.i; }); return set(K, L); }
 
-  var sel = get(KU, { a: 'orar', c: 'solo' }), per = 'semana', off = 0, tic = null, raiz = null, aviso = null, despierta = null;
+  var sel = get(KU, { a: 'orar', c: 'solo' }), per = 'semana', off = 0, tic = null, raiz = null, aviso = null, despierta = null, pidiendo = false, tope = 40;
   function toast(t) { if (window.HabitatApp) window.HabitatApp.toast(t); }
-  async function pantalla(on) { try { if (on && navigator.wakeLock) despierta = await navigator.wakeLock.request('screen'); else if (despierta) { await despierta.release(); despierta = null; } } catch (e) {} }
+  async function pantalla(on) { try { if (on && (pidiendo || (despierta && !despierta.released))) return; if (on && navigator.wakeLock) { pidiendo = true; try { despierta = await navigator.wakeLock.request('screen'); } finally { pidiendo = false; } } else if (despierta) { await despierta.release(); despierta = null; } } catch (e) {} }
 
   function chips(L, campo) { return '<div class="tm-ch" role="radiogroup" aria-label="' + (campo === 'a' ? 'Qué vas a hacer' : 'Con quién') + '">' + L.map(function (x) { return '<button type="button" role="radio" aria-checked="' + (sel[campo] === x[0]) + '" data-' + campo + '="' + x[0] + '">' + (campo === 'a' ? '<i aria-hidden="true">' + x[2] + '</i>' : '') + esc(x[1]) + '</button>'; }).join('') + (campo === 'a' ? '<button type="button" class="mas" data-propias>' + (L.length > ACT.length ? 'Editar las mías' : '+ Otra') + '</button>' : '') + '</div>'; }
 
   function vistaTiempo() {
     if (!acts().some(function (a) { return a[0] === sel.a; })) sel.a = 'orar';
     var c = T.corre(), h = T.hoy() + (c ? seg(c) : 0), meta = T.meta() * 60, pct = Math.min(1, h / meta), R = 104, C = 2 * Math.PI * R;
-    var hist = todos().slice(0, 40), grupos = [], g = null;
-    hist.forEach(function (x) { var k = dia(x.i); if (!g || g.k !== k) grupos.push(g = { k: k, L: [] }); g.L.push(x); });
+    var hist = todos(), grupos = [], g = null, mas = 0; // por días enteros
+    hist.forEach(function (x, i) { var k = dia(x.i); if (i >= tope && g.k !== k) mas = mas || i; if (mas) return; if (!g || g.k !== k) grupos.push(g = { k: k, L: [] }); g.L.push(x); });
     var hoyK = dia(new Date()), ayK = dia(Date.now() - 864e5);
     raiz.innerHTML =
       '<section class="tm-top"><div class="tm-ring"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="' + R + '"/><circle class="p" cx="120" cy="120" r="' + R + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C * (1 - pct) + '"/></svg>' +
@@ -51,9 +60,9 @@
         : '<span class="kick">¿Qué vas a hacer?</span>' + chips(acts(), 'a') + '<span class="kick">¿Con quién?</span>' + chips(CON, 'c') + '<button type="button" class="ap-b big" data-empezar>Empezar</button><button type="button" class="ap-t" data-mano>Cargar un tiempo que ya pasó</button>') + '</section>' +
       '<section class="tm-h">' + resumen() + (grupos.length ? '<div class="nt-h"><span class="kick">Tu historia</span><h2>Tus tiempos con Él</h2></div>' +  grupos.map(function (g) { var d = deDia(g.k), t = g.L.reduce(function (a, x) { return a + x.s; }, 0);
         return '<div class="tm-d"><h3>' + (g.k === hoyK ? 'Hoy' : g.k === ayK ? 'Ayer' : DL[d.getDay()][0].toUpperCase() + DL[d.getDay()].slice(1) + ' ' + d.getDate() + ' de ' + ML[d.getMonth()]) + '</h3><span>' + dura(t) + '</span></div>' +
-          g.L.map(function (x) { var a = nom(acts(1), x.a); return '<div class="tm-i"><i aria-hidden="true">' + a[2] + '</i><button type="button" class="tx" data-ed="' + x.id + '"><b>' + esc(a[1]) + '</b><small>' + nom(CON, x.c)[1] + ' · ' + dura(x.s) + (x.n ? ' · ' + esc(x.n) : '') + '</small></button>' + (c ? '' : '<button type="button" class="rep" data-otra="' + x.a + '|' + x.c + '" aria-label="Empezar de nuevo: ' + esc(a[1]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg></button>') + '</div>'; }).join(''); }).join('')
+          g.L.map(function (x) { var a = nom(acts(1), x.a); return '<div class="tm-i"><i aria-hidden="true">' + a[2] + '</i><button type="button" class="tx" data-ed="' + x.id + '"><b>' + esc(a[1]) + '</b><small>' + nom(CON, x.c)[1] + ' · ' + dura(x.s) + (x.n ? ' · ' + esc(x.n) : '') + '</small></button>' + (c ? '' : '<button type="button" class="rep" data-otra="' + x.a + '|' + x.c + '" aria-label="Empezar de nuevo: ' + esc(a[1]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg></button>') + '</div>'; }).join(''); }).join('') + (mas ? '<button type="button" class="ap-t" data-mast>Ver más días</button>' : '')
         : '<p class="ap-v">Acá vas a ver cada tiempo que guardes. Solo lo ves vos.</p>') + '</section>';
-    clearInterval(tic);
+    clearInterval(tic); if (c && !c.pausa && !document.hidden) pantalla(true);
     if (c && !c.pausa) tic = setInterval(function () { var b = document.getElementById('tmR'), k = T.corre(); if (!b || !k) { clearInterval(tic); return; } b.textContent = reloj(seg(k)); var p = raiz.querySelector('.tm-ring .p'), tot = T.hoy() + seg(k); if (p) p.style.strokeDashoffset = C * (1 - Math.min(1, tot / meta)); if (tot >= meta && aviso !== hoyK) { aviso = hoyK; if (T.hoy() < meta && tot - meta < 3) { toast('Llegaste a tu meta de hoy 🙌🏽'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} } } }, 500);
   }
   // tarjeta que lleva a las estadísticas, con la semana en miniatura
@@ -63,13 +72,15 @@
     var hk = dia(new Date());
     return '<a class="tm-st" href="#estadisticas"><span class="tx"><small>Mis estadísticas</small><b>' + (tot ? dura(tot) : 'Tu semana con Él') + '</b><em>' + (tot ? nd + (nd === 1 ? ' día' : ' días') + ' esta semana' : L.length ? 'Todavía sin tiempos esta semana' : 'Tus tiempos se van a dibujar acá') + '</em></span><span class="gr" aria-hidden="true">' + D.map(function (d, i) { return '<i class="' + (d[0] === hk ? 'hoy' : '') + '"><u style="height:' + (d[1] ? Math.max(10, d[1] / mx * 100) : 5) + '%;--i:' + i + '"' + (d[1] ? ' class="si"' : '') + '></u><s>' + d[2] + '</s></i>'; }).join('') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>';
   }
-  function empezar(a, c) { if (T.corre()) { vistaTiempo(); toast('Ya tenías un tiempo en curso'); return; } sel = { a: a, c: c }; set(KU, sel); if (!set(KC, { a: a, c: c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false })) { toast(LLENO); return; } vistaTiempo(); raiz.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  function empezar(a, c) { if (T.corre()) { vistaTiempo(); toast('Ya tenías un tiempo en curso'); return; } sel = { a: a, c: c }; set(KU, sel); if (!set(KC, { a: a, c: c, i: Date.now(), desde: Date.now(), ac: 0, pausa: false })) { toast(LLENO); return; } vistaTiempo(); alReloj(); }
+  // el reloj entero, debajo de la barra
+  function alReloj() { var r = raiz.querySelector('.tm-ring'), t = document.querySelector('.top'), n = document.querySelector('.nt-nav'); if (r) window.scrollTo({ top: r.getBoundingClientRect().top + window.scrollY - (t ? t.offsetHeight : 0) - (n ? n.offsetHeight : 0) - 18, behavior: 'smooth' }); }
 
-  function hoja(html) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + html + '</form>'; document.body.appendChild(m); var f = m.querySelector('form'); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); }); var p = f.querySelector('input,select,button'); if (p) p.focus({ preventScroll: true }); return { m: m, f: f }; }
+  function hoja(html) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + html + '</form>'; document.body.appendChild(m); var f = m.querySelector('form'); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); T.encierra(m); var p = f.querySelector('input,select,button'); if (p) p.focus({ preventScroll: true }); return { m: m, f: f }; }
   var opc = function (L, v) { return L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); };
   function editar(x) {
     var nuevo = !x; x = x || { a: sel.a, c: sel.c, i: Date.now(), s: 900, n: '' }; var d = new Date(x.i);
-    var o = hoja('<h3>' + (nuevo ? 'Cargar un tiempo' : 'Editar') + '</h3><label>Qué hiciste<select name="a">' + opc(acts().concat(acts(1).filter(function (a) { return a[0] === x.a && !acts().some(function (b) { return b[0] === a[0]; }); })), x.a) + '</select></label><label>Con quién<select name="c">' + opc(CON, x.c) + '</select></label><div class="dos"><label>Día<input type="date" name="d" max="' + dia(new Date()) + '" value="' + dia(d) + '" required></label><label>Minutos<input type="number" name="m" inputmode="numeric" min="1" max="1440" value="' + Math.max(1, Math.round(x.s / 60)) + '" required></label></div><label>Nota (opcional)<input name="n" maxlength="140" value="' + esc(x.n || '') + '" placeholder="Salmo 27, la célula…"></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>' + (nuevo ? '' : '<button type="button" class="ap-t" data-del>Borrar este tiempo</button>'));
+    var o = hoja('<h3>' + (nuevo ? 'Cargar un tiempo' : 'Editar') + '</h3><label>Qué hiciste<select name="a">' + opc(acts().concat(acts(1).filter(function (a) { return a[0] === x.a && !acts().some(function (b) { return b[0] === a[0]; }); })), x.a) + '</select></label><label>Con quién<select name="c">' + opc(CON, x.c) + '</select></label><div class="dos"><label>Día<input type="date" name="d" max="' + dia(new Date()) + '" value="' + dia(d) + '" required></label><label>Minutos<input type="number" name="m" inputmode="numeric" min="1" max="' + Math.max(1440, Math.round(x.s / 60)) + '" value="' + Math.max(1, Math.round(x.s / 60)) + '" required></label></div><label>Nota (opcional)<input name="n" maxlength="140" value="' + esc(x.n || '') + '" placeholder="Salmo 27, la célula…"></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>' + (nuevo ? '' : '<button type="button" class="ap-t" data-del>Borrar este tiempo</button>'));
     o.f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(o.f), k = v.get('d'), i = k === dia(d) ? x.i : +deDia(k), y = { id: x.id || 't' + Date.now(), a: v.get('a'), c: v.get('c'), i: i, s: Math.round(+v.get('m') * 60), n: String(v.get('n') || '').trim() }; if (!nuevo && Math.round(x.s / 60) === +v.get('m')) y.s = x.s; if (!guardar(y, nuevo ? null : x.id)) { toast(LLENO); return; } o.m.remove(); vistaTiempo(); toast('Guardado'); };
     var b = o.f.querySelector('[data-del]'); if (b) b.onclick = function () { if (b.dataset.ok) { set(K, todos().filter(function (z) { return z.id !== x.id; })); o.m.remove(); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo para borrar'; } };
   }
@@ -101,7 +112,8 @@
     clearInterval(tic); var r = rango(), L = todos().filter(function (x) { return x.i >= r.a && x.i < r.b; }), tot = L.reduce(function (a, x) { return a + x.s; }, 0), by = {}, ds = {};
     L.forEach(function (x) { var k = dia(x.i); ds[k] = 1; if (per === 'anio') k = k.slice(0, 7); by[k] = (by[k] || 0) + x.s; });
     var mx = Math.max.apply(0, r.B.map(function (b) { return by[b.k] || 0; }).concat(60)), nd = Object.keys(ds).length, W = 320, H = 150, w = W / r.B.length, g = per === 'mes' ? 2 : 8;
-    var hasta = per === 'semana' && off === 0 ? (new Date().getDay() + 6) % 7 + 1 : Math.min(Math.round((r.b - r.a) / 864e5), Math.max(1, Math.ceil((Date.now() - r.a) / 864e5)));
+    // los días se cuentan desde que empezó a usarlo, sin reclamarle los de antes
+    var ini = new Date(Math.max(r.a, todos().reduce(function (a, x) { return Math.min(a, x.i); }, Date.now()))), man = new Date(); ini.setHours(0, 0, 0, 0); man.setHours(24, 0, 0, 0); var hasta = Math.max(nd, 1, Math.round((Math.min(r.b, +man) - ini) / 864e5));
     var sum = function (c, id) { return L.filter(function (x) { return x[c] === id; }).reduce(function (a, x) { return a + x.s; }, 0); };
     var ot = L.filter(function (x) { return nom(acts(1), x.a)[1] === x.a; });
     raiz.innerHTML = '<a class="ap-t st-v" href="#tiempo">‹ Volver a Tiempo</a><div class="nt-h"><span class="kick">Estadísticas</span><h2>Cómo vienen tus tiempos</h2></div><div class="st-p" role="group" aria-label="Período">' + [['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(function (p) { return '<button type="button" aria-pressed="' + (per === p[0]) + '" data-per="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
@@ -115,6 +127,16 @@
     raiz.querySelectorAll('.st-g .ht').forEach(function (z) { z.onclick = z.onmouseenter = function () { var i = z.dataset.i, b = r.B[i]; raiz.querySelectorAll('.br').forEach(function (p) { p.classList.toggle('on', p.dataset.i === i); }); document.getElementById('stT').innerHTML = '<b>' + (by[b.k] ? dura(by[b.k]) : 'Sin registros') + '</b> · ' + b.t; }; });
   }
 
+  function termina(c, s) {
+    var m = T.meta() * 60, antes = T.hoy(); if (!guardar({ id: 't' + Date.now(), a: c.a, c: c.c, i: c.i, s: s, n: '' })) { toast(LLENO); return false; }
+    set(KC, null); pantalla(false); vistaTiempo(); toast(antes < m && T.hoy() >= m ? dura(s) + '. ¡Llegaste a tu meta de hoy! 🙌🏽' : 'Guardado: ' + dura(s)); return true;
+  }
+  // más de 3 horas suele ser un reloj olvidado: se pregunta antes de guardar
+  function olvidado(c, s) {
+    var o = hoja('<h3>¿Cuánto estuviste?</h3><p class="tm-px">El reloj quedó andando ' + dura(s) + '. Si te olvidaste de pararlo, poné los minutos que estuviste con Él.</p><label>Minutos<input type="number" name="m" inputmode="numeric" min="1" max="1440" value="' + (s <= 86400 ? Math.round(s / 60) : '') + '" required></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Volver</button><button class="ap-b">Guardar</button></div>');
+    o.f.onsubmit = function (e) { e.preventDefault(); var m = +new FormData(o.f).get('m'); if (termina(c, m === Math.round(s / 60) ? s : m * 60)) o.m.remove(); };
+  }
+
   function clic(e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset, c = T.corre();
     if (d.a || d.c) { sel[d.a ? 'a' : 'c'] = d.a || d.c; set(KU, sel); b.parentNode.querySelectorAll('[role=radio]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }
@@ -123,9 +145,10 @@
     else if (d.otra) { var p = d.otra.split('|'); empezar(p[0], p[1]); }
     else if ('pausa' in d && c) { if (c.pausa) { c.pausa = false; c.desde = Date.now(); } else { c.ac = seg(c); c.pausa = true; } set(KC, c); pantalla(!c.pausa); vistaTiempo(); }
     else if ('fin' in d && c) { var s = Math.round(seg(c)); if (s < 5) { toast('Recién empezaste'); return; }
-      if (guardar({ id: 't' + Date.now(), a: c.a, c: c.c, i: c.i, s: s, n: '' })) { set(KC, null); pantalla(false); vistaTiempo(); toast('Guardado: ' + dura(s)); } else toast(LLENO); }
+      if (s > 10800) olvidado(c, s); else termina(c, s); }
     else if ('descartar' in d) { if (d.ok) { set(KC, null); pantalla(false); vistaTiempo(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Tocá de nuevo'; } }
     else if ('mano' in d) editar();
+    else if ('mast' in d) { tope += 60; vistaTiempo(); }
     else if (d.ed) { var x = todos().filter(function (z) { return z.id === d.ed; })[0]; if (x) editar(x); }
     else if ('meta' in d) { var o = hoja('<h3>Tu meta de cada día</h3><label>Minutos por día<input type="number" name="m" inputmode="numeric" min="1" max="600" value="' + T.meta() + '" required></label><div class="tm-bt"><button type="button" class="ap-b s" data-x>Cancelar</button><button class="ap-b">Guardar</button></div>'); o.f.onsubmit = function (ev) { ev.preventDefault(); if (!set(KM, +new FormData(o.f).get('m'))) { toast(LLENO); return; } o.m.remove(); vistaTiempo(); }; }
     else if ('pausa' in d || 'fin' in d) vistaTiempo(); // se terminó en otra pestaña
