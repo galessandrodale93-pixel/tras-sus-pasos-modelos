@@ -23,15 +23,29 @@ async function pedir(filter) {
 var rango = function (a, b) { return { $and: [{ fecha: { $gte: { $date: a.toISOString() } } }, { fecha: { $lt: { $date: b.toISOString() } } }] }; };
 var delMes = function (m) { return pedir(rango(new Date(m.getFullYear(), m.getMonth(), 1), new Date(m.getFullYear(), m.getMonth() + 1, 1))); };
 /* si la misma hoja se escribió en otro aparato, se junta: nunca se pisa lo escrito */
-function juntar(rem, base, loc) { rem = rem || ''; if (rem === base || rem === loc || loc.indexOf(rem) >= 0) return loc; if (rem.indexOf(loc) >= 0) return rem; return rem + '\n\n' + loc; }
+function juntar(rem, base, loc) {
+  rem = rem || ''; if (rem === base || rem === loc || loc.indexOf(rem) >= 0) return loc; if (rem.indexOf(loc) >= 0) return rem;
+  // si en el otro aparato solo se agregó algo, se suma eso solo, al final
+  if (base) { var a = 0, z = 0, m = Math.min(base.length, rem.length); while (a < m && base[a] === rem[a]) a++; while (z < m - a && base[base.length - 1 - z] === rem[rem.length - 1 - z]) z++; if (a + z === base.length) { var n = rem.slice(a, rem.length - z).trim(); return loc.indexOf(n) >= 0 ? loc : loc + '\n\n' + n; } }
+  return rem + '\n\n' + loc;
+}
+/* lo que llegó de otro aparato entra también en el cuadro, alrededor de lo propio y sin mover el cursor */
+function suma(e, de, a) {
+  var i = a.slice(-de.length) === de ? a.length - de.length : a.indexOf(de), t = e._ta;
+  var an = a.slice(0, i), ds = a.slice(i + de.length); e.texto = an + (e.texto || '') + ds;
+  if (!t || !t.isConnected) return; var c = document.activeElement === t && [t.selectionStart + an.length, t.selectionEnd + an.length]; t.value = e.texto; if (c) t.setSelectionRange(c[0], c[1]); crece(t);
+}
+var citaVe = function (e) { var c = e._ta && e._ta.isConnected && e._ta.parentNode.querySelector('.dj-ci'); if (!c) return; c.querySelectorAll('input').forEach(function (i) { i.value = e[i.dataset.k] || ''; }); if (e.cita || e.versiculo) { c.hidden = false; var b = c.parentNode.querySelector('[data-x=cita]'); if (b) b.remove(); } };
 function guardar(e) { // de a uno por hoja, en orden
   clearTimeout(e._t); e._t = 0;
   e._cola = (e._cola || Promise.resolve()).then(async function () {
     if (!e._sucia) return; e._sucia = false; var txt = e.texto || '';
     try {
-      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, e._base, txt); if (j !== txt) { txt = j; if (!e._sucia) { e.texto = j; if (e._ta && document.activeElement !== e._ta) { e._ta.value = j; crece(e._ta); } } } if (r.papel) e.papel = true; } }
+      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, r.texto === e._env ? r.texto : e._base, txt); if (j !== txt) { suma(e, txt, j); txt = j; } if (!e._tc && ((r.cita || '') !== (e.cita || '') || (r.versiculo || '') !== (e.versiculo || ''))) { e.cita = r.cita; e.versiculo = r.versiculo; citaVe(e); } if (r.papel) e.papel = true; } }
       else if (!lleno(e)) return;
-      var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt;
+      // si la vez anterior se guardó pero se cortó la respuesta, la hoja ya está: se sigue en esa
+      if (!e._id && e._env) { var ya = (await pedir(rango(new Date(new Date(e.f).setHours(0, 0, 0, 0)), new Date(new Date(e.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title && x.texto === e._env; })[0]; if (ya) e._id = ya._id; }
+      e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null;
       if (!e._sucia) { pon(KB, null); estado(e, 'Guardado'); } else guardar(e);
     } catch (x) { e._sucia = true; estado(e, 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
   });
@@ -51,7 +65,7 @@ var nuevo = function () { var p = ls(KN, null); if (p && Date.now() - p.d > 6048
 async function traer() { var T = ls(KT, []); while (T.length) { var e = T[0]; await X.saveEntry(Object.assign({}, e, { f: new Date(e.f) })); T.shift(); pon(KT, T.length ? T : null); } }
 function recibir() {
   var p = nuevo(); if (!p || !E) return; pon(KN, null);
-  if (!E.cita && !E.versiculo) { E.cita = p.cita; E.versiculo = p.versiculo; } else if (E.cita !== p.cita) E.texto = (E.texto ? E.texto.replace(/\s+$/, '') + '\n\n' : '') + '«' + p.versiculo + '» ' + p.cita + '\n';
+  if (!E.cita && !E.versiculo) { E.cita = p.cita; E.versiculo = p.versiculo; E._tc = true; } else if (E.cita !== p.cita) E.texto = (E.texto ? E.texto.replace(/\s+$/, '') + '\n\n' : '') + '«' + p.versiculo + '» ' + p.cita + '\n';
   if (E._base == null) E._base = ''; pintar(); toco(E); var t = E._ta; if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); setTimeout(function () { var h = t.closest('.dj-d'); h.style.scrollMarginTop = '160px'; h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350); }
 }
 
@@ -71,7 +85,7 @@ function hoja(e, hoy) { // la hoja que se está escribiendo
   var t = d.querySelector('textarea'); t.value = e.texto || ''; if (e._base == null) e._base = e.texto || ''; e._ta = t; e._st = d.querySelector('small');
   t.addEventListener('input', function () { e.texto = t.value; crece(t); toco(e); });
   t.addEventListener('blur', function () { if (e._sucia) guardar(e); });
-  d.querySelectorAll('.dj-ci input').forEach(function (i) { i.value = e[i.dataset.k] || ''; i.addEventListener('input', function () { e[i.dataset.k] = i.value; toco(e); }); });
+  d.querySelectorAll('.dj-ci input').forEach(function (i) { i.value = e[i.dataset.k] || ''; i.addEventListener('input', function () { e._tc = true; e[i.dataset.k] = i.value; toco(e); }); });
   d.addEventListener('click', async function (ev) {
     var b = ev.target.closest('[data-x]'); if (!b) return;
     if (b.dataset.x === 'cita') { d.querySelector('.dj-ci').hidden = false; b.remove(); d.querySelector('.dj-ci input').focus(); }
