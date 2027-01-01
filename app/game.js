@@ -2897,7 +2897,25 @@ function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState
 function goBack(){goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Caminante',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#5B8DEF'/* con la túnica naranja, aclarada, la nena de Kids parecía sin ropa */}};profiles=[current];enterMap();}
 function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
-addEventListener('hashchange',()=>{const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
+/* ===== Botón «atrás» del celular: cierra lo que esté abierto. En el mundo, sin nada abierto, pregunta antes de salir (y si se toca de nuevo, sale).
+   Se agrega un solo paso al historial («juego») arriba del de la página («base»); cuando el navegador vuelve a «base» es que tocaron atrás. ===== */
+let atrasOn=false,atrasT=0;
+function atrasArma(){if(atrasOn)return;try{history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
+function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,todos=s=>[...document.querySelectorAll(s)].filter(ve),un=s=>todos(s).pop();
+  /* la ✕ (o el «Volver») que se puede tocar en este momento: la que no tiene nada encima */
+  const x=todos('.kh-x,.khp.hard .kh-home,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
+  const ex=un('.exam');if(ex){const l=ex.querySelector('.ex-later');if(l)l.click();else{ex.remove();refreshMap();}return true;}/* el intento queda guardado: se sigue donde quedó */
+  const h=un('.hst');if(h){const g=h.querySelector('.hst-go');if(g)g.click();return true;}
+  const m=un('#menu');if(m){m.hidden=true;return true;}const rv=un('#v3reveal');if(rv){rv.click();return true;}const cs=un('.cine-ui.on .cine-skip');if(cs){cs.click();return true;}
+  return !!un('#v3sheet,.khp');}
+function atrasPide(){const kid=branch!=='ados',d=document.createElement('div');d.id='atrasPide';d.className='khp'+(kid?' kid':' hx');
+  d.innerHTML='<div class="kh-in" role="dialog" aria-modal="true" aria-label="¿Querés salir del juego?"><h3>¿Querés salir del juego?</h3><p>Lo que hiciste queda guardado.</p><div class="kh-act"><button type="button" class="kh-go">Seguir jugando</button></div><button type="button" class="kh-later">Volver al inicio</button></div>';
+  document.body.appendChild(d);d.querySelector('.kh-go').onclick=()=>d.remove();d.querySelector('.kh-later').onclick=()=>{guardaYa();location.replace(location.pathname+location.search);};}
+addEventListener('popstate',e=>{if(!atrasOn||!e.state||e.state.tsp!=='base')return;atrasOn=false;atrasT=Date.now();
+  if(document.getElementById('atrasPide')){history.back();return;}
+  if(!atrasCierra()){if(!current){history.back();return;}atrasPide();}
+  if(current||$('#authView').hidden===false||$('#createView').hidden===false)atrasArma();});
+addEventListener('hashchange',()=>{if(Date.now()-atrasT<800)return;const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-session] [data-act]');if(a){if(a.dataset.act==='login')openAuth();else doLogout();return;}
   const g=e.target.closest('[data-go]');if(g){if(location.hash==='#'+g.dataset.go)landing(fromHash(g.dataset.go));else location.hash=g.dataset.go;return;}
@@ -2952,7 +2970,7 @@ renderReto();
 function doLogout(){current=null;logout(location.pathname).catch(()=>{});}
 
 /* ingreso */
-function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');huella(nueva&&!conCuenta()?'crear-cuenta':'ingresar');}
+function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');atrasArma();huella(nueva&&!conCuenta()?'crear-cuenta':'ingresar');}
 /* ¿en este aparato ya entró alguien con su cuenta? Entonces se abre «Ingresar»; si no, «Crear cuenta» */
 const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
@@ -3112,7 +3130,7 @@ function openCreate(edit){
   $('#cName').value=p?p.name:'';$('#cName').disabled=!!p;$('#cName').placeholder='Apodo para el juego';
   $('#createTitle').textContent=p?'Editar personaje':'Creá tu personaje';$('#cGo').textContent=p?'Guardar cambios':cGoT();$('#cErr').hidden=true;$('#cGo').disabled=false;
   document.querySelectorAll('.swatches').forEach(s=>{const k=s.dataset.k,arr={skin:SKINS,hair:HAIRS,outfit:OUTFITS,eye:EYES}[k];s.innerHTML=arr.map((c,i)=>`<button class="sw" style="background:${c}" data-v="${c}" aria-label="Color ${i+1}"></button>`).join('');});
-  paintCreate();show('createView');pv3Start();
+  paintCreate();show('createView');atrasArma();pv3Start();
 }
 /* opciones extra del personaje (se agregan a la pantalla de creación una sola vez) y la ropa queda para lo que se gana jugando */
 function creatorFields(){
@@ -3378,7 +3396,7 @@ function enterMap(){
   $('#hudAv').innerHTML=headBox(p.avatar);
   // si se juega en 3D, el mapa viejo no se ve ni un instante: lo tapa la pantalla de carga hasta que el mundo nuevo está listo
   document.body.classList.add('v3boot');
-  show('mapView');refreshMap();
+  show('mapView');atrasArma();refreshMap();
   const lento=setTimeout(()=>mundoFalla('Revisá la conexión a internet y volvé a intentar.'),60000);/* la red no contesta: se ofrece una salida; si el mundo llega igual, el cartel se va solo */
   import(new URL('./walk3d.js', import.meta.url).href).then(m=>{clearTimeout(lento);const f=document.getElementById('v3fail');if(f)f.remove();if(current===p)m.enter();}).catch(e=>{clearTimeout(lento);console.warn(e);mundoFalla('Revisá la conexión a internet y volvé a intentar.');});
 }
