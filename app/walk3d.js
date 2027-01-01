@@ -1540,9 +1540,13 @@ const dlSrc = u => { if (DLM.r2 && u.startsWith(DLM.r2)) return [u, 'https://raw
 const DLCT = { js: 'application/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', glb: 'model/gltf-binary', ktx2: 'image/ktx2', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', bin: 'application/octet-stream' };
 async function dlFetch(c, files, prog) {
   const q = files.slice().sort((a, b) => b[1] - a[1]), fail = []; let got = 0; const t0 = performance.now(), tot = files.reduce((a, f) => a + f[1], 0) || 1;
+  /* con señal floja un pedido puede quedar sin contestar ni cortar: si pasan 20 s sin que llegue nada, se prueba la otra dirección */
+  const baja = async src => { const ac = new AbortController(); let tm = 0, no; const mudo = new Promise((_, j) => { no = j; }), vive = () => { clearTimeout(tm); tm = setTimeout(() => { no(new Error('sin respuesta')); ac.abort(); }, 20000); }; mudo.catch(() => {}); vive();
+    try { const r = await Promise.race([fetch(src, { mode: 'cors', signal: ac.signal }), mudo]); if (!r.ok) return null; const rd = r.body && r.body.getReader && r.body.getReader(), L = []; if (!rd) return [r, await Promise.race([r.blob(), mudo])];
+      for (;;) { vive(); const x = await Promise.race([rd.read(), mudo]); if (x.done) break; L.push(x.value); } return [r, new Blob(L)]; } finally { clearTimeout(tm); } };
   const one = async ([u, n]) => { const ext = (u.split('?')[0].split('.').pop() || '').toLowerCase();
-    for (const src of dlSrc(u)) { try { const r = await fetch(src, { mode: 'cors' }); if (!r.ok) continue; const b = await r.blob(); if (!b.size && n) continue; await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); return true; } catch (e) {} } return false; };
-  const work = async () => { while (q.length) { const f = q.shift(); if (!(await one(f))) fail.push(f); got += f[1]; const s = (performance.now() - t0) / 1000, sp = got / Math.max(.5, s); prog && prog(got, tot, sp, (tot - got) / Math.max(1, sp)); } };
+    for (const src of dlSrc(u)) { try { const z = await baja(src); if (!z) continue; const [r, b] = z; if (!b.size && n) continue; await c.put(u, new Response(b, { headers: { 'Content-Type': DLCT[ext] || r.headers.get('content-type') || 'application/octet-stream' } })); return true; } catch (e) {} } return false; };
+  const work = async () => { while (q.length) { const f = q.shift(); if (await one(f)) got += f[1]; else fail.push(f); const s = (performance.now() - t0) / 1000, sp = got / Math.max(.5, s); prog && prog(got, tot, sp, (tot - got) / Math.max(1, sp)); } };
   await Promise.all(Array.from({ length: 8 }, work)); return fail;
 }
 const dlFmt = (got, tot, sp, eta) => `${(got / 1048576).toFixed(0)} de ${(tot / 1048576).toFixed(0)} MB · ${(got / tot * 100).toFixed(0)}% · ${(sp / 1048576).toFixed(1)} MB/s · faltan ${eta > 90 ? Math.ceil(eta / 60) + ' min' : Math.ceil(eta) + ' s'}`;
@@ -1652,6 +1656,8 @@ function modoAplicar() {
 }
 /* el cartel «Girá el celular» tapa la sala: muestra el mismo avance de la carga (28/12, Gui) */
 function rotAvance(f, txt, ms) { const e = document.querySelector('.v3rot'); if (!e) return; const c = e.querySelector('.rt-c'); if (!c) return; c.hidden = f === false; if (f === false) return; if (f != null) { const i = c.querySelector('i'); i.style.transition = `transform ${ms || 300}ms cubic-bezier(.15,.6,.3,1)`; i.style.transform = `translateX(${Math.max(0, Math.min(1, f)) * 100 - 100}%)`; } if (txt != null) c.querySelector('small').textContent = txt; }
+/* el mismo cartel tapa los botones de la sala: los que hagan falta salen también ahí. rotBot() los saca */
+function rotBot(L) { const b = document.querySelector('.v3rot .rt-b'); if (!b) return; b.innerHTML = ''; b.hidden = !L; (L || []).forEach(([t, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.onclick = f; b.appendChild(x); }); }
 function lobbyUI(kid) {
   const ov = document.createElement('div'); ov.className = 'v3lobby' + (kid ? ' kid' : ''); const H = HOWTO[kid ? 'kids' : 'hero'];
   const im = (LB_IMG[kid ? 'kids' : 'hero'] || []).map(n => `url(${DLM.r2}app/lobby/${n}),url(${DLW.root}app/lobby/${n})`);
@@ -1685,7 +1691,7 @@ function lobbyUI(kid) {
     /* armado del mundo: la barra avanza sola hacia el final de cada etapa. Se mueve con transform, así sigue andando aunque el celular esté ocupado */
     et: 0, arm(n) { const a = ARM[n]; if (!a || a[0] <= this.et) return; const q = $('.la-bar i'), calma = $('.la-calma'); this.et = a[0]; ov.classList.add('armando'); this.num.textContent = a[1]; rotAvance(a[2] / 100, `${a[1]} · ${a[0]}/6`, a[3]); $('.la-paso').textContent = a[0] + '/6'; calma.textContent = a[0] === 6 ? 'Último paso: la pantalla puede quedarse quieta unos segundos. Es normal, ya entrás.' : 'Sigue avanzando. La primera vez puede tardar hasta un minuto.'; calma.classList.toggle('ya', a[0] === 6); q.style.transition = `transform ${a[3]}ms cubic-bezier(.15,.6,.3,1)`; q.style.transform = `translateX(${a[2] - 100}%)`; },
     prog(f, txt) { if (f == null) ov.classList.add('armando'); else ov.classList.remove('armando'); if (f == null) this.bar.parentNode.classList.add('ind'); else { this.bar.parentNode.classList.remove('ind'); this.bar.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; } if (txt != null) this.num.textContent = txt; rotAvance(f, f == null ? txt : f >= 1 ? '¡Listo! Mundo guardado ✓' : `Cargando el mundo · ${Math.round(f * 100)}%`); },
-    close() { rotAvance(false); T.forEach(clearInterval); try { localStorage.setItem('tsp:howto', '1'); } catch (e) {} ov.classList.add('out'); document.body.classList.remove('v3lb'); if (mus) { const m = mus; const f = setInterval(() => { m.volume = Math.max(0, m.volume - .05); if (m.volume <= 0) { clearInterval(f); m.pause(); } }, 60); } setTimeout(() => ov.remove(), 750); } };
+    close() { rotAvance(false); rotBot(); T.forEach(clearInterval); try { localStorage.setItem('tsp:howto', '1'); } catch (e) {} ov.classList.add('out'); document.body.classList.remove('v3lb'); if (mus) { const m = mus; const f = setInterval(() => { m.volume = Math.max(0, m.volume - .05); if (m.volume <= 0) { clearInterval(f); m.pause(); } }, 60); } setTimeout(() => ov.remove(), 750); } };
   return U;
 }
 // para revisar el diseño de la sala sin esperar una carga (desde la consola)
@@ -1697,22 +1703,30 @@ async function lobby() {
   const kid = G().branch !== 'ados'; const U = lobbyUI(kid); U.prog(null, 'Preparando el mundo…');
   if (LOBBY.done || !('caches' in window)) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   let list = null, c = null, miss = [], files = [];
-  try { list = await dlList(lobbyTier()); files = list.files; c = await caches.open(DLW.cache); const have = new Set((await c.keys()).map(r => r.url)); miss = files.filter(([u]) => !have.has(u)); } catch (e) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
+  try { list = await withTO(dlList(lobbyTier()), 15000, 'lista'); files = list.files; c = await caches.open(DLW.cache); const have = new Set((await c.keys()).map(r => r.url)); miss = files.filter(([u]) => !have.has(u)); } catch (e) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   const tot = files.reduce((a, f) => a + f[1], 0) || 1, MB = n => (n / 1048576).toFixed(0);
   const purge = () => { try { const keep = new Set(files.map(f => f[0])); c.keys().then(K => K.forEach(rq => { const m = rq.url.match(DLM.rx); if (m && DLM.r2ok.test(rq.url.slice(m[0].length)) && !keep.has(rq.url)) c.delete(rq); })); } catch (e) {} };
   if (!miss.length) { LOBBY.done = true; purge(); U.prog(null, 'Armando el mundo…'); return U; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   U.note.textContent = `Se guarda el mundo completo en máxima calidad (${MB(tot)} MB). Solo la primera vez: después entrás al instante, aun sin internet.`;
   return new Promise(resolve => {
-    let tries = 0; const run = async () => { U.go.hidden = true; if (U.alt) U.alt.hidden = true; const base = tot - miss.reduce((a, f) => a + f[1], 0);
-      const fail = await dlFetch(c, miss, (g, t, sp, eta) => { const G2 = base + g; U.prog(G2 / tot, 'Descargando mundo en máxima calidad · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
+    let tries = 0, fuera = false;
+    /* entrar sin esperar el final: lo que falte se pide al jugar (y se sigue bajando atrás) */
+    const igual = () => { if (fuera) return; fuera = true; U.alt.hidden = U.go.hidden = true; rotBot(); U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); LOBBY.done = true; resolve(U); };
+    const ofrece = () => { if (!U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); } U.alt.hidden = false; };
+    const run = async () => { U.go.hidden = true; if (U.alt) U.alt.hidden = true; rotBot(); const base = tot - miss.reduce((a, f) => a + f[1], 0);
+      let quieto = 0; const reloj = setInterval(() => { if (fuera || (quieto += 1) < 20) return; clearInterval(reloj); ofrece(); U.alt.onclick = igual; U.note.textContent = 'La descarga viene lenta. Podés esperar, o entrar igual: el juego carga lo que falte mientras jugás.'; rotBot([['Entrar igual', igual]]); }, 1000); /* 20 s sin avanzar: se ofrece una salida */
+      const fail = await dlFetch(c, miss, (g, t, sp, eta) => { quieto = 0; if (fuera) return; const G2 = base + g; U.prog(G2 / tot, 'Descargando mundo en máxima calidad · ' + dlFmt(G2, tot, sp, (tot - G2) / Math.max(1, sp))); });
+      clearInterval(reloj); if (fuera) { if (!fail.length) purge(); return; }
       if (fail.length) { miss = fail; tries++; U.go.hidden = false; U.go.textContent = 'Reintentar'; U.note.textContent = `Faltan ${fail.length} archivos (se cortó la conexión). Tocá «Reintentar».`; U.go.onclick = () => run();
-        // después de dos intentos se puede entrar igual: lo que falte se pide al jugar (y se sigue bajando atrás)
-        if (tries >= 2 && !U.alt) { U.alt = document.createElement('button'); U.alt.className = 'lb-go lb-alt'; U.alt.textContent = 'Entrar igual'; U.go.after(U.alt); U.note.textContent += ' O entrá igual: el juego carga lo que falte mientras jugás.'; U.alt.onclick = () => { U.alt.hidden = U.go.hidden = true; U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); LOBBY.done = true; dlFetch(c, miss, () => {}).then(f => { if (!f.length) purge(); }).catch(() => {}); resolve(U); }; }
-        return; }
+        rotAvance(null, 'Se cortó la conexión.'); const B = [['Reintentar', run]];
+        // después de dos intentos se puede entrar igual
+        if (tries >= 2) { const va = () => { igual(); dlFetch(c, miss, () => {}).then(f => { if (!f.length) purge(); }).catch(() => {}); }; ofrece(); U.alt.onclick = va; U.note.textContent += ' O entrá igual: el juego carga lo que falte mientras jugás.'; B.push(['Entrar igual', va]); }
+        rotBot(B); return; }
+      if (U.alt) U.alt.hidden = true; rotBot();
       LOBBY.done = true; purge(); U.prog(1, '¡Listo! Mundo guardado ✓'); U.note.textContent = 'Todo listo: ya entrás.'; U.go.hidden = true;
       /* 28/12 (Gui): al terminar la bajada se entra solo, sin tocar otra vez «Entrar» (3 de 10 se iban ahí). Si la pantalla está apagada o en otra pestaña, espera a que vuelva */
-      let fue = false; const $c = () => !MODO.pasa && MODO.k === 'amigos' && MODO.code.length < 6 && (MODO.code || (document.activeElement && document.activeElement.classList.contains('lb-code'))); /* si está por escribir el código de una sala, espera a que toque «Entrar» */ const entra = () => { if (fue || document.hidden) return; const inp = $c(); if (inp) { U.note.textContent = 'Todo listo para jugar sin cortes.'; U.go.hidden = false; U.go.textContent = '¡Listo! Entrar'; U.go.classList.add('ready'); U.go.onclick = () => { MODO.pasa = 1; entra(); }; return; } U.go.hidden = true; fue = true; document.removeEventListener('visibilitychange', entra); U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); resolve(U); };
+      let fue = false; const $c = () => !MODO.pasa && MODO.k === 'amigos' && MODO.code.length < 6 && (MODO.code || (document.activeElement && document.activeElement.classList.contains('lb-code'))); /* si está por escribir el código de una sala, espera a que toque «Entrar» */ const entra = () => { if (fue || document.hidden) return; const inp = $c(); if (inp) { U.note.textContent = 'Todo listo para jugar sin cortes.'; U.go.hidden = false; U.go.textContent = '¡Listo! Entrar'; U.go.classList.add('ready'); U.go.onclick = () => { MODO.pasa = 1; entra(); }; rotBot([['¡Listo! Entrar', U.go.onclick]]); return; } rotBot(); U.go.hidden = true; fue = true; document.removeEventListener('visibilitychange', entra); U.note.textContent = ''; U.prog(null, 'Armando el mundo…'); resolve(U); };
       document.addEventListener('visibilitychange', entra); setTimeout(entra, 900); };
     run();
   });
@@ -14424,6 +14438,6 @@ window.W3 = { salir: mpSalir, _i: () => ({ Z7, FARM, decGeo, LIFE, THREE, S, PG,
 /* En el celular se juega solo apaisado: si está en vertical, un cartel pide girarlo (en Android, al pasar a pantalla completa, además se traba en horizontal). */
 (() => {
   const el = document.createElement('div'); el.className = 'v3rot'; el.setAttribute('role', 'alert');
-  el.innerHTML = '<div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="46" r="2" fill="currentColor"/><path d="M50 30a16 16 0 0 1-6 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41 42l3 3 3-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Girá el celular</b><span>Tras Sus Pasos se juega con el celu acostado.</span><p class="rt-c" hidden><s><i></i></s><small></small></p></div>';
+  el.innerHTML = '<div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="46" r="2" fill="currentColor"/><path d="M50 30a16 16 0 0 1-6 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41 42l3 3 3-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Girá el celular</b><span>Tras Sus Pasos se juega con el celu acostado.</span><p class="rt-c" hidden><s><i></i></s><small></small></p><em class="rt-b" hidden></em></div>';
   const add = () => { if (!document.body.contains(el)) document.body.appendChild(el); }; if (document.body) add(); else addEventListener('DOMContentLoaded', add);
 })();
