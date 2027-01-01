@@ -93,7 +93,7 @@ window.LAMP={kid:kid,cloud:cloud,spark:spark};
 
 /* ===== Mundos flotantes ===== */
 var W_=[
- {k:'jesus',t:'La vida de Jesús',s:'Del pesebre al Jordán',on:1},
+ {k:'jesus',t:'La vida de Jesús',s:'Del pesebre a la tumba vacía',on:1},
  {k:'hechos',t:'Hechos',s:'El fuego de Pentecostés'},
  {k:'apoc',t:'Maranata',s:'¡Cristo viene!'},
  {k:'genesis',t:'Génesis',s:'El principio de todo'},
@@ -122,7 +122,7 @@ function island(w,i){
 }
 var box=document.getElementById('worlds');
 if(box){
-  box.innerHTML=W_.map(function(w,i){return '<article class="world '+(w.on?'on':'off')+'">'+island(w,i)+'<h3>'+w.t+'</h3><p>'+w.s+'</p><span class="st">'+(w.on?'Muy pronto':'Próximamente')+'</span></article>';}).join('');
+  box.innerHTML=W_.map(function(w,i){return '<article class="world '+(w.on?'on':'off')+'">'+island(w,i)+'<h3>'+w.t+'</h3><p>'+w.s+'</p><span class="st">'+(w.on?'Ya disponible':'Próximamente')+'</span></article>';}).join('');
   var first=box.querySelector('.world.on');
   if(first){first.setAttribute('data-play','kids');first.style.cursor='pointer';}
 }
