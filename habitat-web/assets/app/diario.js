@@ -3,7 +3,7 @@
 (function () {
 var A = window.HabitatAuth, X = window.CampusExtra, esc = X.esc, KB = 'habitat:dh', KV = 'habitat:dh-visto', KN = 'habitat:dj-nuevo', KT = 'habitat:dj-traer';
 var MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'], DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-var el, yo = '', mes, L = [], abierto = null, busca = '', turno = 0, E = null, hoyK = '';
+var el, yo = '', mes, L = [], abierto = null, busca = '', turno = 0, E = null, hoyK = '', toques = 0;
 var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, pon = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 var $ = function (s) { return el.querySelector(s); }, dk = function (f) { return f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2); };
 var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
@@ -55,12 +55,12 @@ function guardar(e) { // de a uno por hoja, en orden
   return e._cola;
 }
 function estado(e, t) { if (e._st) e._st.textContent = t; }
-function toco(e) { e._sucia = true; estado(e, 'Guardando…'); e._k = e._k || e._id || dk(e.f); var p = pend().filter(function (x) { return x.o !== yo || llave(x) !== e._k; }); p.push({ o: yo, k: e._k, id: e._id || '', f: e.f.toISOString(), base: e._base || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '' }); e._lleno = !pon(KB, p); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 1200); }
+function toco(e) { toques++; e._sucia = true; estado(e, 'Guardando…'); e._k = e._k || e._id || dk(e.f); var p = pend().filter(function (x) { return x.o !== yo || llave(x) !== e._k; }); p.push({ o: yo, k: e._k, id: e._id || '', f: e.f.toISOString(), base: e._base || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '' }); e._lleno = !pon(KB, p); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 1200); }
 async function rescatar() { // lo último que no llegó a guardarse
   var B = pend().filter(function (x) { return x.o === yo; }); for (var i = 0; i < B.length; i++) await unaMas(B[i]);
 }
 async function unaMas(b) {
-  var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId; })[0];
+  var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title; })[0];
   var o = r || { f: new Date(b.f) }; o.texto = juntar(o.texto, b.base, b.texto); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
   if (lleno(o)) await X.saveEntry(o); saca(llave(b));
 }
@@ -82,7 +82,13 @@ function marco() {
   var d = $('.dj-pq'); if (!ls(KV, 0)) d.open = true; d.addEventListener('toggle', function () { pon(KV, 1); });
   $('#djQ').addEventListener('input', function () { var v = this.value.trim(), t = ++turno; busca = v; clearTimeout(marco.t); marco.t = setTimeout(async function () { if (!v) return cargar(); var T; try { T = await pedir(); } catch (e) { return falla(); } if (t !== turno) return; var n = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }; L = T.filter(function (e) { return n([e.title, e.texto, e.cita, e.versiculo, e.clase].join(' ')).indexOf(n(v)) >= 0; }); pintar(); }, 350); });
 }
-function falla() { $('#djL').innerHTML = '<p class="cx-empty">No pudimos cargar tu diario. Revisá la conexión.</p>'; }
+function falla() {
+  var q = yo || (ls('habitat:sinc', null) || {}).o, hay = !busca && pend().some(function (x) { return x.o === q; });
+  $('#djL').innerHTML = '<div class="cx-empty" style="text-align:center"><p>No pudimos cargar tu diario. Revisá la conexión.' + (hay ? ' Lo último que escribiste está guardado en este aparato.' : '') + '</p><p style="margin-top:14px"><button type="button" class="btn btn-line" data-a="otra">Probar de nuevo</button></p></div>';
+}
+var falto = function () { return !!$('[data-a=otra]'); }, otra = function () { busca ? $('#djQ').dispatchEvent(new Event('input')) : abrir(); };
+// vuelve a pedir el mes sin tocar lo que se esté escribiendo
+var alDia = function () { if (!busca && !abierto && !document.getElementById('djN') && !L.some(function (e) { return e._sucia; })) cargar(); };
 function cita(e) { return e.cita || e.versiculo ? '<blockquote data-notr>' + esc(e.versiculo || '') + (e.cita ? ' <cite>' + esc(e.cita) + '</cite>' : '') + '</blockquote>' : ''; }
 function hoja(e, hoy) { // la hoja que se está escribiendo
   var d = document.createElement('section'); d.className = 'dj-d ed';
@@ -103,7 +109,7 @@ function pintar() {
   var c = $('#djL'), ahora = new Date(), esMes = mes.getFullYear() === ahora.getFullYear() && mes.getMonth() === ahora.getMonth();
   $('#djM').textContent = busca ? 'Resultados' : MES[mes.getMonth()] + ' ' + mes.getFullYear(); $('[data-a=sig]').disabled = esMes || !!busca; $('[data-a=ant]').disabled = !!busca;
   c.innerHTML = ''; hoyK = dk(ahora); var V = L.slice();
-  if (esMes && !busca) { E = V.find(function (e) { return dk(e.f) === hoyK && !e.stepId; }) || null; if (!E) { E = { f: ahora, texto: '', _base: '' }; L.unshift(E); } V = L.filter(function (e) { return e !== E; }); c.appendChild(hoja(E, true)); var bn = document.createElement('button'); bn.type = 'button'; bn.className = 'dj-n'; bn.dataset.a = 'noche'; bn.innerHTML = I.luna + '<span>Leer antes de dormir</span>'; c.appendChild(bn); }
+  if (esMes && !busca) { E = V.find(function (e) { return dk(e.f) === hoyK && !e.stepId && !e.title; }) || null; if (!E) { E = { f: ahora, texto: '', _base: '' }; L.unshift(E); } V = L.filter(function (e) { return e !== E; }); c.appendChild(hoja(E, true)); var bn = document.createElement('button'); bn.type = 'button'; bn.className = 'dj-n'; bn.dataset.a = 'noche'; bn.innerHTML = I.luna + '<span>Leer antes de dormir</span>'; c.appendChild(bn); }
   V = V.filter(lleno); var ant = E && esMes && !busca ? hoyK : '';
   V.forEach(function (e) {
     if (e === abierto) { c.appendChild(hoja(e, false)); ant = dk(e.f); return; }
@@ -115,8 +121,8 @@ function pintar() {
   c.querySelectorAll('textarea').forEach(crece);
 }
 async function cargar() {
-  var t = ++turno; if (!L.length) $('#djL').innerHTML = '<p class="cx-empty">Cargando tu diario…</p>';
-  try { var N = await delMes(mes); if (t !== turno) return; L = N; pintar(); } catch (e) { if (t === turno) falla(); }
+  var t = ++turno, tq = toques; if (!L.length) $('#djL').innerHTML = '<p class="cx-empty">Cargando tu diario…</p>';
+  try { var N = await delMes(mes); if (t !== turno || tq !== toques) return; L = N; pintar(); } catch (e) { if (t === turno && !L.length) falla(); }
 }
 var salvarTodo = function () { return Promise.all(L.filter(function (e) { return e._sucia; }).map(guardar)); };
 
@@ -163,22 +169,29 @@ async function descargar(que) {
   var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
+async function abrir() {
+  $('#djL').innerHTML = '<p class="cx-empty">Cargando tu diario…</p>';
+  try { var m = (await A.api('GET', '/members/v1/members/my')).member; yo = (m && m.id) || ''; } catch (e) {}
+  if (!yo) return falla(); try { await rescatar(); await traer(); } catch (e) {}
+  await cargar(); recibir();
+}
 async function montar(donde) {
   el = donde;
   if (!A || !A.loggedIn()) { el.innerHTML = (function (p) { return p ? '<blockquote style="max-width:560px;margin:0 auto 18px;text-align:center;font:500 21px/1.45 var(--serif)">' + esc(p.versiculo) + ' <cite style="display:block;font:600 15px/1.4 var(--sans,inherit);margin-top:8px">' + esc(p.cita) + '</cite></blockquote>' : ''; })(nuevo()) + '<p class="cx-empty" style="text-align:center">' + (nuevo() ? 'Este versículo te espera. Ingresá, y escribí lo que Dios te habló: tu diario se guarda en tu cuenta.' : 'Tu diario se guarda en tu cuenta.') + '</p><p style="text-align:center"><a class="btn" href="/ingresar.html?ret=' + encodeURIComponent('/intimidad.html') + '">Ingresar</a></p>'; return; }
-  if ($('.dj')) { el.querySelectorAll('textarea').forEach(crece); return; }
+  if ($('.dj')) { el.querySelectorAll('textarea').forEach(crece); if (falto()) otra(); else if (yo) alDia(); return; }
   mes = new Date(); mes = new Date(mes.getFullYear(), mes.getMonth(), 1); marco();
   el.addEventListener('click', async function (ev) {
     var b = ev.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, s = b.closest('.dj-d'), e = s && s._e;
     if (a === 'ant' || a === 'sig') { await salvarTodo(); mes = new Date(mes.getFullYear(), mes.getMonth() + (a === 'ant' ? -1 : 1), 1); abierto = null; L = []; cargar(); }
+    if (a === 'otra') otra();
     if (a === 'lupa') { var i = $('#djQ'); i.hidden = !i.hidden; if (i.hidden) { if (busca) { i.value = ''; busca = ''; L = []; cargar(); } } else { salvarTodo(); i.focus(); } }
     if (a === 'ed') { if (abierto && abierto._sucia) await guardar(abierto); abierto = e; pintar(); var t = $('#dj-ed'); if (t) { t.focus(); } }
     if (a === 'leer') noche([e]);
     if (a === 'noche') { await Promise.race([salvarTodo(), new Promise(function (r) { setTimeout(r, 2500); })]); var V = L.filter(lleno), k = V.length ? dk(V[0].f) : ''; noche(V.filter(function (x) { return dk(x.f) === k; })); }
     if (a === 'wm' || a === 'wa') { var o = b.textContent; b.textContent = 'preparando…'; try { await descargar(a === 'wm' ? 'mes' : 'anio'); b.textContent = o; } catch (x) { b.textContent = 'no se pudo, tocá de nuevo'; } }
   });
-  try { var m = (await A.api('GET', '/members/v1/members/my')).member; yo = (m && m.id) || ''; await rescatar(); await traer(); } catch (e) {}
-  await cargar(); recibir();
+  await abrir();
+  window.addEventListener('online', function () { if (falto()) otra(); });
   document.addEventListener('visibilitychange', async function () {
     if (document.hidden) { salvarTodo(); return; }
     if (!el.isConnected || busca || abierto || document.getElementById('djN') || L.some(function (e) { return e._sucia; })) return;
