@@ -45,7 +45,7 @@ reu:["Acá juntamos todo lo que escribiste para que nada bueno quede perdido.","
 jun:["Esta es tu prédica armada por piezas. Mirá si cada parte lleva a tu idea.","Un conector es la frase que une una parte con la siguiente, para que la gente no se pierda."],
 rit:["Si todo suena igual de fuerte, nada se destaca. El ritmo le da aire al que escucha.","Elegí una forma y ajustá cada momento con los botones de más y menos."],
 poa:["Todos tenemos un perfil que nos sale solo. Conocerlo te ayuda a cuidar los otros dos.","Elegí el tuyo y respondé las preguntas de los que te cuestan más."],
-rep:["Un repaso con ojos nuevos. Son preguntas para afinar, y vos decidís qué cambiar."],
+rep:["Un repaso con ojos nuevos. Si veo algo para afinar te lo pregunto, y vos decidís qué cambiar."],
 pul:["Así la vas a llevar. «Completo» tiene todo escrito. «Solo ideas» te deja las frases guía para fluir.","Probá leerla parado y en voz alta, y agrandá la letra hasta que la veas cómoda."],
 dev:["El domingo se siembra, y en la semana la Palabra echa raíz. Un devocional corto ayuda a tu gente a volver al mensaje.","Lo armé siguiendo tu prédica: empieza por tu idea, sigue con un día para cada parte y termina con tu cierre. En cada día te cuento por qué. Cambiá lo que quieras, y que suene a vos."],
 tec:["Cuando sentís que a tu prédica le falta algo, acá podés buscar una idea.","Tocá una, mirá el ejemplo y contestá la pregunta. Tu respuesta queda en tu prédica."],
