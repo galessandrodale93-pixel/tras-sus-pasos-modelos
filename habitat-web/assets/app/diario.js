@@ -4,7 +4,7 @@
 var A = window.HabitatAuth, X = window.CampusExtra, esc = X.esc, KB = 'habitat:dh', KV = 'habitat:dh-visto', KN = 'habitat:dj-nuevo', KT = 'habitat:dj-traer';
 var MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'], DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 var el, yo = '', mes, L = [], abierto = null, busca = '', turno = 0, E = null, hoyK = '';
-var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, pon = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+var ls = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, pon = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 var $ = function (s) { return el.querySelector(s); }, dk = function (f) { return f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2); };
 var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
 var I = { ant: ic('<path d="M14.5 6l-6 6 6 6"/>'), sig: ic('<path d="M9.5 6l6 6-6 6"/>'), lupa: ic('<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>'), luna: ic('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'), lapiz: ic('<path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/>'), ok: ic('<path d="M5.5 12.5l4.300 4.300L18.5 8"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>') };
@@ -36,6 +36,9 @@ function suma(e, de, a) {
   if (!t || !t.isConnected) return; var c = document.activeElement === t && [t.selectionStart + an.length, t.selectionEnd + an.length]; t.value = e.texto; if (c) t.setSelectionRange(c[0], c[1]); crece(t);
 }
 var citaVe = function (e) { var c = e._ta && e._ta.isConnected && e._ta.parentNode.querySelector('.dj-ci'); if (!c) return; c.querySelectorAll('input').forEach(function (i) { i.value = e[i.dataset.k] || ''; }); if (e.cita || e.versiculo) { c.hidden = false; var b = c.parentNode.querySelector('[data-x=cita]'); if (b) b.remove(); } };
+/* lo que todavía no llegó a la cuenta: un lugar por hoja y por persona, así una hoja no pisa a la otra */
+var pend = function () { var p = ls(KB, null); return (Array.isArray(p) ? p : p ? [p] : []).filter(function (x) { return x && x.f; }); }, llave = function (x) { return x.k || x.id || dk(new Date(x.f)); };
+var saca = function (k) { var p = pend().filter(function (x) { return x.o !== yo || llave(x) !== k; }); return pon(KB, p.length ? p : null); };
 function guardar(e) { // de a uno por hoja, en orden
   clearTimeout(e._t); e._t = 0;
   e._cola = (e._cola || Promise.resolve()).then(async function () {
@@ -46,18 +49,20 @@ function guardar(e) { // de a uno por hoja, en orden
       // si la vez anterior se guardó pero se cortó la respuesta, la hoja ya está: se sigue en esa
       if (!e._id && e._env) { var ya = (await pedir(rango(new Date(new Date(e.f).setHours(0, 0, 0, 0)), new Date(new Date(e.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title && x.texto === e._env; })[0]; if (ya) e._id = ya._id; }
       e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null;
-      if (!e._sucia) { pon(KB, null); estado(e, 'Guardado'); } else guardar(e);
-    } catch (x) { e._sucia = true; estado(e, 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
+      if (!e._sucia) { saca(e._k); estado(e, 'Guardado'); } else guardar(e);
+    } catch (x) { e._sucia = true; estado(e, e._lleno ? 'Sin conexión y sin lugar en el aparato: copiá lo que escribiste' : 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
   });
   return e._cola;
 }
 function estado(e, t) { if (e._st) e._st.textContent = t; }
-function toco(e) { e._sucia = true; estado(e, 'Guardando…'); pon(KB, { o: yo, id: e._id || '', f: e.f.toISOString(), base: e._base || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '' }); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 1200); }
+function toco(e) { e._sucia = true; estado(e, 'Guardando…'); e._k = e._k || e._id || dk(e.f); var p = pend().filter(function (x) { return x.o !== yo || llave(x) !== e._k; }); p.push({ o: yo, k: e._k, id: e._id || '', f: e.f.toISOString(), base: e._base || '', texto: e.texto || '', cita: e.cita || '', versiculo: e.versiculo || '' }); e._lleno = !pon(KB, p); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 1200); }
 async function rescatar() { // lo último que no llegó a guardarse
-  var b = ls(KB, null); if (!b || b.o !== yo) return;
+  var B = pend().filter(function (x) { return x.o === yo; }); for (var i = 0; i < B.length; i++) await unaMas(B[i]);
+}
+async function unaMas(b) {
   var r = b.id ? (await pedir({ _id: { $eq: b.id } }))[0] : (await pedir(rango(new Date(new Date(b.f).setHours(0, 0, 0, 0)), new Date(new Date(b.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId; })[0];
   var o = r || { f: new Date(b.f) }; o.texto = juntar(o.texto, b.base, b.texto); o.cita = b.cita || o.cita; o.versiculo = b.versiculo || o.versiculo;
-  if (lleno(o)) await X.saveEntry(o); pon(KB, null);
+  if (lleno(o)) await X.saveEntry(o); saca(llave(b));
 }
 
 /* lo que llega de la biblioteca: un versículo para escribir hoy, y lo que se había escrito allá antes de unir los diarios */
@@ -90,7 +95,7 @@ function hoja(e, hoy) { // la hoja que se está escribiendo
     var b = ev.target.closest('[data-x]'); if (!b) return;
     if (b.dataset.x === 'cita') { d.querySelector('.dj-ci').hidden = false; b.remove(); d.querySelector('.dj-ci input').focus(); }
     if (b.dataset.x === 'fin') { if (e._sucia) await guardar(e); abierto = null; pintar(); }
-    if (b.dataset.x === 'borrar') { if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Tocá de nuevo'; return; } clearTimeout(e._t); e._sucia = false; try { await e._cola; await X.removeEntry(e._id); pon(KB, null); L = L.filter(function (x) { return x !== e; }); abierto = null; pintar(); } catch (x) { b.textContent = 'No se pudo borrar'; } }
+    if (b.dataset.x === 'borrar') { if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Tocá de nuevo'; return; } clearTimeout(e._t); e._sucia = false; try { await e._cola; await X.removeEntry(e._id); saca(e._k || e._id); L = L.filter(function (x) { return x !== e; }); abierto = null; pintar(); } catch (x) { b.textContent = 'No se pudo borrar'; } }
   });
   return d;
 }
