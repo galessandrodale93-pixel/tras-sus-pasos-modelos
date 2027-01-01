@@ -24,6 +24,8 @@
   }
   var LLENO = 'Este dispositivo no tiene más lugar para guardar. Copiá lo que escribiste antes de salir.';
   var V = window.HabitatDevocional = {
+    // cambió el día con la página abierta: si miraba uno anterior, sigue en ese
+    paso: function (n) { if (off) off += n; }, atras: function (n) { if (n != null) off = n; return off; },
     hoy: hoy, dia: dia, num: num, larga: larga, esc: esc,
     base: function (f) { var fx = D.f[f.slice(5)], n = num(f) - num(D.inicio), i = (n % D.c.length + D.c.length) % D.c.length; return fx ? Object.assign({ k: '' }, fx) : Object.assign({ k: 'Día ' + (i + 1) + ' · ' + D.semanas[Math.floor(i / 7)] }, D.c[i]); },
     de: function (f) { return equipo[f] ? Object.assign({ k: '' }, equipo[f]) : V.base(f); },
