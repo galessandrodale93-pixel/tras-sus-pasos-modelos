@@ -8251,13 +8251,13 @@ function iniCam(dt) {
   F.m = F.m || new THREE.Matrix4(); F.m.lookAt(F.o.position, F.l, F.o.up); F.q.setFromRotationMatrix(F.m);
   C.position.lerp(F.o.position, k); C.quaternion.slerp(F.q, k); if (S.W && S.W.sky) S.W.sky.position.copy(C.position);
 }
-function iniStep(title, sub) { const st = iniP(), n = (st.g ? 1 : 0) + (st.l ? 1 : 0) + (st.s ? 1 : 0); misPop(title, sub); if (n < 3) setTimeout(() => svToast(`✅ Tu primer camino · ${n} de 3`, n === 2 ? '¡Ya casi! Te falta un paso de tu primer camino.' : 'Primer paso hecho.'), 1400); try { tone3d(); } catch (e) {} }
+function iniStep(title, sub, mudo) { const st = iniP(), n = (st.g ? 1 : 0) + (st.l ? 1 : 0) + (st.s ? 1 : 0); misPop(title, sub); if (n < 3) setTimeout(() => mudo ? G().toast(`✅ Tu primer camino · ${n} de 3`, 0, 1) : svToast(`✅ Tu primer camino · ${n} de 3`, n === 2 ? '¡Ya casi! Te falta un paso de tu primer camino.' : 'Primer paso hecho.'), 1400); try { tone3d(); } catch (e) {} }
 function iniGift() {
   const st = iniP(); if (st.g) return; st.g = 1; st.gt = Date.now(); INI.gT = INI.T || 0; const G0 = INI.gift; if (G0) { S.scene.remove(G0.grp); INI.gift = null; }
   const it = GBY.primerpaso; try { h3do(['M_Cheering', 'M_Thankful'], 2.4); } catch (e) {}
   if (S.hx) { try { svAdd('money', 30); svAdd('bread', 2); } catch (e) {} } else { const p = G().P(); p.bonus = (p.bonus || 0) + 30; }
   G().save(); G().refreshHud && G().refreshHud(); try { G().vo('¡Bienvenido al camino! Este regalo es para vos: unas sandalias para tu primer paso.', 'narrador'); } catch (e) {}
-  iniStep('🎁 ¡Regalo de bienvenida!', S.hx ? '30 denarios, 2 panes y una prenda única' : '300 puntos y una prenda única');
+  iniStep('🎁 ¡Regalo de bienvenida!', S.hx ? '30 denarios, 2 panes y una prenda única' : '300 puntos y una prenda única', true); /* sin voz: cortaba la bienvenida del narrador al segundo y medio */
   if (it && !gearState().own.includes(it.id)) setTimeout(() => gearGive(it, 'Regalo de bienvenida'), 2200);
 }
 function iniFin() {
