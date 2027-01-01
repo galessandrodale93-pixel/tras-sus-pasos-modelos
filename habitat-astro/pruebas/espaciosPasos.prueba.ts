@@ -17,3 +17,18 @@ test("el contador de los espacios: una fila por visita, vale lo más nuevo y sol
   const j = await (await ver("dina", "?dias=1")).json(); assert.equal(j.visitas.length, 2); assert.deepEqual(j.visitas[0].c, ["inicio", "estudio-asc-5"]);
   assert.equal((await (await ver("dina", "?dias=1&equipo=1")).json()).visitas.length, 3);
 });
+
+const de = (ip: string, b: unknown, h = {}) => POST({ request: new Request(U, { method: "POST", body: typeof b === "string" ? b : JSON.stringify(b), headers: { "cf-connecting-ip": ip, ...h } }) } as never) as Promise<Response>;
+test("el contador tiene freno: por conexión, por tamaño y por página ajena, y una visita en curso sigue contando", async () => {
+  vacia({}); const est: number[] = [];
+  for (let i = 0; i < 130; i++) est.push((await de("9.9.9.1", V({ id: "efreno" + String(i).padStart(6, "0") }))).status);
+  assert.equal(est.filter((s) => s === 200).length, 120); assert.equal(est.at(-1), 429); assert.equal(DB.EspPasos.length, 120);
+  // la que ya estaba contada sigue, y desde otra conexión también se cuenta
+  assert.equal((await de("9.9.9.1", V({ id: "efreno000000", n: 2, seg: 30 }))).status, 200); assert.equal(DB.EspPasos.find((x: any) => x._id === "efreno000000").segundos, 30);
+  assert.equal((await de("9.9.9.2", V({ id: "eotrowifi0001" }))).status, 200);
+  assert.equal((await de("9.9.9.3", V({ id: "elargo1234567", cam: "a".repeat(4000) }))).status, 413);
+  assert.equal((await de("9.9.9.3", V({ id: "emuchos123456", n: 1501 }))).status, 429);
+  assert.equal((await de("9.9.9.3", V({ id: "eajena1234567" }), { origin: "https://otra.test" })).status, 403);
+  for (const o of ["https://everoom.habitat-cfm.org", "https://www.habitat-cfm.org"]) assert.equal((await de("9.9.9.3", V({ id: "epropia" + o.length + "00000" }), { origin: o })).status, 200);
+  assert.equal(DB.EspPasos.length, 123);
+});

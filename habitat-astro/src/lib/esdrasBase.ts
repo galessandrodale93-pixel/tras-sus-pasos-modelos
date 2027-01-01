@@ -17,14 +17,15 @@ export function conexion(request: Request) {
   const [a, b] = ip.split("::"), A = a ? a.split(":") : [], B = b ? b.split(":") : [];
   return [...A, ...Array(Math.max(0, 8 - A.length - B.length)).fill("0"), ...B].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
 }
-export const frenar = (porMinuto: number) => {
+/** Hasta tantas veces por conexión en la ventana (un minuto, si no se dice otra). */
+export const frenar = (veces: number, ventana = 60_000) => {
 const visto = new Map<string, number[]>();
 return (request: Request) => {
   const ip = conexion(request);
   if (!ip) return false;
-  const t = Date.now(), L = (visto.get(ip) || []).filter((x) => t - x < 60_000);
+  const t = Date.now(), L = (visto.get(ip) || []).filter((x) => t - x < ventana);
   if (visto.size > 5000) visto.clear();
-  if (L.length >= porMinuto) { visto.set(ip, L); return true; }
+  if (L.length >= veces) { visto.set(ip, L); return true; }
   L.push(t); visto.set(ip, L);
   return false;
 };
