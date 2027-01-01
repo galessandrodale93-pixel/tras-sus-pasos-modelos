@@ -7,7 +7,7 @@
   async function montar(el, l) {
     var z = l ? { pais: l.p === 'Otro país' ? l.pa || '' : 'Argentina', prov: l.p === 'Otro país' ? l.pr || '' : l.p, loc: l.b } : { pais: '', prov: '', loc: '' }, r;
     if (!el.innerHTML) el.innerHTML = '<p class="ap-v">Cargando los pedidos…</p>';
-    try { r = N.dentro() ? await N.api('zona', z) : await fetch(N.url + '/zona?' + new URLSearchParams(z)).then(function (x) { return x.json(); }); } catch (e) { el.innerHTML = '<p class="ap-v">Los pedidos y el ayuno se ven con internet.</p>'; return; }
+    try { r = N.dentro() ? await N.api('zona', z) : await fetch(N.url + '/zona?' + new URLSearchParams(z)).then(function (x) { return x.json(); }); if (!r || !r.pedidos || !r.ayuno || !r.ayuno.length) throw 0; } catch (e) { el.innerHTML = '<p class="ap-v">' + (navigator.onLine === false ? 'Los pedidos y el ayuno se ven con internet.' : 'No pudimos traer los pedidos y el ayuno.') + '</p><button type="button" class="ap-t">Probar de nuevo</button>'; el.querySelector('button').onclick = function () { el.innerHTML = ''; montar(el, l); }; return; }
     var re = function () { return montar(el, l); }, mal = function (e) { toast(e.message); };
     var ay = r.ayuno, hoy = ay[0], yo = ay.filter(function (d) { return d.yo; }).length;
     el.innerHTML = '<section class="or-s"><h3>Pedidos de la gente</h3><p>' + (l ? 'Primero los de ' + esc(l.b) + ', después los de más lejos.' : 'Elegí tu barrio y primero vas a ver los de tus vecinos.') + '</p>' +
@@ -31,5 +31,5 @@
       var g = async function (t) { try { await N.api('ayuno', Object.assign({ f: d.f, tipo: t }, z)); o.m.remove(); toast(t ? 'Ayunamos juntos 🙏' : 'Listo'); re(); } catch (x) { $('.cm-m', o.f).textContent = x.message; } }; o.f.onsubmit = function (e) { e.preventDefault(); g(new FormData(o.f).get('t')); }; var no = $('[data-no]', o.f); if (no) no.onclick = function () { g(''); };
     }; });
   }
-  function hoja(h) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + h + '</form>'; document.body.appendChild(m); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.remove(); }); var p = m.querySelector('textarea,input'); if (p) p.focus({ preventScroll: true }); return { m: m, f: m.firstChild }; }
+  function hoja(h) { var m = document.createElement('div'); m.className = 'ap-m'; m.innerHTML = '<form class="ap-h" role="dialog" aria-modal="true">' + h + '</form>'; document.body.appendChild(m); m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); }); if (window.HabitatTiempo) window.HabitatTiempo.encierra(m); var p = m.querySelector('textarea,input'); if (p) p.focus({ preventScroll: true }); return { m: m, f: m.firstChild }; }
 })();

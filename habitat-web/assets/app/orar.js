@@ -39,7 +39,7 @@
     var f = document.getElementById('orF');
     if (window.HabitatZona) window.HabitatZona.montar(document.getElementById('orZ'), l); var ex = f.querySelector('[data-ext]'), se = f.elements.p; var ve = function () { ex.hidden = se.value !== 'Otro país'; f.elements.pa.required = !ex.hidden; }; se.onchange = ve; ve();
     document.getElementById('orC').onclick = function () { f.hidden = !f.hidden; if (!f.hidden) f.elements.b.focus(); };
-    f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(f), b = String(v.get('b')).trim(); if (!b) return; try { localStorage.setItem('habitat:lugar', JSON.stringify(v.get('p') === 'Otro país' ? { p: 'Otro país', b: b, pa: String(v.get('pa')).trim(), pr: String(v.get('pr')).trim() } : { p: v.get('p'), b: b })); } catch (x) {} O.montar(el); };
+    f.onsubmit = function (e) { e.preventDefault(); var v = new FormData(f), b = String(v.get('b')).trim(); if (!b) return; b = b.charAt(0).toUpperCase() + b.slice(1); try { localStorage.setItem('habitat:lugar', JSON.stringify(v.get('p') === 'Otro país' ? { p: 'Otro país', b: b, pa: String(v.get('pa')).trim(), pr: String(v.get('pr')).trim() } : { p: v.get('p'), b: b })); } catch (x) { if (window.HabitatApp) window.HabitatApp.toast('No hay más lugar para guardar en este aparato'); return; } O.montar(el); };
     document.getElementById('orE').onclick = function () { try { localStorage.setItem('habitat:ultimo', JSON.stringify({ a: 'orar', c: 'solo' })); if (!localStorage.getItem('habitat:corre')) localStorage.setItem('habitat:corre', JSON.stringify({ a: 'orar', c: 'solo', i: Date.now(), desde: Date.now(), ac: 0, pausa: false })); } catch (x) {} if (window.HabitatApp) window.HabitatApp.corriendo(); };
   };
 })();

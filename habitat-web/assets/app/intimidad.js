@@ -34,8 +34,22 @@
   window.addEventListener('hashchange', ir);
   // llegó algo nuevo desde otro dispositivo
   document.addEventListener('habitat:datos', function () { if (document.querySelector('.ap-m, .or-f:not([hidden])')) return; if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOrW').hidden) O.montar($('inOr')); });
-  var v = VD[O.nDia() % VD.length]; $('ntV').textContent = v[0]; $('ntC').textContent = v[1];
+  function versiculo() { var v = VD[O.nDia() % VD.length]; $('ntV').textContent = v[0]; $('ntC').textContent = v[1]; }
+  versiculo();
+  // la página quedó abierta de un día para otro: se pone al día sola, salvo que esté escribiendo o con una ventana abierta
+  var diaV = O.nDia(), tecla = 0; addEventListener('input', function () { tecla = Date.now(); }, true);
+  function alDia() {
+    var n = O.nDia() - diaV; if (!n || document.hidden || Date.now() - tecla < 6e5 || document.querySelector('.ap-m, .rc, #djN, .or-f:not([hidden])')) return;
+    diaV += n; versiculo(); window.HabitatDevocional.paso(n);
+    if (!$('inDe').hidden) window.HabitatDevocional.montar($('inDe')); else if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOrW').hidden) O.montar($('inOr'));
+  }
+  document.addEventListener('visibilitychange', alDia); window.addEventListener('pageshow', alDia); setInterval(alDia, 30000);
   $('ntX').onclick = function () { var t = '“' + $('ntV').textContent + '” ' + $('ntC').textContent + ' (NTV)'; if (navigator.share) navigator.share({ text: t + '\n\nhabitat-cfm.org' }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Versículo copiado'); }); };
   document.querySelectorAll('.nt-nav a').forEach(function (a) { a.addEventListener('click', function (e) { if (a.hash && a.hash === location.hash) { e.preventDefault(); ir(); } }); });
+  /* Quien sale a ingresar desde una parte vuelve a esa parte (ingresar.html trae de vuelta solo a la página). Se usa una vez; un # en la dirección manda siempre. */
+  var KV = 'habitat:parte', A = window.HabitatAuth, sale = 0, dentro = function () { return !!(A && A.loggedIn()); };
+  document.addEventListener('click', function (e) { if (!dentro() && e.target.closest && e.target.closest('main a[href^="/ingresar.html?"], #hbIn [data-k], #orZ button')) sale = Date.now(); }, true);
+  window.addEventListener('pagehide', function () { if (Date.now() - sale < 6e4) try { sessionStorage.setItem(KV, JSON.stringify({ h: location.hash, d: window.HabitatDevocional.atras() })); } catch (e) {} });
+  if (!window.HABITAT_ESPERA) try { var q = JSON.parse(sessionStorage.getItem(KV) || 'null'); sessionStorage.removeItem(KV); if (q && dentro() && !location.hash && q.h) { history.replaceState(history.state, '', q.h); window.HabitatDevocional.atras(q.d); } } catch (e) {}
   ir();
 })();
