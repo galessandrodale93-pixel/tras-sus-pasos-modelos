@@ -74,3 +74,15 @@ test("si falta el secreto o Google no contesta, sigue por Wix; un código usado 
   googleCae = true; assert.deepEqual((await entra()).j, { wix: 1 }); googleCae = false; DB.claves = {}; assert.deepEqual((await entra()).j, { wix: 1 }); DB.claves = { GOOGLE_INGRESO_SECRETO: "x" };
   assert.equal((await entra({ code: "codigo-usado" })).s, 401); assert.equal((await entra({ v: "corto" })).s, 400); assert.equal((await entra({ code: "a b&c=d que no es" })).s, 400); assert.equal((await entra({}, { origin: "https://malo.com" })).s, 403); assert.equal(pases().length, 0);
 });
+
+test("el conteo dice cómo terminó cada ingreso, sin mail ni nombre", async () => {
+  await entra(); await entra(); token = firma(await bueno({ email: "clara@hotmail.com" })); await entra();
+  const L = DB.TutConfig.filter((x: any) => x._id.startsWith("googleIngreso-")); assert.deepEqual(L.map((x: any) => [x._id, JSON.parse(x.valor).n]), [["googleIngreso-entro", 2], ["googleIngreso-le-toca-Wix", 1]]); assert.ok(!/@|Ana|Paz/.test(JSON.stringify(L)));
+});
+test("el control solo contesta apagado y pedido en la fila, y nunca da un pase", async () => {
+  const pide = async () => (await ((await GET({ url: new URL("https://h/?control=1") } as never)) as Response).json()) as any;
+  assert.deepEqual(await pide(), { on: true, id: CLIENTE }); DB.TutConfig = [{ _id: "googleIngreso", valor: '{"on":true,"control":true}' }]; assert.deepEqual(await pide(), { on: true, id: CLIENTE });
+  DB.TutConfig = [{ _id: "googleIngreso", valor: '{"on":false}' }]; assert.deepEqual(await pide(), { on: false, id: CLIENTE }); assert.equal(pases().length, 0);
+  DB.TutConfig = [{ _id: "googleIngreso", valor: '{"on":false,"control":true}' }]; googleCae = true; const r = await pide();
+  assert.equal(r.secreto, true); assert.equal(r.google, "canje 503"); assert.equal(r.cuentas, "responde"); assert.ok(!/pase-|secreto-de-prueba/.test(JSON.stringify(r)));
+});
