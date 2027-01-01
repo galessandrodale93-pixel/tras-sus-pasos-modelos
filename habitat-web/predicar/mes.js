@@ -9,7 +9,7 @@ const cuantasP=n=>n===1?'1 prédica':n+' prédicas';
 const lista1=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);const a=d.getFullYear(),m=d.getMonth();return enMes(a,m).length&&!lee('taller-hojas-1',{})[a+'-'+m]?[a,m]:null};
 const avisoMes=()=>{const l=lista1();return l?`<button class="nue1" data-a="hoj" data-y="${l[0]}" data-m="${l[1]}"><b>Tu hoja de ${MES[l[1]]} está lista</b><span>Mirala y compartila con tu equipo</span></button>`:''};
 // cada tema con su imagen; los que suma el predicador llevan una tapa de cuero
-const foto=t=>{const z=TEM.findIndex(x=>x[0]===t),i=TEM[z]?.[2]??z;return i<0?`background:linear-gradient(150deg,${COL8[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8]})`:`background-image:url(/predicar/img/temas.webp);background-size:500% 400%;background-position:${i%5*25}% ${Math.floor(i/5)*33.3333}%`};
+const foto=t=>{if(t==='La ascensión')return 'background:url(/biblioteca/ascension/6.webp) 50% 62%/cover';const z=TEM.findIndex(x=>x[0]===t),i=TEM[z]?.[2]??z;return i<0?`background:linear-gradient(150deg,${COL8[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%8]})`:`background-image:url(/predicar/img/temas.webp);background-size:500% 400%;background-position:${i%5*25}% ${Math.floor(i/5)*33.3333}%`};
 const veces=n=>n===1?'1 vez':n+' veces';
 const tarj=(t,n,i)=>`<button class="tj ${n?'y':''}" style="--d:${Math.min(i,10)*60}ms" data-a="tem" data-t="${E(t)}"><i style="${foto(t)}"></i><b>${E(t)}</b>${n?`<span>${veces(n)}</span>`:''}</button>`;
 const GEN=['#4a3a14,#8a6b33','#3a1a14,#8a5240','#0f2f30,#3f7d76','#2c1630,#7d4757','#0f2733,#3d6b7d','#1c2a14,#5d6d40'];
