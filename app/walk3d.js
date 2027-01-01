@@ -9004,7 +9004,7 @@ const RECAP_VERS = [['Jesús crecía en sabiduría y en estatura, y en gracia an
 function recapData(kind, prev) {
   histTick(); const H = histP(), now = new Date(), cur = stSnap(); let a, b = new Date(now), base = null, dias = 0, nom = RECAP_NOM[kind];
   const dayKeys = Object.keys(H.d).sort(), monKeys = Object.keys(H.mo).sort(), firstAfter = k => monKeys.find(x => x >= k);
-  if (kind === 'semana') { a = new Date(now); a.setDate(a.getDate() - 6); const ak = dK(a), bef = dayKeys.filter(k => k < ak).pop(); base = bef ? H.d[bef] : H.d[dayKeys.find(k => k >= ak)]; dias = dayKeys.filter(k => k >= ak).length; }
+  if (kind === 'semana') { a = new Date(now); a.setDate(a.getDate() - 6); if (dayKeys.filter(k => k >= dK(a)).length < 2) a.setDate(a.getDate() - 1); /* quien juega un día por semana: entra también el de la semana pasada */ const ak = dK(a), bef = dayKeys.filter(k => k < ak).pop(); base = bef ? H.d[bef] : H.d[dayKeys.find(k => k >= ak)]; dias = dayKeys.filter(k => k >= ak).length; }
   else { let y = now.getFullYear(), m = now.getMonth(), ms = 1;
     if (kind === 'mes') { if (prev) { m--; if (m < 0) { m = 11; y--; } } a = new Date(y, m, 1); b = prev ? new Date(y, m + 1, 0) : b; nom = 'Tu ' + MESES[m]; }
     if (kind === 'semestre') { ms = 6; if (prev) { const s0 = m < 6 ? 6 : 0; y = m < 6 ? y - 1 : y; a = new Date(y, s0, 1); b = new Date(y, s0 + 6, 0); } else { a = new Date(y, m < 6 ? 0 : 6, 1); } nom = a.getMonth() === 0 ? 'Tu primer semestre' : 'Tu segundo semestre'; }
@@ -9050,7 +9050,7 @@ async function recapShow(kind, prev) {
   const slides = [
     { vo: kind === 'semana' ? '¡Llegó tu resumen de la semana!' : kind === 'mes' ? '¡Llegó tu resumen del mes!' : kind === 'semestre' ? '¡Llegó tu resumen del semestre!' : '¡Llegó tu resumen del año!', h: `<small>${esc(R.range)}</small><h2>${esc(R.nom)}</h2><p>Mirá todo lo que creciste.</p>` },
     { vo: 'Mirá cuánto avanzaste en la historia.', h: `<span class="rc-ic">📖</span><b class="rc-n" data-n="${n(0)}">0</b><p>${esc(lab(0))}${R.par ? ` · vas por la parada ${R.par}` : ''}</p>` },
-    { vo: 'Y mirá qué constante fuiste.', h: `<div class="rc-two"><div><span class="rc-ic">📅</span><b class="rc-n" data-n="${n(2)}">0</b><p>${esc(lab(2))}</p></div><div><span class="rc-ic">☀️</span><b class="rc-n" data-n="${n(1)}">0</b><p>${esc(lab(1))}</p></div></div>` },
+    { vo: n(2) > 1 ? 'Y mirá qué constante fuiste.' : '', h: `<div class="rc-two"><div><span class="rc-ic">📅</span><b class="rc-n" data-n="${n(2)}">0</b><p>${esc(lab(2))}</p></div><div><span class="rc-ic">☀️</span><b class="rc-n" data-n="${n(1)}">0</b><p>${esc(lab(1))}</p></div></div>` },
     { vo: '¡Así creciste!', h: `<span class="rc-ic">${R.lvB > R.lvA ? '⬆️' : '✨'}</span><h2>${R.lvB > R.lvA ? `Nivel ${R.lvA} → ${R.lvB}` : `Nivel ${R.lvB}`}</h2><div class="rc-two"><div><b class="rc-n" data-n="${n(3)}">0</b><p>${esc(lab(3))}</p></div><div><b class="rc-n" data-n="${n(4)}">0</b><p>${esc(lab(4))}</p></div></div>${R.fr ? `<p>Y subiste ${R.fr} ${R.fr === 1 ? 'escalón' : 'escalones'} en tus frutos.</p>` : ''}` },
     { vo: 'Compartilo con tus amigos.', h: `<div class="rc-card"><i class="rc-load">Armando tu tarjeta…</i></div><div class="cd-b rc-btns"></div>`, end: 1 }
   ];
@@ -9059,7 +9059,7 @@ async function recapShow(kind, prev) {
   el.querySelector('.rc-x').onclick = e => { e.stopPropagation(); close(); };
   const count = b => { const N = +b.dataset.n; if (!(N > 0)) { b.textContent = b.dataset.n; return; } const t0 = performance.now(), D = 1100, f = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); b.textContent = '+' + Math.round(N * e); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
   const go = () => { if (i >= slides.length - 1) return; i++; const sl = slides[i], st = el.querySelector('.rc-stage'); el.querySelectorAll('.rc-bar i').forEach((b, j) => b.classList.toggle('on', j <= i));
-    st.innerHTML = `<div class="rc-sl">${sl.h}</div>`; st.querySelectorAll('.rc-n').forEach(count); try { G().vo(sl.vo, 'narrador'); } catch (e) {}
+    st.innerHTML = `<div class="rc-sl">${sl.h}</div>`; st.querySelectorAll('.rc-n').forEach(count); if (sl.vo) try { G().vo(sl.vo, 'narrador'); } catch (e) {}
     clearTimeout(auto); if (!sl.end) auto = setTimeout(go, 3600); else recapFin(R, st); };
   el.onclick = e => { if (e.target.closest('button,.rc-card')) return; go(); };
   requestAnimationFrame(() => el.classList.add('on')); go();
@@ -9072,7 +9072,7 @@ async function recapFin(R, st) {
     bt.querySelector('.cd-dl').onclick = e => { e.stopPropagation(); const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }; } catch (e) { console.warn('resumen', e); }
 }
 function recapMenu() {
-  vilSheet(`<div class="inv-h"><b>✨ Mis resúmenes</b><button class="bag-x" aria-label="Cerrar">✕</button></div><p class="md-k">Mirá cuánto creciste y compartilo. Cada domingo, cada mes, cada semestre y a fin de año aparece uno solo.</p><div class="rc-menu">${[['semana', '☀️', 'Mi semana'], ['mes', '👣', 'Mi mes'], ['semestre', '🌿', 'Mi semestre'], ['anio', '🎆', 'Mi año']].map(([k, ic, t]) => `<button type="button" data-k="${k}"><span>${ic}</span>${t}</button>`).join('')}</div>`);
+  vilSheet(`<div class="inv-h"><b>✨ Mis resúmenes</b><button class="bag-x" aria-label="Cerrar">✕</button></div><p class="md-k">Mirá cuánto creciste y compartilo. Cada semana que juegues, cada mes, cada semestre y a fin de año aparece uno nuevo.</p><div class="rc-menu">${[['semana', '☀️', 'Mi semana'], ['mes', '👣', 'Mi mes'], ['semestre', '🌿', 'Mi semestre'], ['anio', '🎆', 'Mi año']].map(([k, ic, t]) => `<button type="button" data-k="${k}"><span>${ic}</span>${t}</button>`).join('')}</div>`);
   document.querySelectorAll('#v3sheet .rc-menu button').forEach(b => b.onclick = () => { document.getElementById('v3sheet').hidden = true; recapShow(b.dataset.k); });
 }
 /* cuándo aparece solo: a fin de año (26 de diciembre al 10 de enero), en julio el del primer semestre, al empezar cada mes el del mes que pasó y cada 7 días el de la semana. Uno por vez y solo si jugó algunos días */
@@ -9084,7 +9084,7 @@ function recapDue() {
   if (finAnio && H.yl !== yr && Object.values(H.dias).reduce((a, b) => a + b, 0) >= 4) { H.yl = yr; H.ml = mk; H.wl = today; return ['anio', m === 0]; }
   if (m === 6 && H.sl !== mk && H.inicio < y + '-06') { const n = Object.keys(H.dias).filter(k => k >= y + '-01' && k <= y + '-06').reduce((a, k) => a + H.dias[k], 0); H.sl = mk; if (n >= 4) { H.ml = mk; H.wl = today; return ['semestre', true]; } }
   if (H.ml !== mk) { const pm = mK(new Date(y, m - 1, 1)); H.ml = mk; if ((H.dias[pm] || 0) >= 2) { H.wl = today; return ['mes', true]; } }
-  const dw = (new Date(today) - new Date(H.wl)) / 864e5; if (dw >= 7) { const ak = dK(new Date(now.getTime() - 6 * 864e5)), n = Object.keys(H.d).filter(k => k >= ak).length; H.wl = today; if (n >= 2) return ['semana', false]; }
+  const dw = (new Date(today) - new Date(H.wl)) / 864e5; if (dw >= 7) { const ak = dK(new Date(now.getTime() - 7 * 864e5)), n = Object.keys(H.d).filter(k => k >= ak).length; H.wl = today; if (n >= 2) return ['semana', false]; }
   return null;
 }
 
