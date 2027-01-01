@@ -142,6 +142,8 @@ class Sala0 extends DurableObject {
     if (x.prefs) {
       const p = x.prefs, hr = (h, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : d), ds = (L) => (Array.isArray(L) ? [...new Set(L.map(Number).filter((n) => n >= 0 && n <= 6))] : [0, 1, 2, 3, 4, 5, 6]);
       const P = { orar: { on: !!(p.orar && p.orar.on), h: hr(p.orar && p.orar.h, "07:00"), d: ds(p.orar && p.orar.d) }, meta: { on: !!(p.meta && p.meta.on), h: hr(p.meta && p.meta.h, "21:00") }, clases: { on: !!(p.clases && p.clases.on) }, com: { on: !(p.com && p.com.on === false) } };
+      // recordatorio de Mi año: solo días y hora, nunca qué dice la meta. Un aparato que todavía no lo conoce no lo manda, y queda como estaba
+      const q = p.pasos || parse((this.u("SELECT prefs FROM avisos WHERE per=?", yo.i) || {}).prefs, {}).pasos; if (q) P.pasos = { on: !!q.on, h: hr(q.h, "09:00"), d: Array.isArray(q.d) ? ds(q.d) : [], m: q.m ? 1 : 0 };
       let tz = s(x.tz, 60); try { new Intl.DateTimeFormat("es", { timeZone: tz }); } catch { tz = "America/Argentina/Buenos_Aires"; }
       const c = (Array.isArray(x.carreras) ? x.carreras : []).map((k) => s(k, 30)).slice(0, 6);
       this.sql.exec("INSERT INTO avisos(per,prefs,tz,clases,nom) VALUES(?,?,?,?,?) ON CONFLICT(per) DO UPDATE SET prefs=excluded.prefs, tz=excluded.tz, clases=excluded.clases, nom=excluded.nom", yo.i, JSON.stringify(P), tz, JSON.stringify(c), s(yo.n, 60));
@@ -152,10 +154,10 @@ class Sala0 extends DurableObject {
   async op_avisosProbar(yo) { this.limite("pr" + yo.i, 5, 6e5); const n = await this.aviso(yo.i, { t: "Los avisos andan 🙌🏽", b: "Así te van a llegar los de Habitat.", u: "/intimidad.html?app=1#tiempo", k: "prueba" }, { urgente: true }); return { n }; }
   op_hoy(yo, x) { this.sql.exec("UPDATE avisos SET hoy=? WHERE per=?", JSON.stringify({ d: s(x.d, 10), s: Math.max(0, +x.s || 0), m: Math.max(1, +x.m || 20) }), yo.i); }
   local(tz, ms = Date.now()) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(ms).map((x) => [x.type, x.value])); return { d: p.year + "-" + p.month + "-" + p.day, des: Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000 }; }
-  proxima(tz, h, dias) { const hoy = this.local(tz).d; for (let i = 0; i < 9; i++) { const base = Date.parse(hoy + "T" + h + ":00Z") + i * DIA; if (!dias.includes(new Date(base).getUTCDay())) continue; let ms = base - this.local(tz, base).des; ms = base - this.local(tz, ms).des; if (ms > Date.now() + 5000) return ms; } return null; }
+  proxima(tz, h, dias, mes) { const hoy = this.local(tz).d; for (let i = 0; i < (mes ? 33 : 9); i++) { const base = Date.parse(hoy + "T" + h + ":00Z") + i * DIA; if (!dias.includes(new Date(base).getUTCDay()) && !(mes && new Date(base).getUTCDate() === 1)) continue; let ms = base - this.local(tz, base).des; ms = base - this.local(tz, ms).des; if (ms > Date.now() + 5000) return ms; } return null; }
   programar(per) {
-    const a = this.u("SELECT * FROM avisos WHERE per=?", per); this.sql.exec("DELETE FROM prog WHERE per=? AND k IN ('orar','meta')", per); if (!a) return; const P = parse(a.prefs, {}), T = [0, 1, 2, 3, 4, 5, 6];
-    for (const [k, on, h, d] of [["orar", P.orar.on, P.orar.h, P.orar.d], ["meta", P.meta.on, P.meta.h, T]]) { const t = on && d.length ? this.proxima(a.tz, h, d) : null; if (t) this.sql.exec("INSERT OR REPLACE INTO prog VALUES(?,?,?)", per, k, t); }
+    const a = this.u("SELECT * FROM avisos WHERE per=?", per); this.sql.exec("DELETE FROM prog WHERE per=? AND k IN ('orar','meta','pasos')", per); if (!a) return; const P = parse(a.prefs, {}), T = [0, 1, 2, 3, 4, 5, 6];
+    for (const [k, on, h, d, mes] of [["orar", P.orar.on, P.orar.h, P.orar.d], ["meta", P.meta.on, P.meta.h, T], ...(P.pasos ? [["pasos", P.pasos.on, P.pasos.h, P.pasos.d, P.pasos.m]] : [])]) { const t = on && (d.length || mes) ? this.proxima(a.tz, h, d, mes) : null; if (t) this.sql.exec("INSERT OR REPLACE INTO prog VALUES(?,?,?)", per, k, t); }
   }
   async despertar() { const r = this.u("SELECT MIN(p) p FROM (SELECT MIN(prox) p FROM prog UNION ALL SELECT MIN(abre) FROM carta)"), l = +this.conf("limpieza") || 0, c = Math.min(r && r.p || Infinity, l || Date.now() + HORA), ya = await this.ctx.storage.getAlarm(); const t = Math.max(Date.now() + 500, c); if (!ya || ya > t) await this.ctx.storage.setAlarm(t); if (!l) this.conf("limpieza", String(Date.now() + HORA)); }
   async alarm() {
@@ -165,6 +167,7 @@ class Sala0 extends DurableObject {
       try {
         if (r.k === "orar") { if (!tarde) await this.aviso(r.per, { t: "Es tu hora con Dios 🔥", b: ORAR[Math.floor(ya / DIA) % ORAR.length], u: "/intimidad.html?app=1#devocional", k: "orar" }, { ttl: 5400, urgente: true }); this.programar(r.per); }
         else if (r.k === "meta") { const h = parse(r.hoy, {}), f = h.d === this.local(r.tz).d ? h.m * 60 - h.s : 1; if (!tarde && f > 0) await this.aviso(r.per, { t: "¿Un rato más con Él?", b: h.s && h.d === this.local(r.tz).d ? "Te faltan " + Math.ceil(f / 60) + " minutos para tu meta de hoy." : "Todavía estás a tiempo de apartar un momento hoy.", u: "/intimidad.html?app=1#tiempo", k: "meta" }, { ttl: 5400 }); this.programar(r.per); }
+        else if (r.k === "pasos") { if (!tarde) await this.aviso(r.per, { t: "Tu paso te espera 🌱", b: "Un paso chico también cuenta. Abrí Mi año y marcalo cuando lo hagas.", u: "/mi-anio.html?app=1", k: "pasos" }, { ttl: 21600 }); this.programar(r.per); }
         else if (r.k.startsWith("cl|") && !tarde) { const c = parse(this.conf(r.k), null); if (c) await this.aviso(r.per, { t: c.t, b: "Empieza a las " + new Intl.DateTimeFormat("es-AR", { timeZone: r.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(c.i) + (c.l ? " · " + c.l : ""), u: "/campus.html", k: r.k }, { ttl: 3600, urgente: true }); }
       } catch (e) { console.error("alarma", e.message); }
     }
