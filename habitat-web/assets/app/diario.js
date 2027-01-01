@@ -41,7 +41,7 @@ function guardar(e) { // de a uno por hoja, en orden
   e._cola = (e._cola || Promise.resolve()).then(async function () {
     if (!e._sucia) return; e._sucia = false; var txt = e.texto || '';
     try {
-      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, r.texto === e._env ? r.texto : e._base, txt); if (j !== txt) { suma(e, txt, j); txt = j; } if (!e._tc && ((r.cita || '') !== (e.cita || '') || (r.versiculo || '') !== (e.versiculo || ''))) { e.cita = r.cita; e.versiculo = r.versiculo; citaVe(e); } if (r.papel) e.papel = true; } }
+      if (e._id) { var r = (await pedir({ _id: { $eq: e._id } }))[0]; if (r) { var j = juntar(r.texto, r.texto === e._env ? r.texto : e._base, txt); if (j !== txt) { suma(e, txt, j); txt = j; } if (!e._tc && ((r.cita || '') !== (e.cita || '') || (r.versiculo || '') !== (e.versiculo || ''))) { e.cita = r.cita; e.versiculo = r.versiculo; citaVe(e); } if (r.papel && !e._tp) e.papel = true; } }
       else if (!lleno(e)) return;
       // si la vez anterior se guardó pero se cortó la respuesta, la hoja ya está: se sigue en esa
       if (!e._id && e._env) { var ya = (await pedir(rango(new Date(new Date(e.f).setHours(0, 0, 0, 0)), new Date(new Date(e.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title && x.texto === e._env; })[0]; if (ya) e._id = ya._id; }
@@ -83,7 +83,7 @@ function hoja(e, hoy) { // la hoja que se está escribiendo
   var d = document.createElement('section'); d.className = 'dj-d ed';
   d.innerHTML = '<div class="dj-c"><h3>' + nomDia(e.f, !!busca) + '</h3><small aria-live="polite">' + (hoy ? 'Hoy' : '') + '</small></div>' + (e.title ? '<b class="ti" data-notr>' + esc(e.title) + '</b>' : '') + '<label class="dj-lb" for="dj-' + (hoy ? 'hoy' : 'ed') + '">Lo que Dios me habló ' + (hoy ? 'hoy' : 'ese día') + '</label><textarea data-notr id="dj-' + (hoy ? 'hoy' : 'ed') + '" placeholder="Empezá a escribir acá…"></textarea><div class="dj-ci"' + (e.cita || e.versiculo ? '' : ' hidden') + '><input maxlength="80" data-k="cita" placeholder="Cita bíblica (ej. Juan 15:5)" aria-label="Cita bíblica"><input maxlength="600" data-k="versiculo" placeholder="Versículo o frase que te marcó" aria-label="Versículo"></div><div class="dj-a">' + (e.cita || e.versiculo ? '' : '<button type="button" data-x="cita">+ Sumar un versículo</button>') + (hoy ? '' : '<button type="button" data-x="fin">Listo</button><button type="button" data-x="borrar">Borrar</button>') + '</div>';
   var t = d.querySelector('textarea'); t.value = e.texto || ''; if (e._base == null) e._base = e.texto || ''; e._ta = t; e._st = d.querySelector('small');
-  t.addEventListener('input', function () { e.texto = t.value; crece(t); toco(e); });
+  t.addEventListener('input', function () { e.texto = t.value; if (e.papel) { e.papel = false; e._tp = true; } crece(t); toco(e); });
   t.addEventListener('blur', function () { if (e._sucia) guardar(e); });
   d.querySelectorAll('.dj-ci input').forEach(function (i) { i.value = e[i.dataset.k] || ''; i.addEventListener('input', function () { e._tc = true; e[i.dataset.k] = i.value; toco(e); }); });
   d.addEventListener('click', async function (ev) {
@@ -126,7 +126,9 @@ function noche(D) {
   var foco = document.activeElement, cerrar = function () { n.remove(); document.documentElement.classList.remove('dj-lee'); document.removeEventListener('keydown', tecla); if (luz) try { luz.release(); } catch (e) {} if (foco && foco.focus) foco.focus({ preventScroll: true }); }, tecla = function (e) { if (e.key === 'Escape') cerrar(); };
   n.addEventListener('click', async function (ev) {
     var b = ev.target.closest('[data-n]'); if (!b) return; var a = b.dataset.n; if (a === 'x') return cerrar();
-    if (a === 'papel') { if (b.getAttribute('aria-pressed') === 'true') return; b.setAttribute('aria-pressed', 'true'); b.innerHTML = I.ok + '<span>Pasado al papel</span>'; try { for (var i = 0; i < D.length; i++) { D[i].papel = true; if (D[i]._cola) await D[i]._cola; await X.saveEntry(D[i]); } if (!abierto) pintar(); } catch (e) { b.setAttribute('aria-pressed', 'false'); b.innerHTML = I.lapiz + '<span>No se guardó. Tocá de nuevo</span>'; } return; }
+    if (a === 'papel') { // se guarda como cualquier cambio de la hoja, así no pisa lo que se escribió en otro aparato. Un segundo toque lo desmarca.
+      var si = b.getAttribute('aria-pressed') !== 'true', pone = function (v, t) { b.setAttribute('aria-pressed', v); b.innerHTML = (v ? I.ok : I.lapiz) + '<span>' + t + '</span>'; }; pone(si, si ? 'Pasado al papel' : 'Ya lo pasé al papel');
+      try { for (var i = 0; i < D.length; i++) { var e = D[i]; if (e._base == null) e._base = e.texto || ''; e.papel = si; e._tp = true; e._sucia = true; await guardar(e); if (e._sucia) { e.papel = !si; throw 0; } } if (!abierto) pintar(); } catch (x) { pone(!si, 'No se guardó. Tocá de nuevo'); } return; }
     T = Math.max(17, Math.min(34, T + (a === '+' ? 2 : -2))); tx.style.fontSize = T + 'px'; pon('habitat:dh-letra', T);
   });
   document.body.appendChild(n); document.documentElement.classList.add('dj-lee'); document.addEventListener('keydown', tecla); n.querySelector('[data-n=x]').focus();
