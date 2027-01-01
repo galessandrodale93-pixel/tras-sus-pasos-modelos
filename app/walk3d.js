@@ -12256,7 +12256,7 @@ function svFurnish(id, silent) {
 
 /* ===================== CONSTRUIR LIBRE (Hero y Kids): piezas que se apilan en una grilla de 1 m, como bloques.
    En Hero cuestan materiales (y se devuelven al sacarlas); en Kids son gratis. Lo construido se guarda y queda en el mundo. ===================== */
-const BLD = { list: [], parts: null, fl: [], on: false, t: 'piedra', r: 0, dy: 0, maxDy: 0, ghost: null, gt: null, pops: [], del: false, cap: 400, max: 600, mats: null, hudT: 0, tgt: null };
+const BLD = { list: [], parts: null, fl: [], on: false, t: 'piedra', r: 0, dy: 0, maxDy: 0, ghost: null, gt: null, pops: [], del: false, cap: 600, max: 600, /* se dibujan tantas del mismo tipo como se pueden poner: con 400, de la 401 en adelante chocaba y no se veía */ mats: null, hudT: 0, tgt: null };
 const BP = {
   piedra: { n: 'Bloque de piedra', s: 'Piedra', ic: '🧱', cost: { block: 1 }, h: 1, col: 1, d: 'Un cubo de piedra tallada. Apilalos para hacer muros y torres.' },
   madera: { n: 'Bloque de madera', s: 'Madera', ic: '🟫', cost: { plank: 1 }, h: 1, col: 1, d: 'Tablones bien clavados: liviano y cálido.' },
