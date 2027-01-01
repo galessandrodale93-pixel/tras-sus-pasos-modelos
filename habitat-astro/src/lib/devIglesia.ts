@@ -3,7 +3,7 @@
 import { paginaFotos } from "./devFotos";
 export const COL = "DevocionalesIglesia";
 export const COLORES: Record<string, [string, string]> = { verde: ["#10251d", "#2c5a4d"], bordo: ["#3a1519", "#7a3238"], azul: ["#0f2438", "#2f5c80"], marron: ["#35230f", "#7a5a26"], violeta: ["#241f3a", "#564a86"], petroleo: ["#0e2f30", "#2c7470"] };
-export type Dia = { d: string; t: string; r: string; v: string; x: string; q: string; s: string; o?: string; im?: number };
+export type Dia = { d: string; t: string; r: string; v: string; x: string; q: string; s: string; o?: string; im?: number; n?: number };
 export type Devo = { _id: string; title: string; dueno: string; titulo?: string; pasaje?: string; lugar?: string; reunion?: string; contacto?: string; color?: string; logo?: string; dias: string; cambio?: string };
 
 const linea = (v: unknown, n: number) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f<>\u200b-\u200f\u202a-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -12,7 +12,7 @@ const parrafo = (v: unknown, n: number) => (typeof v === "string" ? v : "").repl
 /** Limpia lo que manda el navegador. null = falta algo que no puede faltar. */
 export function limpia(b: Record<string, unknown>) {
   const title = linea(b.iglesia, 90), logo = typeof b.logo === "string" && b.logo.length <= 140000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(b.logo) ? b.logo : "";
-  const D = (Array.isArray(b.dias) ? b.dias : []).slice(0, 21).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, unknown>).map((x): Dia => ({ ...(Number.isInteger(x.im) && Number(x.im) >= 0 && Number(x.im) < 24 ? { im: Number(x.im), o: parrafo(x.o, 1200) } : {}), d: linea(x.d, 12), t: linea(x.t, 90), r: linea(x.r, 50), v: linea(x.v, 1200), x: parrafo(x.x, 6000), q: parrafo(x.q, 500), s: parrafo(x.s, 600) })).filter((x) => x.d && x.v);
+  const D = (Array.isArray(b.dias) ? b.dias : []).slice(0, 21).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, unknown>).map((x): Dia => ({ ...(Number.isInteger(x.im) && Number(x.im) >= 0 && Number(x.im) < 24 ? { im: Number(x.im), o: parrafo(x.o, 1200), n: Math.min(21, Math.max(1, Math.trunc(Number(x.n)) || 1)) } : {}), d: linea(x.d, 12), t: linea(x.t, 90), r: linea(x.r, 50), v: linea(x.v, 1200), x: parrafo(x.x, 6000), q: parrafo(x.q, 500), s: parrafo(x.s, 600) })).filter((x) => x.d && x.v);
   if (!title || !D.length) return null;
   return { title, titulo: linea(b.titulo, 110), pasaje: linea(b.pasaje, 50), lugar: linea(b.lugar, 120), reunion: linea(b.reunion, 120), contacto: linea(b.contacto, 90), color: Object.hasOwn(COLORES, String(b.color)) ? String(b.color) : "verde", logo, dias: JSON.stringify(D) };
 }
