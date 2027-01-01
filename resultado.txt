@@ -1,0 +1,12 @@
+BIEN 8
+el celular ofrece el widget Devocional 
+el celular ofrece el widget Tiempo 
+el celular ofrece el widget Accesos 
+empieza el reloj 
+pausa 
+cuenta el tiempo 30266
+termina 
+sin cierres inesperados 
+
+MAL 0
+

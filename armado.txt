@@ -1,0 +1,92 @@
+> Task :app:mergeEnsayoAssets
+> Task :app:compressEnsayoAssets
+> Task :app:extractEnsayoVersionControlInfo
+> Task :app:collectEnsayoDependencies
+> Task :app:sdkEnsayoDependencyData
+> Task :app:validateSigningEnsayo
+> Task :app:writeEnsayoAppMetadata
+> Task :app:writeEnsayoSigningConfigVersions
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:processEnsayoManifestForPackage
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:processEnsayoResources
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:javaPreCompileRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:writeReleaseAppMetadata
+> Task :app:collectReleaseDependencies
+> Task :app:configureReleaseDependencies
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:parseReleaseIntegrityConfig
+> Task :app:processReleaseResources
+> Task :app:compileEnsayoKotlin
+> Task :app:compileReleaseKotlin
+> Task :app:compileEnsayoJavaWithJavac NO-SOURCE
+> Task :app:expandEnsayoArtProfileWildcards
+> Task :app:mergeEnsayoGeneratedProguardFiles
+> Task :app:processEnsayoJavaRes
+> Task :app:mergeEnsayoJavaResource
+> Task :app:generateEnsayoLintVitalReportModel
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:processReleaseJavaRes
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeReleaseJavaResource
+> Task :app:minifyEnsayoWithR8
+> Task :app:compileEnsayoArtProfile
+> Task :app:convertShrunkResourcesToBinaryEnsayo
+> Task :app:optimizeEnsayoResources
+> Task :app:minifyReleaseWithR8
+> Task :app:buildReleasePreBundle
+> Task :app:compileReleaseArtProfile
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalAnalyzeEnsayo
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:lintVitalReportEnsayo
+> Task :app:lintVitalEnsayo
+> Task :app:packageEnsayo
+> Task :app:createEnsayoApkListingFileRedirect
+> Task :app:assembleEnsayo
+> Task :app:packageReleaseBundle
+> Task :app:signReleaseBundle
+> Task :app:produceReleaseBundleIdeListingFile
+> Task :app:createReleaseBundleListingFileRedirect
+> Task :app:bundleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798823160697.json
+
+BUILD SUCCESSFUL in 1m 8s
+85 actionable tasks: 85 executed
+app/build/outputs/apk/ensayo:
+total 708
+drwxr-xr-x 2 runner runner   4096 Jan  1 17:07 .
+drwxr-xr-x 3 runner runner   4096 Jan  1 17:07 ..
+-rw-r--r-- 1 runner runner 709506 Jan  1 17:07 app-ensayo.apk
+-rw-r--r-- 1 runner runner    404 Jan  1 17:07 output-metadata.json
+
+app/build/outputs/bundle/release:
+total 748
+drwxr-xr-x 2 runner runner   4096 Jan  1 17:07 .
+drwxr-xr-x 3 runner runner   4096 Jan  1 17:07 ..
+-rw-r--r-- 1 runner runner 757552 Jan  1 17:07 app-release.aab

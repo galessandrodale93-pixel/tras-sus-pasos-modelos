@@ -1,0 +1,8 @@
+BIEN el celular ofrece el widget Devocional
+BIEN el celular ofrece el widget Tiempo
+BIEN el celular ofrece el widget Accesos
+BIEN empieza el reloj
+BIEN pausa
+BIEN cuenta el tiempo · 30266
+BIEN termina
+BIEN sin cierres inesperados
