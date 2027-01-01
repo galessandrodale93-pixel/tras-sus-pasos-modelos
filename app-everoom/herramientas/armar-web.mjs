@@ -20,7 +20,7 @@ fs.cpSync(path.join(AQUI, '..', 'fuentes'), path.join(SAL, 'fuentes'), { recursi
 fs.copyFileSync(path.join(AQUI, '..', 'comun', 'app.js'), path.join(SAL, 'app.js'));
 
 // la versión de los datos: la web la pone al final de cada pedido (?v=…). Si coincide, la app usa su copia en lugar de bajarla.
-const dv = html.match(/fetch\(u\+'\?v=(\w+)'\)/)?.[1]; if (!dv) throw Error('No encuentro la versión de los datos');
+const dv = html.match(/fetch\(u\+'\?v=(\w+)'[,)]/)?.[1]; if (!dv) throw Error('No encuentro la versión de los datos');
 
 // el versículo del día del widget y del aviso: la misma lista y la misma cuenta que la portada de Everoom
 const dia = JSON.parse(html.match(/const DIA=(\[\[.*?\]\]);/)[1]), LB = html.match(/const LB='([^']+)'/)[1].split(',');
