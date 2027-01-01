@@ -57,14 +57,18 @@ struct PiezaVersiculo: View {
             VStack(alignment: .leading, spacing: 1) { Text(v.r).font(.system(size: 13, weight: .semibold)); Text(v.t).font(.system(size: 13)).lineLimit(3).minimumScaleFactor(0.85) }.frame(maxWidth: .infinity, alignment: .leading).widgetURL(v.enlace).marcoVacio()
         default:
             VStack(alignment: .leading, spacing: 6) {
-                if fam != .systemSmall {
-                    HStack(spacing: 8) {
-                        Rotulo(n == 0 ? "VERSÍCULO DEL DÍA" : "OTRO VERSÍCULO"); Spacer()
+                // un versículo largo va entero: en el tamaño mediano le deja el lugar del título
+                if fam == .systemLarge || (fam == .systemMedium && v.t.count < 110) {
+                    HStack(spacing: 8) { Rotulo(n == 0 ? "VERSÍCULO DEL DÍA" : "OTRO VERSÍCULO"); Spacer() }
+                }
+                Text(v.t).font(Letra.texto(fam == .systemLarge ? 34 : fam == .systemSmall ? 20 : 24)).foregroundColor(Tono.crema).minimumScaleFactor(0.45).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Text(v.r).font(Letra.firme(14)).foregroundColor(Tono.oro).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0)
+                    if fam != .systemSmall {
                         Boton("versiculo", "-1", si: v.enlace, dice: "Versículo anterior") { Redondo("chevron.left") }; Boton("versiculo", "1", si: v.enlace, dice: "Otro versículo") { Redondo("chevron.right") }
+                        Link(destination: v.enlace) { Pildora("Estudiar") }
                     }
                 }
-                Text(v.t).font(Letra.texto(fam == .systemLarge ? 34 : fam == .systemSmall ? 20 : 24)).foregroundColor(Tono.crema).minimumScaleFactor(0.5).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                HStack { Text(v.r).font(Letra.firme(14)).foregroundColor(Tono.oro).lineLimit(1).minimumScaleFactor(0.8); Spacer(); if fam != .systemSmall { Link(destination: v.enlace) { Pildora("Estudiar") } } }
             }.widgetURL(v.enlace).marco { Foto("fondo_versiculo") }
         }
     }
@@ -148,9 +152,9 @@ struct PiezaEsdras: View {
         let L = Datos.todo.esdras, b = Versiculo.dia(dia) * 3, grande = fam == .systemLarge
         VStack(alignment: .leading, spacing: grande ? 12 : 6) {
             Text("Preguntale a Esdras").font(Letra.titulo(grande ? 38 : 24)).foregroundColor(Tono.crema).lineLimit(grande ? 3 : 1).minimumScaleFactor(0.7).frame(maxWidth: grande ? 190 : .infinity, maxHeight: .infinity, alignment: .leading)
-            ForEach(0..<3, id: \.self) { i in let n = gira(b + i, L.count); Link(destination: enlace("e\(n)")) { Pildora(L[n], .linea, alto: grande ? 44 : 30) } }
+            ForEach(0..<3, id: \.self) { i in let n = gira(b + i, L.count); Link(destination: enlace("e\(n)")) { Pildora(L[n], .linea, alto: grande ? 42 : 30).background(Capsule().fill(Tono.hondo.opacity(grande ? 0.72 : 0))) } }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(enlace("e"))
-            .marco { ZStack(alignment: .bottomTrailing) { Foto("fondo_esdras"); Dibujo("esdras").padding(.top, grande ? 90 : 12) } }
+            .marco { ZStack(alignment: .bottomTrailing) { Foto("fondo_esdras"); Dibujo("esdras").padding(.top, grande ? 70 : 12).offset(x: grande ? 44 : 0) } }
     }
 }
 
