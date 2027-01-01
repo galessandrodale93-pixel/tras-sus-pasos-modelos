@@ -2811,8 +2811,12 @@ function hstEspera(){const p=P(),q=p.inicio;if(document.getElementById('v3reveal
 function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;if(!HST.ok){hstLoad();return;}const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
 setInterval(()=>{try{if(branch!=='ados'||!current)return;const p=P(),r=curRegion(),R=REGIONS[r];if(R&&!hstP().open[R.id]&&!HST.q.some(x=>x[0]==='open'&&x[1]===r))HST.q.push(['open',r]);hstPump();}catch(e){}},2500);
 setInterval(()=>playTick(),15000);
-setInterval(()=>{try{if(branch==='ados'||!current||!window.W3||!W3.dawnScene||!W3.cineOk2)return;const R=REGIONS[curRegion()],st=hstP();if(R&&R.id==='resurreccion'&&!st.dawn&&W3.cineOk2()){st.dawn=1;save();W3.dawnScene();}}catch(e){}},3000);
-function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);if(branch!=='ados'&&REGIONS[r]&&REGIONS[r].id==='cruz'&&window.W3&&W3.crossScene){const st=hstP();if(!st.kcross){st.kcross=1;save();setTimeout(()=>W3.crossScene(true),1200);}}
+/* Kids: la escena de la cruz (al cerrar esa etapa) y la del amanecer. Se anotan recién cuando se vieron; la marca vieja (kcross, dawn) se ponía sin mostrarlas */
+async function kEscenas(){try{if(branch==='ados'||!current||HST.busy||!window.W3||!W3.dawnScene||!W3.cineOk2||!W3.cineOk2()||!hstFree())return;const p=P(),R=REGIONS[curRegion()],st=hstP();if(!R||!/^(cruz|resurreccion)$/.test(R.id))return;
+  const k=((p.regions||{}).cruz||{}).complete&&!st.kcruz?'kcruz':R.id==='resurreccion'&&!st.kalba?'kalba':null;HST.kn=HST.kn||{};if(!k||(HST.kn[k]=(HST.kn[k]||0)+1)>3)return;
+  HST.busy=true;let ok=false;try{ok=await(k==='kcruz'?W3.crossScene(true):W3.dawnScene());}finally{HST.busy=false;}if(ok){st[k]=1;save();}}catch(e){}}
+setInterval(kEscenas,3000);
+function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);if(branch!=='ados')setTimeout(kEscenas,1200);
   const p=P(),R=REGIONS[r].id,ids=ORDER.map(k=>`${R}-${k}`).filter(isDone),okN=ids.filter(id=>p.done[id]).length,acc=ids.length?okN/ids.length:0;
   Object.assign(p.regions[R],{complete:true,stars:acc>=.9?3:acc>=.7?2:1,correct:okN,answered:ids.length});
   if(ids.length&&okN===ids.length)award('perfecto');

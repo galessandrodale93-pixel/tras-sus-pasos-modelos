@@ -2746,7 +2746,7 @@ function misUI() {
 }
 function misPop(title, sub) { const el = document.getElementById('v3pop'); if (!el) return; el.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.6L21 9.3l-5 4.5L17.4 21 12 17.3 6.6 21 8 13.8 3 9.3l6.4-.7Z" fill="#FFD25E"/></svg></span><span class="tx"><small>${esc(title)}</small><b>${esc(sub)}</b></span>`; el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(pop.t); pop.t = setTimeout(() => { el.classList.remove('on'); el.hidden = true; }, 3200); }
 function openMission(m) {
-  const el = document.getElementById('v3sheet'), d = m.d; if (!el) return;
+  const el = document.getElementById('v3sheet'), d = m.d; if (!el) return; kCharla();
   const hNeed = S.hx && d.hum ? d.hum : 0, hOk = humV() >= hNeed;
   el.innerHTML = `<div class="bag-in mis-in"><div class="bag-h"><b>${esc(d.giver.name)}</b><span>Misión · +${ptsV(MIS_PTS)} puntos${hNeed ? ' · Humildad ' + hNeed : ''}</span><button class="bag-x" aria-label="Cerrar">✕</button></div><p class="mis-ask">“${esc(d.ask)}”</p><small class="mis-ref">${esc(d.ref)}</small>${hOk ? '' : `<p class="cap-note">Esta misión pide <b>Humildad ${hNeed}</b> (tenés ${humV()}). La humildad crece cuando le das puntos de tus atributos a otros en una sala con amigos.</p>`}<div class="mis-btns">${hOk ? '<button class="mis-yes">¡Dale!</button>' : ''}<button class="mis-no">Ahora no</button></div></div>`;
   el.hidden = false; const close = () => { el.hidden = true; S.misSkip = d.id; try { G().voStop(); } catch (e) {} }; try { G().vo(d.ask, d.giver.look && d.giver.look.g === 'chica' ? 'mujer' : 'varon'); } catch (e) {}
@@ -3955,7 +3955,8 @@ function judeaTick(dt, t) {
 }
 /* lugares para tocar: en Hero con la acción, en Kids se abren solos al acercarse */
 function loreNear(r) { if (!S || !S.lore) return null; const a = S.av.position; let best = null, bd = r * r; for (const l of S.lore) { const d = (l.x - a.x) ** 2 + (l.z - a.z) ** 2; if (d < (l.r || r) ** 2 && d < bd + 4) { bd = d; best = l; } } return best; }
-function loreDo(l) { if (l.act) { l.t = 0; l.on = 1; try { l.act(l); } catch (e) { console.warn('acción', e); } return; } try { if (Array.isArray(l.info) && l.info[0]) { const dp = dyP(); if (!dp.dlore[l.info[0]]) { dp.dlore[l.info[0]] = l.info[2] || 1; G().save(); } } } catch (e) {} placeCard(l.info); l.t = 0; l.on = 1; l.done = 1; if (l.go) try { l.go(); } catch (e) {} }
+const kCharla = () => { if (S && !S.hx) try { metaEv('charla'); } catch (e) {} }; /* en Kids no hay escenas de charla con cámara: cuenta saludar a alguien, hablar con quien pide ayuda y el camino de la etapa */
+function loreDo(l) { if (/^(Hablar|Saludar)/.test(l.label || '')) kCharla(); if (l.act) { l.t = 0; l.on = 1; try { l.act(l); } catch (e) { console.warn('acción', e); } return; } try { if (Array.isArray(l.info) && l.info[0]) { const dp = dyP(); if (!dp.dlore[l.info[0]]) { dp.dlore[l.info[0]] = l.info[2] || 1; G().save(); } } } catch (e) {} placeCard(l.info); l.t = 0; l.on = 1; l.done = 1; if (l.go) try { l.go(); } catch (e) {} }
 /* cada lugar para tocar tiene una chispa dorada que flota y un anillo en el piso: se ve de lejos y desaparece cuando ya lo descubriste */
 function loreMark(l) { const g = new THREE.Group(), sp = glowSpr('#FFD47A', 1.1, .85), core = new THREE.Mesh(new THREE.OctahedronGeometry(.13, 0), new THREE.MeshBasicMaterial({ color: '#FFE9B0' })), rg = new THREE.Mesh(new THREE.RingGeometry(.55, .68, 32), new THREE.MeshBasicMaterial({ color: '#FFD47A', transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
   sp.position.y = 1.9; core.position.y = 1.9; rg.rotation.x = -Math.PI / 2; rg.position.y = .06; g.add(sp, core, rg); const y = Math.max(mapH(l.x, l.z), WATER.RL || -99); g.position.set(l.x, y, l.z); S.scene.add(g); l.mk = { g, sp, core, rg }; }
@@ -8807,7 +8808,7 @@ function camRun(cast, steps, onDone) {
   CAM.run = 1; const done0 = onDone; onDone = () => { CAM.run = 0; done0 && done0(); };
   { const walk = L => (L || []).forEach(st => { if (st && st.who && CMP_CAST[st.who] && !cast[st.who]) cast[st.who] = {}; (st && st.o || []).forEach(o => walk(o.then)); }); walk(steps); } /* todo el que habla entra en escena (con su nombre y su voz) */
   const c2 = {}; for (const k in cast) if (cast[k] && (cast[k].o || CMP_CAST[k])) c2[k] = cast[k];
-  if (S.hx && cineOk() && cine({ cast: c2, steps, onDone })) return;
+  if (S.hx && cineOk() && cine({ cast: c2, steps, onDone })) return; if (Object.keys(c2).length) kCharla();
   const q = steps.slice(), NM = k => k === 'nar' ? '' : k === 'me' ? (G().P().name || 'Vos') : (cast[k] && cast[k].name) || (CMP_CAST[k] && CMP_CAST[k].name) || '', VC = k => k === 'nar' ? 'narrador' : (cast[k] && cast[k].voice) || (CMP_CAST[k] && CMP_CAST[k].voice) || 'varon';
   const next = () => { const st = q.shift(); try { G().voStop(); } catch (e) {} if (!st) { const el = document.getElementById('v3sheet'); el.hidden = true; try { onDone && onDone(); } catch (e) {} return; }
     const nm = NM(st.who), t = String(st.ask || st.t || '').replace(/\{name\}/g, G().P().name || '');
@@ -13681,7 +13682,7 @@ function cineEl() {
   document.body.appendChild(el); return el;
 }
 function cine(sc) {
-  if (!cineOk()) return false;
+  if (!(sc.kids ? cineOk2() : cineOk())) return false; /* las escenas de la cruz y del amanecer también son de Kids */
   const ids = Object.keys(sc.cast || {}), spawnIds = ids.filter(k => !sc.cast[k].o && CMP_CAST[k]);
   const spawned = spawnIds.length ? cineSpawn(spawnIds) : []; spawnIds.forEach((k, i) => { sc.cast[k] = Object.assign({}, CMP_CAST[k], sc.cast[k], { o: spawned[i] }); });
   ids.forEach(k => { if (!sc.cast[k].o) delete sc.cast[k]; });
@@ -13794,7 +13795,7 @@ function crossScene(kids) {
     const fig = p3Figure(kids); S.solemn = 1; setTimeout(() => { if (S && S.solemn === 1) S.solemn = 2; }, 3500); p3Dark(kids ? .45 : .62, 5);
     const shots = ['far', 'low', 'mid', 'sky'], steps = L.map((t, i) => ({ who: 'nar', t, cam: p3Shot(shots[i % shots.length]), dur: i ? 3.5 : 2.5 }));
     steps.unshift({ who: 'nar', t: '…', cam: p3Shot('far'), dur: 2.5, quiet: 1 });
-    const ok = cine({ cast: {}, steps, solemn: 1, onDone: () => { p3Dark(0, 6); setTimeout(() => { if (S) S.solemn = 0; }, 4000); if (fig) setTimeout(() => S && S.scene.remove(fig), 1200); res(true); } });
+    const ok = cine({ kids, cast: {}, steps, solemn: 1, onDone: () => { p3Dark(0, 6); setTimeout(() => { if (S) S.solemn = 0; }, 4000); if (fig) setTimeout(() => S && S.scene.remove(fig), 1200); res(true); } });
     if (!ok) { p3Dark(0, 1); S.solemn = 0; if (fig) S.scene.remove(fig); res(false); }
   });
 }
@@ -13818,7 +13819,7 @@ function dawnScene() {
   return new Promise(res => { if (!S || !cineOk2()) return res(false); const M = P3.mod, L = M ? M.CROSS.dawn : []; dawnBuild(); dawnRunners(); p3Dark(0, 1);
     const t = p3Poi('tomb'), y = t && S.W ? S.W.hAt(t.x, t.z) : 0, a = S.av.position;
     const steps = L.map((tx, i) => ({ who: 'nar', t: tx, cam: i === 0 && t ? { p: [t.x + 10, y + 3, t.z + 14], l: [t.x, y + 1.6, t.z + 2], f: 38 } : i === 1 && t ? { p: [t.x + 3, y + 1.8, t.z + 7], l: [t.x, y + 1.1, t.z + 2.2], f: 40 } : { p: [a.x + 9, a.y + 5, a.z - 6], l: [a.x, a.y + 1, a.z + 8], f: 50 }, dur: 3 }));
-    if (!cine({ cast: {}, steps, onDone: () => res(true) })) res(false); });
+    if (!cine({ kids: !S.hx, cast: {}, steps, onDone: () => res(true) })) res(false); });
 }
 function diaryOpen(id, html) {
   const el = document.getElementById('v3sheet'); el.innerHTML = `<div class="inv hx sv-sheet diary"><div class="inv-h"><b>📔 Mi diario</b><button class="bag-x" aria-label="Cerrar">✕</button></div>${html}<div class="dia-b"><a class="dia-go" href="https://www.habitat-cfm.org/diario.html" target="_blank" rel="noopener">✍️ Escribir lo mío</a><button class="dia-ok" type="button">Seguir</button></div></div>`; el.hidden = false; S.joy.x = 0; S.joy.y = 0;
