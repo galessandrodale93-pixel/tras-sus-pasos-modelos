@@ -194,3 +194,5 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 /* en «Ir más profundo», arriba queda solo «Volver a la mesa» */
 @media(max-width:999px){#nav.hon9{display:none}}
 .bi p.tr{padding:5px 12px}
+/* en un ejercicio, la entrada animada va una sola vez */
+.ape.qu{animation:none}
