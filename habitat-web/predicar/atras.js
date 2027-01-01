@@ -23,9 +23,11 @@ const anota8=()=>{if(!va8||mudo8||muro8())return;const n=lugar8(),s=est8(),c=!!c
  if(c)pon8('push',{...history.state,c:1})};
 function cita8(){clearTimeout(t8);t8=setTimeout(anota8,30)}
 // vuelve a una altura: espera a que el contenido haya cargado y alcance (un libro llega por red, las letras mueven renglones) y suelta apenas la persona toca o desliza
-const TOCA8=['wheel','touchstart','keydown','pointerdown'],suelta8=()=>{clearInterval(sub8);sub8=0;TOCA8.forEach(e=>removeEventListener(e,suelta8,true))};
+const TOCA8=['wheel','touchmove','keydown','pointerdown'],suelta8=()=>{clearInterval(sub8);sub8=0;TOCA8.forEach(e=>removeEventListener(e,toca8,true))};
+// un toque sin deslizar, mientras el libro todavía está llegando, no cancela la vuelta al renglón
+const toca8=e=>{if(e.type==='pointerdown'&&S.v==='leo'&&!LTX[S.lb??16])return;suelta8()};
 const sube8=y=>{suelta8();const k=ks8=lugar8().k8,t0=Date.now();let al=0,t=t0;const f=()=>{if(lugar8().k8!==k)return suelta8();const h=document.documentElement.scrollHeight,ya=S.v!=='leo'||!!LTX[S.lb??16],z=Math.min(y,h-innerHeight),w=Date.now();if(h!==al){al=h;t=w}if(ya&&Math.abs(scrollY-z)>1)scrollTo({top:z,behavior:'instant'});if(ya&&w-t>1200&&document.fonts?.status!=='loading'||w-t0>20000){suelta8();mide8()}};
- if(!y)scrollTo({top:0,behavior:'instant'});else{sub8=setInterval(f,60);TOCA8.forEach(e=>addEventListener(e,suelta8,{capture:true,passive:true}));f()}};
+ if(!y)scrollTo({top:0,behavior:'instant'});else{sub8=setInterval(f,60);TOCA8.forEach(e=>addEventListener(e,toca8,{capture:true,passive:true}));f()}};
 addEventListener('popstate',()=>{if(!va8)return;if(mudo8){mudo8=0;return cita8()}if(muro8())return;const d=est8(),x=capa8();
  if(!d)return cita8();// un enlace con #: lo abre web.js
  if(x){x();if(capa8())calla8(()=>history.forward());return}
