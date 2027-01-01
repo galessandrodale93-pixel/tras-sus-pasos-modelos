@@ -2237,3 +2237,6 @@ body.v3mueve .v3joy::before{animation:mueveLat 1.4s ease-in-out infinite}
 /* en Bajo el emblema queda quieto: su brillo se repintaba en cada cuadro, siempre, encima del mundo. En los demás niveles sigue igual */
 body.qbajo .v3crest::after,body.qbajo .cr-bar em{animation:none;background-image:none}
 body.qbajo .cr-ring .tip{animation:none}
+/* portada: la puerta que ya se eligió en la web */
+.qj.libre.eleg .qj-c{box-shadow:0 0 0 5px #FFD873,0 0 26px 6px rgba(255,216,115,.55)}.qj.libre.eleg .qj-go{animation:lbPulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.qj.libre.eleg .qj-go{animation:none}}

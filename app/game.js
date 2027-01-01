@@ -2878,7 +2878,9 @@ function jugarLibre(b){if(invitadoFrena(b)){pedirCuenta(b);return;}startDemo(b);
 function entradaLibre(){
   huella('quien');sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
   const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
-  $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
+  /* viene de la web con Kids o Hero ya elegido (?v=kids, ?v=hero): esa puerta va primero y marcada */
+  let eleg=null;try{eleg=fromHash(new URLSearchParams(location.search).get('v')||'');}catch(e){}
+  $('#players').innerHTML=(eleg==='ados'?['ados','kids']:['kids','ados']).map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}${eleg===b?' eleg':''}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
   $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));jugarLibre(quiere);});
   $('#profNote').textContent='Empezá sin cuenta. Después de la primera parada creás una y seguís desde ahí.';profPie('Ya tengo cuenta',()=>openAuth());
 }
