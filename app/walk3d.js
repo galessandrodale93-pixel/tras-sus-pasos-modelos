@@ -8026,7 +8026,7 @@ const META_POOL = {
 };
 const META_PREMIO = { hx: [['🪙', '20 denarios', { money: 20 }], ['🍞', '3 panes', { bread: 3 }], ['✦', '15 de Resplandor', { glow: 15 }], ['🪙', '40 denarios', { money: 40 }], ['🍞', '5 panes', { bread: 5 }], ['✦', '25 de Resplandor', { glow: 25 }], ['🎁', 'El Manto del caminante', { gear: 'cam7' }]],
   kids: [['⭐', '200 puntos', { pts: 20 }], ['🌟', '10 de luz', { glow: 10 }], ['⭐', '300 puntos', { pts: 30 }], ['🌟', '15 de luz', { glow: 15 }], ['⭐', '400 puntos', { pts: 40 }], ['🌟', '20 de luz', { glow: 20 }], ['🎁', 'El Manto del caminante', { gear: 'cam7' }]] };
-function metaHoy() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function metaHoy(mas) { const d = new Date(); if (mas) d.setDate(d.getDate() + mas); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function metaP() {
   const p = G().P(); p.meta = p.meta || { cal: 0, vueltas: 0, total: 0 }; const m = p.meta, hoy = metaHoy();
   if (m.d !== hoy) { const md = S && S.hx ? 'hx' : 'kids', ok = k => { const q = META_POOL[k][3]; if (q && q !== md) return false; if (k === 'parada') { try { return !!nodeActive(); } catch (e) { return false; } } return true; };
@@ -11261,7 +11261,7 @@ function axGain(k, n) { if (legOn('sacerdote')) n *= 1.25;
 const AXS = {};
 // contadores de comportamiento (para el futuro descubrimiento de dones)
 function behav(k, n) { try { const p = G().P(); p.behav = p.behav || {}; p.behav[k] = (p.behav[k] || 0) + (n || 1); } catch (e) {} }
-function fidDaily() { try { if (!S || !S.hx) return; const p = G().P(), d = new Date().toISOString().slice(0, 10); if (p.fidDay === d) return; const prev = p.fidDay; p.fidDay = d; const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10), y2 = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+function fidDaily() { try { if (!S || !S.hx) return; const p = G().P(), d = metaHoy(); /* el día del jugador: con la hora de Londres, en Argentina cambiaba a las 21 y cortaba la racha */ if (p.fidDay && p.fidDay >= d) return; const prev = p.fidDay; p.fidDay = d; const y = metaHoy(-1), y2 = metaHoy(-2);
   p.fidRun = prev === y || (prev === y2 && fv('fid') >= 20) ? (p.fidRun || 0) + 1 : 1; axGain('fid', 4); const b = fv('fid') >= 30 ? 10 : fv('fid') >= 10 ? 5 : 0; if (b && p.fidRun > 1) { p.bonus = (p.bonus || 0) + b * Math.min(7, p.fidRun); setTimeout(() => svToast(`📅 Volviste ${p.fidRun} días seguidos: +${ptsV(b * Math.min(7, p.fidRun))} puntos por tu Fidelidad.`, 'Volviste otro día seguido. Tu fidelidad suma puntos.'), 4000); }
   if (fv('fid') >= 50) { const w = Math.floor(Date.now() / 6048e5); if (p.fidWeek !== w) { p.fidWeek = w; setTimeout(() => { svAdd('bread', 3); svAdd('money', 10); svToast('🎁 Cofre semanal de la Fidelidad: 3 panes y 10 denarios.'); }, 6000); } } behav('dias'); G().save(); } catch (e) {} }
 function axFloat(t, big) { const d = document.createElement('div'); d.className = 'v3ax' + (big ? ' up' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
@@ -13099,7 +13099,7 @@ function econBuild(scene, W) {
 
 /* ===================== ALDEAS (Hero): saludar, charlas, ayudas, testigos, decisiones y reputación ===================== */
 const VIL = { mod: null, npcs: [], list: [], cur: null, t: 0, greetT: {} };
-const vday = () => new Date().toISOString().slice(0, 10);
+const vday = () => metaHoy(); /* el día cambia a la medianoche de donde está el jugador */
 function repP() { const p = G().P(); p.rep = p.rep || {}; return p.rep; }
 const repOf = name => { const r = repP(); return r[name] == null ? 45 : r[name]; };
 const repStars = name => Math.max(1, Math.min(5, 1 + Math.floor(repOf(name) / 20)));
