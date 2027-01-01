@@ -2776,7 +2776,8 @@ function openExam1(r,onPass,BANK){
 
 /* ===== Trama de Hero: capítulos, compañeros, ganchos y rollo de Isaías (datos en app/story/hero_story.js) ===== */
 const HST={mod:null,busy:false,q:[]};
-const hstLoad=()=>HST.mod||(HST.mod=import('./story/hero_story.js').catch(()=>null));
+/* si la bajada falla no queda anotada: se vuelve a pedir a los 10 s, y mientras tanto ningún capítulo se pierde */
+const hstLoad=()=>HST.mod||(Date.now()<(HST.no||0)?Promise.resolve(null):(HST.mod=import('./story/hero_story.js'+(HST.n?'?r='+HST.n:'')).then(m=>{HST.ok=1;return m;}).catch(()=>{HST.mod=null;HST.n=(HST.n||0)+1;HST.no=Date.now()+1e4;return null;})));
 const hstP=()=>{const p=P();p.story=p.story||{open:{},close:{},scroll:[]};p.story.open=p.story.open||{};p.story.close=p.story.close||{};p.story.scroll=p.story.scroll||[];return p.story;};
 const hstFree=()=>{const mv=document.getElementById('mapView'),stp=document.getElementById('stop'),ar=document.getElementById('arcade');if(!mv||mv.hidden)return false;if(stp&&!stp.hidden)return false;if(ar&&!ar.hidden)return false;if(document.body.classList.contains('v3boot'))return false;const lu=document.getElementById('levelup'),mn=document.getElementById('menu');if(lu&&!lu.hidden)return false;if(mn&&!mn.hidden)return false;if(window.W3&&W3.cineBusy&&W3.cineBusy())return false;return !document.querySelector('.exam,.v3lobby,.hst,.cine-ui.on,#v3sheet:not([hidden]),.film,.mg-wrap');};
 function hstCard(html,onClose){const d=document.createElement('div');d.className='hst';d.innerHTML=`<div class="hst-in" role="dialog">${html}<div class="hst-btns"><button class="hst-go">Seguir</button></div></div>`;document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'));const go=d.querySelector('.hst-go');try{go.focus({preventScroll:true});}catch(e){}d.querySelectorAll('[data-hst]').forEach(b=>b.onclick=()=>{if(b.dataset.hst==='scroll')hstScroll();});go.onclick=()=>{d.classList.remove('on');setTimeout(()=>{d.remove();HST.busy=false;onClose&&onClose();hstPump();},350);};HST.busy=true;}
@@ -2807,7 +2808,7 @@ async function hstScroll(full){const M=await hstLoad();if(!M)return;const st=hst
   if(full){try{vo('Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.','narrador',{queue:1});}catch(e){}}}
 /* quien recién empieza: primero el regalo de bienvenida (viene solo en segundos) y después el capítulo 1; si algo falla, a los 45 s arranca igual */
 function hstEspera(){const p=P(),q=p.inicio;if(document.getElementById('v3reveal'))return true;if(q?(q.fin||!q.on):Object.keys(p.done||{}).length)return false;if(q&&q.g)return Date.now()-(q.gt||0)<4500;HST.w=HST.w||Date.now();return Date.now()-HST.w<45000;}
-function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
+function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;if(!HST.ok){hstLoad();return;}const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
 setInterval(()=>{try{if(branch!=='ados'||!current)return;const p=P(),r=curRegion(),R=REGIONS[r];if(R&&!hstP().open[R.id]&&!HST.q.some(x=>x[0]==='open'&&x[1]===r))HST.q.push(['open',r]);hstPump();}catch(e){}},2500);
 setInterval(()=>playTick(),15000);
 setInterval(()=>{try{if(branch==='ados'||!current||!window.W3||!W3.dawnScene||!W3.cineOk2)return;const R=REGIONS[curRegion()],st=hstP();if(R&&R.id==='resurreccion'&&!st.dawn&&W3.cineOk2()){st.dawn=1;save();W3.dawnScene();}}catch(e){}},3000);

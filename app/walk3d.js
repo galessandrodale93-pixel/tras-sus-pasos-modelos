@@ -7180,9 +7180,11 @@ const PBR = {};
 /* ---------- texturas PBR comprimidas en la placa de video (KTX2): 1k en Bajo/Medio, 2k en Alto, 4k en Ultra (paquete HD) ---------- */
 const TEXK = { L: null, reg: [], cache: {}, res: '', base: ABASE ? ABASE + 'tex/' : new URL('../tex/', import.meta.url).href, hd: window.HD_BASE || (ABASE ? ABASE + 'hd/' : new URL('../hd/', import.meta.url).href), terrain: null, hd4: new Set([]), no4: new Set(['leafy_grass', 'withered_grass', 'aerial_grass_rock', 'japanese_stone_wall']) };
 const texRes = lv => ['1k', '1k', '2k', '4k'][lv];
+/* pedir un archivo de código y, si la red falla, volver a pedirlo: antes una sola falla dejaba toda la partida sin aldeas, pergaminos o texturas */
+async function pideMod(f, E = [1e4, 3e4]) { for (let i = 0; ; i++) { try { return await import(f + (i ? '?r=' + i : '')); } catch (e) { if (i >= E.length) throw e; await new Promise(r => setTimeout(r, E[i])); } } }
 async function texLoader() {
   if (TEXK.L) return TEXK.L; if (!S) return null;
-  TEXK.L = (async () => { globalThis.__THREE = THREE; const mod = await import(H3_BASE + 'gltf.js'); if (!mod.KTX2Loader) return null; const L = new mod.KTX2Loader(); L.setTranscoderPath(H3_BASE + 'basis/'); L.detectSupport(S.renderer); TEXK.mod = mod; return L; })();
+  TEXK.L = (async () => { globalThis.__THREE = THREE; const mod = await pideMod(H3_BASE + 'gltf.js', [1500, 5e3, 15e3]); if (!mod.KTX2Loader) return null; const L = new mod.KTX2Loader(); L.setTranscoderPath(H3_BASE + 'basis/'); L.detectSupport(S.renderer); TEXK.mod = mod; return L; })(); TEXK.L.catch(() => { TEXK.L = null; }); /* si falló, el próximo que la necesite la vuelve a pedir */
   return TEXK.L;
 }
 // normales y rugosidad 1k hasta Alto (color 2k); Ultra (paquete HD): color, normales y rugosidad a 4k
@@ -9823,7 +9825,7 @@ function h3npcTick(dt) {
 const PHB = ABASE ? ABASE + 'ph/' : new URL('../ph/', import.meta.url).href;
 const PH = { L: null, cache: {}, bands: [], one: [], uT: { value: 0 }, kids: false, near: 0 };
 const PH_BAND = 150; // franjas grandes: menos dibujos por modelo
-async function phLoader() { if (!PH.L) PH.L = (async () => { globalThis.__THREE = THREE; const mod = await import(H3_BASE + 'gltf.js'), L = new mod.GLTFLoader(); if (mod.MeshoptDecoder) L.setMeshoptDecoder(mod.MeshoptDecoder); try { const K = await texLoader(); if (K) L.setKTX2Loader(K); } catch (e) {} return L; })(); return PH.L; }
+async function phLoader() { if (!PH.L) (PH.L = (async () => { globalThis.__THREE = THREE; const mod = await pideMod(H3_BASE + 'gltf.js', [1500, 5e3, 15e3]), L = new mod.GLTFLoader(); if (mod.MeshoptDecoder) L.setMeshoptDecoder(mod.MeshoptDecoder); try { const K = await texLoader(); if (K) L.setKTX2Loader(K); } catch (e) {} return L; })()).catch(() => { PH.L = null; }); return PH.L; }
 // recortes de hojas y pasto (los mapas alfa de Poly Haven vienen aparte): sin esto las tarjetas de hojas se ven como placas opacas
 const PH_ALPHA = { island_tree_01: '_leaves', island_tree_02: '_leaves', island_tree_03: '_leaves', jacaranda_tree: '_leaves', tree_small_02: '_leaves', pine_sapling_small: '_twig', searsia_burchellii: '_leaves', searsia_lucida: '_leaves', wild_rooibos_bush: '_leaves',
   celandine_01: '', dandelion_01: '', flower_heliophila: '', grass_bermuda_01: '', grass_medium_01: '', grass_medium_02: '', nettle_plant: '', shrub_01: '', shrub_02: '', shrub_03: '', shrub_04: '' };
@@ -13795,9 +13797,9 @@ function diaryOpen(id, html) {
   const el = document.getElementById('v3sheet'); el.innerHTML = `<div class="inv hx sv-sheet diary"><div class="inv-h"><b>📔 Mi diario</b><button class="bag-x" aria-label="Cerrar">✕</button></div>${html}<div class="dia-b"><a class="dia-go" href="https://www.habitat-cfm.org/diario.html" target="_blank" rel="noopener">✍️ Escribir lo mío</a><button class="dia-ok" type="button">Seguir</button></div></div>`; el.hidden = false; S.joy.x = 0; S.joy.y = 0;
   return new Promise(res => { const close = () => { el.hidden = true; res(); }; el.querySelector('.bag-x').onclick = close; el.querySelector('.dia-ok').onclick = close; el.querySelector('.dia-go').onclick = () => { try { const p = G().P(); p.story = p.story || {}; p.story.diary = (p.story.diary || []).concat(id); G().save(); } catch (e) {} }; });
 }
-import('./story/hero_story.js').then(m => { P3.mod = m; }).catch(() => {});
+pideMod('./story/hero_story.js').then(m => { P3.mod = m; }).catch(() => {});
 async function vilBuild(scene, W) {
-  if (!S.hx) return; const M = VIL.mod = await import('./story/villages.js').catch(() => null); import('./story/hero_story.js').then(m => { VIL.wask = m.WASK; }).catch(() => {}); if (!M || !S) return; const g = G(), R = rng(5150);
+  if (!S.hx) return; const M = VIL.mod = await pideMod('./story/villages.js').catch(() => null); pideMod('./story/hero_story.js').then(m => { VIL.wask = m.WASK; }).catch(() => {}); if (!M || !S || S.scene !== scene) return; const g = G(), R = rng(5150);
   const VN = { village: null, taller: 'Nazaret', roofhouse: 'Capernaúm', inn: 'Jericó', upper: 'Jerusalén' };
   VIL.list = (S.pois || []).filter(q => q.k in VN).map(q => ({ name: VN[q.k] || q.name || 'Aldea', x: q.x + (q.k === 'village' ? 0 : (q.side || 1) * -4), z: q.z, r: q.r })); VIL.npcs = [];
   const free = (x, z) => !blockedAt(x, z) && waterWet(x, z, null) < .05 && Math.abs(x) < XB * .9;
@@ -13922,7 +13924,7 @@ function matMesh(k) {
   return g;
 }
 async function matBuild(scene, W) {
-  if (!S.hx) return; const M = MAT.mod = await import('./story/material.js').catch(() => null); if (!M || !S) return; MAT.objs = []; MAT.npcs = []; const R = rng(8800), pm = matP();
+  if (!S.hx) return; const M = MAT.mod = await pideMod('./story/material.js').catch(() => null); if (!M || !S || S.scene !== scene) return; MAT.objs = []; MAT.npcs = []; const R = rng(8800), pm = matP();
   const used = VIL.npcs.map(v => [v.x, v.z]).concat(SEC.list.map(e => [e.x, e.z]), S.avoidPts || []);
   const ok = (x, z) => !blockedAt(x, z) && waterWet(x, z, null) < .05 && Math.abs(x) < XB * .9 && W.dAt(x, z) > 2.2 && !used.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 16);
   const spot = d => { const poi = (S.pois || []).find(q => q.r === d.r && q.k === d.near); if (!poi) return null; for (let t = 0; t < 220; t++) { const q = poi.k === 'river' ? poi.pts[Math.floor(R() * poi.pts.length)] : [poi.x, poi.z], a = R() * 6.283, rr = poi.k === 'lake' ? 33 + R() * 16 : (poi.k === 'river' ? 4 : 8) + R() * (t < 60 ? 12 : 26), x = q[0] + Math.cos(a) * rr, z = q[1] + Math.sin(a) * rr; if (ok(x, z)) { used.push([x, z]); return [x, z]; } } return null; };
@@ -14074,7 +14076,7 @@ function jueBuild(scene, W, spot, list) {
 /* Kids: los juegos del material de cada etapa (la carpa, las cuatro raíces, las tres voces…), con su tiempo más largo de Kids.
    No se carga el resto del material de Hero: solo los puestos. */
 async function kidsJueBuild(scene, W) {
-  if (S.hx) return; const M = await import('./story/material.js').catch(() => null); if (!M || !S || !M.JUEGOS) return; const R = rng(8844);
+  if (S.hx) return; const M = await pideMod('./story/material.js').catch(() => null); if (!M || !S || S.scene !== scene || !M.JUEGOS) return; const R = rng(8844);
   const used = (S.avoidPts || []).slice(), ok = (x, z) => !blockedAt(x, z) && waterWet(x, z, null) < .05 && Math.abs(x) < XB * .9 && W.dAt(x, z) > 2.2 && !used.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 16);
   const spot = d => { const poi = (S.pois || []).find(q => q.r === d.r && q.k === d.near); if (!poi) return null; for (let t = 0; t < 220; t++) { const a = R() * 6.283, rr = 8 + R() * (t < 60 ? 12 : 26), x = poi.x + Math.cos(a) * rr, z = poi.z + Math.sin(a) * rr; if (ok(x, z)) { used.push([x, z]); return [x, z]; } } return null; };
   jueBuild(scene, W, spot, M.JUEGOS);
@@ -14150,7 +14152,7 @@ function secEntrada(d, x, y, z, R) {
   grp.position.set(x, y, z); grp.userData.keep = 1; return grp;
 }
 async function secBuild(scene, W) {
-  const M = SEC.mod = await import('./story/secrets.js').catch(() => null); if (!M || !S) return; const g = G(); SEC.list = []; SEC.why = { x: 0, d: 0, XB, X1: W.X1, ran: 1 };
+  const M = SEC.mod = await pideMod('./story/secrets.js').catch(() => null); if (!M || !S || S.scene !== scene) return; const g = G(); SEC.list = []; SEC.why = { x: 0, d: 0, XB, X1: W.X1, ran: 1 };
   const used = Object.values(S.npos || {}).map(q => q.slice()).concat(VIL.npcs.map(v => [v.x, v.z]), Object.values(S.mis || {}).flatMap(m => [m.gp, m.tp, m.pp].filter(Boolean)));
   const dMin = S.hx ? 14 : 7, ok = (x, z, wetOk) => { if (Math.abs(x) > XB * 2.6) { SEC.why.x++; return false; } if (W.dAt(x, z) < dMin * (SEC.relax ? .6 : 1)) { SEC.why.d++; return false; } if (!wetOk && waterWet(x, z, null) > .04) return false; for (const B of WATER.basins) if (Math.hypot(x - B.x, z - B.z) < B.r * 1.15 + 1) return false; const sl = Math.hypot(W.hAt(x + 1, z) - W.hAt(x - 1, z), W.hAt(x, z + 1) - W.hAt(x, z - 1)) / 2; if (sl > .4) return false; for (let k = 0; k < 8; k++) { const an = k / 8 * 6.283; if (blockedAt(x + Math.cos(an) * 1.6, z + Math.sin(an) * 1.6)) return false; } for (const u of used) if (Math.hypot(x - u[0], z - u[1]) < (SEC.relax ? 6 : 10)) return false; return true; };
   /* los de los costados: se busca suelo firme alrededor del punto (lejos de las aldeas de afuera); la región es la del tramo del mapa */
