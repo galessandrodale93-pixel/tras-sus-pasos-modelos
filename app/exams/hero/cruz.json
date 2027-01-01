@@ -600,6 +600,48 @@
    "id": "cru-isa"
   },
   {
+   "t": "mc",
+   "q": "¿Cuántas veces negó Pedro a Jesús?",
+   "o": [
+    "Tres",
+    "Una",
+    "Dos",
+    "Siete"
+   ],
+   "a": 0,
+   "exp": "Pedro negó conocerlo tres veces.",
+   "ref": "Lucas 22:54-62",
+   "id": "cru-p23"
+  },
+  {
+   "t": "mc",
+   "q": "¿Qué pasó cuando cantó el gallo?",
+   "o": [
+    "El Señor se dio vuelta y lo miró, y Pedro salió y lloró amargamente",
+    "Pedro se rió",
+    "Pedro sacó la espada",
+    "Pedro se fue a pescar"
+   ],
+   "a": 0,
+   "exp": "El Señor lo miró, y Pedro lloró amargamente.",
+   "ref": "Lucas 22:61-62",
+   "id": "cru-p24"
+  },
+  {
+   "t": "mc",
+   "q": "¿Dónde negó Pedro a Jesús?",
+   "o": [
+    "En el patio del sumo sacerdote",
+    "En el huerto de Getsemaní",
+    "En el templo",
+    "En Galilea"
+   ],
+   "a": 0,
+   "exp": "En el patio del sumo sacerdote, Pedro negó conocerlo tres veces.",
+   "ref": "Lucas 22:55",
+   "id": "cru-p25"
+  },
+  {
    "t": "reflect",
    "q": "Mientras lo crucificaban, Jesús perdonó, prometió el paraíso y cuidó a su mamá. ¿Qué te dice eso de su amor por vos?",
    "id": "cru-40"
