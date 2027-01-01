@@ -14379,6 +14379,7 @@ function pocketItem(n) { const [nm, ic, ds, ref] = n.it.it; vilSheet(`<div class
 function secretHint() { const M = SEC.mod; if (!M || !SEC.list.length) return; const p = secP(), left = SEC.list.filter(e => !p.secrets[e.d.id]); if (!left.length) return; const e = left[Math.floor(Math.random() * left.length)], rn = G().REGIONS[e.r] ? G().REGIONS[e.r].name : '';
   svSay(`🧭 Te cuentan un secreto: en la etapa ${rn} hay ${e.d.hint}.`, `Te cuentan un secreto: en la etapa ${rn} hay ${e.d.hint}.`, 'narrador'); behav('pistas'); }
 /* tienda */
+const prendaQ = r => GEAR.find(x => x.r === r && !x.x && !gearState().own.includes(x.id)); /* la próxima prenda de esa rareza que le falta: se ve cuál es antes de pagar */
 function svShop(kind) {
   const sh = SHOPS[kind]; if (!sh) return; const el = document.getElementById('v3sheet'), s = svP(); S.joy.x = 0; S.joy.y = 0; h3do(['M_Lengthy_Head_Nod'], 1.7);
   const draw = () => {
@@ -14387,7 +14388,7 @@ function svShop(kind) {
       else if (t === 't') { label = TOOLS[k][0]; ico = TOOLS[k][1]; owned = s.tools.includes(k); }
       else if (t === 'r') { label = RES[k][0]; ico = RES[k][1]; }
       else if (t === 'p') { const gi = GBY[k]; if (!gi) return ''; label = gi.name; ico = '🧵'; owned = gearState().own.includes(k); }
-      else { const left = GEAR.filter(x => x.r === k && !x.x && !gearState().own.includes(x.id)); owned = !left.length; label = 'Prenda ' + RAR[k][0].toLowerCase() + (left.length ? ' (al azar)' : ''); ico = '🧵'; }
+      else { const gi = prendaQ(k); owned = !gi; label = gi ? gi.name + ' · ' + RAR[k][0] : 'Prenda ' + RAR[k][0].toLowerCase(); ico = '🧵'; }
       return `<div class="sv-rec${owned || money() < cost ? ' off' : ''}"><div><b>${ico} ${esc(label)}</b><small>${owned ? 'Ya lo tenés' : cost + ' denarios'}${tip ? ' · ' + esc(tip) : ''}</small></div><button data-b="${i}" ${owned || money() < cost ? 'disabled' : ''}>Comprar</button></div>`; }).join('');
     const sells = sh.sell.filter(k => (s.inv[k] || 0) > 0).map(k => { const u = sellUnit(kind, k); return `<div class="sv-rec"><div><b>${RES[k][1]} ${RES[k][0]}</b><small>Tenés ${s.inv[k]} · ${u} denario${u > 1 ? 's' : ''} cada uno${R7_OF[k] && u < SELL[k] ? ' (bajó: vendiste mucho acá hoy)' : ''}</small></div><button data-s="${k}">Vender 1</button><button data-sa="${k}">Todo</button></div>`; }).join('');
     const fixes = (sh.fix || []).flatMap(ty => Object.entries(t7P()[ty]).filter(([t, d]) => d > 0 && d < T7_DUR[t - 1]).map(([t, d]) => `<div class="sv-rec${money() < price(2 * t) ? ' off' : ''}"><div><b>${T7[ty].ic} Arreglar ${esc(lc1(t7Name(ty, +t)))}</b><small>Le queda ${Math.round(d / T7_DUR[t - 1] * 100)}% · ${price(2 * t)} denarios</small></div><button data-fx="${ty}:${t}" ${money() < price(2 * t) ? 'disabled' : ''}>Arreglar</button></div>`)).join('');
@@ -14400,7 +14401,7 @@ function svShop(kind) {
       else if (t === 't') { if (s.tools.includes(k)) return; svAdd('money', -cost); svGiveTool(k, 'Compraste'); }
       else if (t === 'r') { svAdd('money', -cost); svAdd(k, 1); }
       else if (t === 'p') { const gi = GBY[k]; if (!gi || gearState().own.includes(k)) return; svAdd('money', -cost); gearGive(gi, 'Compraste'); }
-      else { const left = GEAR.filter(x => x.r === k && !x.x && !gearState().own.includes(x.id)); if (!left.length) return; svAdd('money', -cost); gearGive(left[Math.floor(Math.random() * left.length)], 'Compraste'); }
+      else { const gi = prendaQ(k); if (!gi) return; svAdd('money', -cost); gearGive(gi, 'Compraste'); }
       tone3d(); G().save(); svUI(); draw(); });
     const sell = (k, n) => { n = Math.min(n, s.inv[k] || 0); if (!n) return; let m = 0; for (let j = 0; j < n; j++) { m += sellUnit(kind, k); if (R7_OF[k]) sellCount(kind, k); } svAdd(k, -n); svAdd('money', m); G().save(); svUI(); draw(); };
     el.querySelectorAll('[data-ep]').forEach(b => b.onclick = () => { epClick(b.dataset.ep); draw(); });
