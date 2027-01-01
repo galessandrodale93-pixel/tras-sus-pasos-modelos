@@ -1,4 +1,4 @@
-/* Everoom, Deeperoom, Preacheroom y Mi año: contador anónimo de visitas (el mismo criterio que assets/pasos.js de Kids & Hero).
+/* Everoom, Deeperoom y Preacheroom: contador anónimo de visitas (el mismo criterio que assets/pasos.js de Kids & Hero).
    Cuántos entran, de dónde vienen, qué partes abren y cuántos ingresan cuando aparece «Seguí con tu cuenta».
    Sin nombres, mails ni identificador del aparato: el número de la visita vive en la pestaña y se borra al cerrarla. Nunca lleva lo que alguien escribe.
    Lo junta /api/espacios-pasos y se ve en el panel «Visitas» (visitas.html). Si algo falla acá, la página sigue igual.
@@ -6,7 +6,7 @@
 (function () {
   try {
     if (window.HABITAT_ESPERA || window.top !== window) return; // al llegar a un subdominio la página se carga dos veces: se cuenta la segunda
-    var ESP = { '/intimidad.html': 'deeperoom', '/biblioteca.html': 'everoom', '/preacheroom.html': 'preacheroom', '/armar-devocional.html': 'preacheroom', '/mi-anio.html': 'mianio' }[window.HABITAT_RUTA || location.pathname]; if (!ESP) return;
+    var ESP = { '/intimidad.html': 'deeperoom', '/biblioteca.html': 'everoom', '/preacheroom.html': 'preacheroom', '/armar-devocional.html': 'preacheroom' }[window.HABITAT_RUTA || location.pathname]; if (!ESP) return;
     var K = 'esp:pasos', ahora = Date.now, v = null, q = location.search, ua = navigator.userAgent || '';
     var lee = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, cuenta = function () { try { return !!JSON.parse(lee('habitat:mtok') || 'null'); } catch (e) { return false; } };
     try { v = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}
