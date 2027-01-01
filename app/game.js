@@ -2726,8 +2726,8 @@ function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='refl
   const fresh=sh(gr.filter(x=>!L.has(x.id))),old=sh(gr.filter(x=>L.has(x.id))),n=Math.min(N-(kids?0:1),gr.length);
   /* variedad: primero una de cada tipo, después el resto */
   const out=[],types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v));if(x&&out.length<n)out.push(x);}
-  /* Kids: como mucho la mitad con la correcta más larga que las demás; si no, eligiendo siempre la más larga se aprobaba sin escuchar */
-  const larga=x=>x.t==='mc'&&x.o.every((o,i)=>i===x.a||o.length<x.o[x.a].length),cabe=x=>!kids||!larga(x)||out.filter(larga).length<N/2;
+  /* Kids: dos de ocho (alguna más si no hay otras) con la correcta más larga que las demás; si no, eligiendo siempre la más larga se aprobaba sin escuchar */
+  const larga=x=>x.t==='mc'&&x.o.every((o,i)=>i===x.a||o.length<x.o[x.a].length),cabe=x=>!kids||!larga(x)||out.filter(larga).length<N/4;
   for(const L1 of [fresh,old])for(const x of L1)if(out.length<n&&!out.includes(x)&&cabe(x))out.push(x);
   for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x))out.push(x);
   const o=sh(out);if(!kids&&ref.length)o.push(ref[Math.floor(Math.random()*ref.length)]);return o;}
