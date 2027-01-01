@@ -196,3 +196,5 @@ html,body.guiado,body:not(:has(#app>*)){background:#0b1712}body.guiado #app{back
 .bi p.tr{padding:5px 12px}
 /* en un ejercicio, la entrada animada va una sola vez */
 .ape.qu{animation:none}
+/* todas las fichas entran arriba de «Comprobar» */
+@media(max-height:900px){.ape:is(:has(.ren),:has(.par)){padding:10px 20px 12px}.ape:is(:has(.ren),:has(.par)) h2{font-size:27px}.ape .ren{margin-top:12px;gap:5px}.ape .ren li{min-height:46px}.ape .ren button{padding:7px 12px;margin-bottom:3px;min-height:42px;font-size:17px;line-height:1.2}.ape .fic{margin-top:12px;gap:7px}.ape:has(.ren) .fic button{padding:9px 12px;min-height:44px;font-size:17px;line-height:1.2}.ape .par{margin-top:14px;gap:10px}.ape .par button{min-height:48px;padding:8px;font-size:16.5px;line-height:1.22}.lcc:has(.ren,.par) .bar0{padding-top:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}}
