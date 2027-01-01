@@ -50,7 +50,8 @@ with sync_playwright() as w:
     c, p, P = arma(b, cancela=True); p.goto(W + "/ingresar.html"); p.click("#gBtn"); p.wait_for_selector("text=quedó sin terminar", timeout=15000); ok(p.is_visible("#gBtn") and p.url == W + "/ingresar.html", "cancelado: se ven los botones y la dirección queda limpia"); p.screenshot(path=OUT + "/2-cancelado.png"); c.close()
     # el cartel de los 2 minutos en los tres espacios y Mi año: Google y de vuelta al mismo lugar
     for k, ruta in {**ESP, "www": "/mi-anio.html"}.items():
-        c, p, P = arma(b); base = f"https://{k}.habitat-cfm.org" + ("/" if k in ESP else ruta); p.goto(W + "/privacidad.html"); p.evaluate("localStorage.setItem('hb-muro','1')"); p.goto(base); p.evaluate("localStorage.setItem('hb-muro','1')"); 
+        # quien ya vio el recorrido de bienvenida: Everoom espera a que termine antes de pedir el ingreso
+        c, p, P = arma(b); c.add_init_script("for(const k of['hb-rec15','habitat:recorrido3'])localStorage.setItem(k,'1')"); base = f"https://{k}.habitat-cfm.org" + ("/" if k in ESP else ruta); p.goto(W + "/privacidad.html"); p.evaluate("localStorage.setItem('hb-muro','1')"); p.goto(base); p.evaluate("localStorage.setItem('hb-muro','1')"); 
         try:
             g = p.locator("[data-k=google],[data-a26=google]").first; g.wait_for(state="visible", timeout=20000); p.screenshot(path=f"{OUT}/3-{k}.png"); g.click(); p.wait_for_function("h => location.href.split('#')[0].split('?')[0] === h && !!localStorage.getItem('habitat:mtok')", arg=base, timeout=25000); ok(P[:3] == ["google", "canje", "wix con pase"], f"aviso de los 2 minutos en {k}: " + str(P))
         except Exception as e: p.screenshot(path=f"{OUT}/3-{k}-mal.png"); ok(False, f"aviso de los 2 minutos en {k}: {p.url} {P} {str(e)[:160]}")

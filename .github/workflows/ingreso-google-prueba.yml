@@ -21,7 +21,7 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/cap; (node ensayo/sirve.mjs 4400 > /tmp/s.log 2>&1 &) ; for i in $(seq 40); do sleep 1; curl -sf localhost:4400/ensayo > /dev/null && break; done
-          python3 ensayo/google.py /tmp/cap
+          set -o pipefail; python3 -u ensayo/google.py /tmp/cap 2>&1 | tee /tmp/cap/salida.txt
       - name: Capturas
         if: always()
         working-directory: .
