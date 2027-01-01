@@ -23,6 +23,12 @@
   }
   async function token(body) { return pack(await post('/oauth2/token', Object.assign({ clientId: CLIENT }, body))); }
 
+  /* El registro del año y las metas (assets/anio.js) son de una sola persona: al salir, si la sesión venció o si ingresa alguien, se sacan de la vista.
+     Lo que ya está en la cuenta (s) se borra del aparato; lo que falta subir se aparta con el nombre de su dueño y vuelve cuando esa persona ingresa. */
+  function apartaAnio() { ['d', 'e', 'p', 'm'].forEach(function (x) { var k = 'habitat:anio-' + x, L = get(k), t; if (!L || !L.o) return; t = localStorage.getItem(k); localStorage.removeItem(k); if (!L.s) try { localStorage.setItem(k + ':' + L.o + ':' + Date.now(), t); } catch (e) { try { localStorage.setItem(k, t); } catch (x) {} } }); try { document.dispatchEvent(new CustomEvent('habitat:metas')); } catch (e) {} }
+  // cada ingreso lleva su marca: así una pestaña vieja de otra persona no se confunde con quien está ahora
+  function cierraSesion() { set(KM, null); set('habitat:ses', null); apartaAnio(); }
+
   async function visitor() {
     var t = get(K);
     if (t && t.e > now()) return t.a;
@@ -34,7 +40,7 @@
     if (!t) return null;
     if (t.e > now()) return t.a;
     try { t = await token({ grantType: 'refresh_token', refreshToken: t.r }); set(KM, t); return t.a; }
-    catch (e) { if (e.status >= 400 && e.status < 500) set(KM, null); return null; } // sin internet la sesión sigue abierta
+    catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) cierraSesion(); return null; } // sin internet la sesión sigue abierta
   }
   async function auth() { return (await member()) || (await visitor()); }
 
@@ -61,7 +67,7 @@
   /* Cuenta nueva: desde qué espacio llegó y si marcó «Quiero recibir novedades». Se avisa al volver del ingreso; el servidor descarta las cuentas que ya existían. */
   function origen() {
     var r = '', kh = false; try { r = sessionStorage.getItem('habitat:ret') || window.__ret || ''; kh = !!sessionStorage.getItem('kh:compuCon'); } catch (e) {}
-    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/preacheroom/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
+    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/preacheroom/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion|mi-anio)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
   }
   function alta() {
     try {
@@ -107,14 +113,14 @@
       if (q.get('error')) throw new Error(q.get('error_description') || q.get('error'));
       var p = get(KP); set(KP, null);
       if (!p || p.s !== q.get('state')) throw new Error('state');
-      set(KM, await token({ grantType: 'authorization_code', code: q.get('code'), codeVerifier: p.v, redirectUri: CB }));
+      var nueva = await token({ grantType: 'authorization_code', code: q.get('code'), codeVerifier: p.v, redirectUri: CB }); apartaAnio(); set('habitat:ses', rnd(9)); set(KM, nueva);
       alta();
       return true;
     },
     async logout() {
       // en un subdominio de Heaven Rooms se sale desde la web, que es donde vive la cuenta
-      if (/^(deeperoom|everoom|preacheroom)\./.test(location.hostname)) { set(KM, null); try { sessionStorage.removeItem('espacio:ok'); } catch (e) {} location.href = 'https://www.habitat-cfm.org/index.html?salir=1'; return; }
-      set(KM, null);
+      if (/^(deeperoom|everoom|preacheroom)\./.test(location.hostname)) { cierraSesion(); try { sessionStorage.removeItem('espacio:ok'); } catch (e) {} location.href = 'https://www.habitat-cfm.org/index.html?salir=1'; return; }
+      cierraSesion();
       // lo de Deeperoom y la Biblia, igual: se aparta desde cualquier página donde se salga; vuelve cuando esa persona ingresa (app/cuenta.js, que si está en la página antes lo sube)
       try {
         var d = get('habitat:sinc'), P = {}; if (d && d.o) { ['tiempos', 'subrayados', 'pororar', 'propias', 'meta', 'ultimo', 'lugar', 'corre', 'sinc', 'dj-nuevo', 'dj-traer'].forEach(function (k) { var v = localStorage.getItem('habitat:' + k); if (v != null) P['habitat:' + k] = v; }); localStorage.setItem('habitat:de:' + d.o, JSON.stringify(P)); Object.keys(P).forEach(function (k) { localStorage.removeItem(k); }); }

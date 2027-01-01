@@ -1,8 +1,8 @@
 /* App de Habitat: guarda las pantallas principales para abrir rápido y funcionar sin internet.
    Solo se registra cuando la web se usa como app (assets/app/modo.js). El juego tiene el suyo (tsp-sw.js, alcance /jugar).
    Nunca toca /api/ ni a Wix: los datos del alumno van siempre directo a la red. */
-const V = 'habitat-app-v32', B = 'habitat-biblia-v1';
-const BASE = ['/index.html', '/intimidad.html', '/biblia.html', '/sin-conexion.html', '/assets/site.css', '/assets/campus.css', '/assets/site.js', '/assets/i18n-web.js', '/assets/auth.js', '/assets/auth.js?v=2', '/assets/campus-extra.js', '/assets/app/modo.css', '/assets/app/modo.js', '/assets/app/intimidad.css', '/assets/app/diario.js', '/assets/app/por-habitat.js', '/assets/app/recorrido.js', '/assets/app/intimidad.js', '/assets/app/tiempo.js', '/assets/app/devocionales.js', '/assets/app/devocional.js', '/assets/app/orar.js', '/assets/app/cuenta.js', '/assets/app/nube.js', '/assets/app/avisos.js', '/assets/app/orar-zona.js', '/comunidad.html', '/assets/app/comunidad.css', '/assets/app/comunidad.js', '/assets/app/llamada.js', '/assets/app/chat-mas.js', '/assets/app/stickers.js', '/assets/app/qr.js', '/assets/app/marcas.js', '/assets/app/marcas.css', '/assets/app/icono-192.png'];
+const V = 'habitat-app-v33', B = 'habitat-biblia-v1';
+const BASE = ['/index.html', '/intimidad.html', '/biblia.html', '/mi-anio.html', '/sin-conexion.html', '/assets/site.css', '/assets/campus.css', '/assets/site.js', '/assets/i18n-web.js', '/assets/auth.js', '/assets/auth.js?v=3', '/assets/campus-extra.js', '/assets/app/modo.css', '/assets/app/modo.js', '/assets/app/intimidad.css', '/assets/app/diario.js', '/assets/app/por-habitat.js', '/assets/app/recorrido.js', '/assets/app/intimidad.js', '/assets/app/tiempo.js', '/assets/app/devocionales.js', '/assets/app/devocional.js', '/assets/app/orar.js', '/assets/app/cuenta.js', '/assets/app/nube.js', '/assets/app/avisos.js', '/assets/app/orar-zona.js', '/assets/anio.js', '/assets/app/mi-anio.js', '/assets/app/mi-anio.css', '/assets/app/mi-anio-alba.webp', '/assets/app/ingreso.js', '/comunidad.html', '/assets/app/comunidad.css', '/assets/app/comunidad.js', '/assets/app/llamada.js', '/assets/app/chat-mas.js', '/assets/app/stickers.js', '/assets/app/qr.js', '/assets/app/marcas.js', '/assets/app/marcas.css', '/assets/app/icono-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(L => Promise.all(L.filter(k => /^habitat-app-/.test(k) && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   if (/^\/assets\/biblia\//.test(u.pathname)) { e.respondWith(caches.open(B).then(async c => { const h = await c.match(u.pathname); if (h) return h; const n = await fetch(r); if (n.ok) c.put(u.pathname, n.clone()); return n; })); return; }
   // pantallas: primero la red (siempre lo último) y, sin internet, lo guardado
   if (r.mode === 'navigate') {
-    if (!/^\/(index|intimidad|biblia|comunidad)?(\.html)?$/.test(u.pathname)) { e.respondWith(fetch(r).catch(() => caches.match('/sin-conexion.html'))); return; }
+    if (!/^\/(index|intimidad|biblia|comunidad|mi-anio)?(\.html)?$/.test(u.pathname)) { e.respondWith(fetch(r).catch(() => caches.match('/sin-conexion.html'))); return; }
     const k = u.pathname === '/' ? '/index.html' : u.pathname.replace(/(\.html)?$/, '.html');
     e.respondWith(fetch(r).then(n => { if (n.ok && !n.redirected) { const cp = n.clone(); caches.open(V).then(c => c.put(k, cp)); } return n; }).catch(async () => (await caches.match(k)) || caches.match('/sin-conexion.html')));
     return;

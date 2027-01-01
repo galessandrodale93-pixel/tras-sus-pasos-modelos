@@ -54,8 +54,8 @@
   window.addEventListener('message', function (e) {
     if (e.origin !== W || !fr || e.source !== fr.contentWindow || !e.data) return; var d = e.data;
     if (d.espacio === 'hola') { if (primera) { var p = pend(), x = {}; Object.keys(p).forEach(function (k) { x[k] = LS.getItem(k); }); fr.contentWindow.postMessage({ espacio: 'todo', d: x }, W); } else { listo = true; manda(); ve(); } }
-    // en la web se cerró la sesión y esta pestaña no se enteró: se trae todo de nuevo
-    else if (d.espacio === 'sesion') { if (!d.hay && LS.getItem('habitat:mtok') != null) { primera = true; var p1 = pend(), x1 = {}; delete p1['habitat:mtok']; Object.keys(p1).forEach(function (k) { x1[k] = LS.getItem(k); }); document.documentElement.style.visibility = 'hidden'; fr.contentWindow.postMessage({ espacio: 'todo', d: x1 }, W); } }
+    // en la web se cerró la sesión, o ingresó otra persona, y esta pestaña no se enteró: se trae todo de nuevo. Con otra persona adentro solo viaja el registro del año, que lleva su dueño
+    else if (d.espacio === 'sesion') { var otra = d.hay && d.ses != null && d.ses !== (LS.getItem('habitat:ses') || ''); if ((!d.hay || otra) && LS.getItem('habitat:mtok') != null) { primera = true; var p1 = pend(), x1 = {}; delete p1['habitat:mtok']; delete p1['habitat:ses']; Object.keys(p1).forEach(function (k) { if (!otra || /^habitat:anio-/.test(k)) x1[k] = LS.getItem(k); }); document.documentElement.style.visibility = 'hidden'; fr.contentWindow.postMessage({ espacio: 'todo', d: x1 }, W); } }
     else if (d.espacio === 'todo') { Object.keys(LS).forEach(function (k) { if (bien(k) && !(k in d.d)) saca0.call(LS, k); }); Object.keys(d.d).forEach(function (k) { if (bien(k)) try { pon0.call(LS, k, d.d[k]); } catch (x) {} }); guarda({}); sigue(); }
     else if (d.espacio === 'ok') { var q = pend(); Object.keys(d.n).forEach(function (k) { if (q[k] === d.n[k]) delete q[k]; }); guarda(q); }
   });
