@@ -1526,7 +1526,15 @@ function stageShots(nodeId) {
 }
 /* ---------- instalar como app y "Descargar mundo completo": guarda todo en el aparato (Cache Storage) para jugar sin cortes y sin internet ---------- */
 const DLW = { root: new URL('../', import.meta.url).href, cache: 'tsp-assets-v1', busy: false };
-try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/localhost|127\.0\.0\.1/.test(location.hostname)) navigator.serviceWorker.register('/tsp-sw.js').catch(() => {}); } catch (e) {}
+/* el guardián de archivos (tsp-sw.js) lo registra game.js, solo para /jugar. Antes acá se registraba otra vez, para TODA la web de Habitat: guardaba cada página que se visitaba
+   y le sacaba el lugar al de la app de Habitat. Se saca el que quedó en los aparatos, siempre que sea nuestro y no tenga avisos colgados, y las páginas ajenas que guardó */
+async function swLimpia() {
+  try { if (!window.TSP_SW_SCOPE || !('serviceWorker' in navigator)) return; const o = location.origin;
+    for (const r of await navigator.serviceWorker.getRegistrations()) { const w = r.active || r.waiting || r.installing; if (r.scope !== o + '/' || !w || !/\/tsp-sw\.js$/.test(w.scriptURL.split('?')[0])) continue;
+      const sub = r.pushManager ? await r.pushManager.getSubscription() : null, tg = r.periodicSync ? await r.periodicSync.getTags() : []; if (sub || tg.length) continue; await r.unregister(); }
+    if (window.caches && await caches.has('tsp-pages-v1')) { const c = await caches.open('tsp-pages-v1'); for (const q of await c.keys()) { const u = new URL(q.url); if (!u.pathname.startsWith(window.TSP_SW_SCOPE) || u.search) await c.delete(q); } } } catch (e) {}
+}
+setTimeout(swLimpia, 20000);
 // descarga en paralelo (8 a la vez, los más grandes primero) desde raw.githubusercontent (mucho más rápido en frío que githack)
 // y se guarda con la misma dirección que pide el juego, así el service worker la encuentra
 // orden de fuentes: R2 de Cloudflare (Worker tsp-assets, rápido y con CDN) → raw.githubusercontent → githack
