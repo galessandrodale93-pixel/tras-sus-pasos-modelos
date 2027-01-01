@@ -2733,13 +2733,16 @@ async function exBank(id){const br=branch==='kids'?'kids':'hero',key=br+':'+id;i
   const all=(only?ext:[...(EXAMS[id]||[]),...stops,...ext]).filter(x=>x&&!x.espera/* espera su voz nueva */).map(exNorm).filter(exOk),seen=new Set();
   return EXB[key]=all.filter(x=>!seen.has(x.id)&&seen.add(x.id));}
 /* arma un intento: N preguntas (Kids menos y más simples), sin repetir las del intento anterior si el banco alcanza, con una reflexión al final */
+/* Kids: parejas que preguntan lo mismo con otras palabras (una parada y el Desafío, o una contesta a la otra): en un intento sale una sola */
+const EX_GEM=[['¿Cuántos peces grandes sacaron en la red, en la orilla del lago?','¿Cuántos peces grandes sacaron en la red?'],['¿Qué hizo Jesús por los que lo crucificaban?','¿Qué le pidió Jesús al Padre por los que lo crucificaban?'],['Según el experto en la ley, ¿quién fue el prójimo del hombre herido?','¿Quién dijo: «El que mostró compasión.»?'],['¿Qué diferencia a la casa sobre la roca de la casa sobre la arena?','Según Jesús, ¿quién es como el que construye su casa sobre la roca?'],['Después de que Jesús habló, el viento se detuvo y hubo una gran calma.','¿Qué pasó cuando Jesús le habló al viento y a las olas?'],['¿Qué le ofreció Jesús a la mujer junto al pozo de Jacob?','¿Quién dijo: «Esa agua se convierte en un manantial que brota con frescura dentro de ellos y les da vida eterna.»?']];
 function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='reflect'),gr=bank.filter(x=>x.t!=='reflect'&&(!kids||/^(mc|tf)$/.test(x.t)/* «Unir» queda para los grandes: sus frases no tienen voz y el que recién lee se quedaba solo */)),L=new Set(last||[]),sh=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;};
   const fresh=sh(gr.filter(x=>!L.has(x.id))),old=sh(gr.filter(x=>L.has(x.id))),n=Math.min(N-(kids?0:1),gr.length);
   /* variedad: primero una de cada tipo, después el resto */
-  const out=[],types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v));if(x&&out.length<n)out.push(x);}
+  const out=[],gem=x=>EX_GEM.some(g=>{const i=g.indexOf(x.q);return i>=0&&out.some(o=>o.q===g[1-i]);}),types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v)&&!gem(v));if(x&&out.length<n)out.push(x);}
   /* Kids: dos de ocho (alguna más si no hay otras) con la correcta más larga que las demás; si no, eligiendo siempre la más larga se aprobaba sin escuchar */
   const larga=x=>x.t==='mc'&&x.o.every((o,i)=>i===x.a||o.length<x.o[x.a].length),cabe=x=>!kids||!larga(x)||out.filter(larga).length<N/4;
-  for(const L1 of [fresh,old])for(const x of L1)if(out.length<n&&!out.includes(x)&&cabe(x))out.push(x);
+  for(const L1 of [fresh,old])for(const x of L1)if(out.length<n&&!out.includes(x)&&!gem(x)&&cabe(x))out.push(x);
+  for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x)&&!gem(x))out.push(x);
   for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x))out.push(x);
   const o=sh(out);if(!kids&&ref.length)o.push(ref[Math.floor(Math.random()*ref.length)]);return o;}
 function openExam(r,onPass){
