@@ -1532,7 +1532,8 @@ async function swLimpia() {
   try { if (!window.TSP_SW_SCOPE || !('serviceWorker' in navigator)) return; const o = location.origin;
     for (const r of await navigator.serviceWorker.getRegistrations()) { const w = r.active || r.waiting || r.installing; if (r.scope !== o + '/' || !w || !/\/tsp-sw\.js$/.test(w.scriptURL.split('?')[0])) continue;
       const sub = r.pushManager ? await r.pushManager.getSubscription() : null, tg = r.periodicSync ? await r.periodicSync.getTags() : []; if (sub || tg.length) continue; await r.unregister(); }
-    if (window.caches && await caches.has('tsp-pages-v1')) { const c = await caches.open('tsp-pages-v1'); for (const q of await c.keys()) { const u = new URL(q.url); if (!u.pathname.startsWith(window.TSP_SW_SCOPE) || u.search) await c.delete(q); } } } catch (e) {}
+    if (window.caches && await caches.has('tsp-pages-v1')) { const c = await caches.open('tsp-pages-v1'); const L = await c.keys(), sana = new Set(L.map(q => q.url).filter(u => !u.includes('?'))); /* la copia con «?» se saca solo si ya está la limpia: a quien entra siempre con ?app=android o ?v=kids, el guardián de antes le guarda nada más que esa */
+      for (const q of L) { const u = new URL(q.url); if (!u.pathname.startsWith(window.TSP_SW_SCOPE) || (u.search && sana.has(u.origin + u.pathname))) await c.delete(q); } } } catch (e) {}
 }
 setTimeout(swLimpia, 20000);
 // descarga en paralelo (8 a la vez, los más grandes primero) desde raw.githubusercontent (mucho más rápido en frío que githack)
