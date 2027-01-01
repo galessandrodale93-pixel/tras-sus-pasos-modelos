@@ -1,0 +1,6 @@
+Timestamp               Ty Process[PID:TID]
+2027-01-01 16:39:17.306 F  Everoom[6420:5f76] [com.apple.WebKit:Process] GPU process (0x112002320) took 1.066696 seconds to launch
+2027-01-01 16:39:17.430 F  Everoom[6420:5f76] [com.apple.WebKit:Process] Networking process (0x112005310) took 1.156641 seconds to launch
+2027-01-01 16:39:42.175 F  Everoom[7249:67a7] [com.apple.WebKit:Process] GPU process (0x114002320) took 1.206819 seconds to launch
+2027-01-01 16:39:42.312 F  Everoom[7249:67a7] [com.apple.WebKit:Process] Networking process (0x114005310) took 1.326500 seconds to launch
+2027-01-01 16:40:14.169 F  Everoom[8650:7595] [com.apple.WebKit:Process] Networking process (0x114005310) took 1.070543 seconds to launch

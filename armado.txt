@@ -1,0 +1,40 @@
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    builtin-infoPlistUtility /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios/Everoom/Info.plist -producttype com.apple.product-type.application -genpkginfo /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/assetcatalog_generated_info.plist -scanforprivacyfile /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/PlugIns/EverWidget.appex -o /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Info.plist
+
+CopySwiftLibs /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Everoom.debug.dylib --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Frameworks --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/PlugIns --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/SystemExtensions --scan-folder /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Everoom --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 16.0 --bundle-identifier org.habitatcfm.everoom --output /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app --target-triple arm64-apple-ios16.0-simulator --target-triple x86_64-apple-ios16.0-simulator --binary-file /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Everoom --dependency-file /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/arm64/Everoom_dependency_info.dat --dependency-file /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/x86_64/Everoom_dependency_info.dat --stringsdata-file /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/arm64/Everoom.SwiftFileList --source-file-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/x86_64/Everoom.SwiftFileList --metadata-file-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Everoom.DependencyMetadataFileList --static-metadata-file-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Everoom.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/arm64/Everoom.SwiftConstValuesFileList --swift-const-vals-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Objects-normal/x86_64/Everoom.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2027-01-01 16:35:12.967 appintentsmetadataprocessor[3324:13163] Starting appintentsmetadataprocessor export
+2027-01-01 16:35:13.097 appintentsmetadataprocessor[3324:13163] Writing Metadata.appintents
+2027-01-01 16:35:13.097 appintentsmetadataprocessor[3324:13163] Metadata root: /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Metadata.appintents
+
+ValidateEmbeddedBinary /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/PlugIns/EverWidget.appex (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/PlugIns/EverWidget.appex -info-plist-path /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Info.plist
+
+AppIntentsSSUTraining (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Info.plist --temp-dir-path /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/ssu --bundle-id org.habitatcfm.everoom --product-path /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app --extracted-metadata-path /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app/Metadata.appintents --metadata-file-list /tmp/dd/Build/Intermediates.noindex/Everoom.build/Debug-iphonesimulator/Everoom.build/Everoom.DependencyMetadataFileList --archive-ssu-assets
+2027-01-01 16:35:13.155 appintentsnltrainingprocessor[3333:13186] Parsing options for appintentsnltrainingprocessor
+2027-01-01 16:35:13.159 appintentsnltrainingprocessor[3333:13186] Starting AppIntents SSU YAML Generation
+2027-01-01 16:35:13.194 appintentsnltrainingprocessor[3333:13186] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    builtin-RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app
+
+Validate /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    builtin-validationUtility /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app -infoplist-subpath Info.plist
+
+Touch /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app (in target 'Everoom' from project 'Everoom')
+    cd /Users/runner/work/tras-sus-pasos-modelos/tras-sus-pasos-modelos/app-everoom/ios
+    /usr/bin/touch -c /tmp/dd/Build/Products/Debug-iphonesimulator/Everoom.app
+
+** BUILD SUCCEEDED **
+
