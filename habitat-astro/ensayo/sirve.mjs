@@ -11,7 +11,7 @@ const aca = dirname(fileURLToPath(import.meta.url)), raiz = join(aca, "../.."), 
 const { datos, CUENTAS, CAMPUS } = await import("./datos.js");
 const api = join(aca, "../src/pages/api"), sale = mkdtempSync(join(tmpdir(), "ensayo-")), falso = join(aca, "../pruebas/wix.js");
 const R = readdirSync(api).filter((f) => f.endsWith(".ts"));
-await build({ entryPoints: [...R.map((f) => join(api, f)), falso], bundle: true, splitting: true, platform: "node", format: "esm", outdir: sale, outbase: join(aca, ".."), outExtension: { ".js": ".mjs" }, logLevel: "error", loader: { ".json": "json" }, plugins: [{ name: "wix", setup(b) { b.onResolve({ filter: /^@wix\// }, () => ({ path: falso })); } }], banner: { js: 'import{createRequire as cR9}from"node:module";const require=cR9(import.meta.url);' } });
+await build({ entryPoints: [...R.map((f) => join(api, f)), join(api, "../d/[id].ts"), falso], bundle: true, splitting: true, platform: "node", format: "esm", outdir: sale, outbase: join(aca, ".."), outExtension: { ".js": ".mjs" }, logLevel: "error", loader: { ".json": "json" }, plugins: [{ name: "wix", setup(b) { b.onResolve({ filter: /^@wix\// }, () => ({ path: falso })); } }], banner: { js: 'import{createRequire as cR9}from"node:module";const require=cR9(import.meta.url);' } });
 const { vacia, DB } = await import(pathToFileURL(join(sale, "pruebas/wix.mjs"))); vacia(datos());
 const ALTAS = [], MAILS = [], AFUERA = [], FALLAS = [], J = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const quien = (t) => { const r = /^ensayo-(\w+)$/.exec(String(t || "").replace(/^Bearer /, ""))?.[1], c = CUENTAS[r]; return c && { id: "socio-" + r, loginEmail: c.email, loginEmailVerified: true, createdDate: "2026-03-01T00:00:00Z", contact: { firstName: c.n.split(" ")[0], lastName: c.n.split(" ").slice(1).join(" ") }, profile: { nickname: c.n } }; };
@@ -64,6 +64,8 @@ createServer(async (q, s) => {
       const r = await h({ request: req, url: u, params: {}, cookies: { get: () => undefined, set() {} }, redirect: (x, st = 302) => new Response(null, { status: st, headers: { location: x } }), locals: {}, clientAddress: "127.0.0.1", site: new URL(casa) });
       if (r.status >= 500) FALLAS.push(`${q.method} ${p} → ${r.status} ${(await r.clone().text()).slice(0, 160)}`); return manda(Buffer.from(await r.arrayBuffer()), r.status, Object.fromEntries(r.headers));
     }
+    // la página que abre el QR de un devocional de iglesia
+    if (/^\/d\/[^/]+$/.test(p)) { const r = await (await import(pathToFileURL(join(sale, "src/pages/d/[id].mjs")))).GET({ params: { id: p.slice(3) } }); return manda(await r.text(), r.status, Object.fromEntries(r.headers)); }
     // El escudo tapa la pantalla cuando lo mira un programa: en el ensayo va apagado.
     if (p === "/assets/escudo.js") return manda("", 200, { "content-type": T[".js"] });
     const n = p.endsWith("/") ? p + "index.html" : extname(p) ? p : p + ".html", f = [join(web, n), join(juego, n), join(wixjs, "dist/client", n)].find((x) => [web, juego, wixjs].some((d) => x.startsWith(d)) && existsSync(x) && statSync(x).isFile());

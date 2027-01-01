@@ -1,8 +1,9 @@
-// El devocional que quien predica arma en Preacheroom para su iglesia. La página que abre el QR lleva solo el nombre y los colores de esa iglesia.
+// El devocional para una iglesia: el que sale de una prédica (Preacheroom) y el que se arma de cero en armar-devocional.html (cada día con su foto `im` y su oración `o`; su página está en devFotos.ts). La página que abre el QR lleva solo el nombre y los colores de esa iglesia.
 // Colección DevocionalesIglesia (solo administrador): una fila por devocional, _id = código corto del link, dueno = socio de Wix.
+import { paginaFotos } from "./devFotos";
 export const COL = "DevocionalesIglesia";
 export const COLORES: Record<string, [string, string]> = { verde: ["#10251d", "#2c5a4d"], bordo: ["#3a1519", "#7a3238"], azul: ["#0f2438", "#2f5c80"], marron: ["#35230f", "#7a5a26"], violeta: ["#241f3a", "#564a86"], petroleo: ["#0e2f30", "#2c7470"] };
-export type Dia = { d: string; t: string; r: string; v: string; x: string; q: string; s: string };
+export type Dia = { d: string; t: string; r: string; v: string; x: string; q: string; s: string; o?: string; im?: number };
 export type Devo = { _id: string; title: string; dueno: string; titulo?: string; pasaje?: string; lugar?: string; reunion?: string; contacto?: string; color?: string; logo?: string; dias: string; cambio?: string };
 
 const linea = (v: unknown, n: number) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f<>\u200b-\u200f\u202a-\u202e]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -11,12 +12,12 @@ const parrafo = (v: unknown, n: number) => (typeof v === "string" ? v : "").repl
 /** Limpia lo que manda el navegador. null = falta algo que no puede faltar. */
 export function limpia(b: Record<string, unknown>) {
   const title = linea(b.iglesia, 90), logo = typeof b.logo === "string" && b.logo.length <= 140000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(b.logo) ? b.logo : "";
-  const D = (Array.isArray(b.dias) ? b.dias : []).slice(0, 7).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, unknown>).map((x): Dia => ({ d: linea(x.d, 12), t: linea(x.t, 90), r: linea(x.r, 50), v: linea(x.v, 1200), x: parrafo(x.x, 6000), q: parrafo(x.q, 500), s: parrafo(x.s, 600) })).filter((x) => x.d && x.v);
+  const D = (Array.isArray(b.dias) ? b.dias : []).slice(0, 21).map((x) => (x && typeof x === "object" ? x : {}) as Record<string, unknown>).map((x): Dia => ({ ...(Number.isInteger(x.im) && Number(x.im) >= 0 && Number(x.im) < 24 ? { im: Number(x.im), o: parrafo(x.o, 1200) } : {}), d: linea(x.d, 12), t: linea(x.t, 90), r: linea(x.r, 50), v: linea(x.v, 1200), x: parrafo(x.x, 6000), q: parrafo(x.q, 500), s: parrafo(x.s, 600) })).filter((x) => x.d && x.v);
   if (!title || !D.length) return null;
   return { title, titulo: linea(b.titulo, 110), pasaje: linea(b.pasaje, 50), lugar: linea(b.lugar, 120), reunion: linea(b.reunion, 120), contacto: linea(b.contacto, 90), color: Object.hasOwn(COLORES, String(b.color)) ? String(b.color) : "verde", logo, dias: JSON.stringify(D) };
 }
 
-const e = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const e = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const CSS = `*{box-sizing:border-box}[hidden]{display:none!important}:root{color-scheme:only light;--se:"Cormorant Garamond",Georgia,serif;--sa:Raleway,"Helvetica Neue",Arial,sans-serif}body{margin:0;background:#fbf8f2;color:#22302a;font:500 19px/1.65 var(--sa);font-variant-numeric:lining-nums;overflow-wrap:anywhere}h1,h2,p{margin:0}
 header{background:radial-gradient(120% 120% at 50% 0,var(--b),var(--a));color:#f6f0e4;text-align:center;padding:44px 24px 74px}header img,.ini{display:block;width:84px;height:84px;margin:0 auto 18px;object-fit:contain}header img{border-radius:18px;background:#fff;padding:8px}.ini{border-radius:50%;border:1.5px solid #d9b878;font:500 44px/80px var(--se);color:#f3e2ba}
 .ig{font:600 15px/1.4 var(--sa);letter-spacing:.18em;text-transform:uppercase;color:#ecd09a}h1{font:500 clamp(38px,10vw,60px)/1.06 var(--se);margin:14px auto 0;max-width:16ch;text-wrap:balance}.ps{margin-top:12px;color:#e9e2d0}
@@ -34,7 +35,9 @@ const doc = (t: string, c: [string, string], cab: string, cu: string) => `<!doct
 const icono = (l: string, c: string) => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${c}"/><text x="32" y="45" font-family="Georgia,serif" font-size="38" fill="#f3e2ba" text-anchor="middle">${e(l)}</text></svg>`)}">`;
 
 export function pagina(f: Devo) {
-  const c = COLORES[f.color || ""] || COLORES.verde, D = JSON.parse(f.dias) as Dia[], ini = [...f.title.trim()][0]?.toUpperCase() || "", T = f.titulo || f.pasaje || "Devocional";
+  const c = COLORES[f.color || ""] || COLORES.verde, D = JSON.parse(f.dias) as Dia[], ini = [...f.title.trim()][0]?.toUpperCase() || "";
+  if (D.every((d) => d.im !== undefined)) return paginaFotos(f, D, icono(ini, c[0]));
+  const T = f.titulo || f.pasaje || "Devocional";
   const de = `Devocional de ${D.length} ${D.length === 1 ? "día" : "días"}`;
   return doc(`${e(T)} · ${e(f.title)}`, c, `<meta name="description" content="${e(de)}, de ${e(f.title)}"><meta property="og:title" content="${e(T)}"><meta property="og:description" content="${e(de)}"><meta property="og:site_name" content="${e(f.title)}">${icono(ini, c[0])}`,
     `<header>${f.logo ? `<img src="${f.logo}" alt="">` : `<div class="ini" aria-hidden="true">${e(ini)}</div>`}<p class="ig">${e(f.title)}</p><h1>${e(T)}</h1><p class="ps">${e(de)}${f.pasaje && f.pasaje !== T ? ` · ${e(f.pasaje)}` : ""}</p></header>

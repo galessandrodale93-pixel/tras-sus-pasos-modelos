@@ -67,7 +67,7 @@
   /* Cuenta nueva: desde qué espacio llegó y si marcó «Quiero recibir novedades». Se avisa al volver del ingreso; el servidor descarta las cuentas que ya existían. */
   function origen() {
     var r = '', kh = false; try { r = sessionStorage.getItem('habitat:ret') || window.__ret || ''; kh = !!sessionStorage.getItem('kh:compuCon'); } catch (e) {}
-    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/preacheroom/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion|mi-anio)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
+    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/(preacheroom|armar-devocional)/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion|mi-anio)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
   }
   function alta() {
     try {
@@ -129,6 +129,10 @@
       try {
         var s = get('habitat:sinc-pr'), V = {}, L = Object.keys(localStorage).filter(function (k) { return /^taller-(predicador|predicas|cuaderno|recorrido|aprende|hojas|perfil|iglesia)-1$/.test(k) || k === 'habitat:sinc-pr'; });
         if (s && s.o) { L.forEach(function (k) { V[k] = localStorage.getItem(k); }); localStorage.setItem('habitat:depr:' + s.o, JSON.stringify(V)); L.forEach(function (k) { localStorage.removeItem(k); }); }
+      } catch (e) {}
+      // lo de «Armá tu devocional», igual (armar/web.js)
+      try {
+        var m = get('habitat:sinc-ar'), N = {}; if (m && m.o) { ['armar-devocional-1', 'habitat:sinc-ar'].forEach(function (k) { var v = localStorage.getItem(k); if (v != null) N[k] = v; }); localStorage.setItem('habitat:dear:' + m.o, JSON.stringify(N)); Object.keys(N).forEach(function (k) { localStorage.removeItem(k); }); }
       } catch (e) {}
       try {
         var r = await post('/_api/redirects-api/v1/redirect-session', { logout: { clientId: CLIENT }, callbacks: { postFlowUrl: location.origin + '/index.html' } }, await visitor());

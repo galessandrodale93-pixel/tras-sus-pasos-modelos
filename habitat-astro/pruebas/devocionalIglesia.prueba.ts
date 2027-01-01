@@ -28,3 +28,13 @@ test("sin sesión o sin datos no publica", async () => {
   assert.equal((await va(POST, "POST", "", D)).s, 401); assert.equal((await va(POST, "POST", "s1", { ...D, iglesia: " " })).s, 400); assert.equal((await va(POST, "POST", "s1", { ...D, dias: [] })).s, 400); assert.equal((await va(GET, "GET", "")).s, 401);
   assert.equal((await va(GET, "GET", "s1")).j.iglesia, null); await va(POST, "POST", "s1", D); assert.equal((await va(GET, "GET", "s1")).j.iglesia.iglesia, "Iglesia del Encuentro"); assert.equal((await ver("../../x")).s, 404);
 });
+test("armado de cero: 21 días con fotos y oración, y la página sigue siendo solo de esa iglesia", async () => {
+  const F = { ...D, pasaje: "", dias: Array.from({ length: 21 }, (_, i) => ({ ...dia("Día " + (i + 1)), o: "Señor, gracias <b>por hoy</b>. Amén.", im: i })) }, { j } = await va(POST, "POST", "s1", F), p = await ver(j.id);
+  assert.equal(p.s, 200); assert.equal(p.h.match(/<section /g)!.length, 21); assert.ok(p.h.includes('src="/armar/f/20.webp"') && p.h.includes("Para orar") && p.h.includes("Día 21 de 21") && p.h.includes("Domingos, 10 h") && p.h.includes("Av. San Martín 123"));
+  assert.ok(!/habitat|preacheroom|heaven rooms|everoom/i.test(p.h)); assert.ok(!p.h.includes("javascript:") && !p.h.includes("<script>alert") && !p.h.includes("<b>por hoy")); assert.ok(p.h.includes("&quot;cerca&quot;"));
+  // una imagen que no existe cae en la página de siempre
+  const o = (await va(POST, "POST", "s1", { ...D, dias: [{ ...dia("Día 1"), im: 99 }] })).j.id; assert.ok((await ver(o)).h.includes("Ya lo medité"));
+});
+test("el devocional que sale de la prédica conserva su página", async () => {
+  const { id } = (await va(POST, "POST", "s1", D)).j, h = (await ver(id)).h; assert.ok(h.includes("Ya lo medité") && h.includes("<nav aria-label=\"Días\">") && !h.includes("/armar/"));
+});

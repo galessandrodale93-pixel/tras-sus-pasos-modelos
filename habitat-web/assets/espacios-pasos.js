@@ -6,7 +6,7 @@
 (function () {
   try {
     if (window.HABITAT_ESPERA || window.top !== window) return; // al llegar a un subdominio la página se carga dos veces: se cuenta la segunda
-    var ESP = { '/intimidad.html': 'deeperoom', '/biblioteca.html': 'everoom', '/preacheroom.html': 'preacheroom' }[window.HABITAT_RUTA || location.pathname]; if (!ESP) return;
+    var ESP = { '/intimidad.html': 'deeperoom', '/biblioteca.html': 'everoom', '/preacheroom.html': 'preacheroom', '/armar-devocional.html': 'preacheroom' }[window.HABITAT_RUTA || location.pathname]; if (!ESP) return;
     var K = 'esp:pasos', ahora = Date.now, v = null, q = location.search, ua = navigator.userAgent || '';
     var lee = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, cuenta = function () { try { return !!JSON.parse(lee('habitat:mtok') || 'null'); } catch (e) { return false; } };
     try { v = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) {}

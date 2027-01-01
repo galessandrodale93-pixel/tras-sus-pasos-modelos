@@ -1,0 +1,41 @@
+// La foto de cada día (se lee entera en el chat) y la foto con el QR. Llevan solo el nombre y los colores de la iglesia.
+const SE='"Cormorant Garamond",Georgia,serif',SA='Raleway,Arial,sans-serif';
+const img9=u=>new Promise(o=>{if(!u)return o(null);const i=new Image();i.onload=()=>o(i);i.onerror=()=>o(null);i.src=u});
+// se trae como archivo propio para que el lienzo siempre se pueda guardar
+const fondoD=k=>fetch(`${RU}f/${k}.webp`).then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).then(b=>{const u=URL.createObjectURL(b);return img9(u)}).catch(()=>null);
+const letras=()=>Promise.all(['500 60px "Cormorant Garamond"','600 60px "Cormorant Garamond"','italic 500 60px "Cormorant Garamond"','500 30px Raleway','600 30px Raleway','700 30px Raleway'].map(f=>document.fonts.load(f,'á').catch(()=>0)));
+const rengl=(g,t,w)=>{const o=[];for(const pa of String(t).split(/\n+/)){let l='';for(const p of pa.trim().split(/\s+/)){const n=l?l+' '+p:p;if(g.measureText(n).width>w&&l){o.push(l);l=p}else l=n}if(l)o.push(l);o.push(null)}o.pop();return o};
+const cuadro=(g,x,y,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)};
+// d: {t,h,p,x,q,o,im} · v: el versículo ya escrito · I: la iglesia. Devuelve {c, chica}: chica = la letra salió más chica que lo cómodo
+async function fotoDia(d,v,I,i,n){await letras();const sp=await fondoD(d.im),lg=await img9(I.logo),C=CIG[I.color]||CIG.verde,W=1080,H0=1920,mw=900,x0=90;
+ const c=document.createElement('canvas');let g=c.getContext('2d');c.width=W;c.height=H0;const B=[],T=(t,f,z,co,lh,ar,o={})=>{if(!(t||'').trim())return;g.font=f.replace('%',z);const L=rengl(g,t,o.w||mw);B.push({L,f:f.replace('%',z),z,co,lh,ar,...o,h:L.reduce((a,l)=>a+(l===null?z*.55:z*lh),0)+(o.pad||0)*2})};
+ const arma=k=>{B.length=0;T(d.t||'Día '+(i+1),`600 %px ${SE}`,Math.round(98*Math.min(1.1,k+.06)),'#ffe9c2',1.02,0);
+  T(v?`«${v}»`:'',`italic 500 %px ${SE}`,Math.round((v.length>230?47:56)*k),'#f6f0e4',1.2,26);T(v?refH(d):'',`600 %px ${SA}`,Math.round(30*k),'#ecd09a',1.3,16);
+  T(d.x,`500 %px ${SA}`,Math.round(41*k),'#efe8d8',1.46,44);T(d.q,`600 %px ${SE}`,Math.round(56*k),'#ffe9c2',1.14,46,{raya:1});
+  T(d.o,`italic 500 %px ${SE}`,Math.round(47*k),'#f6f0e4',1.22,44,{pad:34,w:mw-76,caja:1});return B.reduce((a,b)=>a+b.h+b.ar+(b.raya?34:0),0)};
+ // hasta 2280 de alto sigue entrando en la pantalla de un teléfono: antes de achicar la letra, la foto crece
+ const y0=490,pie=128;let k=1.24,alto=arma(k);while(y0+alto+pie>(k>1.05?H0:2280)&&k>.84){k-=.03;alto=arma(k)}const chica=k<.9;const H=Math.max(H0,Math.ceil(y0+alto+pie));if(H>H0){c.height=H}g=c.getContext('2d');
+ g.fillStyle=C[0];g.fillRect(0,0,W,H);
+ if(sp){const hi=1350,w=sp.width*hi/sp.height;g.drawImage(sp,(W-w)/2,0,w,hi);const s=g.createLinearGradient(0,0,0,hi);s.addColorStop(0,C[0]+'b8');s.addColorStop(.16,C[0]+'18');s.addColorStop(.3,C[0]+'30');s.addColorStop(.62,C[0]+'cc');s.addColorStop(.86,C[0]);s.addColorStop(1,C[0]);g.fillStyle=s;g.fillRect(0,0,W,hi)}
+ const f=g.createLinearGradient(0,1165,0,H);f.addColorStop(0,C[1]+'00');f.addColorStop(1,C[1]+'73');g.fillStyle=f;g.fillRect(0,1165,W,H-1165);
+ g.textBaseline='alphabetic';g.textAlign='left';let nx=x0;if(lg){const s=Math.min(84/lg.width,84/lg.height),w=lg.width*s,h=lg.height*s;g.fillStyle='#fffdf8';cuadro(g,x0-4,58,w+16,h+16,14);g.fill();g.drawImage(lg,x0+4,66,w,h);nx=x0+w+34}
+ g.fillStyle='#f6f0e4';let z=36;const no=(I.iglesia||'Tu iglesia').trim();do g.font=`600 ${z}px ${SA}`;while(g.measureText(no).width>W-x0-nx-190&&--z>18);g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=18;g.fillText(no,nx,118);g.textAlign='right';g.fillStyle='#ecd09a';g.font=`600 30px ${SA}`;g.fillText(`Día ${i+1} de ${n}`,W-x0,118);g.shadowBlur=0;g.textAlign='left';
+ // si sobra lugar, se reparte
+ let y=y0+Math.max(0,(H-pie-y0-alto)*.42);for(const b of B){y+=b.ar;if(b.raya){g.fillStyle='rgba(236,208,154,.6)';g.fillRect(x0,y-4,84,3);y+=34}if(b.caja){g.fillStyle='rgba(246,240,228,.09)';cuadro(g,x0,y,mw,b.h,28);g.fill()}g.font=b.f;g.fillStyle=b.co;let yy=y+(b.pad||0);for(const l of b.L){if(l===null){yy+=b.z*.55;continue}g.fillText(l,x0+(b.caja?38:0),yy+b.z*(b.lh/2+.3));yy+=b.z*b.lh}y+=b.h}
+ const p=[I.reunion,I.contacto].map(x=>(x||'').trim()).filter(Boolean).join('   ·   ');g.textAlign='center';if(p){g.font=`500 26px ${SA}`;g.fillStyle='#d8cfb8';g.fillText(p,W/2,H-66)}g.font=`500 19px ${SA}`;g.fillStyle='rgba(246,240,228,.6)';g.fillText('Texto bíblico: Santa Biblia libre en español actual',W/2,H-30);return {c,chica}}
+// la plantilla con el QR: con los datos de la iglesia
+const FIG={cel:['Para el grupo',1080,1350],pan:['Para la pantalla',1920,1080],a4:['Para imprimir',1654,2339]};
+async function fotoQR(k,I,D,link){await letras();const fo=D.im==null?null:await fondoD(D.im);const [,W,H]=FIG[k],lg=await img9(I.logo),C=CIG[I.color]||CIG.verde,c=document.createElement('canvas'),g=c.getContext('2d'),an=k==='pan',u=an?1:W/1080;c.width=W;c.height=H;
+ const QG=QRGen.default||QRGen.qrcode;QG.stringToBytes=s=>[...new TextEncoder().encode(s)];const qr=QG(0,'M');qr.addData(link);qr.make();const Q=an?600:(k==='a4'?500:430)*u,qx=an?W-150-Q:(W-Q)/2;
+ const mide=(t,f,z,mw,mx,fijo)=>{for(;;z*=.94){g.font=f(z);const L=[];let l='',ok=1;for(const p of t.split(' ')){const n=l?l+' '+p:p;if(g.measureText(n).width>mw&&l){L.push(l);l=p}else l=n;if(g.measureText(l).width>mw)ok=0}L.push(l);if(ok&&L.length<=mx||z<16){if(L.length>1&&!fijo){let m=mw,b=L;for(let i=0;i<14;i++){m*=.95;const r=mide(t,f,z,m,mx,1);if(r.z!==z||r.L.length!==L.length)break;b=r.L}return{L:b,z,f}}return{L,z,f}}}};
+ const mw=an?W-Q-410:W-190*u,B=[],mas=(t,f,z,co,lh,ar,mx=2)=>{if(!t)return;const m=mide(t,f,z*u,mw,mx);B.push({...m,co,al:m.z*lh,ar:ar*u,h:m.L.length*m.z*lh})};
+ if(lg){const s=Math.min(210*u/lg.width,(an?130:120)*u/lg.height);B.push({lg,w:lg.width*s,h:lg.height*s,ar:0})}const X=an?1.12:1;
+ mas(I.iglesia.trim(),z=>`500 ${z}px ${SE}`,66*X,'#f6f0e4',1.08,lg?24:0);mas(`Devocional de ${D.n} días`.toUpperCase(),z=>`600 ${z}px ${SA}`,28*X,'#ecd09a',1.3,an?46:30,1);mas(D.t,z=>`600 ${z}px ${SE}`,(k==='a4'?104:92)*X,'#ffe9c2',1.03,14,3);
+ if(!an)B.push({qr:1,h:Q,ar:(k==='a4'?64:42)*u});const ape='Apuntá la cámara del teléfono y empezá hoy';if(!an)mas(ape,z=>`600 ${z}px ${SA}`,32,'#f6f0e4',1.3,26,1);
+ [I.reunion,I.lugar,I.contacto].map(x=>(x||'').trim()).filter(Boolean).forEach((x,i)=>mas(x,z=>`500 ${z}px ${SA}`,27*X,'#d8cfb8',1.4,i?0:an?46:k==='a4'?52:30,1));
+ const T=B.reduce((a,b)=>a+b.h+b.ar,0),e=Math.min(1,(H-150*u)/T);let y=(H-T*e)/2;const f=g.createRadialGradient(W*(an?.76:.5),H*(an?.5:.12),0,W*(an?.76:.5),H*(an?.5:.12),Math.max(W,H)*.85);f.addColorStop(0,C[1]);f.addColorStop(1,C[0]);g.fillStyle=f;g.fillRect(0,0,W,H);
+ if(fo){const z=Math.max(W/fo.width,H/fo.height),w=fo.width*z,hh=fo.height*z;g.drawImage(fo,(W-w)/2,(H-hh)/2,w,hh);const v=an?g.createLinearGradient(0,0,W,0):g.createLinearGradient(0,0,0,H);v.addColorStop(0,C[0]+(an?'d9':'b3'));v.addColorStop(.45,C[0]+(an?'8c':'a6'));v.addColorStop(1,C[0]+(an?'66':'f2'));g.fillStyle=v;g.fillRect(0,0,W,H);g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=16*u}
+ let cy=an?H/2:y,ya=0;if(!an)for(const b of B){ya+=b.ar*e;if(b.qr){cy=y+ya+b.h*e/2;break}ya+=b.h*e}g.save();g.strokeStyle='#ecd09a';g.lineWidth=1.6*u;if(!fo)for(let i=0;i<9;i++){g.globalAlpha=.2-i*.019;g.beginPath();g.arc(an?qx+Q/2:W/2,cy,Q*(.78+i*.17),0,7);g.stroke()}g.restore();g.strokeStyle='rgba(236,208,154,.6)';g.lineWidth=2.5*u;g.strokeRect(36*u,36*u,W-72*u,H-72*u);
+ const cod=(x,y0,s)=>{const n=qr.getModuleCount(),m=Math.floor(s/(n+8)),o=(s-m*n)/2;g.fillStyle='#fffdf8';cuadro(g,x,y0,s,s,30*u);g.fill();g.shadowBlur=0;g.fillStyle='#0b1712';for(let r=0;r<n;r++)for(let q=0;q<n;q++)if(qr.isDark(r,q))g.fillRect(Math.round(x+o)+q*m,Math.round(y0+o)+r*m,m,m)};
+ g.textBaseline='alphabetic';g.textAlign=an?'left':'center';for(const b of B){y+=b.ar*e;if(b.lg){const w=b.w*e,h=b.h*e,x=an?150:(W-w)/2,p=14*u*e;g.fillStyle='#fffdf8';cuadro(g,x-p,y-p,w+2*p,h+2*p,18*u);g.fill();g.drawImage(b.lg,x,y,w,h)}else if(b.qr)cod((W-b.h*e)/2,y,b.h*e);else{g.font=b.f(b.z*e);g.fillStyle=b.co;b.L.forEach((l,i)=>g.fillText(l,an?150:W/2,y+(i*b.al+b.al*.76)*e))}y+=b.h*e}
+ if(an){cod(qx,(H-Q)/2-30,Q);g.textAlign='center';const m=mide(ape,z=>`600 ${z}px ${SA}`,30,Q+60,1);g.font=m.f(m.z);g.fillStyle='#f6f0e4';g.fillText(m.L[0],qx+Q/2,(H+Q)/2+34)}return c}
