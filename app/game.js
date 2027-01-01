@@ -1048,7 +1048,7 @@ const kindLabel=t=>`<span class="kicker kind"><svg viewBox="-9 -9 18 18" aria-hi
 function renderMC(c,el){
   const opts=shuffle(c.options.slice()),head=c.t==='who'?`<div class="quote">${esc(c.quote)}</div>`:`<h3>${esc(c.q)}</h3>`;
   el.innerHTML=`<div class="card">${kindLabel(c.t)}${head}<div class="opts">${opts.map((o,k)=>`<button class="opt" data-v="${esc(o)}"><span class="k">${'ABCD'[k]}</span><span>${esc(o)}</span></button>`).join('')}</div></div>`;
-  vo(c.t==='who'?c.quote:c.q,c.t==='who'?(FEMV.test(c.answer||'')?'mujer':'varon'):'narrador');if(voKids())opts.forEach(o=>vo(o,'narrador',{queue:1}));
+  if(c.t==='who'){vo('¿Quién lo dijo?','narrador');/* primero la pregunta: quien no lee sabe qué tiene que escuchar */vo(c.quote,FEMV.test(c.answer||'')?'mujer':'varon',{queue:1});}else vo(c.q,'narrador');if(voKids())opts.forEach(o=>vo(o,'narrador',{queue:1}));
   el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(locked)return;locked=true;const ok=b.dataset.v===c.answer;el.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x.dataset.v===c.answer)x.classList.add('correct');});if(!ok)b.classList.add('wrong');resolve(ok,`<p>Respuesta: <span class="answer">${esc(c.answer)}</span></p>`);});
 }
 function renderOrder(c,el){
