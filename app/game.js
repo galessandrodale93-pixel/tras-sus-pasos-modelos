@@ -348,10 +348,12 @@ function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);let tot=0;
   return JSON.stringify(o);}
 /* el guardado local se agrupa: muchas acciones seguidas del 3D escriben una sola vez (y se escribe sí o sí al salir o pasar a segundo plano) */
 let saveL=null,saveP=null;
+/* personajes con algo sin mandar a la nube: una pestaña vieja que nadie tocó no tiene nada que mandar y no pisa lo que se jugó en otro aparato */
+let svN=0;const porMandar=new Set();
 function saveLocal(){clearTimeout(saveL);saveL=null;const p=saveP;saveP=null;if(!p)return;try{localStorage.setItem(CACHE+':'+p.id,serialize(p));}catch(e){}}
 function save(){
   if(!current)return;
-  playTick();current.gv=Math.max((current.gv||0)+1,current.playMs||0);/* hasta qué momento de juego llega este guardado: fromItem se queda con el más avanzado */
+  playTick();current.gv=Math.max((current.gv||0)+1,current.playMs||0);/* hasta qué momento de juego llega este guardado: fromItem se queda con el más avanzado */porMandar.add(current.id);svN++;
   if(saveP&&saveP!==current)saveLocal();saveP=current;
   if(!saveL)saveL=setTimeout(saveLocal,400);
   clearTimeout(saveT);saveT=setTimeout(pushCloud,1200);
@@ -374,12 +376,12 @@ const KHT_API='https://www.habitat-cfm.org/api/kh-jugador';let khtLast=0,khtFp='
 function khTutores(p,cs){try{const u=khUid();if(!u||p.demo)return;const fp=[cs.etapas,cs.nivel,Object.keys(cs.examenes||{}).filter(k=>cs.examenes[k].aprobado).length,(cs.insignias||[]).length].join('-');if(fp===khtFp&&Date.now()-khtLast<18e4)return;khtFp=fp;khtLast=Date.now();
   fetch(KHT_API,{method:'POST',body:JSON.stringify({perfil:p.id,socio:u,email:khMail(),apodo:p.name,rama:branch==='ados'?'hero':'kids',edad:(p.avatar||{}).age||0,campus:cs,tester:KH_TESTER}),headers:{'Content-Type':'text/plain'},keepalive:true,credentials:'omit',mode:'cors'}).catch(()=>{});}catch(e){}}
 async function pushCloud(){
-  const p=current;if(!p||p.demo)return;
+  const p=current,n=svN;if(!p||p.demo||!porMandar.has(p.id))return;
   try{
     const cs=campusSummary(p);
     await patchItemFields('Perfiles',p.id,{estado:serialize(p),avatar:JSON.stringify(p.avatar),edad:p.avatar.age,puntos:total(p),etapas:stagesDone(p),medallas:p.medals.length,nivel:cs.nivel,horas:cs.horas,campus:JSON.stringify(cs)});
     if(p.rankId)await patchItemFields('Ranking',p.rankId,{apodo:p.name,avatar:JSON.stringify(p.avatar),puntos:total(p),etapas:stagesDone(p)});
-    khTutores(p,cs);
+    if(svN===n)porMandar.delete(p.id);khTutores(p,cs);
   }catch(e){console.warn(e);clearTimeout(saveT);saveT=setTimeout(pushCloud,8000);}
 }
 function fromItem(it){
@@ -390,7 +392,7 @@ function fromItem(it){
   const cloud={...blank(),...st},local=loc?{...blank(),...loc}:null;
   /* gana la copia que llegó más lejos en el juego. Empate (o perfiles viejos, sin horas): la que tiene más hecho, y después la de más minutos */
   const hecho=p=>Object.keys(p.done).length+gamesTotal(p)+Object.keys(p.missions||{}).length+Object.keys(p.exams||{}).length;
-  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0;
+  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0;if(useLocal)porMandar.add(it._id);
   return {...(useLocal?local:cloud),id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
