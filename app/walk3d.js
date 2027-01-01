@@ -8023,7 +8023,7 @@ function guiaTick(dt) {
   if (may('mis')) return guiaShow('mis');
   if (MP.code && may('mic')) return guiaShow('mic');
   if (gp.go && !gp.obj && now - GUIA.t0 > 45000 && may('obj')) return guiaShow('obj');
-  if (started && gp.go && now - GUIA.t0 > 12000) { const h = advHoy(); if (h.on) { const A = advP(); if (!A.vis && guiaVis('#v3obj')) { A.vis = 1; G().save(); return guiaShow('adv'); } } }
+  if (started && gp.go && now - GUIA.t0 > 12000) { const h = advHoy(); if (h.on && new Date().getMonth() === 11) { /* en enero sigue abierto hasta Reyes, pero no «empezó» */ const A = advP(); if (!A.vis && guiaVis('#v3obj')) { A.vis = 1; G().save(); return guiaShow('adv'); } } }
   if (started && gp.go && now - GUIA.t0 > 20000) { const m = metaP(); if (m.vis !== m.d && guiaVis('#v3obj')) { m.vis = m.d; return guiaShow('dia'); } }
   if (!started) return; for (const q of GUIA_PREG) { if (q.hx && !S.hx) continue; if (gp['t_' + q.k] || gp['q_' + q.k] || GUIA.play < q.min * 60) continue; if (guiaVis(q.sel)) return guiaShow('q_' + q.k); }
 }
