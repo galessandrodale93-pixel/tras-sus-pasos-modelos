@@ -7,7 +7,7 @@
   window.addEventListener('message', function (e) {
     if (!OK.test(e.origin) || e.source !== window.parent || !e.data) return; var d = e.data;
     if (d.espacio === 'todo') { pon(d.d); var t = {}; Object.keys(localStorage).forEach(function (k) { if (bien(k)) t[k] = localStorage.getItem(k); }); e.source.postMessage({ espacio: 'todo', d: t }, e.origin); }
-    else if (d.espacio === 'sesion') e.source.postMessage({ espacio: 'sesion', hay: localStorage.getItem('habitat:mtok') != null }, e.origin);
+    else if (d.espacio === 'sesion') e.source.postMessage({ espacio: 'sesion', hay: localStorage.getItem('habitat:mtok') != null, ses: localStorage.getItem('habitat:ses') || '' }, e.origin);
     else if (d.espacio === 'pon') { pon(d.d); e.source.postMessage({ espacio: 'ok', n: d.n }, e.origin); }
   });
   ['deeperoom', 'everoom', 'preacheroom'].forEach(function (h) { try { window.parent.postMessage({ espacio: 'hola' }, 'https://' + h + '.habitat-cfm.org'); } catch (e) {} });
