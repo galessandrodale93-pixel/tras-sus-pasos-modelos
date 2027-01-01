@@ -8,9 +8,27 @@ struct Pantalla: View {
     @State private var lista = false
 
     var body: some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "widgets") { muestra } else { app } // «-widgets 1»: los tres tamaños, para revisarlos sin ponerlos a mano
+        #else
+        app
+        #endif
+    }
+
+    #if DEBUG
+    private var muestra: some View {
+        let e = Entrada(date: Date(), v: Versiculo.de())
+        return VStack(spacing: 20) {
+            tamano(.systemSmall, 170, 170, e); tamano(.systemMedium, 364, 170, e); tamano(.systemLarge, 364, 382, e)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.75)).ignoresSafeArea()
+    }
+    private func tamano(_ f: WidgetFamily, _ w: CGFloat, _ h: CGFloat, _ e: Entrada) -> some View { Cuerpo(fam: f, v: e.v).padding(16).frame(width: w, height: h).background(verdeWidget).clipShape(RoundedRectangle(cornerRadius: 24)) }
+    #endif
+
+    private var app: some View {
         ZStack {
             Color("Fondo").ignoresSafeArea()
-            Web(lista: $lista).ignoresSafeArea()
+            Web(lista: $lista).ignoresSafeArea(.container, edges: [.bottom, .horizontal]) // empieza debajo de la hora y llega hasta abajo
             if !lista { ZStack { Color("Fondo"); Image("Marca").resizable().frame(width: 190, height: 190) }.ignoresSafeArea().transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.3), value: lista)

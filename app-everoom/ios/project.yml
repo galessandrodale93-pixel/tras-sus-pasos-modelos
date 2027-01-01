@@ -21,6 +21,7 @@ targets:
       - path: Everoom
       - path: Comun
       - path: Recursos
+      - path: Letras
       - path: Datos
       - path: web
         type: folder

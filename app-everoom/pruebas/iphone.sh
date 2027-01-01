@@ -10,6 +10,6 @@ ver 01-primera-vez 25
 ver 02-versiculo 15 -abrir 42.3.16
 ver 03-guardada-inicio 14 -local 1
 ver 04-guardada-versiculo 14 -local 1 -abrir 42.3.16
-xcrun simctl openurl "$DEV" everoom://versiculo/18.23.1; sleep 6; xcrun simctl io "$DEV" screenshot "$SAL/05-desde-el-widget.png"
+ver 05-widgets 5 -widgets 1
 xcrun simctl spawn "$DEV" log show --last 4m --predicate 'process == "Everoom" AND messageType == fault' --style compact 2>/dev/null | tail -30 > "$SAL/avisos-del-sistema.txt"
 xcrun simctl launch "$DEV" $ID > /dev/null && sleep 3 && xcrun simctl spawn "$DEV" launchctl list | grep -q everoom && echo "BIEN sigue abierta" > "$SAL/resultado.txt" || echo "MAL se cierra" > "$SAL/resultado.txt"
