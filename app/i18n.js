@@ -24,7 +24,7 @@ export const ready = LANG === 'es' ? Promise.resolve() :
   fetch(new URL(`./i18n/${LANG}.json`, import.meta.url).href).then(r => r.ok ? r.json() : {}).then(j => {
     D = new Map(); LOW = new Map();
     for (const k in j) { if (k.includes('{*}')) P.push([(k.replace(/\{\*\}|\{n\}/g, ' ').match(/[A-Za-zÀ-ÿ]+/g) || []).every(w => STOP.has(w.toLowerCase())), new RegExp('^' + k.split('{*}').map(s => rx(s).replace(/\\\{n\\\}/g, '(\\d+(?:[.,]\\d+)*)')).join('(.+?)') + '$'), j[k], k]); else { D.set(k, j[k]); LOW.set(k.toLowerCase(), j[k]); } OUT.add(norm(String(j[k]).replace(/\{\*\}|\{n\}/g, ''))); }
-    P.sort((a, b) => b[3].length - a[3].length);
+    const fijo = s => s.replace(/\{\*\}/g, '').length; P.sort((a, b) => b[3].length - a[3].length || fijo(b[3]) - fijo(a[3])); /* a igual largo, primero la más precisa: «Sos de {*}» antes que «{*} de {*}» */
     REV = new Map(); for (const k in j) if (typeof j[k] === 'string' && !k.includes('{')) { const v = norm(j[k]); if (!REV.has(v)) REV.set(v, k); }
   }).catch(() => { D = new Map(); });
 
