@@ -46,6 +46,7 @@
       <button class="btn btn-gold" type="submit" id="lgGo">Entrar</button>
     </form>
     <button class="fg" type="button" id="lgForgot">¿Olvidaste tu contraseña?</button>
+    <button class="fg" type="button" id="lgMas" hidden>Prefiero usar Google o Facebook</button>
   </div>
 </section>
 </main>
@@ -64,17 +65,18 @@
 <script>
 (function(){
 try{if(sessionStorage.getItem('kh:compuCon')){document.title='Ingresar a Kids & Hero';}}catch(e){}
-var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false,cr=false,cod=false;
+var A=window.HabitatAuth,f=document.getElementById('lgForm'),m=document.getElementById('lgMsg'),go=document.getElementById('lgGo'),fg=document.getElementById('lgForgot'),pw=document.getElementById('pwRow'),rec=false,cr=false,cod=false,mail=!!new URLSearchParams(location.search).get('crear');/* eligió «Usar mi mail» en un cartel que ya le ofrecía Google y Facebook: al crear la cuenta ve directo los campos */
 var NOM={in:'Entrar',cr:'Crear mi cuenta'},$i=function(i){return document.getElementById(i);};
 var NV=$i('lgNv');NV.onchange=function(){A.novedades(NV.checked);};
 function msg(t,ok){m.textContent=t||'';m.className='lg-msg'+(ok?' ok':'');}
 function busy(b,t){go.disabled=b;go.textContent=b?(cr?'Un momento…':'Entrando…'):(t||(cod?'Confirmar':cr?NOM.cr:NOM.in));}
-function modo(c){cr=c;cod=false;rec=false;msg('');$i('nmRow').hidden=!c;$i('nvRow').hidden=!c||A.origen()==='Kids & Hero';$i('cdRow').hidden=true;pw.hidden=false;fg.hidden=c;fg.textContent='¿Olvidaste tu contraseña?';$i('lgEmail').parentNode.hidden=false;var p=$i('lgPw');p.autocomplete=c?'new-password':'current-password';p.placeholder=c?'Al menos 6 caracteres':'••••••••';go.textContent=c?NOM.cr:NOM.in;document.querySelectorAll('.lg-tb button').forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.t==='cr')===c));});}
-function codigo(){cod=true;document.querySelector('.lg-card').classList.add('cod');$i('nvRow').hidden=true;$i('nmRow').hidden=true;$i('lgEmail').parentNode.hidden=true;pw.hidden=true;fg.hidden=true;$i('cdRow').hidden=false;go.textContent='Confirmar';msg('Te mandamos un código a tu mail. Escribilo acá (fijate también en spam).',true);$i('lgCd').focus();}
+function otras(v){[$i('gBtn'),$i('fBtn'),document.querySelector('.or')].forEach(function(x){x.hidden=!v;});$i('lgMas').hidden=v;}
+function modo(c){cr=c;otras(!(mail&&c));cod=false;rec=false;msg('');$i('nmRow').hidden=!c;$i('nvRow').hidden=!c||A.origen()==='Kids & Hero';$i('cdRow').hidden=true;pw.hidden=false;fg.hidden=c;fg.textContent='¿Olvidaste tu contraseña?';$i('lgEmail').parentNode.hidden=false;var p=$i('lgPw');p.autocomplete=c?'new-password':'current-password';p.placeholder=c?'Al menos 6 caracteres':'••••••••';go.textContent=c?NOM.cr:NOM.in;document.querySelectorAll('.lg-tb button').forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.t==='cr')===c));});}
+function codigo(){cod=true;$i('lgMas').hidden=true;document.querySelector('.lg-card').classList.add('cod');$i('nvRow').hidden=true;$i('nmRow').hidden=true;$i('lgEmail').parentNode.hidden=true;pw.hidden=true;fg.hidden=true;$i('cdRow').hidden=false;go.textContent='Confirmar';msg('Te mandamos un código a tu mail. Escribilo acá (fijate también en spam).',true);$i('lgCd').focus();}
 (function(){var q=new URLSearchParams(location.search).get('ret');if(q&&/^\/[a-z0-9-]+\.html$/.test(q)){try{sessionStorage.setItem('habitat:ret',q);}catch(e){}window.__ret=q;}})();
 var DE=window.__ret||'';try{DE=DE||sessionStorage.getItem('habitat:ret')||'';}catch(e){}
 if(/intimidad|biblioteca|biblia|devocional|diario/.test(DE)){document.querySelector('.lg-card h1').textContent='Tu cuenta de Habitat';$i('lgSub').textContent='Es gratis. Ahí quedan guardados tu diario, tus versículos para orar y tu tiempo con Dios, para verlos en cualquier dispositivo.';}
-document.querySelectorAll('.lg-tb button').forEach(function(b){b.onclick=function(){modo(b.dataset.t==='cr');};});go.textContent=NOM.in;if(new URLSearchParams(location.search).get('crear')){modo(true);try{NV.checked=!!localStorage.getItem('habitat:alta');}catch(e){}}
+document.querySelectorAll('.lg-tb button').forEach(function(b){b.onclick=function(){modo(b.dataset.t==='cr');};});go.textContent=NOM.in;if(new URLSearchParams(location.search).get('crear')){modo(true);try{NV.checked=!!localStorage.getItem('habitat:alta');}catch(e){}if(matchMedia('(pointer:fine)').matches)$i('lgNm').focus();}
 function ret(){var r=window.__ret||'/campus.html';try{r=sessionStorage.getItem('habitat:ret')||r;sessionStorage.removeItem('habitat:ret');}catch(e){}location.replace(r);}
 var FT=new URLSearchParams(location.search).get('forgotPasswordToken');
 if(FT){/* venimos del mail «Restablecer contraseña»: la persona crea su contraseña nueva acá */
@@ -93,6 +95,7 @@ if(FT){/* venimos del mail «Restablecer contraseña»: la persona crea su contr
  };
 }else
 A.callback().then(function(done){if(done||A.loggedIn())return ret();var q=new URLSearchParams(location.search),k=q.get('con');if(k!=='google'&&k!=='facebook')return;/* viene de Everoom, Deeperoom o Preacheroom: sigue directo a Google o Facebook */A.novedades(q.get('nov')==='1');history.replaceState(null,'','/ingresar.html'+(window.__ret?'?ret='+encodeURIComponent(window.__ret):''));msg('Abriendo '+(k==='google'?'Google':'Facebook')+'…',true);return(k==='google'?A.loginGoogle():A.loginFacebook()).catch(function(){msg('No pudimos abrirlo. Probá de nuevo con el botón o con tu mail.');});}).catch(function(x){msg('No pudimos completar el ingreso'+(x&&x.message&&x.message!=='state'?' ('+x.message+')':'')+'. Probá de nuevo.');});
+$i('lgMas').onclick=function(){mail=false;otras(true);$i('gBtn').focus();};
 $i('fBtn').onclick=function(){msg('');A.loginFacebook().catch(function(){msg('No pudimos abrir Facebook. Probá de nuevo en un momento.');});};
 document.getElementById('gBtn').onclick=function(){msg('');A.loginGoogle().catch(function(){msg('No pudimos abrir Google. Probá de nuevo en un momento.');});};
 fg.onclick=function(){rec=!rec;pw.hidden=rec;go.textContent=rec?'Enviarme el link':NOM.in;fg.textContent=rec?'Volver a ingresar':'¿Olvidaste tu contraseña?';msg(rec?'Te mandamos un mail con un link para crear una contraseña nueva.':'',rec);};
