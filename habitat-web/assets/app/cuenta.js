@@ -42,10 +42,20 @@
   var yo = null;
   async function quien() { if (!yo) { var r = await A.api('GET', '/members/v1/members/my'); yo = r.member && r.member.id; if (!yo) throw new Error('miembro'); } return yo; }
   var guardado = function (o) { return 'habitat:de:' + o; };
-  function vaciar() { CLAVES.concat(KS, KC).forEach(function (k) { localStorage.removeItem(k); }); }
+  var KL = ['habitat:dj-nuevo', 'habitat:dj-traer']; // lo que llegó de la biblioteca para el diario y todavía no se guardó
+  function vaciar() { CLAVES.concat(KS, KC, KL).forEach(function (k) { localStorage.removeItem(k); }); }
   // si en este dispositivo había otra persona, lo suyo se aparta y nunca se mezcla
-  function apartar(o) { var V = {}; CLAVES.concat(KS, KC).forEach(function (k) { var v = raw(k); if (v != null) V[k] = v; }); localStorage.setItem(guardado(o), JSON.stringify(V)); vaciar(); }
-  function traer(o) { var V = get(guardado(o), null); if (!V) return; Object.keys(V).forEach(function (k) { if (raw(k) == null) localStorage.setItem(k, V[k]); }); localStorage.removeItem(guardado(o)); }
+  function apartar(o) { var V = {}; CLAVES.concat(KS, KC, KL).forEach(function (k) { var v = raw(k); if (v != null) V[k] = v; }); localStorage.setItem(guardado(o), JSON.stringify(V)); vaciar(); }
+  // lo apartado se UNE con lo que haya en el aparato. Si se eligiera uno solo, lo que falta se tomaría por borrado y se borraría también de la cuenta.
+  function traer(o) {
+    var V = get(guardado(o), null); if (!V) return;
+    Object.keys(V).forEach(function (k) {
+      var hay = get(k, null), va; if (hay == null) { localStorage.setItem(k, V[k]); return; } try { va = JSON.parse(V[k]); } catch (e) { return; }
+      if (Array.isArray(va) && Array.isArray(hay)) { var ids = {}; hay.forEach(function (x) { if (x) ids[x.id || x.f] = 1; }); localStorage.setItem(k, JSON.stringify(hay.concat(va.filter(function (x) { return x && !ids[x.id || x.f]; })))); }
+      else if (k === KB) localStorage.setItem(k, JSON.stringify(Object.assign({}, va, hay)));
+    });
+    localStorage.removeItem(guardado(o));
+  }
   async function filas(o) {
     var L = [], off = 0;
     for (;;) { var r = await A.api('POST', '/wix-data/v2/items/query', { dataCollectionId: COL, query: { filter: { title: { $startsWith: o + ':' } }, sort: [{ fieldName: '_createdDate', order: 'ASC' }], paging: { limit: 100, offset: off } } }); var d = r.dataItems || []; L = L.concat(d); if (d.length < 100) return L; off += 100; }
@@ -59,7 +69,10 @@
     var R = {}, F = {}, sobran = [];
     (await filas(o)).forEach(function (f) { var x = f.data || {}, c = String(x.title || '').slice(o.length + 1), D = {}; try { D = JSON.parse(x.datos || '{}'); } catch (e) {} if (!R[c]) { R[c] = {}; F[c] = f.id || x._id; } else sobran.push([c, f.id || x._id]); Object.keys(D).forEach(function (id) { if (!has(R[c], id) || D[id][0] > R[c][id][0]) R[c][id] = D[id]; }); });
     // desde acá hasta escribir en el dispositivo no hay esperas: nada de lo que toque la persona se pierde en el medio
-    S = get(KS, null) || {}; var M = S.m || {}, C = cajas(), suben = {}, bajan = 0; anotar(M, C);
+    S = get(KS, null) || {}; var M = S.m || {}, C = cajas(), suben = {}, bajan = 0;
+    // una lista que desapareció entera del aparato no la borró la persona (al borrar todo queda vacía, no ausente): se vuelve a traer de la cuenta
+    [[KT, 'tiempos'], [KB, 'subrayados'], [KO, 'pororar'], [KX, 'propias']].forEach(function (x) { if (raw(x[0]) == null) Object.keys(M).forEach(function (c) { if (c.split('-')[0] === x[1]) Object.keys(M[c]).forEach(function (id) { if (M[c][id][1]) delete M[c][id]; }); }); });
+    anotar(M, C);
     var T = {}; Object.keys(M).concat(Object.keys(R)).forEach(function (c) { T[c] = 1; });
     Object.keys(T).forEach(function (c) {
       var m = M[c] = M[c] || {}, r = R[c] = R[c] || {}, l = C[c] = C[c] || {}, I = {}; Object.keys(m).concat(Object.keys(r)).forEach(function (i) { I[i] = 1; });
@@ -104,7 +117,7 @@
   // al salir: primero se guarda y después se limpia el dispositivo, para que nadie más vea lo suyo
   var salir = A.logout;
   A.logout = async function () {
-    if (A.loggedIn()) { var ok = await Promise.race([U.sync(), new Promise(function (r) { setTimeout(function () { r(false); }, 8000); })]), S = get(KS, null); try { if (S && S.o) { if (ok && !raw(KC)) vaciar(); else apartar(S.o); } } catch (e) {} }
+    if (A.loggedIn()) { var ok = await Promise.race([U.sync(), new Promise(function (r) { setTimeout(function () { r(false); }, 8000); })]), S = get(KS, null); try { if (S && S.o) { if (ok && !raw(KC) && !raw(KL[1])) vaciar(); else apartar(S.o); } } catch (e) {} }
     return salir.call(A);
   };
 

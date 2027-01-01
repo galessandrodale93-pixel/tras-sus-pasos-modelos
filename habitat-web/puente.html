@@ -3,10 +3,11 @@
 (function () {
   var OK = /^https:\/\/(deeperoom|everoom|preacheroom)\.habitat-cfm\.org$/, bien = function (k) { return /^(habitat:|hb-|pr-|taller-|tsp:lang$)/.test(k); };
   if (window.parent === window) { location.replace('/index.html'); return; }
-  var pon = function (d) { Object.keys(d || {}).forEach(function (k) { if (!bien(k)) return; try { d[k] == null ? localStorage.removeItem(k) : localStorage.setItem(k, String(d[k])); } catch (e) {} }); };
+  var pon = function (d) { Object.keys(d || {}).forEach(function (k) { if (!bien(k) || (k === 'habitat:mtok' && d[k] != null && localStorage.getItem(k) == null)) return; try { d[k] == null ? localStorage.removeItem(k) : localStorage.setItem(k, String(d[k])); } catch (e) {} }); };
   window.addEventListener('message', function (e) {
     if (!OK.test(e.origin) || e.source !== window.parent || !e.data) return; var d = e.data;
     if (d.espacio === 'todo') { pon(d.d); var t = {}; Object.keys(localStorage).forEach(function (k) { if (bien(k)) t[k] = localStorage.getItem(k); }); e.source.postMessage({ espacio: 'todo', d: t }, e.origin); }
+    else if (d.espacio === 'sesion') e.source.postMessage({ espacio: 'sesion', hay: localStorage.getItem('habitat:mtok') != null }, e.origin);
     else if (d.espacio === 'pon') { pon(d.d); e.source.postMessage({ espacio: 'ok', n: d.n }, e.origin); }
   });
   ['deeperoom', 'everoom', 'preacheroom'].forEach(function (h) { try { window.parent.postMessage({ espacio: 'hola' }, 'https://' + h + '.habitat-cfm.org'); } catch (e) {} });

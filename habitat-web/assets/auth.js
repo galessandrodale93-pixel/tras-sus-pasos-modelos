@@ -115,6 +115,10 @@
       // en un subdominio de Heaven Rooms se sale desde la web, que es donde vive la cuenta
       if (/^(deeperoom|everoom|preacheroom)\./.test(location.hostname)) { set(KM, null); try { sessionStorage.removeItem('espacio:ok'); } catch (e) {} location.href = 'https://www.habitat-cfm.org/index.html?salir=1'; return; }
       set(KM, null);
+      // lo de Deeperoom y la Biblia, igual: se aparta desde cualquier página donde se salga; vuelve cuando esa persona ingresa (app/cuenta.js, que si está en la página antes lo sube)
+      try {
+        var d = get('habitat:sinc'), P = {}; if (d && d.o) { ['tiempos', 'subrayados', 'pororar', 'propias', 'meta', 'ultimo', 'lugar', 'corre', 'sinc', 'dj-nuevo', 'dj-traer'].forEach(function (k) { var v = localStorage.getItem('habitat:' + k); if (v != null) P['habitat:' + k] = v; }); localStorage.setItem('habitat:de:' + d.o, JSON.stringify(P)); Object.keys(P).forEach(function (k) { localStorage.removeItem(k); }); }
+      } catch (e) {}
       // lo de Preacheroom que ya estaba en una cuenta se aparta, para que nadie más lo vea en este dispositivo; vuelve cuando esa persona ingresa (predicar/cuenta.js)
       try {
         var s = get('habitat:sinc-pr'), V = {}, L = Object.keys(localStorage).filter(function (k) { return /^taller-(predicador|predicas|cuaderno|recorrido|aprende|hojas|perfil|iglesia)-1$/.test(k) || k === 'habitat:sinc-pr'; });
