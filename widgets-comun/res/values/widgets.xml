@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo común de los widgets de Habitat y Everoom: colores, medidas y estilos. -->
+<resources>
+  <dimen name="w_radio">24dp</dimen>
+  <color name="w_hondo">#0B1E18</color><color name="w_verde">#10251D</color><color name="w_crema">#F6F0E4</color><color name="w_suave">#CFE0D6</color><color name="w_oro">#E2C283</color><color name="w_papel">#FBF6EA</color><color name="w_tinta">#1B2F27</color><color name="w_cobre">#8A6528</color>
+  <style name="W.Caja" parent=""><item name="android:layout_width">match_parent</item><item name="android:layout_height">match_parent</item><item name="android:background">@drawable/w_caja</item></style>
+  <style name="W.Foto" parent=""><item name="android:layout_width">match_parent</item><item name="android:layout_height">match_parent</item><item name="android:scaleType">centerCrop</item><item name="android:importantForAccessibility">no</item></style>
+  <style name="W.Rotulo" parent=""><item name="android:textColor">@color/w_oro</item><item name="android:textSize">11sp</item><item name="android:letterSpacing">0.12</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item></style>
+  <style name="W.Boton" parent=""><item name="android:layout_height">40dp</item><item name="android:gravity">center</item><item name="android:paddingStart">16dp</item><item name="android:paddingEnd">16dp</item><item name="android:textSize">13sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item></style>
+  <style name="W.Boton.Oro"><item name="android:background">@drawable/w_oro</item><item name="android:textColor">@color/w_hondo</item></style>
+  <style name="W.Boton.Linea"><item name="android:background">@drawable/w_linea</item><item name="android:textColor">@color/w_crema</item></style>
+  <style name="W.Boton.Papel"><item name="android:background">@drawable/w_linea_papel</item><item name="android:textColor">@color/w_tinta</item></style>
+  <style name="W.Boton.Tinta"><item name="android:background">@drawable/w_tinta</item><item name="android:textColor">@color/w_crema</item></style>
+  <style name="W.Redondo" parent=""><item name="android:layout_width">40dp</item><item name="android:layout_height">40dp</item><item name="android:padding">10dp</item><item name="android:background">@drawable/w_redondo</item><item name="android:scaleType">fitCenter</item></style>
+  <style name="W.Letra" parent=""><item name="android:layout_width">match_parent</item><item name="android:layout_height">0dp</item><item name="android:layout_weight">1</item><item name="android:scaleType">fitStart</item></style>
+</resources>

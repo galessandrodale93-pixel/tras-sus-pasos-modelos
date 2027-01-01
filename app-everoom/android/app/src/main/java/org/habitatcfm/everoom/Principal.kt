@@ -76,7 +76,7 @@ class Principal : ComponentActivity() {
     })
   }
 
-  private fun versiculo(i: Intent?) = i?.getStringExtra("q")?.takeIf { Regex("\\d{1,2}\\.\\d{1,3}\\.\\d{1,3}").matches(it) }.also { i?.removeExtra("q") }
+  private fun versiculo(i: Intent?) = i?.getStringExtra("q")?.takeIf { Regex("\\d{1,2}\\.\\d{1,3}\\.\\d{1,3}|l(\\d{1,2}\\.\\d)?|c\\d{1,2}\\.\\d{1,3}|e\\d{0,2}").matches(it) }.also { i?.removeExtra("q") }
 
   override fun onNewIntent(i: Intent) {
     super.onNewIntent(i); val q = versiculo(i) ?: return; val w = web ?: return
@@ -139,7 +139,8 @@ class Principal : ComponentActivity() {
         if (on && Build.VERSION.SDK_INT >= 33 && !Aviso.tienePermiso(this)) { alPermiso = sigue; pedir.launch(Manifest.permission.POST_NOTIFICATIONS) } else sigue()
       }
       "ajustes" -> { startActivity(if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))); contesta(true) }
-      "widget" -> { WidgetVersiculo.pedir(this); contesta(estado()) }
+      "widget" -> { Widgets.de(d.optString("cual")).pedir(this); contesta(estado()) }
+      "progreso" -> { WidgetLampara.guardar(this, d); contesta(true) }
       "compartir" -> {
         val txt = listOf(d.optString("texto"), d.optString("url")).filter { it.isNotEmpty() }.joinToString("\n")
         if (txt.isNotEmpty()) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt).putExtra(Intent.EXTRA_SUBJECT, d.optString("titulo")), null))
@@ -152,7 +153,7 @@ class Principal : ComponentActivity() {
   private fun estado() = JSONObject()
     .put("avisos", JSONObject().put("on", Aviso.prendido(this)).put("hora", Aviso.hora(this)))
     .put("permiso", if (Aviso.tienePermiso(this)) "si" else "no")
-    .put("widget", JSONObject().put("puesto", WidgetVersiculo.puestos(this).isNotEmpty()).put("puede", WidgetVersiculo.puede(this)))
+    .put("widget", JSONObject().put("puesto", Widgets.hay(this)).put("puede", org.habitatcfm.widgets.Tocable.puede(this)))
     .put("version", BuildConfig.VERSION_NAME)
 
   override fun onDestroy() { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(redes); web?.destroy(); web = null; super.onDestroy() }

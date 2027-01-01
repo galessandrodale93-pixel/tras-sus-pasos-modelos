@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <dimen name="w_radio">@android:dimen/system_app_widget_background_radius</dimen>
+  <style name="W.Caja" parent=""><item name="android:layout_width">match_parent</item><item name="android:layout_height">match_parent</item><item name="android:background">@drawable/w_caja</item><item name="android:clipToOutline">true</item></style>
+</resources>

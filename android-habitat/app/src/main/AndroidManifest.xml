@@ -17,6 +17,20 @@
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
       <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" android:host="www.habitat-cfm.org" /><data android:path="/" /><data android:pathPrefix="/index" /><data android:pathPrefix="/campus" /><data android:pathPrefix="/clase" /><data android:pathPrefix="/intimidad" /><data android:pathPrefix="/biblia" /><data android:pathPrefix="/comunidad" /><data android:pathPrefix="/perfil" /></intent-filter>
     </activity>
+    <receiver android:name="org.habitatcfm.app.WidgetDevocional" android:exported="false" android:label="@string/widget_devocional">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_devocional" />
+    </receiver>
+    <receiver android:name="org.habitatcfm.app.WidgetTiempo" android:exported="false" android:label="@string/widget_tiempo">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tiempo" />
+    </receiver>
+    <receiver android:name="org.habitatcfm.app.WidgetAccesos" android:exported="false" android:label="@string/widget_accesos">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_accesos" />
+    </receiver>
+    <receiver android:name="org.habitatcfm.app.Despertador" android:exported="false" />
+    <activity android:name="org.habitatcfm.app.GuardarTiempo" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true" />
     <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
     <provider android:name="androidx.core.content.FileProvider" android:authorities="org.habitatcfm.app.archivos" android:grantUriPermissions="true" android:exported="false">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rutas" />

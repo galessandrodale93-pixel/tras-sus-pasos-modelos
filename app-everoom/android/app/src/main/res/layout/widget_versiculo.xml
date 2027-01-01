@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/caja" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/fondo_widget">
-  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VERSÍCULO DEL DÍA" android:textColor="@color/oro" android:textSize="11sp" android:letterSpacing="0.14" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-  <TextView android:id="@+id/texto" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:gravity="center_vertical|start" android:textColor="@color/crema" android:fontFamily="serif" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="21sp" android:autoSizeStepGranularity="1sp" android:textSize="16sp" />
-  <TextView android:id="@+id/cita" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/oro" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/W.Caja" android:id="@+id/caja">
+  <ImageView style="@style/W.Foto" android:id="@+id/foto" android:src="@drawable/fondo_versiculo"/>
+  <LinearLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:id="@+id/arriba" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+      <TextView style="@style/W.Rotulo" android:id="@+id/rotulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="VERSÍCULO DEL DÍA"/>
+      <ImageView style="@style/W.Redondo" android:id="@+id/antes" android:src="@drawable/w_ic_antes" android:contentDescription="Versículo anterior"/>
+      <ImageView style="@style/W.Redondo" android:id="@+id/sigue" android:src="@drawable/w_ic_sigue" android:contentDescription="Otro versículo" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+    <ImageView style="@style/W.Letra" android:id="@+id/texto" android:layout_marginTop="4dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
+      <TextView android:id="@+id/cita" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/w_oro" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:maxLines="1"/>
+      <TextView style="@style/W.Boton.Oro" android:id="@+id/estudiar" android:layout_width="wrap_content" android:text="Estudiar"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

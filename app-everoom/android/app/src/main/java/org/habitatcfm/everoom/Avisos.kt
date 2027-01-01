@@ -30,7 +30,7 @@ object Aviso {
 
   private fun alarma(c: Context, que: String) = PendingIntent.getBroadcast(c, que.hashCode(), Intent(c, Despertador::class.java).setAction(que), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-  /** Deja puestas la alarma del aviso y la del cambio de versículo en el widget. */
+  /** Deja puestas la alarma del aviso y la del cambio de día en los widgets. */
   fun programar(c: Context) {
     val am = c.getSystemService(AlarmManager::class.java)
     if (!prendido(c)) am.cancel(alarma(c, "aviso")) else {
@@ -39,7 +39,7 @@ object Aviso {
       if (t.timeInMillis <= System.currentTimeMillis()) t.add(Calendar.DAY_OF_YEAR, 1)
       am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.timeInMillis, alarma(c, "aviso"))
     }
-    if (WidgetVersiculo.puestos(c).isEmpty()) am.cancel(alarma(c, "widget")) else am.set(AlarmManager.RTC, Versiculo.proximo(c) + 1000, alarma(c, "widget"))
+    if (!Widgets.hay(c)) am.cancel(alarma(c, "widget")) else am.set(AlarmManager.RTC, minOf(Versiculo.proximo(c) + 1000, org.habitatcfm.widgets.Dias.medianoche()), alarma(c, "widget"))
   }
 
   fun mostrar(c: Context) {
@@ -54,12 +54,12 @@ object Aviso {
 
 class Despertador : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
-    when (i.action) { "aviso" -> if (Aviso.prendido(c)) Aviso.mostrar(c); "widget" -> WidgetVersiculo.refrescar(c) }
+    when (i.action) { "aviso" -> if (Aviso.prendido(c)) Aviso.mostrar(c); "widget" -> Widgets.refrescar(c) }
     Aviso.programar(c)
   }
 }
 
 /** Al prender el celular, cambiar la hora o actualizar la app, las alarmas se ponen de nuevo. */
 class Arranque : BroadcastReceiver() {
-  override fun onReceive(c: Context, i: Intent) { WidgetVersiculo.refrescar(c); Aviso.programar(c) }
+  override fun onReceive(c: Context, i: Intent) { Widgets.refrescar(c); Aviso.programar(c) }
 }

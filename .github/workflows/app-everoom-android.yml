@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [app-everoom]
-    paths: ["app-everoom/android/**", "app-everoom/comun/**", "app-everoom/fuentes/**", "app-everoom/herramientas/**", "app-everoom/pruebas/android.mjs", ".github/workflows/app-everoom-android.yml"]
+    paths: ["app-everoom/android/**", "app-everoom/comun/**", "app-everoom/fuentes/**", "app-everoom/herramientas/**", "app-everoom/widgets/**", "widgets-comun/**", "app-everoom/pruebas/android.mjs", ".github/workflows/app-everoom-android.yml"]
 permissions:
   contents: write
 concurrency: { group: "app-everoom-android-${{ github.ref }}", cancel-in-progress: true }
@@ -18,6 +18,7 @@ jobs:
         with:
           sparse-checkout: |
             app-everoom
+            widgets-comun
             habitat-web/assets
             habitat-web/biblioteca
       - uses: actions/setup-java@v4
@@ -35,7 +36,7 @@ jobs:
           mkdir -p /tmp/s
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
           gradle --no-daemon assembleDebug bundleRelease > /tmp/armado.txt 2>&1 || { grep -E "^e:|error:|FAILED|What went wrong" -A3 /tmp/armado.txt | head -60; tail -40 /tmp/armado.txt; echo "fallo=1" >> "$GITHUB_ENV"; }
-          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
+          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; grep -E "^e:|error:" /tmp/armado.txt > /tmp/s/errores.txt || true; ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
       - name: Abrirla en un Android de prueba
         if: env.fallo == ''
         timeout-minutes: 25

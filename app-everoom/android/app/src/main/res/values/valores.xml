@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Everoom</string>
-  <string name="widget_nombre">Versículo del día</string>
-  <string name="widget_detalle">Un versículo nuevo cada día. Tocalo para estudiarlo en Everoom.</string>
+  <string name="widget_versiculo">Versículo del día</string>
+  <string name="widget_versiculo_detalle">Un versículo por día. Pasá a otro con las flechas o tocalo para estudiarlo.</string>
+  <string name="widget_pregunta">Pregunta del día</string>
+  <string name="widget_pregunta_detalle">Contestá ahí mismo y mirá la explicación.</string>
+  <string name="widget_palabra">Palabra del día</string>
+  <string name="widget_palabra_detalle">Una palabra del hebreo o del griego. Tocala y mirá qué significa.</string>
+  <string name="widget_lampara">Tu lámpara</string>
+  <string name="widget_lampara_detalle">Tus días de estudio y por dónde seguir.</string>
+  <string name="widget_esdras">Preguntale a Esdras</string>
+  <string name="widget_esdras_detalle">Tres preguntas nuevas por día para empezar a charlar.</string>
   <string name="canal_versiculo">Versículo del día</string>
   <color name="fondo">#10251D</color>
   <color name="crema">#F6F0E4</color>

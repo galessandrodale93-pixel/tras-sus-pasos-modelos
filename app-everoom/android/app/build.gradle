@@ -13,6 +13,8 @@ android {
     buildConfigField 'String', 'DATOS', "\"${huella.datos}\""
     resourceConfigurations += ['es']
   }
+  // lo que comparten los widgets de Everoom y de Habitat
+  sourceSets { main { java.srcDirs += '../../../widgets-comun/kotlin'; res.srcDirs += '../../../widgets-comun/res'; assets.srcDirs += '../../../widgets-comun/assets' } }
   buildFeatures { buildConfig true }
   buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/W.Caja" android:id="@+id/caja">
+  <ImageView style="@style/W.Foto" android:id="@+id/foto" android:src="@drawable/fondo_esdras"/>
+  <ImageView android:id="@+id/esdras" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_gravity="bottom|end" android:layout_marginTop="14dp" android:src="@drawable/esdras" android:adjustViewBounds="true" android:scaleType="fitEnd" android:contentDescription="Esdras"/>
+  <LinearLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <ImageView style="@style/W.Letra" android:id="@+id/texto"/>
+    <TextView style="@style/W.Boton.Linea" android:id="@+id/p0" android:layout_width="wrap_content" android:layout_marginTop="7dp"/>
+    <TextView style="@style/W.Boton.Linea" android:id="@+id/p1" android:layout_width="wrap_content" android:layout_marginTop="7dp"/>
+    <TextView style="@style/W.Boton.Linea" android:id="@+id/p2" android:layout_width="wrap_content" android:layout_marginTop="7dp"/>
+  </LinearLayout>
+</FrameLayout>

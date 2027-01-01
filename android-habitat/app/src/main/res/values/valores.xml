@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Habitat</string>
+  <string name="widget_devocional">Devocional de hoy</string>
+  <string name="widget_devocional_detalle">El versículo, la pregunta y la oración del día, sin abrir la app.</string>
+  <string name="widget_tiempo">Tiempo con Dios</string>
+  <string name="widget_tiempo_detalle">Empezá y terminá tu tiempo desde la pantalla de inicio.</string>
+  <string name="widget_accesos">Habitat a mano</string>
+  <string name="widget_accesos_detalle">Seis accesos para entrar directo.</string>
   <color name="fondo">#10251D</color>
   <color name="icono">#FFFFFF</color>
   <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://www.habitat-cfm.org\"}}]</string>

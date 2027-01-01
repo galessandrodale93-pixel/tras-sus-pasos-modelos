@@ -76,7 +76,7 @@
   var css = '[data-a26=google],[data-a26=facebook],#gBtn,#fBtn,.lg-card .or{display:none!important}'
     + '.ea-p{position:fixed;z-index:31;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 104px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);background:#fbf8f2;color:#22302a;border:1px solid rgba(16,37,29,.14);border-radius:99px;padding:9px 16px;font:500 14px/1.3 Raleway,sans-serif;box-shadow:0 10px 30px rgba(16,37,29,.22);transition:opacity .3s}.ea-p i{flex:none;width:8px;height:8px;border-radius:50%;background:#b8904f}.ea-p button{min-height:44px;margin:-9px -6px -9px 0;padding:0 6px;color:#8a6528;font:600 14px Raleway,sans-serif;white-space:nowrap;background:none;border:0}.ea-p[hidden]{display:none}'
     + '.ea-c{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 30px 70px rgba(16,37,29,.1)}.ea-c>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:18px;border-bottom:1px solid var(--line)}.ea-c>div:last-child{border:0}.ea-c svg{width:44px;height:44px;padding:10px;border-radius:50%;background:var(--cream);fill:none;stroke:#8a6528;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ea-c b{display:block;font:500 22px/1.15 var(--se);color:var(--ink)}.ea-c span{display:block;font-size:15px;line-height:1.45;color:var(--mut);margin-top:3px}.ea-c .b{min-height:44px;padding:0 18px;letter-spacing:.04em;text-transform:none;font-size:14px}'
-    + '.ea-c .ho{grid-column:2/-1;display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px;color:var(--mut)}.ea-c .ho input{width:auto;min-height:44px}.ea-s{appearance:none;-webkit-appearance:none;position:relative;width:54px;height:32px;min-height:32px;border:0;border-radius:99px;background:#d9d4c8;transition:background .2s;padding:0;margin:0;cursor:pointer}.ea-s::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}.ea-s:checked{background:var(--sea)}.ea-s:checked::after{transform:translateX(22px)}'
+    + '.ea-c .ho{grid-column:2/-1;display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px;color:var(--mut)}.ea-c .ho input{width:auto;min-height:44px}.ea-c .ho.wi{flex-wrap:wrap;gap:8px;margin-top:12px}.ea-s{appearance:none;-webkit-appearance:none;position:relative;width:54px;height:32px;min-height:32px;border:0;border-radius:99px;background:#d9d4c8;transition:background .2s;padding:0;margin:0;cursor:pointer}.ea-s::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}.ea-s:checked{background:var(--sea)}.ea-s:checked::after{transform:translateX(22px)}'
     + '.ea-cu{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:20px;justify-content:center}.ea-cu button{min-height:44px;color:var(--mut);font-size:15px;text-decoration:underline;text-underline-offset:5px;background:none;border:0}'
     + '.ea-d{border:0;border-radius:22px;padding:26px 22px 20px;width:min(400px,calc(100vw - 28px));max-height:90vh;overflow:auto;background:var(--paper,#fbf8f2);color:var(--text,#22302a)}.ea-d::backdrop{background:rgba(10,26,22,.82)}.ea-d h3{font-size:27px;margin:0 0 10px}.ea-d p{font-size:16px;line-height:1.55;margin:0 0 16px}.ea-d .b{width:100%;margin-top:10px;letter-spacing:.04em;text-transform:none;font-size:15px}.ea-d [role=alert]{margin:8px 0 0;color:#a3402f;font-size:15px}.ea-d [role=alert]:empty{display:none}.ea-d textarea{width:100%;margin-top:10px}.ea-o{display:flex;align-items:center;gap:12px;min-height:46px;font-size:16px}.ea-o input{width:22px;height:22px;min-height:0;margin:0;accent-color:#2f6f6a}'
     + '.ea-av{display:block;min-height:44px;margin:2px 0 8px;color:var(--mut);font:500 14px var(--sa);text-decoration:underline;text-underline-offset:4px}'
@@ -116,11 +116,12 @@
     var S = v.querySelectorAll('.sc6'); if (!S.length) return;
     var s = document.createElement('section'); s.className = 'sc6 ea-se'; s.style.paddingTop = 0; S[0].after(s); rellena(s);
   }
+  var WID = [['Versiculo', 'Versículo'], ['Pregunta', 'Pregunta del día'], ['Palabra', 'Palabra del día'], ['Lampara', 'Tu lámpara'], ['Esdras', 'Esdras']];
   function rellena(s) {
     var A = E.avisos || {}, W = E.widget || {}, neg = A.on && E.permiso === 'no';
     s.innerHTML = '<div class="w"><div class="sch" style="margin-bottom:22px"><h2>Everoom en tu celular</h2></div><div class="ea-c">'
       + '<div>' + sv('dia') + '<p><b id="ea-t1">Versículo del día</b><span>' + (neg ? 'Los avisos de Everoom están apagados en los ajustes de tu celular.' : 'Te llega todos los días a la hora que elijas.') + '</span></p>' + (neg ? '<i></i><div class="ho"><button type="button" class="b" data-e="ajustes">Abrir los ajustes</button></div>' : '<input type="checkbox" role="switch" class="ea-s" data-e="avisos" aria-labelledby="ea-t1"' + (A.on ? ' checked' : '') + '>') + (A.on && !neg ? '<label class="ho">A las <input type="time" value="' + (A.hora || '08:00') + '" data-e="hora"></label>' : '') + '</div>'
-      + '<div>' + sv('wid') + '<p><b>Widget</b><span>' + (W.puesto ? 'Ya está en tu pantalla de inicio.' : IOS ? 'Mantené apretada la pantalla de inicio, tocá Editar, Agregar widget y buscá Everoom.' : 'El versículo del día en tu pantalla de inicio.') + '</span></p>' + (!IOS && !W.puesto && W.puede ? '<button type="button" class="b" data-e="widget">Agregar</button>' : '') + '</div>'
+      + '<div>' + sv('wid') + '<p><b>Widgets</b><span>' + (IOS ? 'Mantené apretada la pantalla de inicio, tocá Editar, Agregar widget y buscá Everoom. Hay cinco para elegir.' : 'Elegí cuál sumar a tu pantalla de inicio.') + '</span></p>' + (!IOS && W.puede ? '<div class="ho wi">' + WID.map(function (x) { return '<button type="button" class="b" data-e="widget" data-cual="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') + '</div>'
       + '<div>' + sv('sin') + '<p><b>Sin conexión</b><span>Las 13 traducciones, el hebreo y el griego, la enciclopedia y los mapas ya están en tu celular.</span></p></div></div>'
       + '<div class="ea-cu">' + (dentro() ? '<button type="button" data-e="salir">Cerrar sesión</button><button type="button" data-e="borrar">Borrar mi cuenta</button>' : '') + '<button type="button" data-e="privacidad">Privacidad</button></div></div>';
   }
@@ -133,25 +134,40 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.ea-se button[data-e]'); if (!b) return; var k = b.dataset.e;
     if (k === 'ajustes') llamar('ajustes').catch(calla);
-    else if (k === 'widget') llamar('widget').then(nuevo).catch(calla);
+    else if (k === 'widget') llamar('widget', { cual: b.dataset.cual }).then(nuevo).catch(calla);
     else if (k === 'privacidad') location.href = '/privacidad.html';
     else if (k === 'borrar') location.href = '/borrar-cuenta.html';
     else if (k === 'salir') { var sc = function (f) { if (window.HabitatAuth) return f(); var x = document.createElement('script'); x.src = '/assets/auth.js?v=2'; x.onload = f; document.head.appendChild(x); }; if (red) sc(function () { window.HabitatAuth.logout(); }); }
   });
 
-  // ---------- abrir un versículo desde el widget o el aviso
+  // ---------- abrir lo que se tocó en un widget o en el aviso: un versículo, un capítulo (c42.3), una lección (l0.1) o una pregunta para Esdras (e4)
+  var PREG = []; // las preguntas de widgets/preguntas-esdras.json; las pone armar-web.mjs
   function abrir(q) {
-    if (!/^\d{1,2}\.\d{1,3}\.\d{1,3}$/.test(q || '')) return;
+    if (!/^(\d{1,2}\.\d{1,3}\.\d{1,3}|l(\d{1,2}\.\d)?|c\d{1,2}\.\d{1,3}|e\d{0,2})$/.test(q || '')) return;
     var i = 0, t = setInterval(function () {
       if (!document.body || !document.body.dataset.v) { if (++i > 100) clearInterval(t); return; }
-      clearInterval(t); var b = document.createElement('button'); b.hidden = true; b.dataset.go = q; document.body.appendChild(b); b.click(); b.remove();
+      clearInterval(t); var k = q[0], r = q.slice(1);
+      if (k === 'e') return esdras(PREG[+r] && r ? PREG[+r] : '');
+      if (k === 'l') return leccion(r);
+      toque('go', k === 'c' ? r + '.1' : q, k === 'c');
     }, 100);
+  }
+  function toque(d, v, cap) { if (cap && typeof abre === 'function') { var p = v.split('.').map(Number); abre(p[0], p[1]); return; } var b = document.createElement('button'); b.hidden = true; b.dataset[d] = v; document.body.appendChild(b); b.click(); b.remove(); }
+  function leccion(r) { location.hash = '#camino'; var i = 0, t = setInterval(function () { var e = $('#vista [data-n9]'); if (!e && ++i < 80) return; clearInterval(t); if (e && r) toque('n9', r); }, 100); }
+  // la pregunta queda escrita: la manda la persona
+  function esdras(p) { var i = 0, t = setInterval(function () { var g = $('#gb'), q = $('#gq'); if ((!g || !q) && ++i < 80) return; clearInterval(t); if (!q) return; if ($('#gu').hidden) g.click(); setTimeout(function () { if (p) { q.value = p; q.dispatchEvent(new Event('input', { bubbles: true })); } q.focus(); }, 500); }, 100); }
+
+  // ---------- lo que muestra el widget de la lámpara: días de estudio, lección que sigue y capítulo abierto
+  function progreso() {
+    if (!EVEROOM) return; var js = function (k) { try { return JSON.parse(dato(k) || '{}') || {}; } catch (e) { return {}; } }, c = js('hb-cam'), s = js('hb-st'), n = '', l = '';
+    try { n = LB[s.b] ? LB[s.b] + ' ' + s.c : ''; } catch (e) {} try { var x = sig9(); l = x ? x.join('.') : ''; } catch (e) {}
+    llamar('progreso', { dias: Object.keys(c.d || {}).filter(function (k) { return c.d[k]; }).sort().slice(-400), leccion: l, cap: n ? s.b + '.' + s.c : '', libro: n }).catch(calla);
   }
 
   window.EveroomApp = {
     llamar: llamar, abrir: abrir,
     red: function (si) { if (red === !!si) return; red = !!si; pinta(); },
-    estado: function () { if (EVEROOM) llamar('estado').then(nuevo).catch(calla); }
+    progreso: progreso, estado: function () { if (EVEROOM) llamar('estado').then(nuevo).catch(calla); }
   };
 
   estilo();
@@ -159,12 +175,12 @@
     var m = $('meta[name=viewport]'); if (IOS && m && !/viewport-fit/.test(m.content)) m.content += ',viewport-fit=cover';
     pinta();
     if (!EVEROOM) { var v = document.createElement('button'); v.type = 'button'; v.className = 'ea-v'; v.textContent = 'Volver a Everoom'; v.onclick = function () { location.href = '/biblioteca.html'; }; document.body.appendChild(v); return; }
-    window.EveroomApp.estado(); if (C.abrir) abrir(C.abrir);
+    window.EveroomApp.estado(); setTimeout(progreso, 4000); if (C.abrir) abrir(C.abrir);
     new MutationObserver(tarjeta).observe($('#vista'), { childList: true });
     new MutationObserver(tarjeta).observe(document.body, { attributes: true, attributeFilter: ['data-v'] });
     new MutationObserver(ingreso).observe($('#lu'), { childList: true });
     new MutationObserver(avisos).observe($('#ch'), { childList: true, subtree: true });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) window.EveroomApp.estado(); });
+    document.addEventListener('visibilitychange', function () { progreso(); if (!document.hidden) window.EveroomApp.estado(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', listo); else listo();
 })();

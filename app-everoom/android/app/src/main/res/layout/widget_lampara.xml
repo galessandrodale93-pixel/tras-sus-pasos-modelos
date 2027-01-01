@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/W.Caja" android:id="@+id/caja">
+  <ImageView style="@style/W.Foto" android:id="@+id/foto" android:src="@drawable/fondo_lampara"/>
+  <LinearLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:id="@+id/fila" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+      <ImageView android:id="@+id/lampara" android:layout_width="104dp" android:layout_height="match_parent" android:src="@drawable/lampara" android:scaleType="fitCenter" android:contentDescription="Tu lámpara"/>
+      <LinearLayout android:id="@+id/lado" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="14dp">
+        <ImageView style="@style/W.Letra" android:id="@+id/texto"/>
+        <ImageView android:id="@+id/semana" android:layout_width="wrap_content" android:layout_height="34dp" android:adjustViewBounds="true" android:layout_marginBottom="2dp"/>
+      </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/abajo" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+      <TextView style="@style/W.Boton.Oro" android:id="@+id/leccion" android:layout_width="0dp" android:layout_weight="1" android:text="Hacer una lección"/>
+      <TextView style="@style/W.Boton.Linea" android:id="@+id/seguir" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Seguir leyendo"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

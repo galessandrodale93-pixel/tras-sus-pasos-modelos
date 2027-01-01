@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/W.Caja" android:id="@+id/caja">
+  <ImageView style="@style/W.Foto" android:id="@+id/foto" android:src="@drawable/fondo_pregunta"/>
+  <LinearLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+      <TextView style="@style/W.Rotulo" android:id="@+id/rotulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="PREGUNTA DEL DÍA"/>
+      <ImageView android:id="@+id/semana" android:layout_width="wrap_content" android:layout_height="18dp" android:adjustViewBounds="true"/>
+    </LinearLayout>
+    <ImageView style="@style/W.Letra" android:id="@+id/texto" android:layout_marginTop="8dp" android:layout_marginBottom="8dp"/>
+    <LinearLayout android:id="@+id/opciones" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="46dp" android:orientation="horizontal">
+        <TextView android:id="@+id/op0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp" android:background="@drawable/w_opcion" android:textColor="@color/w_crema" android:textSize="13.5sp" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end"/>
+        <TextView android:id="@+id/op1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp" android:background="@drawable/w_opcion" android:textColor="@color/w_crema" android:textSize="13.5sp" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:layout_marginStart="8dp"/>
+      </LinearLayout>
+      <LinearLayout android:layout_width="match_parent" android:layout_height="46dp" android:orientation="horizontal" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/op2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp" android:background="@drawable/w_opcion" android:textColor="@color/w_crema" android:textSize="13.5sp" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end"/>
+        <TextView android:id="@+id/op3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingStart="8dp" android:paddingEnd="8dp" android:background="@drawable/w_opcion" android:textColor="@color/w_crema" android:textSize="13.5sp" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:layout_marginStart="8dp"/>
+      </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/despues" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
+      <TextView style="@style/W.Boton.Oro" android:id="@+id/leer" android:layout_width="wrap_content" android:text="Leer el pasaje"/>
+      <TextView style="@style/W.Boton.Linea" android:id="@+id/otra" android:layout_width="wrap_content" android:layout_marginStart="8dp" android:text="Otra pregunta"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

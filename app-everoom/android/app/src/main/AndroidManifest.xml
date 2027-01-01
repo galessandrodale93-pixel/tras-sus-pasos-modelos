@@ -14,9 +14,25 @@
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|navigation">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
-    <receiver android:name=".WidgetVersiculo" android:exported="true" android:label="@string/widget_nombre">
+    <receiver android:name=".WidgetVersiculo" android:exported="false" android:label="@string/widget_versiculo">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_versiculo" />
+    </receiver>
+    <receiver android:name=".WidgetPregunta" android:exported="false" android:label="@string/widget_pregunta">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pregunta" />
+    </receiver>
+    <receiver android:name=".WidgetPalabra" android:exported="false" android:label="@string/widget_palabra">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_palabra" />
+    </receiver>
+    <receiver android:name=".WidgetLampara" android:exported="false" android:label="@string/widget_lampara">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lampara" />
+    </receiver>
+    <receiver android:name=".WidgetEsdras" android:exported="false" android:label="@string/widget_esdras">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_esdras" />
     </receiver>
     <receiver android:name=".Despertador" android:exported="false" />
     <receiver android:name=".Arranque" android:exported="false">

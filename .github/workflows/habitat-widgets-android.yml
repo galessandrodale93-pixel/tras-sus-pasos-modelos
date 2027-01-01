@@ -1,0 +1,58 @@
+name: Widgets de la app de Habitat para Android
+# Arma la app de Habitat (android-habitat) con sus widgets, la prueba en un Android simulado y deja las capturas en la rama habitat-widgets-salida. No sube nada a las tiendas.
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-everoom]
+    paths: ["android-habitat/**", "widgets-comun/**", ".github/workflows/habitat-widgets-android.yml"]
+permissions:
+  contents: write
+concurrency: { group: "habitat-widgets-android-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            android-habitat
+            widgets-comun
+            habitat-web/assets
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Armar
+        working-directory: android-habitat
+        run: |
+          mkdir -p /tmp/s; node ../widgets-comun/devocionales.mjs app/src/main/assets/devocionales.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+          gradle --no-daemon assembleDebug bundleRelease > /tmp/armado.txt 2>&1 || { grep -E "^e:|error:|FAILED|What went wrong" -A3 /tmp/armado.txt | head -60; echo "fallo=1" >> "$GITHUB_ENV"; }
+          tail -80 /tmp/armado.txt > /tmp/s/armado.txt; grep -E "^e:|error:" /tmp/armado.txt > /tmp/s/errores.txt || true; ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release 2>/dev/null | tee -a /tmp/s/armado.txt
+      - name: Abrirla en un Android de prueba
+        if: env.fallo == ''
+        timeout-minutes: 25
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null || true
+          echo no | avdmanager create avd -n e -k "system-images;android-35;google_apis;x86_64" -d pixel_6 > /dev/null
+          (emulator -avd e -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > /tmp/emu.txt 2>&1 &)
+          timeout 120 adb wait-for-device || { cat /tmp/emu.txt | tee /tmp/s/emu.txt; exit 1; }
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; sleep 15
+          adb shell "setprop persist.sys.locale es-AR; settings put system system_locales es-AR" || true
+          node widgets-comun/prueba-habitat.mjs android-habitat/app/build/outputs/apk/debug/app-debug.apk /tmp/s 2>&1 | tee /tmp/s/prueba.txt; r=${PIPESTATUS[0]}
+          adb logcat -d | grep -iE "habitat|chromium" | tail -150 > /tmp/s/registro.txt || true
+          [ "$r" = 0 ] || echo "fallo=1" >> "$GITHUB_ENV"
+      - name: Guardar capturas en habitat-widgets-salida
+        if: always()
+        run: |
+          cd /tmp/s && git init -q && git checkout -q -b habitat-widgets-salida && echo "${{ github.run_number }}" > version.txt
+          cp "$GITHUB_WORKSPACE"/android-habitat/app/build/outputs/apk/debug/app-debug.apk habitat-prueba.apk || true
+          git add -A && git -c user.name=armado -c user.email=noreply@github.com commit -qm "Widgets de Habitat, prueba (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" habitat-widgets-salida
+          [ -z "$fallo" ]

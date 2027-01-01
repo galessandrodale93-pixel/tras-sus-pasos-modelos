@@ -16,7 +16,8 @@ data class Versiculo(val q: String, val cita: String, val texto: String) {
       (j.getLong("desfase") to List(a.length()) { i -> a.getJSONObject(i).let { Versiculo(it.getString("q"), it.getString("r"), it.getString("t")) } }).also { datos = it }
     }
 
-    fun de(c: Context, ahora: Long = System.currentTimeMillis()): Versiculo = datos(c).let { (d, l) -> l[((ahora - d) / DIA % l.size).toInt()] }
+    fun dia(c: Context, ahora: Long = System.currentTimeMillis()): Long = (ahora - datos(c).first) / DIA
+    fun de(c: Context, ahora: Long = System.currentTimeMillis(), mas: Int = 0): Versiculo = datos(c).second.let { l -> l[Math.floorMod(dia(c, ahora) + mas, l.size.toLong()).toInt()] }
 
     /** Cuándo cambia: la medianoche de Argentina, igual que en la web. */
     fun proximo(c: Context, ahora: Long = System.currentTimeMillis()): Long = datos(c).first.let { ((ahora - it) / DIA + 1) * DIA + it }
