@@ -25,7 +25,9 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (r.mode === 'navigate' && new URL(u).origin === self.location.origin) {
-    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(P).then(c => c.put(r, cp)); return res; }).catch(() => caches.open(P).then(c => c.match(r)).then(m => m || caches.match('/jugar.html'))));
+    /* solo la página del juego, solo si vino bien y sin lo que lleve la dirección después del «?» (así no se junta una copia por cada link) */
+    const pg = new URL(u); if (!/^\/jugar(\.html)?\/?$/.test(pg.pathname)) return; const k = pg.origin + pg.pathname;
+    e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(P).then(c => c.put(k, cp)).catch(() => {}); } return res; }).catch(() => caches.open(P).then(c => c.match(k)).then(m => m || caches.match('/jugar.html', { ignoreSearch: true })).then(m => m || Response.error())));
   }
 });
 /* ---------- avisos sin servidor ----------

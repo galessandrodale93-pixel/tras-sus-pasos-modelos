@@ -9,7 +9,7 @@
    "q": "¿Ante qué sumo sacerdote fue llevado Jesús durante la noche?",
    "o": [
     "Caifás",
-    "Anás el escriba",
+    "Gamaliel",
     "Nicodemo",
     "Simeón"
    ],
@@ -600,6 +600,48 @@
    "id": "cru-isa"
   },
   {
+   "t": "mc",
+   "q": "¿Cuántas veces negó Pedro a Jesús?",
+   "o": [
+    "Tres",
+    "Una",
+    "Dos",
+    "Siete"
+   ],
+   "a": 0,
+   "exp": "Pedro negó conocerlo tres veces.",
+   "ref": "Lucas 22:54-62",
+   "id": "cru-p23"
+  },
+  {
+   "t": "mc",
+   "q": "¿Qué pasó cuando cantó el gallo?",
+   "o": [
+    "El Señor se dio vuelta y lo miró, y Pedro salió y lloró amargamente",
+    "Pedro se rió",
+    "Pedro sacó la espada",
+    "Pedro se fue a pescar"
+   ],
+   "a": 0,
+   "exp": "El Señor lo miró, y Pedro lloró amargamente.",
+   "ref": "Lucas 22:61-62",
+   "id": "cru-p24"
+  },
+  {
+   "t": "mc",
+   "q": "¿Dónde negó Pedro a Jesús?",
+   "o": [
+    "En el patio del sumo sacerdote",
+    "En el huerto de Getsemaní",
+    "En el templo",
+    "En Galilea"
+   ],
+   "a": 0,
+   "exp": "En el patio del sumo sacerdote, Pedro negó conocerlo tres veces.",
+   "ref": "Lucas 22:55",
+   "id": "cru-p25"
+  },
+  {
    "t": "reflect",
    "q": "Mientras lo crucificaban, Jesús perdonó, prometió el paraíso y cuidó a su mamá. ¿Qué te dice eso de su amor por vos?",
    "id": "cru-40"
@@ -649,20 +691,6 @@
   },
   {
    "t": "mc",
-   "q": "¿A quién le prometió Jesús que estaría con él en el paraíso?",
-   "o": [
-    "A uno de los criminales, arrepentido",
-    "A Pilato",
-    "Al oficial romano",
-    "A Pedro"
-   ],
-   "a": 0,
-   "exp": "Gracia para un criminal arrepentido a último momento.",
-   "ref": "Lucas 23:43",
-   "id": "cru-m03"
-  },
-  {
-   "t": "mc",
    "q": "La frase Dios mío, Dios mío, ¿por qué me has abandonado? es el comienzo de…",
    "o": [
     "El Salmo 22",
@@ -702,14 +730,6 @@
    "exp": "Es el versículo de esta etapa.",
    "ref": "Romanos 5:8",
    "id": "cru-m06"
-  },
-  {
-   "t": "tf",
-   "q": "Al pie de la cruz, Jesús encomendó a su mamá al cuidado de Juan.",
-   "a": true,
-   "exp": "Cuidó a su madre en medio del dolor.",
-   "ref": "Juan 19:26-27",
-   "id": "cru-m07"
   },
   {
    "t": "app",

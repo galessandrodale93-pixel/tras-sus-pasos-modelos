@@ -28,7 +28,7 @@ if os.path.exists(vf) and re.fullmatch(r'[0-9a-f]{40}', open(vf).read().strip())
 loader = ('<script>window.TSP_WIX=location.origin+"/kh/wix";window.TSP_SW_SCOPE="/jugar";'
           '(function(){var R="https://tsp-assets.galessandrodale-93.workers.dev/j/",F="https://rawcdn.githack.com/galessandrodale93-pixel/tras-sus-pasos-modelos/",PIN="' + pin + '";'
           'function go(v){if(window.__tspGo)return;window.__tspGo=1;var s=document.createElement("script");s.type="module";s.src=R+v+"/app/game.js";'
-          's.onerror=function(){var t=document.createElement("script");t.type="module";t.src=F+v+"/app/game.js";document.body.appendChild(t);};document.body.appendChild(s);}'
+          's.onerror=function(){var t=document.createElement("script");t.type="module";t.src=F+v+"/app/game.js";t.onerror=function(){window.khNoAbre&&khNoAbre();};document.body.appendChild(t);};document.body.appendChild(s);}'
           'var L="";try{L=localStorage.getItem("tsp:ver")||"";}catch(e){}if(!/^[0-9a-f]{40}$/.test(L))L=PIN;'
           'var to=setTimeout(function(){go(L);},9000);'
           'fetch("/api/kh-version",{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){clearTimeout(to);var v=/^[0-9a-f]{40}$/.test(j&&j.hash||"")?j.hash:L;try{localStorage.setItem("tsp:ver",v);}catch(e){}go(v);}).catch(function(){clearTimeout(to);go(L);});'
@@ -40,8 +40,7 @@ mf['start_url'] = '/jugar.html'; mf['scope'] = '/jugar'; mf['id'] = '/jugar.html
 json.dump(mf, open(os.path.join(OUT, 'kh', 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 open(os.path.join(OUT, 'jugar.html'), 'w', encoding='utf-8').write(h)
 # service worker en la raíz (con alcance /jugar, no toca el resto de la web)
-sw = open(os.path.join(SRC, 'tsp-sw.js'), encoding='utf-8').read().replace("caches.match('/')", "caches.match('/jugar.html')")
-open(os.path.join(OUT, 'tsp-sw.js'), 'w', encoding='utf-8').write(sw)
+shutil.copy(os.path.join(SRC, 'tsp-sw.js'), os.path.join(OUT, 'tsp-sw.js'))  # igual al de src: el respaldo sin señal ya apunta a /jugar.html
 # módulos de Wix (kit headless) con el cliente de Habitat
 for f in os.listdir(os.path.join(D, 'wix')):
     shutil.copy(os.path.join(D, 'wix', f), os.path.join(OUT, 'kh', 'wix', f))

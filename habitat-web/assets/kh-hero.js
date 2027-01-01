@@ -77,5 +77,5 @@ var EXP=[
   {k:'daniel',n:'VII',t:'Fieles en Babilonia',s:'Daniel y sus amigos frente al imperio.'}
 ];
 var box=document.getElementById('heroExp');
-if(box)box.innerHTML=EXP.map(function(e){return '<article class="hx-card '+(e.on?'on':'off')+'"'+(e.on?' data-play="ados"':'')+'><div class="bg" style="background:'+scene(e.k)+'"></div><span class="n">Expedición '+e.n+'</span><b>'+e.t+'</b><span class="s">'+e.s+'</span><span class="st">'+(e.on?LOCK+'Muy pronto':LOCK+'Sellada')+'</span></article>';}).join('');
+if(box)box.innerHTML=EXP.map(function(e){return '<article class="hx-card '+(e.on?'on':'off')+'"'+(e.on?' data-play="ados"':'')+'><div class="bg" style="background:'+scene(e.k)+'"></div><span class="n">Expedición '+e.n+'</span><b>'+e.t+'</b><span class="s">'+e.s+'</span><span class="st">'+(e.on?'Ya disponible':LOCK+'Sellada')+'</span></article>';}).join('');
 })();

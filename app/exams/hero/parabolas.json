@@ -638,29 +638,8 @@
    ],
    "a": 0,
    "exp": "Así se lee una parábola sin quedarse en la superficie.",
-   "id": "par-m02"
-  },
-  {
-   "t": "mc",
-   "q": "¿Por qué era escandaloso que el héroe del relato fuera un samaritano?",
-   "o": [
-    "Judíos y samaritanos tenían siglos de enemistad",
-    "Los samaritanos eran romanos",
-    "Los samaritanos no podían viajar",
-    "Era un sacerdote famoso"
-   ],
-   "a": 0,
-   "exp": "Diferían en dónde adorar a Dios y muchos judíos daban un rodeo para no pasar por Samaria.",
-   "ref": "Lucas 10:25-37",
-   "id": "par-m03"
-  },
-  {
-   "t": "tf",
-   "q": "En esa cultura un hombre mayor no corría en público, y por eso sorprende que el padre del pródigo corriera hacia su hijo.",
-   "a": true,
-   "exp": "El padre deja de lado su dignidad por amor a su hijo.",
-   "ref": "Lucas 15:20",
-   "id": "par-m04"
+   "id": "par-m02",
+   "espera": "voz"
   },
   {
    "t": "mc",
