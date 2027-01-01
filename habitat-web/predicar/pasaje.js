@@ -33,9 +33,12 @@ const palabras=async p=>{const[O,L]=await Promise.all([trae(`g/or-${p.b}.json`),
  return[...M.values()].map(y=>({...y,p:Math.min(y.n,4)*4+Math.max(0,10-Math.log2(+y.x[4]||1))-(/^[A-ZÁÉÍÓÚÑ]/.test(y.g)||+y.x[4]>900?14:0)})).sort((a,b)=>b.p-a.p)};
 const ordV=v=>{const L=[...v].sort((a,b)=>a-b);return 'v. '+(L.length>1?L.slice(0,-1).join(', ')+' y '+L.at(-1):L[0])};
 // la biblioteca une cada palabra con su traducción de forma automática: solo se muestra la que se repite, para no dar un sentido equivocado
+const NOG=/^(cosas?|pues|sin|con|por|que|para|como|una?|uno|los|las|del|se|sus?|no|ni|ya|as[ií])$/i;
 // en qué versículos del pasaje está de verdad esa traducción, en cualquiera de las cinco Biblias en español
 const FS=k=>`g/s${k[0].toLowerCase()}-${Math.floor(+k.slice(1)/400)}.json`,seguras=async(W,p)=>{const D={},T5=p?(await trae(`g/es-${p.b}.json`)).filter(x=>x[1]===p.c).map(x=>x[2]):[],en=(y,z)=>{const r=lin(z).slice(0,5);return r&&[...y.v].some(v=>T5.some(t=>lin5(t[v-1]||'').some(w=>w.startsWith(r)||w.length>3&&r.length===5&&w===r.slice(0,4))))};await Promise.all([...new Set(W.map(y=>FS(y.k)))].map(f=>trae(f).then(L=>L.forEach(x=>D[x[0]]=x)).catch(()=>{})));const ra=x=>lin(x).slice(0,4);
- return W.map(y=>{const d=y.d=D[y.k]||[],T=d[5]||[],mas=T[0]?.[1]||1,m=T.find(z=>ra(z[0])===ra(y.g));y.g=m&&m[1]*5>=mas&&en(y,y.g)?y.g:(T.find(z=>z[1]*5>=mas&&en(y,z[0]))||[''])[0];return y}).filter(y=>y.g)};
+ // de cada palabra, los sentidos posibles en orden; si dos del mismo versículo piden el mismo, queda en la más segura y la otra prueba el siguiente
+ const ca=y=>{const T=(y.d=D[y.k]||[])[5]||[],mas=T[0]?.[1]||1,ok=z=>z[1]*5>=mas&&!NOG.test(z[0])&&en(y,z[0]),m=T.find(z=>ra(z[0])===ra(y.g)&&ok(z));return[...(m?[[y.g,m[1]]]:[]),...T.filter(z=>z!==m&&ok(z))]},C=new Map(W.map(y=>[y,ca(y)])),pe=y=>(C.get(y)[0]?.[1]||0)/(+y.x[4]||1),us={};
+ [...W].sort((a,b)=>pe(b)-pe(a)).forEach(y=>{const g=(C.get(y).find(z=>![...y.v].some(v=>us[v]?.has(ra(z[0]))))||[''])[0];y.g=g;if(g)y.v.forEach(v=>(us[v]??=new Set).add(ra(g)))});return W.filter(y=>y.g)};
 const arch=(b,n)=>`Aparece ${n} ${n>1?'veces':'vez'} en el ${b<39?'Antiguo':'Nuevo'} Testamento.`;
 const HERG={
 dato:{n:"Un dato que impacte",i:HER15.dato.i,trae:async p=>{const[S,W]=await Promise.all([trae('datos/sabias.json').catch(()=>[]),palabras(p)]),R=await seguras(W.filter(y=>y.n>2&&+y.x[4]<900).map(y=>({...y})),p),o=S.filter(x=>x[0]===p.b&&x[1]===p.c&&x[2]>=p.a&&x[2]<=p.e).map(x=>['v. '+x[2],x[3]]);
@@ -44,7 +47,7 @@ dato:{n:"Un dato que impacte",i:HER15.dato.i,trae:async p=>{const[S,W]=await Pro
 textos:{n:"Otros textos que lo dicen",i:HER15.textos.i,trae:async p=>{const[X,B]=await Promise.all([trae(`g/xr-${p.b}.json`),todaB()]),por=p.e-p.a<3?5:p.e-p.a<9?2:1,o=[],ya=new Set;
  for(const[c,v,R]of X)if(c===p.c&&v>=p.a&&v<=p.e){let n=0;for(const[b,cc,a,e]of R){if(n>=por)break;if(b===p.b&&cc===p.c)continue;const k=b+'.'+cc+'.'+a,t=B[b]?.[cc]?.slice(a-1,Math.min(e||a,a+2)).join(' ');if(!t||ya.has(k))continue;ya.add(k);n++;o.push([`v. ${v} → ${L66[b][0]} ${cc}:${a}${e>a?'-'+Math.min(e,a+2):''}`,t])}}return o.slice(0,24)}},
 palabra:{n:"Qué significa esta palabra",i:HER15.palabra.i,trae:async p=>{const W=(await seguras((await palabras(p)).slice(0,26),p)).slice(0,14);
- return W.map(y=>{const d=y.d,otr=(d[5]||[]).filter(z=>z[1]>=Math.max(3,(+y.x[4]||0)*.05)&&z[1]*5>=((d[5].find(q=>q[0]===y.g)||[0,0])[1]||1)).map(z=>z[0]).filter(z=>z.length>3&&lin(z)!==lin(y.g)&&!/^(cosas?|haber|hacer|sobre|para|como|cual|pues|este|esta|aquel)$/.test(z)).slice(0,5);
+ return W.map(y=>{const d=y.d,otr=(+y.x[4]<10?[]:d[5]||[]).filter(z=>z[1]>=Math.max(3,(+y.x[4]||0)*.05)&&z[1]*5>=((d[5].find(q=>q[0]===y.g)||[0,0])[1]||1)).map(z=>z[0]).filter(z=>z.length>3&&lin(z)!==lin(y.g)&&!/^(cosas?|haber|hacer|sobre|para|como|cual|pues|este|esta|aquel)$/.test(z)).slice(0,5);
  return[`${ordV(y.v)} · ${y.g} · ${y.tr}`,`${d[8]?d[8].trim()+' ':''}${otr.length?`También se traduce ${otr.map(z=>'«'+z+'»').join(', ')}. `:''}${arch(p.b,+y.x[4]||1)}`,y.o]})}}};
 const EXEG=[
 ["¿Quién habla, a quién y en qué momento?","Buscá quién escribe o quién habla, a quiénes se dirige y qué está pasando. Muchas veces la respuesta está al comienzo del libro, o en los versículos de antes.","¿Qué estaban viviendo los que escuchaban?"],
