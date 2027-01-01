@@ -20,7 +20,7 @@
     return '<section class="or-s"><h3>Tus versículos para orar</h3>' + (v.length ? v.map(it).join('') : '<p>' + (r.length ? 'Marcá otro versículo en la Biblia para seguir orando.' : 'En la Biblia, tocá un versículo y elegí «Para orar». Te queda guardado acá.') + '</p><a class="mk-ir" href="/biblia.html">Abrir la Biblia</a>') + (r.length ? '<details class="mk-d"><summary>Oraciones respondidas (' + r.length + ')</summary>' + r.map(it).join('') + '</details>' : '') + '</section>';
   };
   M.activar = function (el, listo) {
-    el.querySelectorAll('[data-mr]').forEach(function (b) { b.onclick = function () { var L = varios(KO); L.forEach(function (x) { if (x.id === b.dataset.mr) x.r = x.r ? 0 : Date.now(); }); set(KO, L); listo(); }; });
+    el.querySelectorAll('[data-mr]').forEach(function (b) { b.onclick = function () { var L = varios(KO); L.forEach(function (x) { if (x.id === b.dataset.mr) x.r = x.r ? 0 : Date.now(); }); set(KO, L); document.dispatchEvent(new CustomEvent('habitat:hecho')); listo(); }; });
     el.querySelectorAll('[data-mq]').forEach(function (b) { b.onclick = function () { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = '¿Seguro?'; return; } set(KO, varios(KO).filter(function (x) { return x.id !== b.dataset.mq; })); listo(); }; });
   };
 

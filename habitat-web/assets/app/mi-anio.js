@@ -66,16 +66,16 @@
   /* ---------- lo que hay guardado ---------- */
   // lo que se cuenta solo: [nombre, unidad, sugerida, paso, tope]
   const CUENTA = { nd: ['Días con Dios', 'días', 150, 10, 365], dv: ['Devocionales', 'devocionales', 120, 10, 365], or: ['Orar por otros', 'oraciones', 80, 10, 999], ev: ['Los 4 Evangelios', 'capítulos', 89, 0, 89], lp: ['Lecciones para predicar', 'lecciones', 53, 1, 53], pd: ['Prédicas', 'prédicas', 12, 1, 199] };
-  const tiempos = a => { const L = js(ls('habitat:tiempos'), []); return (Array.isArray(L) ? L : []).filter(x => x && isFinite(x.i) && isFinite(x.s) && new Date(x.i).getFullYear() === a) };
+  const tiempos = a => { const L = H().suyo() ? js(ls('habitat:tiempos'), []) : []; return (Array.isArray(L) ? L : []).filter(x => x && isFinite(x.i) && isFinite(x.s) && new Date(x.i).getFullYear() === a) };
   // las prédicas dadas se anotan en Preacheroom: las de este aparato y las de la cuenta
-  const dadas = a => { const M = {}, L = js(ls('taller-recorrido-1'), []); (S.rec || []).concat(Array.isArray(L) ? L : []).forEach(x => { if (x && x.id && String(x.f).slice(0, 4) === String(a)) M[x.id] = x.f.slice(0, 10) }); return Object.values(M) };
+  const dadas = a => { const M = {}, L = H().suyo('sinc-pr') ? js(ls('taller-recorrido-1'), []) : []; (S.rec || []).concat(Array.isArray(L) ? L : []).forEach(x => { if (x && x.id && String(x.f).slice(0, 4) === String(a)) M[x.id] = x.f.slice(0, 10) }); return Object.values(M) };
   let MEMO = {};
   // los números de un año y los días en que pasó cada cosa
   function tot(a) {
     if (MEMO[a]) return MEMO[a];
     const Y = H().de(a), c = Y.c, n = Y.n, T = tiempos(a), R = dadas(a), D = new Set(Y.dias), esp = new Set, min = new Set, mm = f => +f.slice(0, 2) - 1, largo = o => Object.keys(o || {}).length;
     T.forEach(x => { const f = iso(new Date(x.i)).slice(5).replace('-', ''); D.add(f); esp.add(mm(f)) });
-    ['dv', 'cl', 'es', 'le', 'ay'].forEach(k => Object.values(c[k] || {}).forEach(f => esp.add(mm(f))));
+    ['dv', 'di', 'cl', 'es', 'le', 'ay'].forEach(k => Object.values(c[k] || {}).forEach(f => esp.add(mm(f))));
     ['lp', 'pf'].forEach(k => Object.values(c[k] || {}).forEach(f => min.add(mm(f))));
     Object.keys(Y.d || {}).forEach(f => Object.keys(Y.d[f]).forEach(k => (k === 'mp' ? min : esp).add(mm(f))));
     R.forEach(f => { D.add(f.slice(5, 7) + f.slice(8, 10)); min.add(+f.slice(5, 7) - 1) });
@@ -304,6 +304,7 @@
     if (!H().listo()) return seccion(`<p class="ma-mu ma-cen" style="padding:40px 0">${H().estado() === 'mal' ? 'Necesitamos internet para traer tus metas la primera vez. Apenas vuelva, aparecen acá.' : 'Buscando tus metas…'}</p>`);
     return seccion(bloqueLema(a), 'maLema') +
       seccion(`<div class="ma-hd"><span class="ma-k">${a > ANO() ? 'Lo que viene' : a < ANO() ? 'Lo que pasó' : 'Este año'}</span><h2 tabindex="-1">Mis metas de ${a}</h2><p class="ma-mu">${a < ANO() ? `Ese año viniste ${pl(tot(a).nd, 'día')}.` : fin() && a === ANO() && M.length ? 'Llegó diciembre. Abrí cada área y contá cómo terminó.' : 'Solo las ves vos. Las vamos mirando juntos durante el año.'}</p></div>${bloqueMetas(a)}`, 'metas') +
+      (window.HabitatInsignias && a <= ANO() ? seccion('<div class="ma-hd"><span class="ma-k">Para siempre</span><h2>Mis insignias</h2><p class="ma-mu">Se ganan con lo que hacés en los 3 espacios. Tocá una para ver cómo.</p></div><hr-insignias de="todas"></hr-insignias>', 'maIns') : '') +
       seccion(`<div class="ma-hd"><span class="ma-k">Todos tus años</span><h2>Mi biblioteca de años</h2></div>${estante()}${comparar()}`, 'maAnios') +
       seccion(`<div class="ma-pv"><h3>Mi año, guardado</h3><p>Guardamos qué días entraste y cuánto hiciste. Lo que escribís en tu diario, tus oraciones y tus notas queda afuera de este registro.</p><p>Tu versículo, tus metas y los nombres que anotes quedan en tu cuenta. En la web los ves solo vos, y los borrás cuando quieras. <a href="/privacidad.html#datos">Cómo cuidamos tus datos</a></p><p>Tu celular y tu computadora se suman solos.</p><label class="ma-sw">Guardar los días que entro y cuánto hago<input type="checkbox" id="maG"${H().guardar() ? ' checked' : ''}></label><div class="ma-et"><b>En mis metas quiero ver</b><div class="ma-ch">${[['pro', 'Lo profesional'], ['est', 'El estudio']].map(([k, t]) => `<button type="button" data-ma="etapa" data-v="${k}" aria-pressed="${cual() === k}">${t}</button>`).join('')}</div></div><p class="ma-mu" role="status">${ESTADO()}</p></div>`);
   }
@@ -321,12 +322,14 @@
   function pinta() {
     if (!H()) return; MEMO = {};
     // salió o ingresó otra persona: se cierra lo que tenía abierto
-    const q = dentro() ? 'si' + (ls('habitat:ses') || '') : ''; if (S.quien && S.quien !== q) { S.rec = null; Object.keys(BOR).forEach(k => delete BOR[k]); document.querySelectorAll('.ma-ho,.ma-ff,.ma-to').forEach(x => x.remove()); quietoB(false) } S.quien = q;
+    const q = dentro() ? 'si' + (ls('habitat:ses') || '') : ''; if (S.quien && S.quien !== q) { S.rec = null; if (window.HabitatInsignias) window.HabitatInsignias.rec = null; Object.keys(BOR).forEach(k => delete BOR[k]); document.querySelectorAll('.ma-ho,.ma-ff,.ma-to').forEach(x => x.remove()); quietoB(false) } S.quien = q;
     document.querySelectorAll('[data-mi-anio]').forEach(e => {
       const f = VISTA[e.dataset.miAnio]; if (!f) return; const fa = document.activeElement?.closest?.('[data-ma]'), q = fa && e.contains(fa) && sel(fa), x = $('.ma-es', e)?.scrollLeft, h = f();
       if (e.maH === h) return; e.maH = h; e.classList.add('ma'); e.innerHTML = h; if (x) $('.ma-es', e).scrollLeft = x; if (q) $('button' + q, e)?.focus({ preventScroll: true });
     });
-    if (!$('.ma-ho') && !$('.ma-ff') && $('[data-mi-anio=todo]') && dentro()) llego();
+    // si llegó buscando una parte («Ver mis insignias»), se baja hasta ahí apenas aparece
+    if (!S.bajo && location.hash.length > 1) { const p = document.getElementById(location.hash.slice(1)); if (p?.closest('[data-mi-anio]')) { S.bajo = 1; p.scrollIntoView() } }
+    if (!$('.ma-ho') && !$('.ma-ff') && !$('.ia-ff') && $('[data-mi-anio=todo]') && dentro()) llego();
   }
   // una meta que se cuenta sola llegó a su número: se festeja 1 vez, ya con lo último de la cuenta. Se anota aparte, sin tocar la meta
   function llego() { if (H().estado() !== 'ok') return; const a = ANO(), T = tot(a), m = metas(a).find(m => m.k && va(m, T) >= 1 && H().dato('f.' + m.id)?.o !== m.o); if (m && H().meta('f.' + m.id, { y: a, o: m.o })) fiesta(`${CUENTA[m.k][0]}${m.k === 'ev' ? '' : ': ' + num(m.o)}`, 'Llegaste a la meta que te habías puesto.') }
@@ -436,7 +439,7 @@
   // las prédicas dadas de otro aparato, para la meta de prédicas y para comparar años
   async function trae1() {
     if (!dentro() || !$('[data-mi-anio=todo]')) return; const C = window.HabitatAuth; try { const r = await C.api('GET', '/members/v1/members/my'), o = r.member && r.member.id; if (!o) return; const f = (await C.api('POST', '/wix-data/v2/items/query', { dataCollectionId: 'AppIntimidad', query: { filter: { title: { $startsWith: o + '~recorrido' } }, paging: { limit: 20, offset: 0 } } })).dataItems || [], M = {};
-      f.forEach(x => { const D = js(x.data?.datos, {}); Object.keys(D).forEach(i => { if (!M[i] || D[i][0] > M[i][0]) M[i] = D[i] }) }); S.rec = Object.keys(M).filter(i => M[i][1]).map(i => ({ id: +i, f: String(M[i][1].f) })); pinta() } catch { }
+      f.forEach(x => { const D = js(x.data?.datos, {}); Object.keys(D).forEach(i => { if (!M[i] || D[i][0] > M[i][0]) M[i] = D[i] }) }); S.rec = Object.keys(M).filter(i => M[i][1]).map(i => ({ id: +i, f: String(M[i][1].f) })); if (window.HabitatInsignias) window.HabitatInsignias.rec = S.rec; pinta(); window.HabitatInsignias?.revisa() } catch { }
   }
   window.HabitatMiAnio = { pinta };
   function ini() { if (!H()) return; pinta(); trae1(); const r = n => H().listo() ? recuerda() : n && setTimeout(r, 5000, n - 1); setTimeout(r, 4000, 12) }

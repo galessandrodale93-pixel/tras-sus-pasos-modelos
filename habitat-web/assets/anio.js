@@ -53,6 +53,8 @@
       var v = Object.assign({}, g[1]);
       if (g[1].h || p[1].h) { var h = v.h = Object.assign({}, p[1].h); Object.keys(g[1].h || {}).forEach(function (d) { var n = g[1].h[d], t = h[d]; if (t === undefined || Math.abs(n) > Math.abs(t) || (Math.abs(n) === Math.abs(t) && n > t)) h[d] = n; }); }
       if (g[1].am || p[1].am) { var m = v.am = Object.assign({}, p[1].am); Object.keys(g[1].am || {}).forEach(function (f) { m[f] = m[f] ? nuevo(m[f], g[1].am[f]) : g[1].am[f]; }); }
+      // una insignia se gana y se festeja 1 vez, la haya visto el aparato que la haya visto
+      if (/^in\./.test(i)) { v.v = g[1].v || p[1].v ? 1 : 0; if (p[1].f < v.f) v.f = p[1].f; }
       a[i] = [g[0], v];
     });
     return a;
@@ -61,7 +63,7 @@
   function firme(Y) { var f = function (o) { var r = {}; Object.keys(o).sort().forEach(function (k) { r[k] = Array.isArray(o[k]) || typeof o[k] !== 'object' ? o[k] : f(o[k]); }); return r; }; return JSON.stringify(f({ c: Y.c || {}, n: Y.n || {} })); }
 
   var guarda = function (L) { var a = (L || lee()).m.ajuste; return !(a && a[1] && a[1].g === 0); };
-  function anota(f) { var d = new Date(), L = lee(); if (!guarda(L)) return false; var Y = del(L, d.getFullYear()); if (f(Y, n2(d.getMonth() + 1) + n2(d.getDate())) === false) return false; L.s = 0; if (!pon(K, JSON.stringify(L))) return false; pronto(); return true; }
+  function anota(f) { var d = new Date(), L = lee(); if (!guarda(L)) return false; var Y = del(L, d.getFullYear()); if (f(Y, n2(d.getMonth() + 1) + n2(d.getDate())) === false) return false; L.s = 0; if (!pon(K, JSON.stringify(L))) return false; pronto(); setTimeout(function () { document.dispatchEvent(new CustomEvent('habitat:hecho')); }, 0); return true; } // insignias.js
   function graba(L) { L.s = 0; if (!pon(K, JSON.stringify(L))) return false; pronto(1500); return true; }
   var avisa = function () { document.dispatchEvent(new CustomEvent('habitat:metas')); };
   function pronto(ms) { if (!dentro()) return; clearTimeout(reloj); reloj = setTimeout(U.sync, ms || Math.max(4000, 45000 - (Date.now() - ult))); }
@@ -121,6 +123,10 @@
     guardar: function (b) { if (b != null) U.meta('ajuste', { g: b ? 1 : 0 }); return guarda(); },
     anios: function () { return Object.keys(lee().y).map(Number); },
     estado: function () { return est; },
+    // de quién es lo de este aparato. Los tiempos, los versículos para orar (sinc) y las prédicas (sinc-pr) tienen su propio dueño: solo valen si es la misma persona
+    quien: function () { return lee().o; },
+    suyo: function (k) { var o = lee().o; return !!o && obj(raw('habitat:' + (k || 'sinc'))).o === o; },
+    marca: function () { return raw(K); },
     // ya se sabe de quién es este aparato: hasta la primera vez que se lee la cuenta no se guardan metas
     listo: function () { return dentro() && !!lee().o; },
     sync: function () {

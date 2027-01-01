@@ -61,7 +61,7 @@ function guardar(e) { // de a uno por hoja, en orden
       else if (!lleno(e)) return;
       // si la vez anterior se guardó pero se cortó la respuesta, la hoja ya está: se sigue en esa
       if (!e._id && e._env) { var ya = (await pedir(rango(new Date(new Date(e.f).setHours(0, 0, 0, 0)), new Date(new Date(e.f).setHours(24, 0, 0, 0))))).filter(function (x) { return !x.stepId && !x.title && x.texto === e._env; })[0]; if (ya) e._id = ya._id; }
-      e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null; e._ant = an;
+      e._env = txt; var id = await X.saveEntry(Object.assign({}, e, { texto: txt })); if (!e._id) e._id = id; e._base = txt; e._env = null; e._ant = an; if (window.HabitatAnio && txt.trim() && dk(new Date()) === dk(e.f)) window.HabitatAnio.una('di', dk(e.f)); // solo el día, para la insignia del diario
       if (an != null && !e._sucia) e._v = setTimeout(function () { repasa(e); }, 2500);
       if (!e._sucia) { saca(e._k); estado(e, 'Guardado'); } else guardar(e);
     } catch (x) { e._sucia = true; estado(e, e._lleno ? 'Sin conexión y sin lugar en el aparato: copiá lo que escribiste' : 'Sin conexión: queda guardado en este aparato'); clearTimeout(e._t); e._t = setTimeout(function () { guardar(e); }, 15000); }
