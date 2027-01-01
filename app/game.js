@@ -386,16 +386,27 @@ async function pushCloud(){
     if(svN===n)porMandar.delete(p.id);khTutores(p,cs);
   }catch(e){console.warn(e);clearTimeout(saveT);saveT=setTimeout(pushCloud,8000);}
 }
+/* jugó en dos aparatos y cada copia tiene algo que la otra no (una parada hecha sin señal, por ejemplo): a la que va adelante («a») se le suma lo que solo está en la otra.
+   Son cosas que una vez hechas quedan: paradas, misiones, desafíos aprobados, estrellas, objetos, lugares secretos y prendas. Lo que se gasta (dinero, comida, casa) queda como en «a». Devuelve si sumó algo */
+function une(a,b){let n=0;const m=Math.max,O=k=>a[k]=a[k]||{},L=k=>a[k]=a[k]||[];
+  for(const k of ['done','missions','items','secrets'])for(const x in b[k]||{})if(!O(k)[x]&&(b[k][x]||!(x in a[k]))){a[k][x]=b[k][x];n++;}
+  for(const x in b.games||{})if(b.games[x]>(O('games')[x]||0)){a.games[x]=b.games[x];n++;}
+  for(const x in b.exams||{}){const e=b.exams[x],y=O('exams')[x];if(e&&(!y||e.passed&&!y.passed)){a.exams[x]=e;n++;}}
+  for(const x in b.regions||{}){const e=b.regions[x],y=O('regions')[x];if(e&&(!y||e.complete&&!y.complete)){a.regions[x]={...y,...e,trivia:m(e.trivia||0,y&&y.trivia||0)};n++;}}
+  for(const k of ['visited','medals','maps','verses'])for(const x of b[k]||[])if(!L(k).includes(x)){a[k].push(x);n++;}
+  for(const [k,c] of [['badges','course'],['relics','n']])for(const x of b[k]||[])if(x&&!L(k).some(y=>y[c]===x[c])){a[k].push(x);n++;}
+  const bolsa=(a.surv&&a.surv.bag&&a.surv.bag.own)||[];for(const x of (b.gear&&b.gear.own)||[]){const g=O('gear');g.own=g.own||[];if(!g.own.includes(x)&&!bolsa.includes(x)){g.own.push(x);n++;}}
+  if(n){if(a.mact&&(a.missions||{})[a.mact.id])a.mact=null;const gv=m(avance(a),avance(b))+1;for(const k of ['trivia','bonus','best','lvSeen','playMs'])a[k]=m(a[k]||0,b[k]||0);a.gv=gv;}return n>0;}
 function fromItem(it){
   let st={},loc=null,av={};
   try{st=JSON.parse(it.estado||'{}');}catch(e){}
   try{loc=JSON.parse(localStorage.getItem(CACHE+':'+it._id)||'null');}catch(e){}
   try{av=JSON.parse(it.avatar||'{}');}catch(e){}
   const cloud={...blank(),...st},local=loc?{...blank(),...loc}:null;
-  /* gana la copia que llegó más lejos en el juego. Empate (o perfiles viejos, sin horas): la que tiene más hecho, y después la de más minutos */
+  /* va adelante la copia con más juego encima. Empate (o perfiles viejos, sin horas): la que tiene más hecho, y después la de más minutos. De la otra se suma lo que falte */
   const hecho=p=>Object.keys(p.done).length+gamesTotal(p)+Object.keys(p.missions||{}).length+Object.keys(p.exams||{}).length;
-  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0;if(useLocal)porMandar.add(it._id);
-  return {...(useLocal?local:cloud),id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
+  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0,p=useLocal?local:cloud;let sumo=false;try{sumo=!!local&&une(p,useLocal?cloud:local);}catch(e){console.warn(e);}if(useLocal||sumo)porMandar.add(it._id);
+  return {...p,id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=s=>document.querySelector(s);
