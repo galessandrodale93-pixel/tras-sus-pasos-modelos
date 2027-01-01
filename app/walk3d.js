@@ -7748,11 +7748,11 @@ function kEtapaDest(r) {
   const m = S.markers[gatePend(r)]; return m ? { x: m.position.x, z: m.position.z, ic: '🏆', name: 'Hacé el desafío de la etapa', sub: 'Ya tenés todo lo que hace falta.' } : null;
 }
 /* lo que conviene hacer ahora, en orden: comer si hace falta, la misión aceptada, las épicas empezadas y la historia */
-/* Hero: el Desafío que quedó para «Más tarde» sigue en la lista; cerca del portal va primero y, más lejos, después de la historia. El que pide Humildad que todavía no tiene no se ofrece: eso lo explica el portal */
+/* Hero: el Desafío que quedó para «Más tarde» sigue en la lista. Va primero si está cerca y ya se puede hacer; si no, después de la historia, con lo que falta. Con varios pendientes: el que se puede hacer y está cerca, el que se puede hacer, el de acá, el más viejo. El que pide Humildad que todavía no tiene no se ofrece: eso lo explica la puerta de la etapa */
 function etapaGoal() {
-  const g = G(), p = g.P(), r = g.REGIONS.findIndex((R, i) => (p.visited || []).includes(R.id + '-gate') && !((p.regions || {})[R.id] || {}).complete && !(g.humNeed && g.humNeed(i) > ((p.attr || {}).hum || 0))), m = r >= 0 && S.markers[gatePend(r)]; if (!m) return null;
-  const nm = g.REGIONS[r].name, a = S.av.position, f = examReq(r, false).filter(x => x.have < x.need).map(x => x.label);
-  return { hot: Math.hypot(m.position.x - a.x, m.position.z - a.z) < 80, ic: '🏆', t: 'Te espera el Desafío de ' + nm, sub: f.length ? 'Antes te falta: ' + f.join(' · ') : 'Está en el portal de esa etapa. Con él cerrás el capítulo.', b: 'Ver camino', fn: () => guiaWp(m.position.x, m.position.z, 'Desafío de ' + nm) };
+  const g = G(), p = g.P(), a = S.av.position, L = []; g.REGIONS.forEach((R, r) => { const m = S.markers[R.id + '-gate']; if (!m || !(p.visited || []).includes(R.id + '-gate') || ((p.regions || {})[R.id] || {}).complete || g.humNeed && g.humNeed(r) > ((p.attr || {}).hum || 0)) return; L.push({ m, nm: R.name, cerca: Math.hypot(m.position.x - a.x, m.position.z - a.z) < 80, f: examReq(r, false).filter(x => x.have < x.need).map(x => x.label) }); });
+  const q = L.find(x => x.cerca && !x.f.length) || L.find(x => !x.f.length) || L.find(x => x.cerca) || L[0]; if (!q) return null; const { m, nm, f } = q;
+  return { hot: q.cerca && !f.length, ic: '🏆', t: 'Te espera el Desafío de ' + nm, sub: f.length ? 'Antes te falta: ' + f.join(' · ') : 'Está al final de esa etapa. Con él la completás.', b: 'Ver camino', fn: () => guiaWp(m.position.x, m.position.z, 'Desafío de ' + nm) };
 }
 function guiaGoals() {
   const g = G(), out = [], hx = !!S.hx;
