@@ -16,7 +16,7 @@ const CORRE = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="c
 const K = window.KHA = { on: false, tapa: false, calla: false, paso: '' };
 let W = null, S = null, T = null, A = null, css = null;
 
-export function toca(P) { const q = new URLSearchParams(location.search).get('apertura'); if (q === '0') return false; if (q === '1') return true; const i = P.inicio; return !Object.keys(P.done || {}).length && !!(i ? i.on && !i.fin && !i.g && i.ap !== 2 : true); }
+export function toca(P) { const nv = performance.getEntriesByType('navigation')[0], q = new URL((nv && nv.name) || location.href).searchParams.get('apertura'); /* la portada limpia la dirección: se mira la de cuando se abrió */ if (q === '0') return false; if (q === '1') return true; const i = P.inicio; return !Object.keys(P.done || {}).length && !!(i ? i.on && !i.fin && !i.g && i.ap !== 2 : true); }
 /* los estilos y el video se piden antes, mientras se arma el mundo */
 export function prepara() { if (css) return; css = $c('link'); css.rel = 'stylesheet'; css.href = new URL('./apertura.css', import.meta.url).href; document.head.appendChild(css); }
 const calidad = () => { const c = navigator.connection || {}, t = matchMedia('(pointer: coarse)').matches; if (c.saveData || /2g|3g/.test(c.effectiveType || '') || c.downlink < 2) return 360; return t || navigator.deviceMemory < 4 || c.downlink < 5 ? 480 : innerWidth * devicePixelRatio > 1700 ? 1080 : 720; };
@@ -30,13 +30,16 @@ export async function abre(w) {
     arma(); marca('ap-llega'); const f = film(I.ap === 1);
     await sinNada(); if (W.viva() !== yo) throw 0;
     await f.corre(); if (W.viva() !== yo) throw 0;
-    I.ap = 1; W.save(); await corrida(f); if (W.viva() !== yo) throw 0;
+    I.ap = 1; W.save(); await pronto(); if (W.viva() !== yo) throw 0; await corrida(f); if (W.viva() !== yo) throw 0;
     I.ap = 2; W.save(); await historia(); marca('ap-fin');
   } catch (e) { if (e) { console.warn('apertura', e); marca('ap-falla'); } I.ap = I.ap || 2; }
   cierra(); return true;
 }
 /* la pesca de la carga y la sala se van primero; el corto ya espera negro debajo */
 const sinNada = () => new Promise(q => { const t0 = Date.now(), v = () => { if ((!document.querySelector('#kp:not(.chau),.v3lobby:not(.off):not(.out)') || Date.now() - t0 > 20000) && !parado()) q(); else setTimeout(v, 120); }; v(); });
+
+/* el mundo muestra lo nuevo recién a los 1,5 s de empezar a dibujarlo: se espera eso detrás del negro, así la lluvia y las lámparas están desde el primer instante (con el botón a la vista ya pasó) */
+const pronto = () => new Promise(q => { const t0 = Date.now(), v = () => { if (!A || (A.fr > 7 && A.v0 && Date.now() - A.v0 > 1900) || Date.now() - t0 > 5000) q(); else setTimeout(v, 80); }; v(); });
 
 /* ---------- el corto ---------- */
 function film(visto) {
@@ -70,7 +73,7 @@ const spr = (e, o, col) => { const m = new T.Sprite(new T.SpriteMaterial({ map: 
 /* el charco de luz sigue el relieve del suelo */
 function charco(x, z, r) { const h = S.W.hAt, g = new T.PlaneGeometry(r * 2, r * 2, 14, 14); g.rotateX(-Math.PI / 2); const P = g.attributes.position, y0 = h(x, z); for (let i = 0; i < P.count; i++) P.setY(i, h(x + P.getX(i), z + P.getZ(i)) + .06 - y0); const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: A.G1, color: '#FF9A40', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); m.position.set(x, y0, z); m.renderOrder = 3; A.g.add(m); return m; }
 function arma() {
-  for (const k in M) delete M[k]; const g = new T.Group(); g.userData.keep = 1; S.scene.add(g); A = { g, L: [], t: 0, pr: 3.1, re: -1, cl: 1, llu: 1, chis: null, oc: new Set() }; const h = (x, z) => S.W.hAt(x, z); A.G1 = halo();
+  for (const k in M) delete M[k]; const g = new T.Group(); g.userData.keep = 1; g.userData.ape = 1; /* se ve desde el primer cuadro */ S.scene.add(g); A = { g, L: [], t: 0, pr: 3.1, re: -1, cl: 1, llu: 1, chis: null, oc: new Set() }; const h = (x, z) => S.W.hAt(x, z); A.G1 = halo();
   /* pilas de piedra con su cuenco, una cada 8 m, de un lado y del otro del camino */
   A.c = new T.CatmullRomCurve3(RUTA.map(([x, z]) => new T.Vector3(x, 0, z))); A.lar = A.c.getLength(); const n = Math.round(A.lar / 8), mt = mat('p', { color: '#5E666C', roughness: 1 }), mc = mat('b', { color: '#8A5A3A', roughness: .9, side: T.DoubleSide }), st = new T.BoxGeometry(.5, .24, .42), pl = new T.SphereGeometry(.17, 10, 6, 0, 6.283, 1.35, 1.6);
   for (let i = 0; i < n; i++) {
@@ -94,21 +97,22 @@ function arma() {
 }
 /* con la tormenta no hay nadie afuera ni carteles ni luces de otras cosas: se guardan y vuelven al terminar */
 function limpia() { const a = S.av.position, no = o => { if (o.visible) { o.visible = false; A.oc.add(o); } };
-  S.scene.children.forEach(o => { if (o === S.W.sky || o === S.av || o === A.g || o === A.ele || !o.visible || o.isLight || o.isInstancedMesh || (o.userData && o.userData.terrain)) return; const q = o.position; if (o.isSprite) return no(o); if (o.isMesh) { const k = o.geometry; if (k.type === 'CylinderGeometry' && o.material.transparent && k.parameters.height >= 3) no(o); return; } if (Math.hypot(q.x - a.x, q.z - a.z) < 60) { let sk = 0; o.traverse(m => { if (m.isSkinnedMesh) sk = 1; }); if (sk) no(o); } });
+  S.scene.children.forEach(o => { if (o === S.W.sky || o === S.av || o === A.g || o === A.ele || !o.visible || o.isLight || o.isInstancedMesh || (o.userData && o.userData.terrain)) return; const q = o.position; if (o.isSprite) return no(o); if (o.isGroup && o.children.length < 7 && o.children.some(c => c.isSprite)) return no(o); /* las marcas que brillan */ if (o.isMesh) { const k = o.geometry; if (k.type === 'CylinderGeometry' && o.material.transparent && k.parameters.height >= 3) no(o); return; } if (Math.hypot(q.x - a.x, q.z - a.z) < 60) { let sk = 0; o.traverse(m => { if (m.isSkinnedMesh) sk = 1; }); if (sk) no(o); } });
   ((S.sv && S.sv.picks) || []).forEach(no); [S.belenStar, S.wpObj, S.wpArrow, S.advStar].concat(...(S.doors || []).map(o => [o.g, o.ar])).forEach(o => o && no(o)); }
 /* la llama y la luz de la lámpara que lleva en la mano */
-function lampara(si) { try { const l = S.av.userData.h3.lamp; l.children.forEach(o => { if (o.isPointLight) { if (o.userData.i0 == null) o.userData.i0 = o.intensity; o.intensity = si ? o.userData.i0 : 0; } else if (o.material && o.material.isMeshBasicMaterial) o.visible = si; }); } catch (e) {} }
+function lampara(si, luz = si) { try { const l = S.av.userData.h3.lamp; l.children.forEach(o => { if (o.isPointLight) { if (o.userData.i0 == null) o.userData.i0 = o.intensity; o.intensity = luz ? o.userData.i0 : 0; } else if (o.material && o.material.isMeshBasicMaterial) o.visible = si; }); } catch (e) {} }
 /* corre en cada cuadro, justo antes de dibujar */
 function tick(dt, t) {
-  if (!A) return; A.t += dt; const a = S.av.position, f = S.yaw, sx = Math.sin(f), cz = Math.cos(f), corre = K.paso !== 'fin', fl = .92 + Math.sin(t * 13) * .05 + Math.sin(t * 7.3) * .04, d = Math.hypot(a.x - A.fu.x, a.z - A.fu.z);
+  if (!A) return; A.t += dt; A.fr = (A.fr || 0) + 1; if (!A.v0 || Date.now() - A.ul > 1e4) { A.v0 = Date.now(); A.fr = 0; } A.ul = Date.now(); const a = S.av.position, f = S.yaw, sx = Math.sin(f), cz = Math.cos(f), corre = K.paso !== 'fin', fl = .92 + Math.sin(t * 13) * .05 + Math.sin(t * 7.3) * .04, d = Math.hypot(a.x - A.fu.x, a.z - A.fu.z);
   for (const l of A.L) { if (!l.on && K.paso === 'corre' && Math.hypot(l.x - a.x, l.z - a.z) < 9) { l.on = t; nota(A.n = (A.n || 0) + 1); }
     const e = l.on ? t - l.on : 0, k = l.on ? Math.min(1, e / .22) : 0, b = l.on ? 1 + Math.exp(-e * 3.2) * 1.5 : 0, q = fl * (1 + Math.sin(t * 9 + l.x) * .04); l.g.scale.setScalar(Math.max(.6, 2.6 * k * b * q)); l.g.material.opacity = .9 * k; l.n.scale.setScalar(Math.max(.2, .5 * k * q)); l.n.material.opacity = k; l.p.material.opacity = .6 * k * Math.min(1.7, b); }
-  A.plf.intensity = 12 * fl; A.B[0].scale.setScalar(Math.max(2.8, Math.min(22, d * .22)) + Math.sin(t * 1.1) * .4); A.B[1].scale.setScalar(Math.max(.9, Math.min(4.5, d * .05))); { const y = A.fu.y + Math.max(.75, Math.min(2, d * .06)); A.B[0].position.y = A.B[1].position.y = y; }
+  A.plf.intensity = corre && A.luz.intensity > 0 ? 0 : 12 * fl; A.B[0].scale.setScalar(Math.max(2.8, Math.min(22, d * .22)) + Math.sin(t * 1.1) * .4); A.B[1].scale.setScalar(Math.max(.9, Math.min(4.5, d * .05))); { const y = A.fu.y + Math.max(.75, Math.min(2, d * .06)); A.B[0].position.y = A.B[1].position.y = y; }
   /* terminada la historia, Eleazar se va cuando nadie lo mira de cerca o cuando vuelve en el capítulo */
   if (!corre) { if (A.ele && (d > 16 || W.cinePaso())) { W.saca(A.ele); A.ele = null; } return; }
-  for (const id in S.markers) S.markers[id].visible = false; ((S.sv && S.sv.picks) || []).forEach(o => { o.visible = false; }); if ((A.li = (A.li || 0) + dt) > .6) { A.li = 0; if (K.paso === 'corre') limpia(); }
-  /* su luz: cálida en el piso, y cerca del fuego manda el fuego */
-  const k = Math.max(0, Math.min(1, (d - 9) / 8)) * (K.paso === 'corre' || !K.paso ? 1 : 0); A.kl = (A.kl == null ? 1 : A.kl) + (k - (A.kl == null ? 1 : A.kl)) * Math.min(1, dt * 3); A.luz.position.set(a.x + sx * .55 + cz * .45, a.y + 1.15, a.z + cz * .55 - sx * .45); if (A.kl < .06 && !k) A.kl = 0; /* apagada del todo: en los celulares hay una sola luz y tiene que ser la del fuego */ A.luz.intensity = 9 * fl * A.kl; A.sue.position.set(a.x + sx * .6, S.W.hAt(a.x, a.z) + .03, a.z + cz * .6); A.sue.material.opacity = .32 * fl * A.kl;
+  for (const id in S.markers) S.markers[id].visible = false; ((S.sv && S.sv.picks) || []).forEach(o => { o.visible = false; }); if ((A.li = (A.li || 0) + dt) > .6) { A.li = 0; if (K.paso === 'corre') limpia(); } A.oc.forEach(o => { o.visible = false; });
+  /* su luz: cálida en el piso. Al llegar, esa misma luz pasa a ser la del fuego (en los celulares hay una sola y no puede haber un tramo a oscuras) */
+  const sola = !K.paso || K.paso === 'corre', k = sola ? Math.max(0, Math.min(1, (d - 5) / 9)) : 0, e = 1 - k; A.luz.position.set(a.x + sx * .55 + cz * .45, a.y + 1.15, a.z + cz * .55 - sx * .45); A.luz.position.lerp(A.plf.position, e); A.luz.distance = 14 + 9 * e; A.luz.intensity = (9 + 7 * e) * fl;
+  A.sue.position.set(a.x + sx * .6, S.W.hAt(a.x, a.z) + .03, a.z + cz * .6); A.sue.material.opacity = Math.max(0, .32 * fl * k);
   /* la lluvia afloja a medida que llega, y se corta cuando la lámpara se enciende */
   if (K.paso === 'corre') A.llu = Math.max(.35, Math.min(1, (d - 4) / 45)); else if (K.paso) A.llu = Math.max(0, A.llu - dt * .3);
   if (A.ru) A.ru.gain.setTargetAtTime(A.llu > .01 ? .03 + .2 * A.llu : .0001, A.ac.currentTime, .4);
@@ -141,7 +145,7 @@ function corrida(f) {
     const dedo = matchMedia('(pointer: coarse)').matches; setTimeout(() => A && dice('Tu lámpara se apagó. Corré hasta la casa.', dedo ? 'Mové la palanca para correr' : 'Corré con las flechas o con W A S D', 6500), 700);
     let cerca = false, mejor = 1e9, t0 = performance.now(), fin = false; const yo = S;
     const llega = () => { if (fin) return; fin = true; clearInterval(iv); removeEventListener('keydown', tecla); marca('ap-casa'); b.classList.remove('on'); x.hidden = true; t.classList.remove('on'); K.paso = 'luz'; S.joy.x = S.joy.y = 0; S.keys = {};
-      for (const q of A.L) if (!q.on) q.on = S.t || 1; lampara(true); try { W.hace(['M_Cheering'], 1.6); } catch (e) {} el.querySelector('.ape-fl').classList.add('on'); el.classList.add('luz'); [0, 4, 7, 12].forEach((n, i) => setTimeout(() => nota(NOT.indexOf(n) + 3, .14, 1.6), i * 130));
+      for (const q of A.L) if (!q.on) q.on = S.t || 1; lampara(true, false); /* la llama se ve; mientras dura la escena alumbra el fuego */ try { W.hace(['M_Cheering'], 1.6); } catch (e) {} el.querySelector('.ape-fl').classList.add('on'); el.classList.add('luz'); [0, 4, 7, 12].forEach((n, i) => setTimeout(() => nota(NOT.indexOf(n) + 3, .14, 1.6), i * 130));
       setTimeout(ok, 2300); };
     const tecla = e => { if (cerca && /^(Enter|Space|KeyE)$/.test(e.code)) { e.preventDefault(); llega(); } };
     b.onclick = llega; addEventListener('keydown', tecla); x.onclick = () => { marca('ap-salta2'); const [px, pz] = RUTA[6]; S.av.position.x = px; S.av.position.z = pz; S.gy = S.cy = null; S.camOk = 0; llega(); };

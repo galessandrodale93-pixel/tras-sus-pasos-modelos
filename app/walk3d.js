@@ -1922,7 +1922,7 @@ function precFiltra(V) {
   const now = performance.now(); if (!PREC.t0 || PREC.sc !== S.scene) { PREC.t0 = now; PREC.sc = S.scene; } if (now - PREC.t0 < 12000) return V; /* al entrar se prepara todo junto, detrás de la sala de espera */
   let pid = 0, sal = null; const R = S.renderer;
   for (let i = 0; i < V.length; i++) { const o = V[i]; let va = true; if (!(o === S.av || o.isLight || o.isCamera || PREC.ok.get(o) === o.children.length)) { const u = o.userData || {};
-      if (u.terrain || u.wm || u.hero || u.h3 || u.crowd || u.arr) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
+      if (u.terrain || u.wm || u.hero || u.h3 || u.crowd || u.arr || u.ape) PREC.ok.set(o, o.children.length); /* la gente nunca se esconde */ else { const pe = PREC.pe.get(o); if (pe) { if (pe.m && precFin(pe)) pe.fin = 1; if (pe.fin || now - pe.t > 1500) { PREC.pe.delete(o); PREC.ok.set(o, o.children.length); } else va = false; }
         else if (precListo(o)) PREC.ok.set(o, o.children.length); else { va = false; if (pid < 2) { pid++; const q = { t: now, fin: 0 }; PREC.pe.set(o, q); (PREC.L = PREC.L || []).push([o, q]); } } } }
     if (!va && !sal) sal = V.slice(0, i); else if (va && sal) sal.push(o); }
   return sal || V;
@@ -11037,7 +11037,7 @@ function v3fail(msg, baja, paso) { try { if (window.KP) window.KP.quita(); } cat
 /* LA APERTURA (app/apertura): el corto «La última red» y la corrida bajo la lluvia, solo para quien recién empieza en Hero. Mientras dura, lo demás espera */
 function aperOn() { return !!(window.KHA && window.KHA.on); }
 async function apertura() {
-  const g = G(), P = () => g.P(); let sala = ''; try { sala = sessionStorage.getItem('tsp:join') || ''; } catch (e) {} if (!S || !S.hx || !H3.ok || sala || MODO.k === 'multi' || MODO.k === 'amigos') return;
+  const g = G(), P = () => g.P(); let sala = ''; try { sala = sessionStorage.getItem('tsp:join') || ''; } catch (e) {} const md = (window.KHMODO && !window.KHMODO.ya && window.KHMODO.k) || MODO.k; if (!S || !S.hx || !H3.ok || sala || md === 'multi' || md === 'amigos') return;
   const m = await withTO(import(new URL('./apertura/apertura.js', import.meta.url).href), 8000, 'apertura'); if (!S || !m.toca(P())) return; const me = S;
   m.abre({ S, THREE, P, inicio: iniP, save: () => g.save(), viva: () => S, parado: () => PARADO.matches, blocked: blockedAt, glow: glowSpr, dot: dotTex, haz: softBeam, luz: (...a) => new PLuz(...a), ctx: fxCtx, vol: () => mixV('sfx'), fogata: ambCamp, cine, cinePaso: () => CINE.st && CINE.on ? CINE.st : null, hace: h3do,
     casa: () => vHouse(rng(41), { w: 6.4, d: 5, h: 3.1, yard: false, upper: false, tone: '#E8D9BF' }), pone: (H, x, z, rot, y, cols) => { if (H.armar) H.armar(); H.g.position.set(x, y, z); H.g.rotation.y = rot; me.scene.add(H.g); H.cols.forEach(c => cols.push(wBox(x, z, rot, ...c))); },
