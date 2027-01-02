@@ -59,6 +59,7 @@ p{margin:0}
 .burger{display:none;background:none;border:0;color:var(--cream);width:44px;height:44px;cursor:pointer}
 .burger span{display:block;height:2px;background:currentColor;margin:6px 8px;transition:.3s}
 @media (max-width:1240px){.brand small{display:none}}
+@media (min-width:1181px) and (max-width:1420px){.top .wrap{gap:14px}.nav-main>a,.nav-side>a,.nav .dd>.ddt{letter-spacing:.07em;padding:12px 8px}.nav .kh,.nav .in{padding:12px 12px}}
 @media (max-width:1180px){
   .burger{display:block}
   .top .wrap{display:flex;justify-content:space-between;gap:16px}

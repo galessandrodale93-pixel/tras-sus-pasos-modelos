@@ -106,7 +106,7 @@
   /* Cuenta nueva: desde qué espacio llegó y si marcó «Quiero recibir novedades». Se avisa al volver del ingreso; el servidor descarta las cuentas que ya existían. */
   function origen() {
     var r = '', kh = false; try { r = sessionStorage.getItem('habitat:ret') || window.__ret || ''; kh = !!sessionStorage.getItem('kh:compuCon'); } catch (e) {}
-    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/(preacheroom|armar-devocional)/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion|mi-anio)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
+    return kh || /^\/(juego|jugar|compu|kids-hero)/.test(r) ? 'Kids & Hero' : /^\/(biblioteca|biblia)/.test(r) ? 'Everoom' : /^\/(iglesias\.|i\/)/.test(r) ? 'Iglesias' : /^\/(preacheroom|armar-devocional)/.test(r) ? 'Preacheroom' : /^\/(intimidad|diario|intercesion|mi-anio)/.test(r) ? 'Deeperoom' : /^\/comunidad\./.test(r) ? 'Comunidad' : 'Campus';
   }
   function alta() {
     try {
