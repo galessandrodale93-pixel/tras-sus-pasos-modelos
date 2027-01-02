@@ -49,6 +49,14 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 - De «Jugar» al control, en la nube sin placa: Hero 21,4 → 18,7 s (dos parejas), Kids 21,4 → 19,7 (cinco). Kids no llegó a los 2 s pedidos: no se anuncia que entra más rápido. Esas corridas tenían la prueba rara puesta.
 - Lo del 30/12 que Control no había juzgado (relato cortado y aviso de calidad) no se juzgó esta noche: sin partidas nuevas no había con qué.
 
+## Ronda 7 · 02/01/2027 (base 015967cc, en línea desde las 17:20 del 01/01)
+
+- **Android 7 días: 27 partidas, mediana 53, 2 debajo de 25. Los 7 anteriores: 28, mediana 26, 13 debajo.** Desde el 25/12 a las 18:18: 33, mediana 52, 5 debajo. Desde el 28/12: 13, mediana 56, ninguna debajo. Desde el 31/12 a las 05:47: 3 (moto g200 57, edge 60 pro 60, moto g32 con Adreno 610 y 4 GB 30, la mitad de las muestras lentas). iPhone 7 días: 3, mediana 59. Los más flojos (Mali-G57 de 2 GB, PowerVR GE8320) siguen sin volver.
+- **De «mundo y flora» a jugar en Android: 18, 20 y 77 s** (antes, mediana 41 en 60). Tres visitas: no demuestra nada. De 14 visitas de Android, 8 se fueron en la primera pantalla y una en la carga.
+- «Tu primer camino»: las 3 de Android terminan en 1 de 3; un iPhone llegó a terminarlo. Sin reportes ni errores.
+- El 01/01 otra conversación publicó unas 60 correcciones y la pesca durante la carga. No rehacerlas.
+- **Uno aceptado por Control: alturas guardadas de la tierra lejana (`f58176a0`), en la rama, sin publicar.** Tres quedaron afuera por la vara (ver «Falló»). No hubo prueba rara: la elegida dependía de un cambio que no pasó. Pasaron las 10 pruebas de código, `inicio`, `iniciokids`, `celular`, `kids`, `guiakidscel` y `arranque`. `kidscurso` no se corrió. **Nada probado en un celular real.**
+
 ## Publicado
 
 - 26/12/2026, 10:50, con el sí de Gui: Getsemaní de noche y la tecla «(E)» (`3387086b` en `carga-viva`). Vuelta atrás: `877783ab`. En la próxima ronda, comparar las partidas de antes y después de esa hora.
@@ -63,13 +71,20 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 ## Abierto
 
 - **Suelo pintado fuera del hilo del juego (`6ac20630`, segundo intento `644a1cd3`, revertido).** Gasta 98 % menos (Hero 523 y 575 → 5 y 6 ms, Kids 409 y 438 → 8 y 1) y, cerrando la imagen al soltar la franja, no queda ninguna suelta en 20 franjas (`pintado_vivas.py`). **Volvió atrás por la imagen:** en celulares flojos el camino y el pasto quedan borrosos. Hoy esas franjas se ven a 2048: el achique a 512 nunca las alcanza, porque busca la textura en el material y está en `userData`. «Diferencia 0» comparaba 512 contra 512, no contra lo que se ve. **Para retomarla:** el mismo cambio sin achicar, 50 % menos y foto igual a la base.
-- **Primera candidata de la próxima ronda: la tierra lejana (`olFar`) frena 500 a 676 ms seguidos con el jugador recién entrado** (nube). Cortar por tiempo, también el tramo final de normales, y frenar si se cambia de modo a la mitad. Mirar el horizonte los primeros 20 s.
-- Multitud horneada (`crowdBake`, 1,3 a 1,6 s de la carga): multiplicar cada hueso una sola vez. Ganaría 0,6 a 0,8 s (estimado). Probarla con `huella.py`.
+- **Primera candidata: multitud horneada (`parches/2027-01-02-multitud.patch`).** Está hecha y el mundo queda idéntico (`huella.py`, 0 diferencias en Hero y Kids). Baja de 1.185 a 700 ms: 40 % menos. Quedó afuera por 15 a 19 ms, porque la vara pedía 500. Control tiene que poner la vara de nuevo antes de volver a medir, y falta comparar cerca a la gente de Belén y Jerusalén.
+- **Getsemaní en Kids, casi negro: lo mejor que se vio es subir 2,5 veces el mínimo de luz de luna (`nq` en `pintTint`), solo en Kids.** Pasto de 13 a 33, azulado, los pastores casi iguales (59,5 a 60,7) y la loma sigue de noche. No pasa «sin aplanar» (desvío 16,8 a 11), pero ese desvío venía del negro contra las piedras: hace falta otra medida. Foto `2027-01-02-getsemani-kids-luna.jpg`. Falta mirar de cerca el ángel y las antorchas.
+- **Tierra lejana, lo que falta:** los tramos siguen siendo de 90 a 135 ms en la nube y de 350 a 625 con el procesador 4 veces más lento. Cortarlos por tiempo ya está escrito (`parches/2027-01-02-tierra-lejana-por-tiempo.patch`, peor tramo 30 a 44 ms, malla idéntica), pero el horizonte tarda 3 a 5 s más. Idea: empezarlo detrás de la pantalla de carga. Trampa: `lejana.py` frena el procesador recién después de entrar, así que ese resultado saldría favorecido.
+- **La calidad se decide también mientras la pesca tapa el mundo:** `loop` llama a `qFrame` aunque siga `v3lb`, y esas muestras entran en `KhStats`. Visto en el código, sin medir: `__fxKeep=1` lo apaga en los guiones. Hace falta un guion propio, con `__noLobby` sacado.
+- Con el mundo ya listo, la pesca hace esperar hasta 11 s al jugador nuevo y 4 al que vuelve (topes del código, sin medir). Es obra del 01/01 pedida por Gui: pregunta para él.
+- Agua casi blanca en Medio: 61 % de píxeles casi blancos en Galilea Kids. Candidata: pasar a luz lineal los colores de `waterEnv`.
+- En Hero, desde que termina el primer camino, «¡Feliz Navidad! Abrí la ventana» va antes que la historia. En Kids va después.
+- Hero: de un salto de Getsemaní a la tumba o al Gólgota queda la noche puesta. `dayTick` no vuelve a pintar si el número de la noche no cambió. Visto con el teletransporte de las pruebas; falta ver si pasa viajando en el juego.
 - En Hero, dos carteles iguales arriba («Nazaret · 64 m» y «64 pasos») tapan buena parte de la luz. Esconder la brújula solo si marca el mismo lugar que la flecha.
 - La luz del destino ahora se nota también detrás de los personajes en la historia de entrada de Hero. Ver si conviene bajarla ahí.
 
 ## Funcionó
 
+- **La tierra lejana calculaba unas 3 veces las mismas alturas.** Cada punto mira 5, 81 o 169 lugares y los vecinos miran los mismos. Ahora se guardan en 25 filas que se pisan al avanzar. Malla idéntica (`lejana.py`, huella de posición, normal, color, mezcla e índices, Hero y Kids). Trabajo total 61 a 66 % menor; la peor traba recién entrado, Hero 371-376 → 127-136 ms y Kids 273 → 83-91 (con el procesador 4 veces más lento, 1.609-1.670 → 472-625 y 1.206-1.233 → 352-354); el horizonte aparece en la mitad del tiempo. De paso, un armado viejo ya no se mete en el mundo nuevo al pasar de Kids a Hero. **Son tirones más cortos, no resueltos.**
 - **La carga armaba 4.254 casas para dejar 172** (Kids 4.051 para 164): construía cada casa entera antes de saber si entraba. Ahora anota las piezas y arma solo las que quedan: 1,7 a 2 s menos en la nube. Mundo idéntico (`huella.py`, 0 diferencias en unos 9.000 objetos, choques y adornos).
 - **El relieve recalculaba siempre las mismas esquinas del ruido.** Tabla fija de 48 KB y no calcular lo que se multiplica por cero: 1,05 a 1,25 s menos de cuentas en la nube. 0 valores distintos en 4 millones y huella 0.
 - **«Seguí la luz» y la luz más fuerte era otra.** El haz de Nazaret medía 1 px y a 11 m brillaba el pedernal; también un faro de curso y el haz navideño de la estrella de Belén. Hasta terminar la primera parada solo se ve la del destino, más ancha cuanto más lejos. Contra el rival más fuerte: Hero 0,02 → 3,13 veces, Kids 0,57 → 9,82. `luz.py`. El pedernal vuelve al terminar esa parada, no el primer camino entero: quien queda en «2 de 3» tiene que poder prender fuego. Se juzga con los jugadores.
@@ -94,6 +109,9 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Falló
 
+- **Tierra lejana cortada por tiempo.** El tirón desaparece (30 a 44 ms), pero con el procesador 4 veces más lento el horizonte tarda más: Hero 15 → 19,5-38 s, Kids 11 → 13,6-29, según el tramo sea de 8, 28 o 36 ms. La vara permitía 2 s más.
+- **Multitud, multiplicar cada hueso una sola vez.** Solo eso gana 95 ms de 1.190, no los 500 a 800 estimados: el tiempo se iba en leer los puntos de a uno y en las normales. El segundo intento, con números sueltos, ganó 480 (ver «Abierto»).
+- **Kids, noche más clara con la luz general (`f3b58732`, revertido).** Getsemaní cumplía los números (13 → 34), pero los pastores de Belén quedaban como un día nublado (84 → 132) y la loma de atrás, verde de día bajo cielo negro. La luz general toca todo; hay que tocar solo el suelo pintado.
 - **Prueba rara: primer minuto en calma (franjas de plantas lejanas de a una por segundo en aparatos flojos).** El pico baja 2 % en Hero y 9 % en Kids; se pedía 40 %. El pico lo dan las franjas cercanas, que no pueden esperar, y la franja vacía cerca duró más. Una pareja por modo, sin guardar en la rama.
 - **El cartel de ayuda pisa el botón de comer (Hero) y el álbum (Kids).** Sumar esos botones a los obstáculos los libera, pero la ayuda sube 22 px y en Kids, con el cartel de la estación y un relato abiertos, el relato queda encimado con «Tu próximo paso». Volvió atrás. Para volver a probar: acomodar los tres carteles juntos y medir cartel contra cartel, no solo contra botones; los botones sueltos son `.v3surv .sv-btn`, `.v3kalb` y `.v3kbld`.
 - **Prueba rara: mirar a los cuatro lados detrás de la sala, antes de jugar**, para que el primer giro no prepare cosas nuevas. Se pedía 50 % menos y no llegó: programas 7 y 7 → 5 y 5 en Hero, 10 y 8 → 9 y 6 en Kids; texturas 22 y 34 → 24 y 29, y 23 y 22 → 17 y 17. Casi todo lo nuevo llega por descarga después de entrar, no por girar. Nunca se guardó en la rama.
@@ -119,6 +137,9 @@ Una sola para los tres. Se lee entera antes de cada ronda. Cada entrada: qué se
 
 ## Trampas de método
 
+- Esperar con `grep` sobre un guion largo no muestra nada hasta que termina: dejarlo en segundo plano con su registro. Así se perdieron 10 minutos dos veces.
+- Una ganancia estimada mirando una sola función no sirve de vara: primero mirar el perfil (`carga.py` deja el `.cpuprofile`) y ver qué parte se puede sacar.
+- Hero flojo en Jerusalén varía solo de 755 mil a 1,04 millones de triángulos, y en Getsemaní, de 478 a 629 mil.
 - Al comparar una imagen «sin pérdida», la referencia es lo que el jugador ve hoy, no lo que el código dice que hace. Mirar siempre la foto.
 - `carga.py` con `SIN_PLACA=1` varía hasta 3 s entre corridas iguales: dos parejas no alcanzan para el total; para una función sola sí.
 - `huella.py`: si dos corridas de la base no coinciden, una descarga llegó antes. Repetir hasta tener dos iguales.

@@ -1,0 +1,65 @@
+diff --git a/app/walk3d.js b/app/walk3d.js
+index a524dce2..93cbb8fe 100644
+--- a/app/walk3d.js
++++ b/app/walk3d.js
+@@ -758,30 +758,43 @@ function olInit(HW, Q, hx) {
+   OL.X1 = HW.X1; OL.kk = hx ? 1 : .5; OL.Z1 = HW.Z1; OL.Z0 = HW.Z0; OL.dz = HW.dz; OL.TZ = 32 * HW.dz; OL.mat = HW.terrain.material; OL.seg = Q.tg > 1.8 ? 22 : 28; OL.on = true; OL.tiles.clear(); OL.mt = null; OL.hx = hx; OL.R = hx ? 300 : 230;
+   const h1 = HW.hAt; HW.hAt0 = h1; HW.hAt = (x, z) => olH(h1, x, z); HW.mtnH = null;
+   OL.sg.clear(); OL.sites = []; const PL = OL.plan || []; PL.forEach(p => { p.y = HW.hAt(p.x, p.z); }); PL.forEach(p => olSiteAdd({ x: p.x, z: p.z, r: p.r, y: p.y, dirt: p.dirt, id: p.id }));
+-  OL.far = null; let esp = 0; const lej = () => { if (!S && esp++ < 60) { setTimeout(lej, 1500); return; } try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }; setTimeout(lej, 4000); /* si el mundo todavía se está armando, espera */
++  OL.far = null; const ficha = OL.ficha = {}; /* un armado viejo que quedó esperando no se mete en el mundo nuevo */ let esp = 0; const lej = () => { if (OL.ficha !== ficha) return; if (!S && esp++ < 60) { setTimeout(lej, 1500); return; } try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }; setTimeout(lej, 4000); /* si el mundo todavía se está armando, espera */
+ }
+ /* tierras lejanas: una malla gruesa (24 m) de todo lo de afuera y de las montañas del borde, un poco hundida para que las parcelas de detalle la tapen donde existen.
+    Sin esto, desde la cima del monte (donde la niebla se abre para ver los reinos) más allá de 300 m no había suelo y se veía una llanura vacía */
+ /* la malla gruesa nunca tiene que quedar por encima del suelo de detalle: donde el relieve cambia mucho (el pie de la montaña,
+    el cañón del desierto, el sendero tallado en la ladera) cada punto toma el más bajo de alrededor. Antes, ahí aparecía
+    «un plano arriba del otro» y parecía que el jugador quedaba adentro de la montaña */
+-function olFarH(HW, x, z, ST) { const h = HW.hAt(x, z), B = TRL.bb, tr = B && x > B.x0 - 40 && x < B.x1 + 40 && z > B.z0 - 40 && z < B.z1 + 40;
+-  if (!tr) { const q = [HW.hAt(x + 12, z), HW.hAt(x - 12, z), HW.hAt(x, z + 12), HW.hAt(x, z - 12)]; if (Math.max(h, ...q) - Math.min(h, ...q) < 2.5) return h; }
+-  const st = tr ? 4 : 6; let m = h; for (let a = -ST; a <= ST; a += st) for (let c = -ST; c <= ST; c += st) m = Math.min(m, HW.hAt(x + a, z + c)); return m - .6; }
++/* H(a, c): altura a tantos metros del punto. Los vecinos piden los mismos lugares una y otra vez: olFar los guarda */
++function olFarH(H, x, z, ST) { const h = H(0, 0), B = TRL.bb, tr = B && x > B.x0 - 40 && x < B.x1 + 40 && z > B.z0 - 40 && z < B.z1 + 40;
++  if (!tr) { const q = [H(12, 0), H(-12, 0), H(0, 12), H(0, -12)]; if (Math.max(h, ...q) - Math.min(h, ...q) < 2.5) return h; }
++  const st = tr ? 4 : 6; let m = h; for (let a = -ST; a <= ST; a += st) for (let c = -ST; c <= ST; c += st) m = Math.min(m, H(a, c)); return m - .6; }
++/* se arma de a tramos de 8 ms (hasta 36 si el aparato ya va lento, para que el horizonte no tarde): entera frenaba medio segundo o más por tramo, con el jugador recién entrado */
+ function olFar(HW) {
+-  if (OL.far || !S || !S.scene) return; const ST = 24, X2 = XW + 420, za = OL.Z0 - 700, zb = OL.Z1 + 700, NX = Math.round(2 * X2 / ST), NZ = Math.round((zb - za) / ST), n = (NX + 1) * (NZ + 1);
+-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), SP = new Float32Array(n * 4), U = new Float32Array(n * 2); let j = 0;
+-  const step = () => { if (!S || !S.scene) return; const j1 = Math.min(NZ + 1, j + 24);
+-    for (; j < j1; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -X2 + i * ST, z = za + j * ST, h = olFarH(HW, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
+-      P.set([x, h - 1.2, z], k * 3); U.set([x / 16, z / 16], k * 2); const wr = mt * sstep(8, 30, h) * .8, wy = Math.max(.25 + no * .3, mt * .5), wg = (1 - wr) * (1 - wy * .9), tt = wg + wy + wr || 1; SP.set([wg / tt, wy / tt, 0, wr / tt], k * 4); const v = .84 + no * .24; C.set([v, v, v], k * 3); }
+-    if (j <= NZ) { setTimeout(step, 30); return; }
+-    const BL = new Map(), core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
+-    for (let jj = 0; jj < NZ; jj++) for (let i = 0; i < NX; i++) { const a = jj * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1, xa = -X2 + i * ST, za2 = za + jj * ST; if (core(xa, za2) && core(xa + ST, za2) && core(xa, za2 + ST) && core(xa + ST, za2 + ST)) continue; const q = (jj >> 4) * 4096 + (i >> 4); let L = BL.get(q); if (!L) BL.set(q, L = []); L.push(a, c, b, b, c, d); }
+-    const I = []; BL.forEach(L => { for (const k of L) I.push(k); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('splat', new THREE.BufferAttribute(SP, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
+-    /* en bloques de 384 m que comparten puntos y normales: entera eran 45.792 triángulos en cada cuadro aunque la cámara viera unos 3.000 */
+-    OL.far = []; const V = new THREE.Vector3(), at = g.attributes; BL.forEach(L => { const sg = new THREE.BufferGeometry(), bb = new THREE.Box3(); for (const n in at) sg.setAttribute(n, at[n]); sg.setIndex(L); for (const k of L) bb.expandByPoint(V.fromBufferAttribute(at.position, k)); sg.boundingBox = bb; sg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+-      const m = new THREE.Mesh(sg, OL.mat); m.userData.terrain = 1; m.userData.keep = 1; m.userData.monte = 1; /* que el ahorro no lo saque: desde la cumbre se ve hasta el borde */ m.renderOrder = -1; m.matrixAutoUpdate = false; m.updateMatrix(); S.scene.add(m); OL.far.push(m); }); };
+-  OL.far = 1; setTimeout(step, 1500);
++  if (OL.far || !S || !S.scene) return; OL.far = 1; const ficha = OL.ficha, it = olFarArma(HW, S.scene);
++  let fin = 0;
++  const olFarPaso = () => { if (!S || !S.scene || OL.ficha !== ficha) return; const t = performance.now(), tope = Math.min(36, Math.max(8, (t - fin) * .4)); while (performance.now() - t < tope) if (it.next().done) return; fin = performance.now(); setTimeout(olFarPaso, 16); };
++  setTimeout(olFarPaso, 1500);
++}
++function* olFarArma(HW, scene) {
++  const ST = 24, X2 = XW + 420, za = OL.Z0 - 700, zb = OL.Z1 + 700, NX = Math.round(2 * X2 / ST), NZ = Math.round((zb - za) / ST), n = (NX + 1) * (NZ + 1);
++  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), SP = new Float32Array(n * 4), U = new Float32Array(n * 2);
++  const core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
++  /* alturas cada 2 m, solo las 25 filas que alcanza un punto: se pisan al avanzar */
++  const GW = NX * 12 + 25, G = new Float64Array(GW * 25), T = new Int32Array(25).fill(-1); let i = 0, j = 0, x = 0, z = 0;
++  const H = (a, c) => { const r = j * 12 + 12 + c / 2, f = r % 25, o = f * GW; if (T[f] !== r) { T[f] = r; G.fill(NaN, o, o + GW); } const k = o + i * 12 + 12 + a / 2; let v = G[k]; if (v !== v) v = G[k] = HW.hAt(x + a, z + c); return v; };
++  for (j = 0; j <= NZ; j++) for (i = 0; i <= NX; i++) { x = -X2 + i * ST; z = za + j * ST; if (core(x - ST, z - ST) && core(x + ST, z - ST) && core(x - ST, z + ST) && core(x + ST, z + ST)) continue; /* en medio del valle no se dibuja */
++    const k = j * (NX + 1) + i, h = olFarH(H, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
++    P.set([x, h - 1.2, z], k * 3); U.set([x / 16, z / 16], k * 2); const wr = mt * sstep(8, 30, h) * .8, wy = Math.max(.25 + no * .3, mt * .5), wg = (1 - wr) * (1 - wy * .9), tt = wg + wy + wr || 1; SP.set([wg / tt, wy / tt, 0, wr / tt], k * 4); const v = .84 + no * .24; C.set([v, v, v], k * 3); yield; }
++  /* en bloques de 384 m que comparten puntos y normales: entera eran 45.792 triángulos en cada cuadro aunque la cámara viera unos 3.000 */
++  const BL = new Map(); for (let jj = 0; jj < NZ; jj++) { for (let ii = 0; ii < NX; ii++) { const a = jj * (NX + 1) + ii, b = a + 1, c = a + NX + 1, d = c + 1, xa = -X2 + ii * ST, za2 = za + jj * ST; if (core(xa, za2) && core(xa + ST, za2) && core(xa, za2 + ST) && core(xa + ST, za2 + ST)) continue; const q = (jj >> 4) * 4096 + (ii >> 4); let L = BL.get(q); if (!L) BL.set(q, L = []); L.push(a, c, b, b, c, d); } yield; }
++  /* las normales, con las mismas cuentas que three.js (computeVertexNormals) y en el mismo orden */
++  for (const L of BL.values()) { for (let q = 0; q < L.length; q += 3) { const a = L[q] * 3, b = L[q + 1] * 3, c = L[q + 2] * 3, ux = P[c] - P[b], uy = P[c + 1] - P[b + 1], uz = P[c + 2] - P[b + 2], vx = P[a] - P[b], vy = P[a + 1] - P[b + 1], vz = P[a + 2] - P[b + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const k of [a, b, c]) { N[k] += nx; N[k + 1] += ny; N[k + 2] += nz; } } yield; }
++  for (let k = 0; k < n; k++) { const q = k * 3, a = N[q], b = N[q + 1], c = N[q + 2], l = 1 / (Math.sqrt(a * a + b * b + c * c) || 1); N[q] = a * l; N[q + 1] = b * l; N[q + 2] = c * l; if (!(k & 511)) yield; }
++  const at = { position: new THREE.BufferAttribute(P, 3), color: new THREE.BufferAttribute(C, 3), splat: new THREE.BufferAttribute(SP, 4), uv: new THREE.BufferAttribute(U, 2), normal: new THREE.BufferAttribute(N, 3) }, V = new THREE.Vector3(), F = [];
++  for (const L of BL.values()) { const sg = new THREE.BufferGeometry(), bb = new THREE.Box3(); for (const n in at) sg.setAttribute(n, at[n]); sg.setIndex(L); for (const k of L) bb.expandByPoint(V.fromBufferAttribute(at.position, k)); sg.boundingBox = bb; sg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
++    const m = new THREE.Mesh(sg, OL.mat); m.userData.terrain = 1; m.userData.keep = 1; m.userData.monte = 1; /* que el ahorro no lo saque: desde la cumbre se ve hasta el borde */ m.renderOrder = -1; m.matrixAutoUpdate = false; m.updateMatrix(); F.push(m); yield; }
++  F.forEach(m => scene.add(m)); OL.far = F;
+ }
+ function olKey(s, i, j) { return s + ':' + i + ':' + j; }
+ function olTileBox(s, i, j) { const x0 = s > 0 ? OL.X1 + i * OL.T : -OL.X1 - (i + 1) * OL.T, z1 = OL.Z1 - j * OL.TZ; return { x0, x1: x0 + OL.T, z0: z1 - OL.TZ, z1 }; }
