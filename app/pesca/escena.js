@@ -45,7 +45,7 @@ const lugar = (x, z) => proj(x, barY, z);
 const TIPO = [{ n: 34, v: 1, s: .5, vel: 1.1, y: [1.2, 30] }, { n: 26, v: 2, s: .78, vel: .7, y: [3, 30] }, { n: 16, v: 4, s: 1.05, vel: .9, y: [7, 30] }, { n: 5, v: 15, s: 1.45, vel: 1.3, y: [10, 30], oro: 1 }];
 const peces = []; TIPO.forEach((T, k) => { T.k = k; for (let i = 0; i < T.n + 40; i++) peces.push({ T, k, i, e: i < T.n ? 0 : -1, x: 0, y: 0, z: 0, d: 1, s: T.s, r: 0 }); });
 let prof = 12;
-function nace(p, todo) { const [a, b] = p.T.y, mx = Math.min(b, prof + 3); p.e = a < mx ? 0 : -2; p.d = R() < .5 ? 1 : -1; p.x = todo ? (R() * 2 - 1) * (ancho() + 1) : -p.d * (ancho() + 1 + R() * 2); p.y = -(a + R() * Math.max(.5, mx - a)); p.z = 2.3 + R() * 1.0; p.f = R() * 9; p.r = 0; p.s = p.T.s * (.85 + R() * .3); p.vx = p.T.vel * (.7 + R() * .6); }
+function nace(p, todo) { const [a, b] = p.T.y, mx = Math.min(b, prof + 3); p.e = a < mx ? 0 : -2; p.d = R() < .5 ? 1 : -1; p.x = todo ? (R() * 2 - 1) * (ancho() + 1) : -p.d * (ancho() + 1 + R() * 2); p.y = -(a + R() * Math.max(.5, mx - a)); /* varios nadan cerca de la superficie, para que se vean sin bajar la red */ if (p.k < 2 && p.i % 3 === 0) p.y = -(1.2 + R() * 2.2); p.z = 2.3 + R() * 1.0; p.f = R() * 9; p.r = 0; p.s = p.T.s * (.85 + R() * .3); p.vx = p.T.vel * (.7 + R() * .6); }
 /* de noche los peces se ven más azules: la misma hoja, teñida una sola vez */
 const hojaPez = k => 'pez-' + rama + k, NOCHE = {};
 const denoche = (n, tinta) => abre(n + '.webp').then(im => { if (!im || NOCHE[n]) return; const c = tela(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = tinta; x.fillRect(0, 0, c.width, c.height); NOCHE[n] = c; }).catch(() => {});
@@ -125,7 +125,7 @@ function paso(dt) {
   if (M === 'sube') { tf += dt; ny = sua(ny, .5, 5, dt); if (tf > 1.5 + Math.min(1.1, sub.length * .05)) { M = 'listo'; } }
   if (M === 'pesada') { fT += dt; fuerza = clamp(fuerza + dt * (quedo ? .16 : fT > 5 ? .09 : -.045), 0, 1); ny = lerp(ny0, -.3, fuerza) + Math.sin(t * 9) * .05; nx = sua(nx, Math.sin(t * 3) * .18, 3, dt); pm({ q: 'tira', v: fuerza }); ayuda('¡Tirá! Tocá rápido', 1); if (R() < .7) gota((R() - .5) * 2, ny + R(), 3, (R() - .5), 1.5, -1, .9, BL); if (fuerza >= 1) llena(); }
   if (M === 'llena') { tf += dt; ny = sua(ny, .7, 6, dt); if (R() < .5) gota((R() - .5) * 4, 3 + R() * 2.5, 2.5, 0, -1, 2, 1.2, ORO); if (tf > 3) nocturna(); }
-  if (M === 'noche') { tf += dt; if (tf > (rama === 'kids' ? 2.6 : 1.2)) { if (tf > 3) { M = 'listo'; yo.base = 'quieto'; yo.hace('quieto'); } } }
+  if (M === 'noche') { tf += dt; if (tf > (rama === 'kids' ? 2.6 : 1.2)) { if (tf > 3) { M = 'listo'; yo.base = 'quieto'; yo.hace('quieto'); /* la red grande vació el lago: vuelven a entrar por los costados, así siempre hay qué pescar */ peces.forEach(p => { if (p.e === -1 && p.i < p.T.n) nace(p); }); } } }
   VE.red = M !== 'portada' && M !== 'noche'; abre_ = sua(abre_, M === 'pesada' ? 1.25 : M === 'baja' ? .55 : 1, 9, dt); hondo = sua(hondo, M === 'pesada' ? 1.5 : .95 + Math.min(.5, cargaRed.length * .03), 5, dt);
   /* peces */
   for (const p of peces) { if (p.e === -1 || p.e === -2) { if (p.e === -2) nace(p); continue; }
@@ -205,6 +205,6 @@ return m => { latido = performance.now(); switch (m.q) {
   case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
   case 'avance': meta = Math.max(meta, m.f); velo = Math.max(.004, (meta - carga) / Math.max(.3, (m.ms || 300) / 1000)); break;
   case 'listo': lista = true; meta = 1; velo = 1.2; pm({ q: 'peor', v: peor }); break;
-  case 'estado': pm({ q: 'estado', M, carga, pts, ny, hecha, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
+  case 'estado': pm({ q: 'estado', M, carga, pts, ny, hecha, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), nadan: peces.filter(p => p.e === 0).length, vista: peces.filter(p => { if (p.e !== 0) return false; const a = pantalla(p.x, p.y, p.z); return a[0] > 0 && a[0] < an && a[1] < al; }).length, saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
   case 'chau': vive = false; for (const n in HE) cierra(n); for (const n in NOCHE) { NOCHE[n].width = 0; delete NOCHE[n]; } if (capa) capa.width = 0; if (!o.worker) lienzo.width = lienzo.height = 0; break; } };
 }
