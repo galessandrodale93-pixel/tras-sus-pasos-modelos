@@ -26,6 +26,7 @@
     '.lang-dd.mob{margin-left:auto;margin-right:4px}.top .wrap:has(.lang-dd.mob){display:flex;align-items:center}' +
     '.lang-aviso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9998;max-width:min(560px,calc(100vw - 120px));background:rgba(32,24,48,.94);color:#f3ead6;font:500 13px/1.45 system-ui,sans-serif;padding:10px 38px 10px 14px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
     '.lang-aviso button{all:unset;cursor:pointer;position:absolute;right:10px;top:8px;font-size:15px;opacity:.7}' +
+    '.lang-aviso{transition:opacity .3s}.lang-aviso.va{opacity:0;pointer-events:none}@media (prefers-reduced-motion:reduce){.lang-aviso{transition:none}}' +
     '@media (max-width:600px){.lang-aviso{left:12px;right:12px;transform:none;max-width:none;bottom:56px}}' +
     '.lang-es{display:inline-block;margin:6px 0 10px;padding:4px 10px;border-radius:999px;background:rgba(200,160,80,.18);border:1px solid rgba(200,160,80,.55);font:600 12px/1.3 system-ui,sans-serif;letter-spacing:.02em}' +
     'html.i18n-wait body{opacity:0}html body{transition:opacity .15s}';
@@ -63,7 +64,11 @@
     try { if (sessionStorage.getItem('hab:aviso-idioma')) return; } catch (e) {}
     var a = document.createElement('div'); a.className = 'lang-aviso'; a.setAttribute('data-notr', ''); a.setAttribute('role', 'note'); a.textContent = AVISO[LANG];
     var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', LANG === 'pt' ? 'Fechar' : 'Close'); x.textContent = '✕';
-    x.onclick = function () { a.remove(); try { sessionStorage.setItem('hab:aviso-idioma', '1'); } catch (e) {} }; a.appendChild(x); document.body.appendChild(a);
+    /* se va con la ✕ o solo, a los 7 segundos de estar a la vista. Con el mouse encima o el foco adentro, espera */
+    var quedan = 7, enc = false, reloj = setInterval(function () { if (document.hidden || enc || a.contains(document.activeElement)) return; if (--quedan <= 0) cerrar(); }, 1000);
+    function cerrar() { clearInterval(reloj); try { sessionStorage.setItem('hab:aviso-idioma', '1'); } catch (e) {} a.classList.add('va'); setTimeout(function () { a.remove(); }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300); }
+    a.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') enc = true; }); a.addEventListener('pointerleave', function () { enc = false; });
+    x.onclick = cerrar; a.appendChild(x); document.body.appendChild(a);
   }
   /* en la página de un curso o de una clase: el curso se dicta en español */
   var ENES = { en: 'Taught in Spanish', pt: 'Curso em espanhol' };
