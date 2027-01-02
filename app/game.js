@@ -1378,6 +1378,7 @@ function Herd(th, f) {
   function deal() { round++; const n = 3 + round * 2; sheep = []; for (let i = 0; i < n; i++) sheep.push({ x: 40 + Math.random() * (GW - 80), y: 80 + Math.random() * 260, vx: 0, vy: 0, done: false, t: Math.random() * 3 }); const add = (th.hx ? 26 : 14 + n * 3) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; sheep = [[262, 168], [92, 128], [70, 262]].map(([x, y]) => ({ x, y, vx: 0, vy: 0, done: false, t: 99 })); return { x: 262, y: 168, x2: pen.x + pen.w / 2, y2: pen.y + pen.h / 2 + 6 }; },
     input(k, d) { if (over || ban > .8) return; if (k === 'down') { held = sheep.filter(s => !s.done).find(s => Math.hypot(s.x - d.x, s.y - d.y) < 34) || null; }
       else if (k === 'move' && held) { held.x = Math.max(16, Math.min(GW - 16, d.x)); held.y = Math.max(60, Math.min(GH - 16, d.y)); }
       else if (k === 'up' && held) { if (inPen(held.x, held.y)) { held.done = true; score += 15; burstAt(held.x, held.y); tone(660 + sheep.filter(s => s.done).length * 40, .15); if (sheep.every(s => s.done)) { score += 10 * round + Math.round(left); setTimeout(() => { if (!over) deal(); }, 700); } } held = null; } },
@@ -1601,6 +1602,7 @@ function Pour(th, f) {
   const sp = () => (.32 + round * .08 + cur * .03) * f;
   const finish = () => { const j = jars[cur]; if (j.lv >= .86 && j.lv <= 1) { j.ok = true; const perfect = j.lv >= .93; score += perfect ? 30 : 20; msg = perfect ? '¡Perfecto!' : '¡Bien!'; mT = .7; tone(perfect ? 880 : 660, .15); burstAt(j.x, j.y - 120); } else if (j.lv < .86) { msg = 'Falta agua'; mT = .7; tone(300, .2); return; } cur++; if (cur >= 6) { wine = 1.6; score += 50; left += 14 / f; full = Math.max(full, left); tone(990, .5); setTimeout(() => { if (!over) deal(); }, 1700); } };
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; jars[0].lv = .3; return { x: jars[0].x + 4, y: jars[0].y - 44, lleno: () => jars[0].lv >= .95 }; },
     input(k) { if (over || ban > .6 || wine > 0 || cur >= 6) return; if (k === 'down') pouring = true; if (k === 'up' && pouring) { pouring = false; finish(); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); mT = Math.max(0, mT - dt); splashT = Math.max(0, splashT - dt); if (wine > 0) wine = Math.max(0, wine - dt);
       if (ban < .6 && !wine) left -= dt; if (left <= 0) { left = 0; over = true; }
@@ -1633,6 +1635,7 @@ function Spell(th, f) {
 function Net(th, f) {
   let bx = GW / 2, dir = 1, fish = [], net = null, nets = 8, score = 0, over = false, tt = 0, sp = 0, combo = 0, msg = '', mT = 0; const sea = 150;
   return { get score() { return score }, get over() { return over },
+    demo() { bx = GW / 2; dir = 0; sp = 99; fish = [[-14, 84, 1], [10, 132, 3], [-6, 186, 0]].map(([x, y, k]) => ({ x: bx + x, y: sea + y, v: 5, k, big: false })).concat([[70, 250, 2], [300, 110, 0], [310, 290, 1]].map(([x, y, k]) => ({ x, y: sea + y, v: k ? 14 : -14, k, big: false }))); return { x: bx + 4, y: sea + 62 }; },
     input(k, d) { if (over || k !== 'tap' || net) return; if (nets <= 0) return; nets--; net = { x: bx, y: sea + 6, v: 260 * f, down: true, got: [] }; tone(300, .08); },
     update(dt) { if (over) return; tt += dt; mT = Math.max(0, mT - dt); bx += dir * (70 + tt * 1.2) * f * dt; if (bx > GW - 40) { bx = GW - 40; dir = -1; } if (bx < 40) { bx = 40; dir = 1; }
       sp -= dt; if (sp <= 0) { sp = (.5 + Math.random() * .6) / f; const l = Math.random() < .5; fish.push({ x: l ? -30 : GW + 30, y: sea + 50 + Math.random() * 300, v: (40 + Math.random() * 70) * f * (l ? 1 : -1), k: Math.floor(Math.random() * 4), big: Math.random() < .12 }); }
@@ -2511,6 +2514,54 @@ function Clues(th, f) {
 
 const ENGINES={tent:Tent,roots:Roots,voices:Voices,mustard:Mustard,surprise:Surprise,seder:Seder,clues:Clues,stone:Stone,mirror:Mirror,match3:Match3,code:Code,snake:Snake,chain:Chain,plinko:Plinko,rooster:Rooster,carry:Carry,forgive:Forgive,hold:Hold,puzzle:Puzzle,dark:Dark,breakout:Breakout,pave:Pave,spot:Spot,coins:Coins,wash:Wash,missing:Missing,awake:Awake,guess:Guess,sow:Sow,hotcold:HotCold,kind:Kind,rotate:Rotate,scale:Scale,blocks:Blocks,emoji:Emoji,flood:Flood,roof:Roof,count:Count,trace:Trace,reveal:Reveal,hop:Hop,sort:Sort,pour:Pour,spell:Spell,net:Net,row:Row,pipes:Pipes,lights:Lights,match:Match,run:Runner,fly:Flyer,cross:Crosser,catch:Catcher,memo:Memo,maze:Maze,simon:Simon,verso:Verso,herd:Herd,pop:Pop,swarm:Swarm,slide:Slide,balance:Balance,order:Order,words:Words,stack:Stack,diff:Diff,tf:TrueFalse,lantern:Lantern,rhythm:Rhythm,connect:Connect};
 const TAPG=['tent','roots','voices','mustard','surprise','seder','clues','stone','mirror','match3','code','snake','chain','plinko','rooster','carry','forgive','pave','spot','coins','missing','awake','guess','hotcold','kind','rotate','scale','blocks','emoji','flood','roof','count','reveal','hop','sort','spell','net','row','pipes','lights','match','memo','simon','verso','pop','slide','order','diff','tf','rhythm','connect','stack','balance'],DRAGG=['hold','puzzle','dark','breakout','wash','sow','trace','pour','herd','swarm','words','lantern'];
+/* ---------- la manito: antes de la primera partida, el minijuego se juega solo unos segundos con una mano (Kids) o una luz (Hero) que hace el gesto.
+   Es una partida aparte: el juego de verdad empieza de cero. Vuelve si te va mal dos veces seguidas ---------- */
+const MANITO={
+  net:o=>[['va',o.x,o.y,.6],['baja'],['espera',.14],['sube'],['aparta',o.x+74,o.y+30,.35],['espera',()=>ar.game.score>0,3.4],['espera',.85]],
+  herd:o=>[['va',o.x,o.y,.6],['baja'],['espera',.25],['va',o.x2,o.y2,1.15],['espera',.15],['sube'],['espera',.7]],
+  pour:o=>[['va',o.x,o.y,.6],['baja'],['espera',o.lleno,4],['sube'],['espera',.8]]
+};
+const manoToca=()=>!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches);
+function manitoVa(){const p=P(),ty=ar.th.type;return !!MANITO[ty]&&(!(p.mano||{})[ty]||((p.manoMal||{})[ty]||0)>=2);}
+function manitoCuenta(sc){const p=P(),ty=ar.th.type;if(!MANITO[ty])return;const m=p.manoMal=p.manoMal||{};m[ty]=mgStars(ty,sc)?0:(m[ty]||0)+1;}
+function runManito(){
+  const ty=ar.th.type;ar.game=ENGINES[ty](ar.th,ar.f,P().avatar);bursts.length=0;ar.t=0;
+  const M=ar.mano={x:GW+30,y:GH-40,ap:0,abajo:false,T:0,ondas:[],estela:[],fin:0},pasos=MANITO[ty](ar.game.demo());let i=0,t=0,de=null,last=performance.now();
+  const listo=()=>{if(!ar||ar.mano!==M)return;cancelAnimationFrame(ar.raf);ar.mano=null;$('#arCtrl').innerHTML='';ar.fit();const p=P();(p.mano=p.mano||{})[ty]=1;if(p.manoMal)p.manoMal[ty]=0;save();runGame();};
+  M.listo=listo;$('#arCtrl').innerHTML='<button class="tapbar" id="arMano">Saltar</button>';$('#arMano').onclick=listo;ar.fit();/* el botón ocupa lugar: el lienzo se vuelve a medir para no quedar tapado */
+  const q=()=>({x:M.x,y:M.y}),paso=dt=>{
+    const s=pasos[i];if(!s){M.fin+=dt;if(M.fin>.95)listo();return;}
+    if(!de){de=q();t=0;if(s[0]==='baja'){M.abajo=true;M.ondas.push(0);ar.game.input('down',q());ar.game.input('tap',q());}if(s[0]==='sube'){M.abajo=false;ar.game.input('up',q());}}
+    t+=dt;let ok=true;
+    if(s[0]==='va'||s[0]==='aparta'){const k=Math.min(1,t/s[3]),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;M.x=de.x+(s[1]-de.x)*e;M.y=de.y+(s[2]-de.y)*e-Math.sin(k*Math.PI)*(M.abajo?0:14);if(M.abajo)ar.game.input('move',q());ok=k>=1;}
+    else if(s[0]==='espera')ok=typeof s[1]==='function'?(s[1]()||t>s[2]):t>=s[1];
+    else ok=t>.12;
+    if(ok){i++;de=null;}};
+  const loop=now=>{if(!ar||ar.mano!==M)return;const dt=Math.min(.033,(now-last)/1000);last=now;ar.t+=dt;M.T+=dt;M.ap+=((M.abajo?1:0)-M.ap)*Math.min(1,dt*18);if(!M.fin)ar.game.update(dt);paso(dt);if(!ar||ar.mano!==M)return;
+    M.ondas=M.ondas.map(o=>o+dt).filter(o=>o<.7);M.estela.push([M.x,M.y]);if(M.estela.length>16)M.estela.shift();
+    bursts.forEach(b=>b.t+=dt);for(let k=bursts.length-1;k>=0;k--)if(bursts[k].t>.5)bursts.splice(k,1);drawFrame();ar.raf=requestAnimationFrame(loop);};
+  ar.raf=requestAnimationFrame(loop);
+}
+function manitoDibuja(c){
+  const M=ar.mano,hx=ar.th.hx,x=M.x,y=M.y,sale=M.fin?Math.max(0,1-M.fin/.2):1;
+  const g=c.createRadialGradient(x,y,46,x,y,260);g.addColorStop(0,'rgba(8,10,24,0)');g.addColorStop(1,'rgba(8,10,24,'+(M.fin?.45:.34)+')');c.fillStyle=g;c.fillRect(0,0,GW,GH);
+  c.save();c.globalAlpha=sale;
+  for(const o of M.ondas){const k=o/.7;c.globalAlpha=sale*(1-k);c.strokeStyle=hx?'#FFD27A':'#FFFFFF';c.lineWidth=4*(1-k)+1;c.beginPath();c.arc(x,y,10+k*38,0,7);c.stroke();}
+  c.globalAlpha=sale;
+  if(M.ap>.5){c.strokeStyle=hx?'rgba(255,210,122,.9)':'rgba(255,255,255,.95)';c.lineWidth=3.5;c.beginPath();c.arc(x,y,19+Math.sin(M.T*9)*2.5,0,7);c.stroke();}
+  if(hx){c.globalCompositeOperation='lighter';M.estela.forEach(([a,b],i)=>{const k=i/M.estela.length;c.globalAlpha=sale*k*.35;c.fillStyle='#FFB548';c.beginPath();c.arc(a,b,2+k*9,0,7);c.fill();});c.globalCompositeOperation='source-over';
+    c.globalAlpha=sale;const R=32+M.ap*10+Math.sin(M.T*7)*2,l=c.createRadialGradient(x,y,1,x,y,R);l.addColorStop(0,'rgba(255,250,228,1)');l.addColorStop(.22,'rgba(255,214,130,.95)');l.addColorStop(.5,'rgba(255,170,60,.35)');l.addColorStop(1,'rgba(255,150,40,0)');c.fillStyle=l;c.beginPath();c.arc(x,y,R,0,7);c.fill();}
+  else{ /* la punta del dedo queda justo en (x,y) */
+    c.translate(x,y);c.rotate(-.28);const z=1.18-M.ap*.13;c.scale(z,z);c.shadowColor='rgba(20,26,60,.35)';c.shadowBlur=10;c.shadowOffsetY=5;
+    const forma=()=>{c.beginPath();c.moveTo(-8,8);c.arc(0,8,8,Math.PI,0);c.lineTo(8,32);c.quadraticCurveTo(15,26,21,33);c.quadraticCurveTo(28,29,33,37);c.quadraticCurveTo(41,35,42,46);c.lineTo(42,60);c.quadraticCurveTo(41,80,27,84);c.lineTo(6,84);c.quadraticCurveTo(-5,80,-12,66);c.quadraticCurveTo(-19,55,-25,49);c.quadraticCurveTo(-27,40,-17,41);c.quadraticCurveTo(-11,43,-8,50);c.closePath();};
+    forma();c.fillStyle='#FFF6E6';c.fill();c.shadowColor='transparent';c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#22407F';c.stroke();
+    c.lineWidth=2.2;c.lineCap='round';c.beginPath();c.moveTo(8,33);c.lineTo(8,46);c.moveTo(21,35);c.lineTo(21,47);c.moveTo(33,39);c.lineTo(33,50);c.stroke();
+    c.fillStyle='#FFB84D';rr(c,3,80,27,13,5);c.fill();c.lineWidth=3;c.stroke();}
+  c.restore();
+  if(!manoToca()&&!M.fin){ /* con mouse: un mouse al lado, con el botón que se aprieta */
+    const a=Math.min(GW-34,x+54),b=Math.max(40,y-44);c.save();c.globalAlpha=.95;c.fillStyle=hx?'#2A2015':'#FFFFFF';c.strokeStyle=hx?'#FFD27A':'#22407F';c.lineWidth=2.5;rr(c,a-13,b-19,26,38,13);c.fill();if(M.ap>.5){c.save();c.beginPath();c.rect(a-13,b-19,13,16);c.clip();rr(c,a-13,b-19,26,38,13);c.fillStyle='#FFB84D';c.fill();c.restore();}rr(c,a-13,b-19,26,38,13);c.stroke();c.beginPath();c.moveTo(a-13,b-3);c.lineTo(a+13,b-3);c.moveTo(a,b-19);c.lineTo(a,b-3);c.stroke();c.restore();}
+  if(M.fin){const k=Math.min(1,M.fin/.22),e=1+Math.sin(k*Math.PI)*.18;c.save();c.translate(GW/2,GH/2-20);c.scale(k*e,k*e);c.textAlign='center';c.font=hx?'700 34px Cinzel,serif':'900 40px Nunito,sans-serif';c.lineWidth=8;c.lineJoin='round';c.strokeStyle=hx?'#1A1208':'#22407F';c.fillStyle=hx?'#FFD98A':'#FFFFFF';c.strokeText('¡Ahora vos!',0,0);c.fillText('¡Ahora vos!',0,0);c.restore();}
+}
 let ar=null;const bursts=[];
 function burstAt(x,y){bursts.push({x,y,t:0});}
 function splash(x,y){bursts.push({x,y,t:0,w:1});}
@@ -2525,7 +2576,7 @@ function startArcade(n,done){
   ar.fit();addEventListener('resize',ar.fit);
   const toLocal=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*GW,y:(e.clientY-r.top)/r.height*GH};};
   let down=null;
-  cv.onpointerdown=e=>{e.preventDefault();if(!ar||!ar.running)return;const q=toLocal(e);down=q;if(th.type==='catch')ar.game.input('move',q);if(th.type==='fly'||TAPG.includes(th.type))ar.game.input('tap',q);if(DRAGG.includes(th.type))ar.game.input('down',q);};
+  cv.onpointerdown=e=>{e.preventDefault();if(ar&&ar.mano){ar.mano.listo();return;}if(!ar||!ar.running)return;const q=toLocal(e);down=q;if(th.type==='catch')ar.game.input('move',q);if(th.type==='fly'||TAPG.includes(th.type))ar.game.input('tap',q);if(DRAGG.includes(th.type))ar.game.input('down',q);};
   cv.onpointermove=e=>{if(ar&&ar.running&&(th.type==='catch'||(DRAGG.includes(th.type)&&down))&&(e.buttons||e.pointerType==='touch'))ar.game.input('move',toLocal(e));};
   cv.onpointerup=e=>{if(!ar||!ar.running||!down)return;const q=toLocal(e),dx=q.x-down.x,dy=q.y-down.y;if(DRAGG.includes(th.type))ar.game.input('up',q);
     if(th.type==='run'){if(Math.abs(dx)>28)ar.game.input(dx<0?'left':'right');else ar.game.input('tap',q);}
@@ -2544,6 +2595,7 @@ function startArcade(n,done){
 function drawFrame(){
   const c=$('#arc').getContext('2d');c.setTransform(ar.k,0,0,ar.k,0,0);ar.game.draw(c,ar.t);
   for(const b of bursts){const a=1-b.t/.5;if(a<=0)continue;c.globalAlpha=a;for(let i=0;i<6;i++){const an=i/6*6.28;if(b.w){c.fillStyle='#E4F5FF';c.beginPath();c.arc(b.x+Math.cos(an)*b.t*60,b.y+Math.sin(an)*b.t*40-b.t*30,3,0,7);c.fill();}else star4(c,b.x+Math.cos(an)*b.t*70,b.y+Math.sin(an)*b.t*70,3,'#FFD45C');}c.globalAlpha=1;}
+  if(ar.mano)manitoDibuja(c);
 }
 function runGame(){
   ar.game=ENGINES[ar.th.type](ar.th,ar.f,P().avatar);ar.running=true;ar.t=0;ar.last=performance.now();bursts.length=0;
@@ -2555,13 +2607,13 @@ function showArCard(kind,data={}){
   const card=$('#arCard'),th=ar.th;card.hidden=false;
   if(kind==='intro'){const best=P().games[ar.n.id]||0;
     vo(th.how);card.classList.toggle('hcard',branch==='ados'&&!!HSHOTS);card.style.backgroundImage=branch==='ados'&&HSHOTS?`linear-gradient(180deg,rgba(8,6,4,.35),rgba(8,6,4,.88)),url(${HSHOTS[1]||HSHOTS[0]})`:'';card.innerHTML=`<div class="box glass"><span class="kicker">Minijuego</span><h3>${esc(th.title)}</h3>${mgStarRow(mgStars(th.type,best))}<p>${esc(th.how)}</p><p>${['memo','maze','verso','herd','slide','order','words','diff','lantern','connect'].includes(th.type)?'Se juega contra reloj: cada ronda que superás te da más tiempo.':th.type==='simon'?'Tenés dos vidas. Cada secuencia es una luz más larga.':['pop','swarm','balance','tf'].includes(th.type)?'Tenés tres vidas.':th.type==='rhythm'?'Si se te pasan seis notas, se termina.':th.type==='stack'?'Se termina cuando una tabla cae afuera.':'Se juega hasta perder.'} Tu mejor marca suma puntos${best?` (ahora: ${fmt(best)})`:''}.</p><button class="primary" id="arGo">Jugar</button></div>`;
-    $('#arGo').onclick=()=>{card.hidden=true;runGame();};}
+    $('#arGo').onclick=()=>{card.hidden=true;manitoVa()?runManito():runGame();};}
   else{const st=mgStars(th.type,data.best),nx=mgNext(th.type,data.best);try{const R=document.querySelector('#arcade .ar-side.r');if(R){R.querySelector('.ar-best').textContent=fmt(data.best);const o=R.querySelector('.mgst');if(o)o.outerHTML=mgStarRow(st);const m=R.querySelector('.mgnext');if(m)m.textContent=nx?'Próxima estrella: '+fmt(nx):'¡Tres estrellas!';}}catch(e){}card.innerHTML=`<div class="box glass"><span class="kicker">¡Se terminó!</span><div class="bigscore">${fmt(data.score)}</div>${mgStarRow(st,data.newSt?'pop':'')}${data.newSt?`<span class="newbest">${data.newSt>1?'¡'+data.newSt+' estrellas nuevas!':'¡Estrella nueva!'} · +${fmt(data.newSt*10*PX)} puntos</span>`:''}<p class="mgnext">${nx?`Próxima estrella: ${fmt(nx)} puntos`:'¡Tenés las tres estrellas!'}</p>${data.gain>0?`<span class="newbest">Nueva mejor marca · +${fmt(data.gain*PX)} puntos</span>`:`<p>Tu mejor marca sigue en ${fmt(data.best)}.</p>`}<button class="primary" id="arAgain">Jugar de nuevo</button><button class="ghost" id="arNext">${isDone(ar.n.id)?'Volver a la parada':'Ir al desafío'}</button></div>`;
-    $('#arAgain').onclick=()=>{card.hidden=true;runGame();};$('#arNext').onclick=()=>endArcade(false);
+    $('#arAgain').onclick=()=>{card.hidden=true;manitoVa()?runManito():runGame();};$('#arNext').onclick=()=>endArcade(false);
     if(data.gain>0){const r=card.querySelector('.bigscore').getBoundingClientRect();sparks(r.left+r.width/2,r.top+r.height/2,50,1.6);}}
 }
 function gameOver(){
-  const p=P(),id=ar.n.id,sc=ar.game.score,best=p.games[id]||0,gain=Math.max(0,sc-best);
+  const p=P(),id=ar.n.id,sc=ar.game.score,best=p.games[id]||0,gain=Math.max(0,sc-best);manitoCuenta(sc);
   if(gain>0)p.games[id]=sc;try{const al=branch==='ados'&&window.W3&&W3.fvOf?W3.fvOf('ale'):0;if(gain>0&&al>=20)p.bonus=(p.bonus||0)+Math.round(gain*(al>=50?.2:al>=30?.15:.1));}catch(e){}
   if(sc>=300)award('jugador');
   const ty=ar.th.type,s0=mgStars(ty,best),s1=mgStars(ty,Math.max(best,sc)),newSt=Math.max(0,s1-s0);
