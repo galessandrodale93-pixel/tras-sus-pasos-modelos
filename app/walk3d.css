@@ -828,6 +828,7 @@ body[data-layout="movil-h"] #arcade .ar-top{flex-direction:column;align-items:fl
 body[data-layout="movil-h"] #arcade .ar-stage{flex:1}
 body[data-layout="movil-h"] #arcade .ar-ctrl{flex-direction:column;width:84px;flex:none;justify-content:center}
 body[data-layout="movil-h"] #arcade .ar-ctrl button{max-width:none;height:70px}
+body[data-layout="movil-h"] #arcade .ar-ctrl #arMano{flex:none;height:60px}
 body[data-layout="movil-h"] #arcade .ar-card .box{max-width:300px;padding:12px;gap:8px}
 body[data-layout="movil-h"] #arcade .ar-card h3{font-size:20px}
 body[data-layout="movil-h"] #arcade .ar-card p{font-size:13px}

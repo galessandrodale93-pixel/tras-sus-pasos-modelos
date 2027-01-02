@@ -1165,6 +1165,7 @@ function Runner(th,f,av){
   const lanes=[80,180,280],hero=!!th.hx;let lane=1,px=180,objs=[],tt=0,spawn=.8,haz=3.2,score=0,over=false,scroll=0;const decor=[];
   for(let i=0;i<8;i++)decor.push({x:i%2?346:14,y:i*70,k:i%3});
   return {get score(){return Math.floor(score)},get over(){return over},
+   demo(){spawn=9;haz=9;objs=[{lane:1,y:40,k:'obs'},{lane:0,y:-60,k:'obs'},{lane:2,y:-40,k:'item'}];return [...MN_T(305,300,.7),['espera',()=>!objs.some(o=>o.k==='item'),3.2],['espera',.3]];},
    input(k,d){if(over)return;if(k==='left')lane=Math.max(0,lane-1);else if(k==='right')lane=Math.min(2,lane+1);else if(k==='tap')lane=d.x<px?Math.max(0,lane-1):Math.min(2,lane+1);},
    update(dt){if(over)return;tt+=dt;const v=(240+tt*10)*f;scroll+=v*dt;px+=(lanes[lane]-px)*Math.min(1,dt*16);score+=v*dt/40;spawn-=dt;
     if(spawn<=0){spawn=Math.max(.36,1-tt*.013)/f;const L=Math.floor(Math.random()*3),it=Math.random()<.3;objs.push({lane:L,y:-40,k:it?'item':'obs'});if(!it&&tt>6&&Math.random()<.4){const L2=(L+1+Math.floor(Math.random()*2))%3;objs.push({lane:L2,y:-40-Math.random()*20,k:'obs'});}}
@@ -1194,6 +1195,7 @@ function Flyer(th,f){
   const G=1450*Math.sqrt(f),J=-420,gap=Math.round(190-(f-.72)*60),W=64;let y=240,vy=0,pipes=[],sp=0,score=0,over=false,tt=0,started=false;const far=[];
   for(let i=0;i<6;i++)far.push({x:i*70,y:60+Math.random()*380,w:60+Math.random()*60});
   return {get score(){return score},get over(){return over},
+   demo(){pipes=[{x:330,gy:212,passed:false,star:true,got:false}];sp=9;const A=[['espera',()=>!started||(y>236&&vy>0),1.4],['baja'],['espera',.1],['sube']];return [['va',245,400,.6],...A,...A,...A,...A,...A,['espera',.2]];},
    input(k){if(over)return;if(k==='tap'||k==='up'){started=true;vy=J;}},
    update(dt){tt+=dt;if(!started){y=240+Math.sin(tt*3)*8;return;}if(over)return;const spd=(150+tt*3.2)*f;vy+=G*dt;y+=vy*dt;sp-=dt;
     if(sp<=0){sp=1.5;pipes.push({x:GW+40,gy:150+Math.random()*220,passed:false,star:Math.random()<.55,got:false});}
@@ -1223,6 +1225,7 @@ function Crosser(th,f,av){
   function move(d){if(over)return;if(d==='up'){row++;hop=1;}else if(d==='down'&&row>0){row--;hop=1;}else if(d==='left')px=Math.max(CW/2,px-CW);else if(d==='right')px=Math.min(GW-CW/2,px+CW);
     if(rowAt(row).t!=='river')px=Math.round((px-CW/2)/CW)*CW+CW/2;maxRow=Math.max(maxRow,row);}
   return {get score(){return maxRow*10},get over(){return over},
+   demo(){rows.length=0;rows.push({t:'safe'},{t:'safe'},{t:'road',sp:55,segs:[{x:300,w:49}],span:480},{t:'road',sp:-55,segs:[{x:70,w:49}],span:480},{t:'safe'},{t:'safe'});lastType='safe';return [0,1,2,3].flatMap(i=>MN_T(275,400,i?.12:.6,.28)).concat([['espera',.2]]);},
    input(k){move(k==='tap'?'up':k);},
    update(dt){tt+=dt;hop=Math.max(0,hop-dt*7);if(!over&&tt>2.5)floor+=dt*(.22+tt*.004)*f;cam+=(Math.max(0,row-2)-cam)*Math.min(1,dt*6);if(floor-1.2>cam)cam=floor-1.2;if(over)return;if(row<floor-1.6){over=true;return;}
     for(let i=Math.max(0,Math.floor(cam)-2);i<Math.floor(cam)+12;i++){const R=rowAt(i);if(!R.segs)continue;for(const s of R.segs){s.x+=R.sp*dt;if(R.sp>0&&s.x-s.w/2>GW+40)s.x-=R.span;if(R.sp<0&&s.x+s.w/2<-40)s.x+=R.span;}}
@@ -1241,6 +1244,7 @@ function Crosser(th,f,av){
 function Catcher(th,f,av){
   let bx=180,tx=180,items=[],sp=.6,score=0,lives=3+pazNew(),over=false,tt=0,flash=0;const B=body(av),by=488-(B.leg+B.bh+B.hr*2+10)*1.2;
   return {get score(){return score},get over(){return over},
+   demo(){sp=9;items=[[90,190],[270,20]].map(([x,y])=>({x,y,v:165,bad:false,ph:0}));return [['va',180,470,.45],['baja'],['va',94,470,.4],['espera',()=>score>=10,2.5],['va',272,470,.5],['espera',()=>score>=20,2.5],['espera',.25],['sube'],['espera',.2]];},
    input(k,d){if(over)return;if(k==='move'||k==='tap')tx=Math.max(26,Math.min(GW-26,d.x));if(k==='nudge')tx=Math.max(26,Math.min(GW-26,bx+d.dx));if(k==='left')tx=Math.max(26,tx-48);if(k==='right')tx=Math.min(GW-26,tx+48);},
    update(dt){if(over)return;tt+=dt;flash=Math.max(0,flash-dt);bx+=(tx-bx)*Math.min(1,dt*14);sp-=dt;
     if(sp<=0){sp=Math.max(.34,.95-tt*.012)/f;const bad=Math.random()<Math.min(.42,.18+tt*.006);items.push({x:30+Math.random()*(GW-60),y:-30,v:(120+tt*4.5)*f*(.85+Math.random()*.3),bad,ph:Math.random()*6});}
@@ -1274,6 +1278,7 @@ function Memo(th,f,av){
     const add=(th.hx?22:10+n*6)/f;left=round===1?add:left+add;/* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */full=Math.max(full,left);ban=1.4;}
   deal();
   return {get score(){return score},get over(){return over},
+   demo(){ban=0;const a=cards[0],b=cards.find(q=>q!==a&&q.k===a.k),T=q=>MN_T(q.x+q.w/2,q.y+q.h/2,.6);return [...T(a),...T(b),['espera',.5]];},
    input(k,d){if(over||k!=='tap'||lock>0||ban>.9)return;const cd=cards.find(q=>d.x>q.x&&d.x<q.x+q.w&&d.y>q.y&&d.y<q.y+q.h);if(!cd||cd.up||cd.done)return;
     cd.up=true;open.push(cd);tone(520+open.length*110,.12);
     if(open.length===2){const [a,b]=open;if(a.k===b.k){a.done=b.done=true;score+=20;open=[];burstAt(a.x+a.w/2,a.y+a.h/2);burstAt(b.x+b.w/2,b.y+b.h/2);tone(880,.25);left+=2;
@@ -1303,6 +1308,7 @@ function Maze(th,f,av){
     const it=items.findIndex(q=>q.x===px&&q.y===py);if(it>=0){items.splice(it,1);score+=10;burstAt(ox+px*cs+cs/2,oy+py*cs+cs/2);tone(780,.18);}
     if(px===C-1&&py===R-1){score+=50+Math.round(left);burstAt(ox+px*cs+cs/2,oy+py*cs+cs/2);tone(990,.35);ban=2;setTimeout(()=>{if(!over)gen();},700);}};
   return {get score(){return score},get over(){return over},
+   demo(){ban=0;const de={0:-1},q=[0],F=C*R-1;while(q.length){const i=q.shift();if(i===F)break;[[1,-C],[2,1],[4,C],[8,-1]].forEach(([m,d])=>{if(!(W[i]&m)&&!((i+d) in de)){de[i+d]=i;q.push(i+d);}});}const L=[];for(let i=F;i>0;i=de[i])L.unshift(i);return L.slice(0,4).flatMap((i,j)=>MN_T(ox+(i%C+.5)*cs,oy+(Math.floor(i/C)+.5)*cs,j?.28:.6,.1)).concat([['espera',.3]]);},
    input(k,d){if(k==='tap'){const ax=ox+(px+.5)*cs,ay=oy+(py+.5)*cs,ddx=d.x-ax,ddy=d.y-ay;if(Math.abs(ddx)<cs*.5&&Math.abs(ddy)<cs*.5)return;move(Math.abs(ddx)>Math.abs(ddy)?(ddx<0?'left':'right'):(ddy<0?'up':'down'));}else move(k);},
    update(dt){if(over)return;tt+=dt;ban=Math.max(0,ban-dt);if(ban<.8)left-=dt;if(left<=0){left=0;over=true;}dx+=(px-dx)*Math.min(1,dt*18);dy+=(py-dy)*Math.min(1,dt*18);},
    draw(c,t){skyBg(c,th,t);timeBar(c,th,left,full);c.fillStyle=th.hx?'#F1D7A2':th.night?'#FFFFFF':'#22407F';c.font='900 12px Nunito,sans-serif';c.fillText('LABERINTO '+round,16,27);
@@ -1326,6 +1332,7 @@ function Simon(th,f,av){
   const light=(i,d)=>{lit=i;litT=d;tone(FQ[i],Math.min(.45,d));};
   next();
   return {get score(){return score},get over(){return over},
+   demo(){seq=[1,2];step=0;phase='show';timer=.5;const P=i=>[pads[i].x+pads[i].w/2,pads[i].y+pads[i].h/2];return [['va',190,300,.5],['espera',()=>phase==='input',4],...MN_T(...P(1),.4),...MN_T(...P(2),.5),['espera',.25]];},
    input(k,d){if(over||phase!=='input')return;let i=-1;if(k==='tap'){i=pads.findIndex(p=>d.x>p.x&&d.x<p.x+p.w&&d.y>p.y&&d.y<p.y+p.h);}else i={up:0,right:1,left:2,down:3}[k]??-1;if(i<0)return;
     light(i,.25);if(i===seq[step]){step++;if(step===seq.length){score+=10*seq.length;phase='wait';timer=.9;msg='¡Bien!';burstAt(GW/2,110);}}
     else{lives-=pazHit();flash=.4;tone(140,.4);if(lives<=0){over=true;return;}phase='wait';timer=1.1;msg='Otra vez';step=0;seq.again=true;}},
@@ -1349,6 +1356,7 @@ function Verso(th,f,av){
   function wrap(c,txt,maxW){const w=TT(txt).split(' '),lines=[];let l='';w.forEach(s=>{const tt=l?l+' '+s:s;if(c.measureText(tt).width>maxW&&l){lines.push(l);l=s;}else l=tt;});if(l)lines.push(l);return lines;}
   load();
   return {get score(){return score},get over(){return over},
+   demo(){ban=0;const q=()=>tiles.find(z=>!z.used&&z.s===V.parts[built.length])||tiles[0];return [0,1,2].flatMap(j=>MN_T(()=>q().x+(q().w||60)/2,()=>q().y+22,j?.5:.7)).concat([['espera',.2]]);},
    input(k,d){if(over||k!=='tap'||ban>.8)return;const q=tiles.find(q=>!q.used&&d.x>q.x&&d.x<q.x+q.w&&d.y>q.y&&d.y<q.y+40);if(!q)return;
     const want=V.parts[built.length];if(q.s===want){q.used=true;built.push(q.s);score+=10;tone(520+built.length*40,.12);burstAt(q.x+q.w/2,q.y+20);layout();
       if(built.length===V.parts.length){score+=30;tone(990,.35);ban=2.2;setTimeout(()=>{if(!over)load();},1500);}}
@@ -1378,7 +1386,7 @@ function Herd(th, f) {
   function deal() { round++; const n = 3 + round * 2; sheep = []; for (let i = 0; i < n; i++) sheep.push({ x: 40 + Math.random() * (GW - 80), y: 80 + Math.random() * 260, vx: 0, vy: 0, done: false, t: Math.random() * 3 }); const add = (th.hx ? 26 : 14 + n * 3) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
-    demo() { ban = 0; sheep = [[262, 168], [92, 128], [70, 262]].map(([x, y]) => ({ x, y, vx: 0, vy: 0, done: false, t: 99 })); return { x: 262, y: 168, x2: pen.x + pen.w / 2, y2: pen.y + pen.h / 2 + 6 }; },
+    demo() { ban = 0; sheep = [[262, 168], [92, 128], [70, 262]].map(([x, y]) => ({ x, y, vx: 0, vy: 0, done: false, t: 99 })); return [['va', 262, 168, .6], ['baja'], ['espera', .25], ['va', pen.x + pen.w / 2, pen.y + pen.h / 2 + 6, 1.15], ['espera', .15], ['sube'], ['espera', .7]]; },
     input(k, d) { if (over || ban > .8) return; if (k === 'down') { held = sheep.filter(s => !s.done).find(s => Math.hypot(s.x - d.x, s.y - d.y) < 34) || null; }
       else if (k === 'move' && held) { held.x = Math.max(16, Math.min(GW - 16, d.x)); held.y = Math.max(60, Math.min(GH - 16, d.y)); }
       else if (k === 'up' && held) { if (inPen(held.x, held.y)) { held.done = true; score += 15; burstAt(held.x, held.y); tone(660 + sheep.filter(s => s.done).length * 40, .15); if (sheep.every(s => s.done)) { score += 10 * round + Math.round(left); setTimeout(() => { if (!over) deal(); }, 700); } } held = null; } },
@@ -1395,6 +1403,7 @@ function Pop(th, f) {
   let holes = [], score = 0, lives = 3+pazNew(), over = false, tt = 0, sp = 1, flash = 0;
   for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) holes.push({ x: 70 + q * 110, y: 150 + r * 115, k: null, t: 0 });
   return { get score() { return score }, get over() { return over },
+    demo() { sp = 99; [[4, 'dove'], [6, 'dove'], [2, 'thorn']].forEach(([i, k]) => { holes[i].k = k; holes[i].t = 9; }); return [...MN_T(holes[4].x, holes[4].y - 8), ...MN_T(holes[6].x, holes[6].y - 8, .55), ['espera', .2]]; },
     input(k, d) { if (over || k !== 'tap') return; const h = holes.find(h => h.k && Math.hypot(h.x - d.x, h.y - 10 - d.y) < 46); if (!h) return; if (h.k === 'dove') { score += 10; burstAt(h.x, h.y); tone(880, .1); } else { lives-=pazHit(); flash = .4; tone(150, .3); if (lives <= 0) over = true; } h.k = null; },
     update(dt) { if (over) return; tt += dt; flash = Math.max(0, flash - dt); sp -= dt; if (sp <= 0) { sp = Math.max(.32, .9 - tt * .012) / f; const free = holes.filter(h => !h.k); if (free.length) { const h = free[Math.floor(Math.random() * free.length)]; h.k = Math.random() < Math.min(.35, .12 + tt * .005) ? 'thorn' : 'dove'; h.t = Math.max(.6, 1.3 - tt * .01) / f; } }
       for (const h of holes) if (h.k) { h.t -= dt; if (h.t <= 0) { if (h.k === 'dove') { lives-=pazHit(); flash = .3; if (lives <= 0) over = true; } h.k = null; } } },
@@ -1409,6 +1418,7 @@ function Swarm(th, f, av) {
   const addBee = () => bees.push({ x: Math.random() * GW, y: 60, vx: (Math.random() - .5) * 160 * f, vy: (60 + Math.random() * 80) * f });
   addBee(); addBee();
   return { get score() { return score }, get over() { return over },
+    demo() { sp = 9; bees = [{ x: 310, y: 90, vx: -25, vy: 8 }, { x: 40, y: 470, vx: 20, vy: -6 }]; combs = [[100, 260], [255, 210]].map(([x, y]) => ({ x, y, t: 9 })); return [['va', 185, 425, .5], ['baja'], ['va', 100, 312, .8], ['espera', .15], ['va', 255, 262, .9], ['espera', .3], ['sube'], ['espera', .3]]; },
     input(k, d) { if (over) return; if (k === 'down' || k === 'move') { tx = d.x; ty = d.y - 30; } },
     update(dt) { if (over) return; tt += dt; inv = Math.max(0, inv - dt); px += (tx - px) * Math.min(1, dt * 10); py += (ty - py) * Math.min(1, dt * 10); px = Math.max(16, Math.min(GW - 16, px)); py = Math.max(80, Math.min(GH - 20, py));
       sp -= dt; if (sp <= 0) { sp = 1.4; combs.push({ x: 30 + Math.random() * (GW - 60), y: 100 + Math.random() * (GH - 160), t: 6 }); } if (bees.length < 2 + Math.floor(tt / 9)) addBee();
@@ -1429,6 +1439,7 @@ function Slide(th, f) {
   function deal() { round++; n = round === 1 ? 3 : 4; paint(); tiles = [...Array(n * n).keys()]; empty = n * n - 1; let e = empty; for (let i = 0; i < 120 * n; i++) { const r = Math.floor(e / n), q = e % n, nb = []; if (r) nb.push(e - n); if (r < n - 1) nb.push(e + n); if (q) nb.push(e - 1); if (q < n - 1) nb.push(e + 1); const o = nb[Math.floor(Math.random() * nb.length)]; [tiles[e], tiles[o]] = [tiles[o], tiles[e]]; e = o; } empty = e; const add = (th.hx ? 80 : n === 3 ? 70 : 140) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; tiles = [0, 1, 2, 3, 8, 4, 6, 7, 5]; empty = 4; return [...MN_T(ox + 250, oy + 150, .6), ...MN_T(ox + 250, oy + 250, .45), ['espera', .5]]; },
     input(k, d) { if (over || k !== 'tap' || ban > .8) return; const sz = S0 / n, q = Math.floor((d.x - ox) / sz), r = Math.floor((d.y - oy) / sz); if (q < 0 || r < 0 || q >= n || r >= n) return; const i = r * n + q, er = Math.floor(empty / n), eq = empty % n; if (Math.abs(er - r) + Math.abs(eq - q) !== 1) return;
       [tiles[i], tiles[empty]] = [tiles[empty], tiles[i]]; empty = i; moves++; tone(500 + (moves % 5) * 40, .05); if (tiles.every((v, j) => v === j)) { score += 100 * round + Math.round(left) * 2; burstAt(GW / 2, oy + 150); tone(990, .4); setTimeout(() => { if (!over) deal(); }, 900); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); if (ban < .8) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1439,10 +1450,11 @@ function Slide(th, f) {
 
 // 5. Equilibrio sobre el tronco: mantené el cántaro derecho
 function Balance(th, f, av) {
-  let a = 0, va = 0, push = 0, dist = 0, score = 0, lives = 3+pazNew(), over = false, tt = 0, wind = 0, fall = 0;
+  let a = 0, va = 0, push = 0, dist = 0, score = 0, lives = 3+pazNew(), over = false, tt = 0, wind = 0, fall = 0, guia = null; /* guia: solo en la muestra, hacia dónde se inclina */
   return { get score() { return Math.floor(score) }, get over() { return over },
-    input(k, d) { if (over) return; if (k === 'lean') push = d.d; else if (k === 'left') va -= .5; else if (k === 'right') va += .5; else if (k === 'tap' || k === 'down') va += d.x < GW / 2 ? -.5 : .5; },
-    update(dt) { if (over) return; tt += dt; if (fall > 0) { fall -= dt; if (fall <= 0) { a = 0; va = 0; } return; } wind += (Math.random() - .5) * dt * 3; wind *= .98;
+    demo() { guia = -.36; a = -.2; return [['va', 285, 420, .7], ['espera', .15], ['baja'], ['espera', .12], ['sube'], ['va', 80, 420, .6], ['espera', .2], ['baja'], ['espera', .12], ['sube'], ['espera', .6]]; },
+    input(k, d) { if (over) return; if (guia !== null) { guia = d.x > GW / 2 ? .3 : -.02; return; } if (k === 'lean') push = d.d; else if (k === 'left') va -= .5; else if (k === 'right') va += .5; else if (k === 'tap' || k === 'down') va += d.x < GW / 2 ? -.5 : .5; },
+    update(dt) { if (over) return; tt += dt; if (guia !== null) { a += (guia - a) * Math.min(1, dt * 3.2); dist += 50 * dt; return; } if (fall > 0) { fall -= dt; if (fall <= 0) { a = 0; va = 0; } return; } wind += (Math.random() - .5) * dt * 3; wind *= .98;
       va += (Math.sin(a) * 2.2 + wind * (1 + tt * .03) + push * 4) * dt * f; push = 0; a += va * dt; va *= .985; dist += (50 + tt) * dt; score += dt * 10;
       if (Math.abs(a) > 1) { lives-=pazHit(); fall = 1; tone(150, .3); splash(GW / 2, 360); if (lives <= 0) over = true; } },
     draw(c, t) { const g = c.createLinearGradient(0, 0, 0, GH); g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]); c.fillStyle = g; c.fillRect(0, 0, GW, GH); c.fillStyle = th.hx ? '#2E5A5A' : '#7FC4F0'; c.fillRect(0, 330, GW, GH - 330);
@@ -1462,6 +1474,7 @@ function Order(th, f) {
   function deal() { set = ORDER_SETS[order[round % 3]]; round++; got = 0; cards = shuffle(set.map((s, i) => ({ s, i, used: false }))); cards.forEach((q, j) => { q.x = 20; q.y = 220 + j * 56; q.w = GW - 40; q.h = 46; }); const add = 26 / f; left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; const q = cards.find(z => z.i === 0); return [['va', 200, 480, .5], ['va', 200, 250, .8], ...MN_T(200, q.y + 24, .5), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || ban > .8) return; const q = cards.find(q => !q.used && d.x > q.x && d.x < q.x + q.w && d.y > q.y && d.y < q.y + q.h); if (!q) return;
       if (q.i === got) { q.used = true; got++; score += 20; tone(520 + got * 60, .12); burstAt(q.x + q.w / 2, q.y + 20); if (got === set.length) { score += 30 + Math.round(left); setTimeout(() => { if (!over) deal(); }, 900); } } else { shake = q; shT = .4; left = Math.max(0, left - 3); tone(160, .25); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); shT = Math.max(0, shT - dt); if (ban < .8) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1482,6 +1495,7 @@ function Words(th, f) {
   const line = (a, b) => { const dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]), n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); if (!(a[0] === b[0] || a[1] === b[1] || Math.abs(b[0] - a[0]) === Math.abs(b[1] - a[1]))) return null; const L = []; for (let i = 0; i <= n; i++) L.push([a[0] + dx * i, a[1] + dy * i]); return L; };
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; const w = words[0].slice(0, N); [...w].forEach((ch, i) => { grid[2 * N + i] = ch; }); const Y = oy + 2.5 * cs; return [['va', ox + .5 * cs, Y, .6], ['baja'], ['espera', .15], ['va', ox + (w.length - .5) * cs, Y, 1.2], ['espera', .15], ['sube'], ['espera', .6]]; },
     input(k, d) { if (over || ban > .8) return; const p = cell(d); if (k === 'down') { sel = p; cur = p; } else if (k === 'move' && sel && p) cur = p; else if (k === 'up' && sel) { const L = cur && line(sel, cur); if (L) { const w = L.map(([q, r]) => grid[r * N + q]).join(''), rw = w.split('').reverse().join(''); const hit = words.find(x => !found.some(f => f.w === x) && (x === w || x === rw)); if (hit) { found.push({ w: hit, L }); score += 20; tone(700 + found.length * 50, .15); burstAt(ox + (L[0][0] + .5) * cs, oy + (L[0][1] + .5) * cs); if (found.length === words.length) { score += 40 + Math.round(left); setTimeout(() => { if (!over) deal(); }, 900); } } } sel = cur = null; } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); if (ban < .8) left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'SOPA ' + round, 16, 27); card(c, th, ox - 8, oy - 8, N * cs + 16, N * cs + 16);
@@ -1498,6 +1512,7 @@ function Stack(th, f) {
   const H = 26, base = 470; const spawn = () => { const w = blocks[blocks.length - 1].w; cur = { x: dir > 0 ? -w : GW, w, sp: (120 + blocks.length * 9) * f }; };
   spawn();
   return { get score() { return score }, get over() { return over },
+    demo() { blocks = [0, 1, 2].map(() => ({ x: GW / 2 - 70, w: 140 })); dir = 1; spawn(); cur.x = -30; return [['va', 270, 300, .6], ['espera', () => cur.x >= GW / 2 - 73, 3], ['baja'], ['espera', .14], ['sube'], ['espera', .8]]; },
     input(k) { if (over || (k !== 'tap' && k !== 'up' && k !== 'down')) return; const top = blocks[blocks.length - 1], l = Math.max(cur.x, top.x), r = Math.min(cur.x + cur.w, top.x + top.w);
       if (r - l <= 4) { falling.push({ ...cur, y: base - blocks.length * H, vy: 0 }); over = true; tone(140, .4); return; }
       if (cur.x < l) falling.push({ x: cur.x, w: l - cur.x, y: base - blocks.length * H, vy: 0 }); if (cur.x + cur.w > r) falling.push({ x: r, w: cur.x + cur.w - r, y: base - blocks.length * H, vy: 0 });
@@ -1519,6 +1534,7 @@ function Diff(th, f) {
   deal();
   const scene = (c, L, oy, t) => { c.save(); c.beginPath(); rr(c, ox, oy, W, Hh, 14); c.clip(); c.fillStyle = th.hx ? '#3A2E20' : '#F1E2C2'; c.fillRect(ox, oy, W, Hh); c.fillStyle = th.hx ? '#4A3A28' : '#D9C29A'; c.fillRect(ox, oy + Hh - 40, W, 40); for (const o of L) { if (o.hide) continue; c.save(); c.translate(ox + o.x, oy + o.y); c.scale(o.s, o.s); DRAW[o.k](c, 0, 0, 0); c.restore(); } c.restore(); };
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; return [0, 1].flatMap(i => MN_T(ox + diffs[i].x, oyB + diffs[i].y, .7)).concat([['espera', .3]]); },
     input(k, d) { if (over || k !== 'tap' || ban > .8) return; const oy = d.y > oyB ? oyB : oyA, lx = d.x - ox, ly = d.y - oy; const hit = diffs.find((q, i) => !found.includes(i) && Math.hypot(q.x - lx, q.y - ly) < 28);
       if (hit) { found.push(diffs.indexOf(hit)); score += 20; tone(820, .12); burstAt(d.x, d.y); if (found.length === diffs.length) { score += 30 + Math.round(left); setTimeout(() => { if (!over) deal(); }, 900); } } else { miss = d; mT = .5; left = Math.max(0, left - 2); tone(160, .2); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); mT = Math.max(0, mT - dt); if (ban < .8) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1535,6 +1551,7 @@ function TrueFalse(th, f) {
   const lim = () => Math.max(3.2, 7 - i * .15) / f, bt = [{ v: 1, x: 24, y: 400, w: 150, h: 70, s: 'Verdadero' }, { v: 0, x: GW - 174, y: 400, w: 150, h: 70, s: 'Falso' }];
   const answer = v => { if (over || fb > 0) return; const ok = v === q[1]; if (ok) { streak++; score += 10 + Math.min(30, streak * 3); tone(700 + streak * 30, .12); } else { streak = 0; lives-=pazHit(); tone(150, .3); if (lives <= 0) over = true; } fb = .7; fbOk = ok; };
   return { get score() { return score }, get over() { return over },
+    demo() { return [...MN_P(99, 438), ...MN_P(261, 438), ...MN_P(99, 438), ...MN_P(261, 438)]; },
     input(k, d) { if (k === 'left') answer(1); else if (k === 'right') answer(0); else if (k === 'tap') { const b = bt.find(b => d.x > b.x && d.x < b.x + b.w && d.y > b.y && d.y < b.y + b.h); if (b) answer(b.v); } },
     update(dt) { if (over) return; if (fb > 0) { fb -= dt; if (fb <= 0) { i++; if (i >= deck.length) { deck = shuffle(TF.slice()); i = 0; } q = deck[i]; qt = 0; } return; } qt += dt; if (qt > lim()) { answer(q[1] ? 0 : 1); } },
     draw(c, t) { skyBg(c, th, t); hearts(c, lives, 3); lab(c, th, 'RACHA ' + streak, GW - 16, 28, 'right'); card(c, th, 20, 90, GW - 40, 230, 22);
@@ -1550,6 +1567,7 @@ function Lantern(th, f) {
   function deal() { round++; items = []; for (let i = 0; i < 4 + round; i++) items.push({ k: pool[Math.floor(Math.random() * pool.length)], x: 30 + Math.random() * (GW - 60), y: 80 + Math.random() * (GH - 120), got: false }); const add = (th.hx ? 24 : 20 + round * 6) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; items = [['star', 110, 210], ['dove', 262, 330], ['honey', 290, 130], ['scroll', 70, 420]].map(([k, x, y]) => ({ k, x, y, got: false })); return [['va', 200, 440, .5], ['baja'], ['va', 110, 216, 1], ['espera', .15], ['sube'], ['espera', .2], ['baja'], ['va', 262, 336, .9], ['espera', .1], ['sube'], ['espera', .5]]; },
     input(k, d) { if (over || ban > .8) return; if (k === 'down' || k === 'move') { lx = d.x; ly = d.y - 40; } if (k === 'down' || k === 'up') { const it = items.find(o => !o.got && Math.hypot(o.x - lx, o.y - ly) < 70 && Math.hypot(o.x - d.x, o.y - d.y) < 36); if (it) { it.got = true; score += 15; tone(820, .12); burstAt(it.x, it.y); if (items.every(o => o.got)) { score += 20 + Math.round(left); setTimeout(() => { if (!over) deal(); }, 800); } } } },
     update(dt) { if (over) return; tt += dt; ban = Math.max(0, ban - dt); if (ban < .8) left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { c.fillStyle = '#C9A86E'; c.fillRect(0, 0, GW, GH); for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(140,110,70,.35)'; c.beginPath(); c.ellipse((i * 97) % GW, 60 + (i * 53) % (GH - 60), 40, 12, 0, 0, 7); c.fill(); }
@@ -1564,6 +1582,7 @@ function Rhythm(th, f) {
   const lanes = [70, 180, 290], hitY = 440; let notes = [], sp = 0, score = 0, combo = 0, miss = 0, over = false, tt = 0, flash = [0, 0, 0], beat = 0;
   const hit = l => { flash[l] = .2; const n = notes.find(n => !n.done && n.l === l && Math.abs(n.y - hitY) < 38); if (n) { n.done = true; combo++; score += 10 + Math.min(20, combo); tone([523, 659, 784][l] * (combo % 8 === 0 ? 2 : 1), .18); burstAt(lanes[l], hitY); } else { combo = 0; } };
   return { get score() { return score }, get over() { return over },
+    demo() { sp = 99; notes = [1.15, 1.95, 2.75].map((w, l) => ({ l, y: hitY - w * 262 * f })); return notes.slice().flatMap((q, i) => [['va', lanes[q.l], hitY, i ? .3 : .55], ['espera', () => q.y > hitY - 10, 3], ['baja'], ['espera', .1], ['sube']]).concat([['espera', .4]]); },
     input(k, d) { if (over) return; if (k === 'left') hit(0); else if (k === 'up' || k === 'down') hit(1); else if (k === 'right') hit(2); else if (k === 'tap') hit(d.x < GW / 3 ? 0 : d.x < GW * 2 / 3 ? 1 : 2); },
     update(dt) { if (over) return; tt += dt; const bpm = (84 + tt * 1.2) * f, iv = 60 / bpm, v = 260 * f + tt * 3; sp -= dt; if (sp <= 0) { sp = iv * (Math.random() < .25 ? .5 : 1); notes.push({ l: Math.floor(Math.random() * 3), y: -20 }); }
       for (const n of notes) { n.y += v * dt; if (!n.done && n.y > hitY + 40) { n.done = true; n.missed = true; combo = 0; miss++; if (miss >= 6) over = true; } } notes = notes.filter(n => n.y < GH + 30 && !(n.done && !n.missed)); flash = flash.map(x => Math.max(0, x - dt)); },
@@ -1581,6 +1600,7 @@ function Connect(th, f) {
   function deal() { sh = SHAPES[order[round % 3]]; round++; k = 0; done = 0; const add = (12 + sh.p.length * 1.2) / f; left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; return [0, 1, 2, 3].flatMap(j => MN_T(sh.p[j][0], sh.p[j][1] + 60, j ? .38 : .6, .14)).concat([['espera', .3]]); },
     input(kk, d) { if (over || kk !== 'tap' || ban > .8 || done) return; const p = sh.p[k]; if (Math.hypot(p[0] - d.x, p[1] + 60 - d.y) < 26) { k++; score += 5; tone(500 + k * 30, .08); if (k === sh.p.length) { done = 1.2; score += 40 + Math.round(left); burstAt(GW / 2, 260); tone(990, .4); setTimeout(() => { if (!over) deal(); }, 1300); } } else { miss = d; mT = .4; left = Math.max(0, left - 1.5); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); mT = Math.max(0, mT - dt); done = Math.max(0, done - dt); if (ban < .8 && !done) left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, sh.n.toUpperCase(), 16, 27); const P = sh.p.map(([x, y]) => [x, y + 60]);
@@ -1602,7 +1622,7 @@ function Pour(th, f) {
   const sp = () => (.32 + round * .08 + cur * .03) * f;
   const finish = () => { const j = jars[cur]; if (j.lv >= .86 && j.lv <= 1) { j.ok = true; const perfect = j.lv >= .93; score += perfect ? 30 : 20; msg = perfect ? '¡Perfecto!' : '¡Bien!'; mT = .7; tone(perfect ? 880 : 660, .15); burstAt(j.x, j.y - 120); } else if (j.lv < .86) { msg = 'Falta agua'; mT = .7; tone(300, .2); return; } cur++; if (cur >= 6) { wine = 1.6; score += 50; left += 14 / f; full = Math.max(full, left); tone(990, .5); setTimeout(() => { if (!over) deal(); }, 1700); } };
   return { get score() { return score }, get over() { return over },
-    demo() { ban = 0; jars[0].lv = .3; return { x: jars[0].x + 4, y: jars[0].y - 44, lleno: () => jars[0].lv >= .95 }; },
+    demo() { ban = 0; jars[0].lv = .3; return [['va', jars[0].x + 4, jars[0].y - 44, .6], ['baja'], ['espera', () => jars[0].lv >= .95, 4], ['sube'], ['espera', .8]]; },
     input(k) { if (over || ban > .6 || wine > 0 || cur >= 6) return; if (k === 'down') pouring = true; if (k === 'up' && pouring) { pouring = false; finish(); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); mT = Math.max(0, mT - dt); splashT = Math.max(0, splashT - dt); if (wine > 0) wine = Math.max(0, wine - dt);
       if (ban < .6 && !wine) left -= dt; if (left <= 0) { left = 0; over = true; }
@@ -1623,6 +1643,7 @@ function Spell(th, f) {
   function deal() { word = order[round % order.length]; round++; got = 0; const ab = 'AEIOURSNLTDCMPBG', L = word.split(''); while (L.length < 14) L.push(ab[Math.floor(Math.random() * ab.length)]); tiles = shuffle(L).map((ch, i) => ({ ch, x: 40 + (i % 5) * 70, y: 250 + Math.floor(i / 5) * 78, ph: Math.random() * 6, used: false })); ban = 1.2; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; const q = () => tiles.find(z => !z.used && z.ch === word[got]) || tiles[0]; return [0, 1, 2].flatMap(j => MN_T(() => q().x, () => q().y, j ? .45 : .6)).concat([['espera', .2]]); },
     input(k, d) { if (over || k !== 'tap' || ban > .7) return; const q = tiles.find(q => !q.used && Math.hypot(q.x - d.x, q.y + Math.sin(q.ph) * 6 - d.y) < 30); if (!q) return;
       if (q.ch === word[got]) { q.used = true; got++; score += 8; tone(440 + got * 50, .1); if (got === word.length) { score += 30 + word.length * 4; left += 7 / f; full = Math.max(full, left); burstAt(GW / 2, 150); tone(990, .35); setTimeout(() => { if (!over) deal(); }, 700); } } else { miss = q; mT = .4; left = Math.max(0, left - 2); tone(170, .2); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); mT = Math.max(0, mT - dt); tiles.forEach(q => q.ph += dt * 1.6); if (ban < .7) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1635,7 +1656,7 @@ function Spell(th, f) {
 function Net(th, f) {
   let bx = GW / 2, dir = 1, fish = [], net = null, nets = 8, score = 0, over = false, tt = 0, sp = 0, combo = 0, msg = '', mT = 0; const sea = 150;
   return { get score() { return score }, get over() { return over },
-    demo() { bx = GW / 2; dir = 0; sp = 99; fish = [[-14, 84, 1], [10, 132, 3], [-6, 186, 0]].map(([x, y, k]) => ({ x: bx + x, y: sea + y, v: 5, k, big: false })).concat([[70, 250, 2], [300, 110, 0], [310, 290, 1]].map(([x, y, k]) => ({ x, y: sea + y, v: k ? 14 : -14, k, big: false }))); return { x: bx + 4, y: sea + 62 }; },
+    demo() { bx = GW / 2; dir = 0; sp = 99; fish = [[-14, 84, 1], [10, 132, 3], [-6, 186, 0]].map(([x, y, k]) => ({ x: bx + x, y: sea + y, v: 5, k, big: false })).concat([[70, 250, 2], [300, 110, 0], [310, 290, 1]].map(([x, y, k]) => ({ x, y: sea + y, v: k ? 14 : -14, k, big: false }))); return [['va', bx + 4, sea + 62, .6], ['baja'], ['espera', .14], ['sube'], ['aparta', bx + 78, sea + 92, .35], ['espera', () => score > 0, 3.4], ['espera', .85]]; },
     input(k, d) { if (over || k !== 'tap' || net) return; if (nets <= 0) return; nets--; net = { x: bx, y: sea + 6, v: 260 * f, down: true, got: [] }; tone(300, .08); },
     update(dt) { if (over) return; tt += dt; mT = Math.max(0, mT - dt); bx += dir * (70 + tt * 1.2) * f * dt; if (bx > GW - 40) { bx = GW - 40; dir = -1; } if (bx < 40) { bx = 40; dir = 1; }
       sp -= dt; if (sp <= 0) { sp = (.5 + Math.random() * .6) / f; const l = Math.random() < .5; fish.push({ x: l ? -30 : GW + 30, y: sea + 50 + Math.random() * 300, v: (40 + Math.random() * 70) * f * (l ? 1 : -1), k: Math.floor(Math.random() * 4), big: Math.random() < .12 }); }
@@ -1654,6 +1675,7 @@ function Net(th, f) {
 function Row(th, f) {
   let x = GW / 2, speed = 0, last = null, dist = 0, goal = 500, rocks = [], sp = 0, score = 0, over = false, left = 45 / f, full = 45 / f, round = 1, ban = 1.2, hit = 0, tt = 0, oarL = 0, oarR = 0;
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; sp = 1e4; return [0, 1, 0, 1, 0].flatMap((k, i) => MN_T(k ? 285 : 75, 440, i ? .24 : .5, .05)).concat([['espera', .3]]); },
     input(k, d) { if (over || ban > .6) return; let s = null; if (k === 'tap') s = d.x < GW / 2 ? 'L' : 'R'; if (k === 'left') s = 'L'; if (k === 'right') s = 'R'; if (!s) return;
       if (s === 'L') { oarL = .25; x += 14; } else { oarR = .25; x -= 14; } x = Math.max(40, Math.min(GW - 40, x));
       if (last && last !== s) { speed = Math.min(260, speed + 34); tone(s === 'L' ? 392 : 440, .05); } else speed = Math.max(40, speed - 20); last = s; },
@@ -1685,6 +1707,7 @@ function Pipes(th, f) {
     return ok; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; src = dst = 2; grid[2] = grid[2].map((_, x) => ({ k: 'I', r: x === 2 ? 0 : 1, on: false })); check(); return [...MN_T(ox + 2.5 * CS, oy + 2.5 * CS, .8), ['espera', .8]]; },
     input(k, d) { if (over || k !== 'tap' || ban > .7 || flow) return; const gx = Math.floor((d.x - ox) / CS), gy = Math.floor((d.y - oy) / CS); if (gx < 0 || gy < 0 || gx >= N || gy >= N) return; grid[gy][gx].r = (grid[gy][gx].r + 1) % 4; tone(500, .05); if (check()) { flow = 1.4; score += 60 + Math.round(left) * 2; tone(880, .4); burstAt(GW - 30, oy + dst * CS + CS / 2); setTimeout(() => { if (!over) deal(); }, 1500); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); flow = Math.max(0, flow - dt); if (ban < .7 && !flow) left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'POZO ' + round, 16, 27); lab(c, th, 'Girá los caños hasta que el agua llegue al pueblo', GW / 2, 120, 'center');
@@ -1701,6 +1724,7 @@ function Lights(th, f) {
   function deal() { round++; moves = 0; done = 0; on = Array(N * N).fill(true); const k = Math.min(8, 2 + round); for (let i = 0; i < k; i++) press(Math.floor(Math.random() * N), Math.floor(Math.random() * N)); if (on.every(Boolean)) press(1, 1); const add = (th.hx ? 22 : 18 + round * 5) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add : left + add; full = Math.max(full, left); ban = 1.3; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; on.fill(true); press(1, 1); return [...MN_T(ox + 1.5 * CS, oy + 1.5 * CS, .8), ['espera', .8]]; },
     input(k, d) { if (over || k !== 'tap' || ban > .7 || done) return; const x = Math.floor((d.x - ox) / CS), y = Math.floor((d.y - oy) / CS); if (x < 0 || y < 0 || x >= N || y >= N) return; press(x, y); moves++; tone(on[y * N + x] ? 660 : 330, .06);
       if (on.every(Boolean)) { done = 1.4; score += 50 + Math.round(left) * 2 + Math.max(0, 20 - moves) * 2; tone(990, .45); burstAt(GW / 2, oy + CS * 2); setTimeout(() => { if (!over) deal(); }, 1500); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); done = Math.max(0, done - dt); if (ban < .7 && !done) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1723,6 +1747,7 @@ function Match(th, f) {
   deal();
   const hitBox = (list, d) => list.find(q => !q.done && d.x > q.x && d.x < q.x + q.w && d.y > q.y && d.y < q.y + q.h);
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; return [...MN_T(90, 168), ...MN_P(262, 168), ...MN_P(262, 234), ...MN_P(262, 300)]; },
     input(k, d) { if (over || k !== 'tap' || ban > .7) return; const a = hitBox(L, d); if (a) { sel = a; tone(520, .05); return; } const b = hitBox(Rr, d); if (!b || !sel) return;
       if (b.i === sel.i) { sel.done = b.done = true; pairs.push([sel, b]); score += 25; tone(700 + pairs.length * 60, .12); burstAt(b.x + b.w / 2, b.y + 26); sel = null; if (pairs.length === L.length) { score += 30 + Math.round(left); setTimeout(() => { if (!over) deal(); }, 900); } }
       else { bad = b; bT = .4; left = Math.max(0, left - 3); tone(160, .25); } },
@@ -1745,6 +1770,7 @@ function Flood(th, f) {
   deal();
   const cs = () => Math.floor(300 / N), ox = () => (GW - cs() * N) / 2, oy = 92;
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; grid = grid.map((_, i) => Math.floor((i % N + Math.floor(i / N)) / 2) % K); const Y = oy + cs() * N + 50, bw = (GW - 32) / K; return [1, 2, 3].flatMap((i, j) => MN_T(16 + (i + .5) * bw, Y, j ? .4 : .6)).concat([['espera', .3]]); },
     input(k, d) { if (over || k !== 'tap' || ban > .7 || done) return; const by = oy + cs() * N + 22; if (d.y < by || d.y > by + 54) return; const bw = (GW - 32) / K, i = Math.floor((d.x - 16) / bw); if (i < 0 || i >= K) return; paint(i); moves++; tone(330 + i * 70, .07);
       if (grid.every(v => v === grid[0])) { done = 1.6; score += 60 + Math.max(0, maxM - moves) * 8; tone(990, .45); burstAt(GW / 2, 220); setTimeout(() => { if (!over) deal(); }, 1600); } else if (moves >= maxM) { left = Math.max(0, left - 10); moves = 0; tone(160, .3); grid = Array.from({ length: N * N }, () => Math.floor(Math.random() * K)); } },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); done = Math.max(0, done - dt); if (ban < .7 && !done) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1760,6 +1786,7 @@ function Roof(th, f) {
   deal();
   const inT = (x, y) => x >= tgt.x && x < tgt.x + tgt.w && y >= tgt.y && y < tgt.y + tgt.h;
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; tgt = { x: 2, y: 2, w: 2, h: 1 }; return [...MN_T(ox + 2.5 * S, oy + 2.5 * S, .6), ...MN_T(ox + 3.5 * S, oy + 2.5 * S, .4), ['aparta', 300, 410, .4], ['espera', .5]]; },
     input(k, d) { if (over || k !== 'tap' || ban > .7 || done) return; const x = Math.floor((d.x - ox) / S), y = Math.floor((d.y - oy) / S); if (x < 0 || y < 0 || x >= C || y >= R || !tiles[y * C + x]) return;
       if (inT(x, y)) { tiles[y * C + x] = false; score += 6; tone(500 + Math.random() * 200, .05); burstAt(ox + x * S + S / 2, oy + y * S + S / 2); let all = true; for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) if (inT(i, j) && tiles[j * C + i]) all = false; if (all) { done = 2; score += 40 + Math.round(left); tone(880, .4); setTimeout(() => { if (!over) deal(); }, 2000); } }
       else { bad = [x, y]; bT = .5; left = Math.max(0, left - 3); tone(150, .25); } },
@@ -1778,6 +1805,7 @@ function Count(th, f) {
     ask = Math.random() < .5 ? 'bread' : 'fish'; ans = items.filter(q => q.k === ask).length; const s = new Set([ans]); while (s.size < 3) s.add(Math.max(0, ans + Math.floor(Math.random() * 5) - 2)); opts = shuffle([...s]); phase = 'show'; pT = Math.max(1.1, 2.4 - round * .08) / f; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { pT = 1; const X = i => 16 + (i + .5) * (GW - 32) / 3; return [['va', 180, 440, .7], ['espera', () => phase === 'ask', 2], ...MN_P(X(0), 440, .35), ...MN_P(X(1), 440, .3), ...MN_P(X(2), 440, .3)]; },
     input(k, d) { if (over || k !== 'tap' || phase !== 'ask') return; const i = Math.floor((d.x - 16) / ((GW - 32) / 3)); if (d.y < 400 || d.y > 470 || i < 0 || i > 2) return;
       if (opts[i] === ans) { streak++; score += 20 + streak * 4; fb = '¡Correcto!'; tone(700 + streak * 30, .15); } else { streak = 0; lives-=pazHit(); fb = 'Eran ' + ans; tone(170, .3); if (lives <= 0) { over = true; return; } } fT = .9; phase = 'fb'; setTimeout(() => { if (!over) deal(); }, 900); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (phase === 'show') { pT -= dt; if (pT <= 0) phase = 'ask'; } },
@@ -1794,6 +1822,7 @@ function Trace(th, f) {
   function deal() { round++; done = 0; path = []; B = { x: 60 + Math.random() * (GW - 120), y: 100 }; people = []; const n = Math.min(16, 7 + round * 2); for (let i = 0; i < n * 8 && people.length < n; i++) { const p = { x: 30 + Math.random() * (GW - 60), y: 150 + Math.random() * 280, r: 16 + Math.random() * 8, ph: Math.random() * 6 }; if (Math.hypot(p.x - A.x, p.y - A.y) > 60 && Math.hypot(p.x - B.x, p.y - B.y) > 60 && people.every(q => Math.hypot(q.x - p.x, q.y - p.y) > q.r + p.r + 16)) people.push(p); } const add = 16 / f; left = round === 1 ? add + 6 : left + add; full = Math.max(full, left); ban = 1.2; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; B = { x: 285, y: 100 }; people = [[110, 385], [235, 400], [125, 260], [255, 235], [90, 160], [195, 135]].map(([x, y], i) => ({ x, y, r: 18 + i % 3 * 2, ph: i })); return [['va', A.x, A.y, .6], ['baja'], ['espera', .15], ['va', 170, 442, .5], ['va', 178, 320, .5], ['va', 192, 205, .45], ['va', 265, 135, .4], ['va', B.x, B.y, .25], ['sube'], ['espera', .6]]; },
     input(k, d) { if (over || ban > .7 || done) return; if (k === 'down') { if (Math.hypot(d.x - A.x, d.y - A.y) < 40) { drawing = true; path = [{ x: A.x, y: A.y }]; } return; } if (k === 'move' && drawing) { const l = path[path.length - 1]; if (Math.hypot(d.x - l.x, d.y - l.y) < 6) return; path.push({ x: d.x, y: d.y });
         if (people.some(p => Math.hypot(p.x - d.x, p.y + Math.sin(p.ph) * 3 - d.y) < p.r + 6)) { drawing = false; hit = .5; path = []; left = Math.max(0, left - 2); tone(150, .25); return; }
         if (Math.hypot(d.x - B.x, d.y - B.y) < 26) { drawing = false; done = 1.4; score += 50 + Math.round(left) * 2; tone(990, .4); burstAt(B.x, B.y); setTimeout(() => { if (!over) deal(); }, 1400); } return; }
@@ -1814,6 +1843,7 @@ function Reveal(th, f) {
   function deal() { item = order[round % order.length]; round++; clear = 0; lock = false; const o = new Set([item[1]]); while (o.size < 4) o.add(REVEAL_K[Math.floor(Math.random() * REVEAL_K.length)][1]); opts = shuffle([...o]); const x = off.getContext('2d'); x.clearRect(0, 0, 200, 200); x.fillStyle = th.hx ? '#F1D7A2' : '#FFF8E8'; x.fillRect(0, 0, 200, 200); x.save(); x.translate(100, 100); x.scale(4, 4); DRAW[item[0]](x, 0, 0, 0, 1); x.restore(); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { return [0, 1, 2, 3].flatMap((i, j) => MN_P(190, 398 + i * 34, j ? .28 : .6)); },
     input(k, d) { if (over || k !== 'tap' || lock) return; const i = Math.floor((d.y - 380) / 34); if (i < 0 || i > 3 || d.x < 30 || d.x > GW - 30) return; lock = true;
       if (opts[i] === item[1]) { const pts = Math.round(20 + (1 - clear) * 60); score += pts; fb = '¡Ahora veo! +' + pts; tone(880, .3); } else { lives-=pazHit(); fb = 'Era: ' + item[1]; tone(170, .3); if (lives <= 0) { over = true; return; } } clear = 1; fT = 1; setTimeout(() => { if (!over) deal(); }, 1000); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!lock) { clear = Math.min(1, clear + dt * .12 * f); if (clear >= 1) { lock = true; lives-=pazHit(); fb = 'Era: ' + item[1]; fT = 1; tone(170, .3); if (lives <= 0) { over = true; return; } setTimeout(() => { if (!over) deal(); }, 1000); } } },
@@ -1826,6 +1856,7 @@ function Reveal(th, f) {
 function Hop(th, f) {
   let y = 0, vy = 0, waves = [], sp = 1, dist = 0, goal = 600, faith = 3, score = 0, over = false, tt = 0, hit = 0, round = 1, ban = 1.2; const GY = 400;
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; sp = 9; waves = [{ x: 290, h: 32 }, { x: 470, h: 36 }]; const [a, b] = waves, J = w => [['espera', () => w.x < 152, 3], ['baja'], ['espera', .12], ['sube']]; return [['va', 230, 250, .5], ...J(a), ['espera', .2], ...J(b), ['espera', .7]]; },
     input(k) { if (over || ban > .6) return; if ((k === 'tap' || k === 'up') && y <= 0) { vy = 520; tone(520, .06); } },
     update(dt) { if (over) return; tt += dt; ban = Math.max(0, ban - dt); hit = Math.max(0, hit - dt); if (ban > .6) return; const v = (150 + round * 22) * f; dist += v * dt * .2; vy -= 1300 * dt; y = Math.max(0, y + vy * dt); if (y === 0) vy = 0;
       sp -= dt; if (sp <= 0) { sp = (.9 + Math.random() * 1.1) / f; waves.push({ x: GW + 30, h: 22 + Math.random() * 26 }); } waves.forEach(w => w.x -= v * dt);
@@ -1852,6 +1883,7 @@ function Sort(th, f) {
   function next() { cur = queue.shift() || null; cx = GW / 2; fly = 0; if (!cur) setTimeout(() => { if (!over) deal(); }, 600); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ban = 0; return [...MN_P(92, 430), ...MN_P(272, 430), ...MN_P(92, 430), ...MN_P(272, 430)]; },
     input(k, d) { if (over || ban > .7 || !cur || fly) return; let s = null; if (k === 'tap') s = d.x < GW / 2 ? 'a' : 'b'; if (k === 'left') s = 'a'; if (k === 'right') s = 'b'; if (!s) return;
       if (s === cur[1]) { streak++; score += 15 + streak * 3; fb = '¡Bien!'; tone(600 + streak * 30, .1); } else { streak = 0; left = Math.max(0, left - 3); lives--; fb = 'Era: ' + (cur[1] === 'a' ? set.a : set.b); tone(170, .25); if (lives <= 0) { fT = 1.2; setTimeout(() => { over = true; }, 900); } } fT = Math.max(fT, .7); fly = .35; flyTo = s === 'a' ? -1 : 1; },
     update(dt) { if (over) return; ban = Math.max(0, ban - dt); fT = Math.max(0, fT - dt); if (fly) { fly = Math.max(0, fly - dt); cx += flyTo * 900 * dt; if (!fly) next(); } if (ban < .7) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1870,6 +1902,7 @@ function Sow(th, f) {
   layout();
   const zy = 140, zh = 60, zoneAt = y => { const i = Math.floor((y - zy) / zh); return i >= 0 && i < 4 ? order[i] : -1; };
   return { get score() { return score }, get over() { return over },
+    demo() { order = [0, 1, 2, 3]; return [['va', 180, 406, .6], ['baja'], ['espera', .2], ['va', 180, 514, .9], ['espera', .25], ['sube'], ['aparta', 250, 450, .4], ['espera', .9]]; },
     input(k, d) { if (over) return; if (k === 'down' && d.y > 400) aim = { x0: d.x, y0: d.y, x: d.x, y: d.y }; if (k === 'move' && aim) { aim.x = d.x; aim.y = d.y; } if (k === 'up' && aim) { const dx = aim.x0 - aim.x, dy = aim.y0 - aim.y; if (Math.hypot(dx, dy) > 14) { seeds.push({ x: 180, y: 470, vx: dx * 2.4 + wind * 20, vy: dy * 2.4, t: 0 }); tone(420, .05); } aim = null; } },
     update(dt) { if (over) return; tt += dt; fT = Math.max(0, fT - dt); left -= dt; if (left <= 0) { left = 0; over = true; } wind = Math.sin(tt * .7) * 1.6;
       seeds.forEach(s => { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.vx *= .995; if (s.t > .55 && !s.done) { s.done = true; const z = zoneAt(s.y); if (z === 3) { score += 25; grow.push({ x: s.x, y: s.y, g: 0 }); fb = '¡Buena tierra!'; tone(700, .15); burstAt(s.x, s.y); } else if (z >= 0) { fb = zones[z][0]; tone(200, .15); } fT = .6; } });
@@ -1890,6 +1923,7 @@ function HotCold(th, f) {
   deal();
   const heat = (x, y) => Math.abs(x - sheep[0]) + Math.abs(y - sheep[1]);
   return { get score() { return score }, get over() { return over },
+    demo() { sheep = [4, 3]; const P = (x, y) => MN_T(ox + (x + .5) * S, oy + (y + .5) * S, .45, .3); return [...P(1, 5), ...P(3, 4), ...P(4, 3), ['espera', .5]]; },
     input(k, d) { if (over || k !== 'tap' || found) return; const x = Math.floor((d.x - ox) / S), y = Math.floor((d.y - oy) / S); if (x < 0 || y < 0 || x >= N || y >= N || tried.some(q => q[0] === x && q[1] === y)) return; tries++; const h = heat(x, y); tried.push([x, y, h]);
       if (h === 0) { found = 1.5; score += Math.max(20, 120 - tries * 10); fb = '¡La encontraste!'; tone(990, .45); burstAt(ox + x * S + S / 2, oy + y * S + S / 2); setTimeout(() => { if (!over) deal(); }, 1500); } else { fb = h <= 1 ? '¡Muy caliente!' : h <= 2 ? 'Caliente' : h <= 4 ? 'Tibio' : 'Frío'; tone(200 + (8 - h) * 60, .1); } fT = .8; },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!found) left -= dt; else found = Math.max(0, found - dt); if (left <= 0) { left = 0; over = true; } },
@@ -1917,6 +1951,7 @@ function Kind(th, f) {
   function deal() { q = order[n % order.length]; n++; sideGood = Math.random() < .5 ? 0 : 1; tq = Math.max(3, 7 - n * .25) / f; lock = false; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { return [...MN_P(95, 400), ...MN_P(268, 400), ...MN_P(95, 400), ...MN_P(268, 400)]; },
     input(k, d) { if (over || k !== 'tap' || lock) return; if (d.y < 330 || d.y > 470) return; const s = d.x < GW / 2 ? 0 : 1; lock = true;
       if (s === sideGood) { streak++; score += 15 + streak * 3 + Math.round(tq * 3); fb = '¡Eso es ser prójimo!'; tone(700 + streak * 25, .12); } else { streak = 0; lives-=pazHit(); fb = 'Así pasaron de largo…'; tone(170, .3); if (lives <= 0) { over = true; return; } } fT = .9; setTimeout(() => { if (!over) deal(); }, 900); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!lock) { tq -= dt; if (tq <= 0) { lock = true; lives-=pazHit(); streak = 0; fb = '¡Se te pasó el tiempo!'; fT = .9; tone(170, .3); if (lives <= 0) { over = true; return; } setTimeout(() => { if (!over) deal(); }, 900); } } },
@@ -1934,6 +1969,7 @@ function Rotate(th, f) {
   function deal() { round++; done = 0; moves = 0; paint(round); rot = Array.from({ length: N * N }, () => 1 + Math.floor(Math.random() * 3)); const add = 24 / f; left = round === 1 ? add : left + add; full = Math.max(full, left); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { rot.fill(0); rot[4] = 2; return [...MN_T(ox + 1.5 * S, oy + 1.5 * S, .6), ['espera', .2], ...MN_T(ox + 1.5 * S, oy + 1.5 * S, .15), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || done) return; const x = Math.floor((d.x - ox) / S), y = Math.floor((d.y - oy) / S); if (x < 0 || y < 0 || x >= N || y >= N) return; rot[y * N + x] = (rot[y * N + x] + 1) % 4; moves++; tone(480, .05);
       if (rot.every(r => r === 0)) { done = 1.6; score += 50 + Math.round(left) * 2; tone(990, .45); burstAt(GW / 2, oy + 150); setTimeout(() => { if (!over) deal(); }, 1600); } },
     update(dt) { if (over) return; done = Math.max(0, done - dt); if (!done) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -1948,6 +1984,7 @@ function Scale(th, f) {
   deal();
   const pos = i => ({ x: 40 + (i % 5) * 70, y: 400 + Math.floor(i / 5) * 56 });
   return { get score() { return score }, get over() { return over },
+    demo() { real = 0; const A = pos(0), B = pos(1); return [...MN_T(A.x, A.y, .5), ...MN_T(B.x, B.y, .35), ...MN_T(95, 358, .5), ['espera', .6], ...MN_P(268, 358)]; },
     input(k, d) { if (over || k !== 'tap') return; for (let i = 0; i < N; i++) { const p = pos(i); if (Math.hypot(d.x - p.x, d.y - p.y) < 24) {
           if (guess) { if (i === real) { score += 60 + (maxU - uses) * 20; fb = '¡La perla de gran valor!'; tone(990, .45); burstAt(p.x, p.y); } else { left = Math.max(0, left - 8); fb = 'Esa no era…'; tone(170, .3); } fT = 1.2; setTimeout(() => { if (!over) deal(); }, 1200); return; }
           if (L.includes(i)) L = L.filter(x => x !== i); else if (R.includes(i)) R = R.filter(x => x !== i); else if (L.length <= R.length) L.push(i); else R.push(i); weigh = null; tone(520, .04); return; } }
@@ -1968,6 +2005,7 @@ function Blocks(th, f) {
   function spawn() { pc = SH[Math.floor(Math.random() * SH.length)].map(p => p.slice()); px = Math.floor(C / 2) - 1; py = -1; if (!fits(pc, px, py + 1)) over = true; }
   spawn();
   return { get score() { return score }, get over() { return over },
+    demo() { grid.fill(0); for (let x = 0; x < 6; x++) grid[(R - 1) * C + x] = 1 + x % 3; [0, 1, 4].forEach(x => { grid[(R - 2) * C + x] = 2; }); pc = [[0, 0], [1, 0]]; px = 3; py = 2; drop = 0; return [...MN_T(312, 280, .55, .15), ...MN_T(312, 280, .08, .15), ...MN_T(312, 280, .08, .2), ...MN_T(190, 440, .5), ['espera', .5]]; },
     input(k, d) { if (over || !pc) return; let a = k; if (k === 'tap') a = d.x < GW / 3 ? 'left' : d.x > GW * 2 / 3 ? 'right' : d.y > 380 ? 'down' : 'up';
       if (a === 'left' && fits(pc, px - 1, py)) px--; if (a === 'right' && fits(pc, px + 1, py)) px++; if (a === 'down') { while (fits(pc, px, py + 1)) py++; drop = 1; }
       if (a === 'up') { const r = pc.map(([x, y]) => [-y, x]), mx = Math.min(...r.map(p => p[0])), my = Math.min(...r.map(p => p[1])), n = r.map(([x, y]) => [x - mx, y - my]); if (fits(n, px, py)) pc = n; } tone(420, .03); },
@@ -1986,6 +2024,7 @@ function Emoji(th, f) {
   function deal() { q = order[n % order.length]; n++; const o = new Set([q[1]]); while (o.size < 4) o.add(EMOJI_Q[Math.floor(Math.random() * EMOJI_Q.length)][1]); opts = shuffle([...o]); lock = false; tq = 9 / f; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { return [0, 1, 2, 3].flatMap((i, j) => MN_P(190, 306 + i * 54, j ? .28 : .55)); },
     input(k, d) { if (over || k !== 'tap' || lock) return; const i = Math.floor((d.y - 280) / 54); if (i < 0 || i > 3) return; lock = true;
       if (opts[i] === q[1]) { score += 20 + Math.round(tq * 4); fb = '¡Correcto!'; tone(880, .2); } else { lives-=pazHit(); fb = 'Era: ' + q[1]; tone(170, .3); if (lives <= 0) { over = true; return; } } fT = 1; setTimeout(() => { if (!over) deal(); }, 1000); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!lock) { tq -= dt; if (tq <= 0) { lock = true; lives-=pazHit(); fb = 'Era: ' + q[1]; fT = 1; if (lives <= 0) { over = true; return; } setTimeout(() => { if (!over) deal(); }, 1000); } } },
@@ -1999,6 +2038,7 @@ function Emoji(th, f) {
 function Pave(th, f) {
   let marks = [], dx = 0, score = 0, miss = 0, over = false, tt = 0, sp = 0, combo = 0, fb = '', fT = 0; const DY = 300;
   return { get score() { return score }, get over() { return over },
+    demo() { marks = [{ x: 255, done: false }, { x: 360, done: false }]; sp = 9; const [a, b] = marks; return [...MN_T(() => a.x, DY + 16, .6), ...MN_T(() => b.x, DY + 16, .55), ['espera', .3]]; },
     input(k, d) { if (over || k !== 'tap') return; const m = marks.find(q => !q.done && Math.abs(q.x - d.x) < 34); if (!m) { combo = 0; return; } m.done = true; m.kind = Math.random() < .5 ? 'palm' : 'cloak'; const dist = m.x - 90; const good = dist > 0 && dist < 120; if (good) { combo++; score += 10 + combo * 2; tone(520 + combo * 20, .07); } else { score += 3; } fb = combo > 4 ? '¡Hosanna! ×' + combo : ''; fT = combo > 4 ? .5 : 0; },
     update(dt) { if (over) return; tt += dt; fT = Math.max(0, fT - dt); const v = (110 + tt * 2.4) * f; marks.forEach(m => m.x -= v * dt); sp -= dt; if (sp <= 0) { sp = Math.max(.35, .9 - tt * .01) / f; marks.push({ x: GW + 30, done: false }); }
       marks.forEach(m => { if (!m.done && !m.lost && m.x < 90) { m.lost = true; miss++; combo = 0; tone(160, .15); if (miss >= 6) over = true; } }); marks = marks.filter(m => m.x > -60); },
@@ -2014,6 +2054,7 @@ function Spot(th, f) {
   function deal() { round++; found = 0; crowd = []; const n = Math.min(60, 18 + round * 6); for (let i = 0; i < n; i++) crowd.push({ x: Math.random() * GW, y: 200 + Math.random() * 280, v: (Math.random() - .5) * (30 + round * 6) * f, c: ['#7E9BD0', '#C9876A', '#9AB072', '#B08CC9', '#D3A35E', '#E8E0D0'][i % 6], j: false }); const J = crowd[Math.floor(Math.random() * n)]; J.j = true; const add = 14 / f; left = round === 1 ? add + 6 : left + add; full = Math.max(full, left); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { const J = crowd.find(q => q.j); J.x = 245; J.y = 330; J.v = 8; crowd.forEach(q => { if (!q.j && Math.hypot(q.x - 245, q.y - 330) < 40) q.y = 440; }); return [['va', 110, 300, .5], ['va', 180, 390, .5], ...MN_T(() => J.x, J.y - 6, .6), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || found) return; const J = crowd.find(q => q.j); if (Math.hypot(J.x - d.x, J.y - 6 - d.y) < 24) { found = 1.4; score += 30 + Math.round(left) * 3; tone(990, .4); burstAt(J.x, J.y); setTimeout(() => { if (!over) deal(); }, 1400); } else { miss = d; mT = .4; left = Math.max(0, left - 2); tone(170, .2); } },
     update(dt) { if (over) return; mT = Math.max(0, mT - dt); crowd.forEach(q => { q.x += q.v * dt; if (q.x < -10) q.x = GW + 10; if (q.x > GW + 10) q.x = -10; }); if (found) found = Math.max(0, found - dt); else left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'MULTITUD ' + round, 16, 27); c.fillStyle = '#5A4A32'; c.fillRect(0, 100, 22, 110); c.fillStyle = '#4E7A3A'; c.beginPath(); c.arc(22, 112, 38, 0, 7); c.fill(); c.fillStyle = '#7A5A3A'; c.beginPath(); c.arc(32, 140, 8, 0, 7); c.fill();
@@ -2028,6 +2069,7 @@ function Coins(th, f) {
   function deal() { round++; done = 0; picks = []; got = 0; coins = shuffle(Array.from({ length: 10 }, (_, i) => ({ v: VAL[Math.floor(Math.random() * VAL.length)], i }))).map((q, j) => ({ ...q, x: 50 + (j % 5) * 65, y: 340 + Math.floor(j / 5) * 70, used: false })); const sub = shuffle(coins.slice()).slice(0, 2 + Math.floor(Math.random() * Math.min(3, round))); target = sub.reduce((s, q) => s + q.v, 0); const add = 16 / f; left = round === 1 ? add + 8 : left + add; full = Math.max(full, left); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { [5, 2, 10, 1, 2, 5, 1, 20, 10, 1].forEach((v, j) => { coins[j].v = v; coins[j].x = 50 + (j % 5) * 65; coins[j].y = 340 + Math.floor(j / 5) * 70; }); target = 7; return [...MN_T(50, 340), ...MN_T(115, 340, .45), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || done) return; if (d.y > 470 && d.x > GW / 2 - 70 && d.x < GW / 2 + 70) { coins.forEach(q => q.used = false); got = 0; picks = []; tone(300, .05); return; } const q = coins.find(q => !q.used && Math.hypot(q.x - d.x, q.y - d.y) < 26); if (!q) return; q.used = true; got += q.v; picks.push(q); tone(500 + q.v * 20, .06);
       if (got === target) { done = 1.2; score += 30 + Math.round(left) * 2 + Math.max(0, 6 - picks.length) * 3; fb = '¡Justo!'; fT = 1; tone(990, .4); burstAt(GW / 2, 200); setTimeout(() => { if (!over) deal(); }, 1200); } else if (got > target) { fb = '¡Te pasaste!'; fT = .8; left = Math.max(0, left - 3); coins.forEach(q => q.used = false); got = 0; picks = []; tone(170, .25); } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (done) done = Math.max(0, done - dt); else left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -2043,6 +2085,7 @@ function Wash(th, f) {
   deal();
   const rub = d => { const cx = Math.floor((d.x - ox) / cs), cy2 = Math.floor((d.y - oy) / cs); for (let y = cy2 - 2; y <= cy2 + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) { if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = y * W + x; if (dirt[i] > 0) { dirt[i] = Math.max(0, dirt[i] - .18 * f); } } };
   return { get score() { return score }, get over() { return over },
+    demo() { return [['va', 112, 190, .5], ['baja'], ['va', 250, 200, .45], ['va', 112, 225, .45], ['va', 252, 245, .45], ['va', 118, 265, .45], ['va', 245, 290, .45], ['sube'], ['espera', .4]]; },
     input(k, d) { if (over || done) return; if (k === 'down') { down = true; rub(d); } if (k === 'move' && down) rub(d); if (k === 'up') down = false;
       const rest = dirt.reduce((s, v) => s + v, 0); if (rest < 2) { done = 1.4; score += 40 + Math.round(left) * 3; tone(990, .4); burstAt(GW / 2, oy + 90); setTimeout(() => { if (!over) deal(); }, 1400); } else if (Math.random() < .1) tone(300 + Math.random() * 200, .03); },
     update(dt) { if (over) return; if (done) done = Math.max(0, done - dt); else left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -2059,6 +2102,7 @@ function Missing(th, f) {
   function deal() { round++; const n = Math.min(12, 5 + round); shown = shuffle(TWELVE.slice()).slice(0, n); gone = shown[Math.floor(Math.random() * n)]; const o = new Set([gone]); while (o.size < 4) o.add(shown[Math.floor(Math.random() * n)]); opts = shuffle([...o]); phase = 'show'; pT = (2.5 + n * .25) / f; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { pT = 1; return [['va', 190, 440, .7], ['espera', () => phase === 'ask', 2], ...MN_P(190, 360, .35), ...MN_P(190, 402, .3), ...MN_P(190, 444, .3)]; },
     input(k, d) { if (over || k !== 'tap' || phase !== 'ask') return; const i = Math.floor((d.y - 340) / 42); if (i < 0 || i > 3) return; if (opts[i] === gone) { score += 20 + round * 4; fb = '¡Bien visto!'; tone(880, .2); } else { lives-=pazHit(); fb = 'Faltaba: ' + gone; tone(170, .3); if (lives <= 0) { over = true; return; } } phase = 'fb'; fT = 1; setTimeout(() => { if (!over) deal(); }, 1000); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (phase === 'show') { pT -= dt; if (pT <= 0) phase = 'ask'; } },
     draw(c, t) { skyBg(c, th, t); hearts(c, lives, 3); lab(c, th, 'RONDA ' + round, GW - 16, 27, 'right'); card(c, th, 16, 60, GW - 32, 260);
@@ -2071,6 +2115,7 @@ function Missing(th, f) {
 function Awake(th, f) {
   const P = [[70, 240], [180, 200], [290, 240], [110, 360], [250, 360]]; let lamps = P.map(() => 1), score = 0, over = false, tt = 0, out = 0;
   return { get score() { return score }, get over() { return over },
+    demo() { lamps = [.9, .28, .8, .2, .85]; return [...MN_T(180, 204), ...MN_T(110, 364, .6), ['espera', .2]]; },
     input(k, d) { if (over || k !== 'tap') return; P.forEach(([x, y], i) => { if (Math.hypot(d.x - x, d.y - y) < 40 && lamps[i] < .95) { score += Math.round((1 - lamps[i]) * 20) + 2; lamps[i] = 1; tone(560, .06); } }); },
     update(dt) { if (over) return; tt += dt; score += dt * 2; lamps = lamps.map((v, i) => Math.max(0, v - dt * (.08 + tt * .004 + (i % 3) * .02) * f * (.6 + Math.random() * .8))); out = lamps.filter(v => v <= 0).length; if (out >= 3) over = true; },
     draw(c, t) { skyBg(c, th, t); c.fillStyle = th.hx ? '#1C2A1C' : '#2E4A2E'; c.beginPath(); c.moveTo(0, 170); for (let x = 0; x <= GW; x += 30) c.lineTo(x, 160 + Math.sin(x * .05) * 12); c.lineTo(GW, GH); c.lineTo(0, GH); c.fill();
@@ -2086,6 +2131,7 @@ function Guess(th, f) {
   deal();
   const kb = i => ({ x: 22 + (i % 8) * 40, y: 330 + Math.floor(i / 8) * 46 });
   return { get score() { return score }, get over() { return over },
+    demo() { const Q = [...new Set(w[0])].filter(x => AB.includes(x)).slice(0, 2).map(x => kb(AB.indexOf(x))); return Q.flatMap(q => MN_T(q.x + 18, q.y + 22, .6)).concat([['espera', .3]]); },
     input(k, d) { if (over || k !== 'tap' || lock) return; for (let i = 0; i < AB.length; i++) { const p = kb(i); if (d.x > p.x && d.x < p.x + 36 && d.y > p.y && d.y < p.y + 40) { const L = AB[i]; if (hit.has(L)) return; hit.add(L); if (w[0].includes(L)) { tone(600, .06); if ([...w[0]].every(ch => hit.has(ch))) { lock = true; score += 30 + Math.max(0, 6 - wrong) * 8; fb = '¡' + w[0] + '!'; fT = 1.2; tone(990, .35); setTimeout(() => { if (!over) deal(); }, 1200); } } else { wrong++; tone(200, .1); if (wrong >= 6) { lock = true; lives-=pazHit(); fb = 'Era ' + w[0]; fT = 1.2; if (lives <= 0) { over = true; return; } setTimeout(() => { if (!over) deal(); }, 1200); } } return; } } },
     update(dt) { fT = Math.max(0, fT - dt); },
     draw(c, t) { skyBg(c, th, t); hearts(c, lives, 3); lab(c, th, 'PALABRA ' + n + ' · ERRORES ' + wrong + '/6', GW - 16, 27, 'right'); card(c, th, 16, 60, GW - 32, 240);
@@ -2101,6 +2147,7 @@ function Rooster(th, f) {
   const next = () => { round++; if (round > 10) { over = true; return; } st = 'wait'; w = 1 + Math.random() * 2.6; rt = 0; };
   const strike = msg => { miss++; fb = msg; fT = 1; tone(170, .18); st = 'res'; res = .9; if (miss >= 3) over = true; };
   return { get score() { return score }, get over() { return over },
+    demo() { w = 1.5; return [['va', 190, 300, .6], ['espera', () => st === 'go', 3], ['espera', .16], ['baja'], ['espera', .14], ['sube'], ['espera', .4]]; },
     input(k, d) { if (over || k !== 'tap') return; if (st === 'wait') { strike('¡Todavía no!'); return; } if (st === 'go') { const p = Math.max(6, Math.round(44 - rt * 34)); score += p; fb = rt < .4 ? '¡Rapidísimo! +' + p : '¡Bien! +' + p; fT = 1; tone(760, .12); st = 'res'; res = .9; } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); crow = Math.max(0, crow - dt);
       if (st === 'wait') { w -= dt; if (w <= 0) { st = 'go'; win = 1.25 / f; rt = 0; crow = .8; tone(880, .08); setTimeout(() => tone(1180, .16), 90); } }
@@ -2129,6 +2176,7 @@ function Carry(th, f) {
   const GOAL = 30; function newTrip() { trip++; dist = 0; const add = 22 / f; left = trip === 1 ? add + 4 : left + add; full = Math.max(full, left); }
   newTrip();
   return { get score() { return score }, get over() { return over },
+    demo() { return [0, 1, 0, 1].flatMap((k, i) => MN_T(k ? 270 : 90, 440, i ? .26 : .5, .06)).concat([['espera', .3]]); },
     input(k, d) { if (over || k !== 'tap' || stun > 0) return; const side = d.x < GW / 2 ? 0 : 1;
       if (side === want) { want = 1 - want; dist++; steps++; combo++; scroll += 14; bob = 1; score += 2 + Math.min(6, Math.floor(combo / 5)); tone(side ? 420 : 380, .05);
         if (dist >= GOAL) { score += 30 + Math.round(left) * 2; fb = '¡Tramo ' + trip + ' completo!'; fT = 1.2; tone(990, .3); newTrip(); } }
@@ -2153,6 +2201,7 @@ function Forgive(th, f) {
   deal();
   const cw = () => (GW - 40) / cols, ch2 = () => Math.min(64, 330 / rows), cell = i => ({ x: 20 + (i % cols) * cw(), y: 110 + Math.floor(i / cols) * ch2() });
   return { get score() { return score }, get over() { return over },
+    demo() { return [1, 2, 3, 4].flatMap((k, i) => { const p = cell(nums.indexOf(k)); return MN_T(p.x + cw() / 2, p.y + ch2() / 2, i ? .4 : .55, .14); }).concat([['espera', .3]]); },
     input(k, d) { if (over || k !== 'tap') return; for (let i = 0; i < n; i++) { const p = cell(i); if (d.x > p.x && d.x < p.x + cw() && d.y > p.y && d.y < p.y + ch2()) { if (nums[i] === nextN) { glow.push(i); nextN++; score += 4; tone(400 + nextN * 18, .05); if (nextN > n) { score += 20 + Math.round(left) * 2; fb = '¡Todo perdonado!'; fT = 1.2; tone(990, .3); deal(); } } else if (nums[i] > nextN) { left = Math.max(0, left - 1); shake = .3; tone(180, .1); } return; } } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); shake = Math.max(0, shake - dt); left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'BUSCÁ EL ' + nextN, 16, 27);
@@ -2172,6 +2221,7 @@ function Hold(th, f) {
   const res = ok => { holding = false; if (ok) { const mid = zone + zh / 2, p = Math.round(30 - Math.abs(lv - mid) / (zh / 2) * 15); score += p; fb = '¡En la luz! +' + p; tone(880, .25); glow = 1; } else { miss++; fb = lv > zone + zh ? 'Te pasaste' : 'Faltó un poco'; tone(180, .16); if (miss >= 3) over = true; } fT = 1; wait = 1; };
   const B = { x: GW / 2 - 30, y: 110, w: 60, h: 320 };
   return { get score() { return score }, get over() { return over },
+    demo() { zone = .6; zh = .15; lv = .12; return [['va', 262, 300, .6], ['baja'], ['espera', () => lv >= zone + zh / 2 - .01, 4], ['sube'], ['espera', .8]]; },
     input(k, d) { if (over || wait > 0) return; if (k === 'down') holding = true; if (k === 'up' && holding) res(lv >= zone && lv <= zone + zh); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); glow = Math.max(0, glow - dt); if (wait > 0) { wait -= dt; if (wait <= 0) deal(); return; } if (holding) { lv += sp * dt; if (lv >= 1) { lv = 1; res(false); } } },
     draw(c, t) { skyBg(c, th, t); hearts(c, 3 - miss, 3); lab(c, th, 'RONDA ' + Math.min(round, 10) + '/10', GW - 16, 27, 'right');
@@ -2195,6 +2245,7 @@ function Puzzle(th, f) {
   function deal() { round++; n = round === 1 ? 3 : 4; img = paint(round); pcs = []; const s = BS / n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pcs.push({ i, j, x: 10 + Math.random() * (GW - 20 - s), y: 300 + Math.random() * (GH - 340 - s), ok: false }); const add = (th.hx ? 22 : n * n * 2.4) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add + 6 : left + add; full = Math.max(full, left); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { const s = BS / n; pcs.forEach((q, k) => { if (k < 4) { q.ok = true; q.x = BX + q.i * s; q.y = BY + q.j * s; } else { q.x = 14 + ((k - 4) % 4) * 84; q.y = 312 + Math.floor((k - 4) / 4) * 90; } }); return [['va', 50, 348, .6], ['baja'], ['espera', .2], ['va', BX + 1.5 * s, BY + 1.5 * s, 1.1], ['espera', .12], ['sube'], ['espera', .7]]; },
     input(k, d) { if (over) return; const s = BS / n;
       if (k === 'down') { for (let q = pcs.length - 1; q >= 0; q--) { const p = pcs[q]; if (!p.ok && d.x > p.x && d.x < p.x + s && d.y > p.y && d.y < p.y + s) { drag = p; ox = d.x - p.x; oy = d.y - p.y; pcs.splice(q, 1); pcs.push(p); break; } } }
       if (k === 'move' && drag) { drag.x = d.x - ox; drag.y = d.y - oy; }
@@ -2213,6 +2264,7 @@ function Dark(th, f) {
   function deal() { round++; const k = 3 + round; items = []; while (items.length < k) { const x = 30 + Math.random() * (GW - 60), y = 90 + Math.random() * 360; if (items.every(q => Math.hypot(q.x - x, q.y - y) > 60)) items.push({ x, y, h: 0, on: false }); } const add = (th.hx ? 13 : k * 3.2) / f; /* Hero: el mismo tiempo corto en cada ronda, aunque la ronda sea más difícil */ left = round === 1 ? add + 5 : left + add; full = Math.max(full, left); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { items = [[110, 190], [255, 335], [290, 150]].map(([x, y]) => ({ x, y, h: 0, on: false })); return [['va', 185, 280, .5], ['baja'], ['va', 110, 190, .6], ['espera', () => items[0].on, 1], ['va', 255, 335, .8], ['espera', () => items[1].on, 1], ['espera', .2], ['sube'], ['espera', .3]]; },
     input(k, d) { if (over) return; if (k === 'down' || k === 'move') { px = d.x; py = d.y; } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); left -= dt; if (left <= 0) { left = 0; over = true; return; }
       items.forEach(q => { if (q.on) return; if (Math.hypot(q.x - px, q.y - py) < 30) { q.h += dt; if (q.h > .35) { q.on = true; score += 12; tone(700 + items.filter(z => z.on).length * 60, .12); } } else q.h = Math.max(0, q.h - dt); });
@@ -2233,6 +2285,7 @@ function Breakout(th, f) {
   function reset() { stuck = .9; bx = pxp; by = PY - 10; vx = 0; vy = 0; }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { stuck = 1.3; return [['va', 180, PY - 10, .5], ['baja'], ['va', 245, PY - 10, .5], ['va', 130, PY - 10, .6], ['va', 190, PY - 10, .5], ['espera', () => score > 0, 2.2], ['espera', .2], ['sube'], ['espera', .2]]; },
     input(k, d) { if (over) return; if (k === 'down' || k === 'move') pxp = Math.max(PW / 2, Math.min(GW - PW / 2, d.x)); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (stuck > 0) { bx = pxp; by = PY - 10; stuck -= dt; if (stuck <= 0) { const sp = (240 + lvl * 20) * f; vx = sp * (Math.random() < .5 ? -.6 : .6); vy = -sp * .8; } return; }
       const steps = 3; for (let s = 0; s < steps; s++) { bx += vx * dt / steps; by += vy * dt / steps;
@@ -2268,6 +2321,7 @@ function Stone(th, f) {
     const done = g.every((r, y) => r.every((ch, x) => ch !== '$' || goal(x, y))); if (done) { won = 1; score += 40 + Math.max(0, 30 - moves) * 2 + Math.round(left); fb = '¡La piedra está corrida!'; fT = 1.3; tone(990, .35); setTimeout(() => { if (!over) load(); }, 1300); } }
   function reset() { lv--; const l = left; load(); left = l; score = Math.max(0, score - 5); }
   return { get score() { return score }, get over() { return over },
+    demo() { const s = cs(), Y = oy + 2.5 * s; return [...MN_T(ox() + 3.5 * s, Y, .7, .35), ...MN_T(ox() + 4.5 * s, Y, .4), ['espera', .6]]; },
     input(k, d) { if (over) return; if (k === 'left') mv(-1, 0); else if (k === 'right') mv(1, 0); else if (k === 'up') mv(0, -1); else if (k === 'down') mv(0, 1);
       else if (k === 'tap') { if (d.y > GH - 70 && Math.abs(d.x - GW / 2) < 80) { reset(); return; } const px = ox() + (P.x + .5) * cs(), py = oy + (P.y + .5) * cs(), dx = d.x - px, dy = d.y - py; if (Math.max(Math.abs(dx), Math.abs(dy)) < cs() * .4) return; if (Math.abs(dx) > Math.abs(dy)) mv(Math.sign(dx), 0); else mv(0, Math.sign(dy)); } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!won) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -2292,6 +2346,7 @@ function Mirror(th, f) {
   function trace() { beam = [[ox - 20, oy + (src + .5) * cs]]; let x = 0, y = src, dx = 1, dy = 0; won = 0; for (let s = 0; s < 80; s++) { beam.push([ox + (x + .5) * cs, oy + (y + .5) * cs]); const v = m[y][x]; if (v === '/') { [dx, dy] = [-dy, -dx]; } else if (v === '\\') { [dx, dy] = [dy, dx]; } const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) { beam.push([ox + (x + .5 + dx * .9) * cs, oy + (y + .5 + dy * .9) * cs]); if (nx >= N && y === tgt) won = 1; break; } x = nx; y = ny; } }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { m = Array.from({ length: N }, () => Array(N).fill(null)); src = 2; tgt = 4; m[2][3] = '/'; m[4][3] = '\\'; m[4][1] = '/'; m[0][4] = '\\'; trace(); return [...MN_T(ox + 3.5 * cs, oy + 2.5 * cs, .7), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || won) return; const x = Math.floor((d.x - ox) / cs), y = Math.floor((d.y - oy) / cs); if (x < 0 || y < 0 || x >= N || y >= N || !m[y][x]) return; m[y][x] = m[y][x] === '/' ? '\\' : '/'; tone(520, .04); trace();
       if (won) { score += 30 + Math.round(left) * 2; fb = '¡La luz llegó a la tumba!'; fT = 1.3; tone(990, .35); setTimeout(() => { if (!over) deal(); }, 1300); } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (!won) left -= dt; if (left <= 0) { left = 0; over = true; } },
@@ -2312,6 +2367,7 @@ function Match3(th, f) {
   function resolve(chain) { const h = find(); if (!h.size) { busy = 0; return; } busy = 1; h.forEach(k => { const x = k % N, y = Math.floor(k / N); pops.push({ x, y, t: 0, v: g[y][x] }); g[y][x] = -1; }); score += h.size * 3 * chain; if (chain > 1) { fb = '¡Cadena ×' + chain + '!'; fT = .8; } tone(500 + chain * 90, .08);
     setTimeout(() => { for (let x = 0; x < N; x++) { const col = []; for (let y = N - 1; y >= 0; y--) if (g[y][x] >= 0) col.push(g[y][x]); for (let y = N - 1, i = 0; y >= 0; y--, i++) g[y][x] = i < col.length ? col[i] : rnd(); } resolve(chain + 1); }, 260); }
   return { get score() { return score }, get over() { return over },
+    demo() { g = g.map((q, y) => q.map((_, x) => (x + 2 * y) % K)); g[4][3] = 0; const X = ox + 4.5 * cs; return [...MN_T(X, oy + 3.5 * cs), ...MN_T(X, oy + 4.5 * cs, .4), ['espera', .6]]; },
     input(k, d) { if (over || k !== 'tap' || busy) return; const x = Math.floor((d.x - ox) / cs), y = Math.floor((d.y - oy) / cs); if (x < 0 || y < 0 || x >= N || y >= N) return;
       if (!sel) { sel = { x, y }; return; } if (Math.abs(sel.x - x) + Math.abs(sel.y - y) !== 1) { sel = { x, y }; return; }
       const a = sel; sel = null; [g[a.y][a.x], g[y][x]] = [g[y][x], g[a.y][a.x]]; if (!find().size) { [g[a.y][a.x], g[y][x]] = [g[y][x], g[a.y][a.x]]; tone(200, .06); return; } resolve(1); },
@@ -2333,6 +2389,7 @@ function Code(th, f) {
     else if (rows.length >= TRIES) { lock = true; lives-=pazHit(); fb = 'Era: ' + code.map(i => SY[i]).join(' '); fT = 1.8; tone(180, .2); if (lives <= 0) { setTimeout(() => { over = true; }, 1500); return; } setTimeout(() => { if (!over) deal(); }, 1800); } else tone(420 + ex * 120, .08); }
   const RY = 60, RH = 34, PY = 360;
   return { get score() { return score }, get over() { return over },
+    demo() { code = [0, 1, 2, 3].slice(0, L); cur = [1, 3].slice(0, L - 2); return [...MN_T(57, PY + 29), ...MN_T(181, PY + 29, .4), ...MN_T(270, PY + 90, .45), ['espera', .7]]; },
     input(k, d) { if (over || k !== 'tap' || lock) return; for (let i = 0; i < SY.length; i++) { const x = 30 + i * 62; if (d.x > x && d.x < x + 54 && d.y > PY && d.y < PY + 54 && cur.length < L) { cur.push(i); tone(500, .04); return; } }
       if (d.y > PY + 66 && d.y < PY + 110) { if (d.x < GW / 2) cur.pop(); else if (cur.length === L) check(); } },
     update(dt) { fT = Math.max(0, fT - dt); },
@@ -2351,6 +2408,7 @@ function Snake(th, f) {
   place();
   const turn = (x, y) => { if (x === -dir.x && y === -dir.y) return; nd = { x, y }; };
   return { get score() { return score }, get over() { return over },
+    demo() { body = [{ x: 5, y: 8 }]; dir = nd = { x: 1, y: 0 }; fish = { x: 9, y: 12 }; return [['va', OX + 9.5 * CS, OY + 14 * CS, .55], ['espera', () => body[0].x >= 9 || body[0].y > 8, 2.5], ['baja'], ['espera', .1], ['sube'], ['espera', () => n > 0, 2.5], ['espera', .4]]; },
     input(k, d) { if (over) return; if (k === 'left') turn(-1, 0); else if (k === 'right') turn(1, 0); else if (k === 'up') turn(0, -1); else if (k === 'down') turn(0, 1);
       else if (k === 'tap') { const h = body[0], dx = d.x - (OX + (h.x + .5) * CS), dy = d.y - (OY + (h.y + .5) * CS); if (dir.x) turn(0, Math.sign(dy) || 1); else turn(Math.sign(dx) || 1, 0); } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); acc += dt; const step = 1 / (5.5 * f + n * .08); while (acc >= step) { acc -= step; dir = nd; const h = { x: (body[0].x + dir.x + CW) % CW, y: (body[0].y + dir.y + CH) % CH };
@@ -2369,6 +2427,7 @@ function Chain(th, f) {
   function deal() { round++; used = false; waves = []; reached = 0; const n = 26 + round * 4; need = Math.min(n - 4, Math.round(n * (.25 + round * .07))); ppl = Array.from({ length: n }, () => ({ x: 20 + Math.random() * (GW - 40), y: 90 + Math.random() * 380, vx: (Math.random() - .5) * 40 * f, vy: (Math.random() - .5) * 40 * f, on: false, c: ['#C0392B', '#2E6EB0', '#2FAE7C', '#E9A52C', '#8E44AD'][Math.floor(Math.random() * 5)] })); }
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { ppl.forEach((p, i) => { const r = 27 * Math.sqrt(i + .6); p.x = GW / 2 + Math.cos(i * 2.4) * r; p.y = 285 + Math.sin(i * 2.4) * r; p.vx *= .15; p.vy *= .15; }); return [...MN_T(GW / 2, 285, .7), ['espera', 1.3]]; },
     input(k, d) { if (over || k !== 'tap' || used || wait > 0) return; used = true; waves.push({ x: d.x, y: d.y, r: 0, t: 0 }); tone(660, .1); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (wait > 0) { wait -= dt; if (wait <= 0) deal(); return; }
       ppl.forEach(p => { if (p.on) return; p.x += p.vx * dt; p.y += p.vy * dt; if (p.x < 14 || p.x > GW - 14) p.vx *= -1; if (p.y < 84 || p.y > 476) p.vy *= -1; });
@@ -2389,6 +2448,7 @@ function Plinko(th, f) {
   deal();
   const slotW = () => GW / cur.o.length;
   return { get score() { return score }, get over() { return over },
+    demo() { cur = { q: 'Leé la pregunta', o: ['✖', '✔', '✖'], a: 1 }; return [...MN_T(GW / 2, 164, .7), ['espera', () => score > 0, 2.6], ['espera', .5]]; },
     input(k, d) { if (over || k !== 'tap' || ball || wait > 0) return; ball = { x: Math.max(14, Math.min(GW - 14, d.x)), y: 160, vx: 0, vy: 0 }; ball.tx = ball.x; tone(560, .05); },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (wait > 0) { wait -= dt; if (wait <= 0) deal(); return; } if (!ball) return;
       const sub = 4; for (let s = 0; s < sub; s++) { const h = dt / sub; ball.vy += 520 * h; ball.vx += (ball.tx - ball.x) * 9 * h; ball.vx *= 1 - 2.2 * h; /* sin azar: rebota en los clavitos pero vuelve a la columna donde la soltaste */ ball.x += ball.vx * h; ball.y += ball.vy * h; if (ball.x < 8) { ball.x = 8; ball.vx = Math.abs(ball.vx); } if (ball.x > GW - 8) { ball.x = GW - 8; ball.vx = -Math.abs(ball.vx); }
@@ -2414,6 +2474,7 @@ function Tent(th, f) {
   const deal = () => { const want = step, pool = shuffle([...Array(P.length).keys()].filter(i => i !== want)).slice(0, 2); opts = shuffle([want, ...pool]).map((i, k) => ({ i, x: 20 + k * 112, y: 410, w: 104, h: 70, t: P[i][1] + ' ' + P[i][0] })); };
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { const q = () => opts.find(o => o.i === step), X = () => q().x + 52, Y = () => 448; return [...MN_T(X, Y), ...MN_T(X, Y)]; },
     input(k, d) { if (over || k !== 'tap') return; const b = opts.find(o => mgHit(o, d)); if (!b) return; if (b.i === step) { step++; score += 30; burstAt(b.x + b.w / 2, b.y); fb = '¡Bien!'; fT = .6; if (step >= P.length) { score += Math.round(left * 4); over = true; return; } deal(); } else { left -= 3; fb = 'Esa pieza va después'; fT = .9; } },
     update(dt) { if (over) return; left -= dt; fT = Math.max(0, fT - dt); if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'ARMÁ LA CARPA', 16, 27);
@@ -2438,6 +2499,7 @@ function Roots(th, f) {
   const B = [['Sabiduría', '📜', '#6A8ADA'], ['Estatura', '🪵', '#C08A3A'], ['Dios', '🙏', '#E8C46A'], ['Gente', '🤝', '#7AB84A']];
   let v = [.6, .6, .6, .6], score = 0, left = 50 / f, full = left, over = false, tasks = [], sp = 0, tt = 0;
   return { get score() { return score }, get over() { return over },
+    demo() { sp = 99; v = [.62, .22, .6, .3]; tasks = [[1, 110, 225], [3, 250, 285], [0, 290, 180]].map(([b, x, y]) => ({ b, x, y, t: 9 })); return [...MN_T(110, 225), ...MN_T(250, 285)]; },
     input(k, d) { if (over || k !== 'tap') return; const i = tasks.findIndex(q => Math.hypot(q.x - d.x, q.y - d.y) < 30); if (i < 0) return; const q = tasks[i]; v[q.b] = Math.min(1, v[q.b] + .22); burstAt(q.x, q.y); tasks.splice(i, 1); score += 5; },
     update(dt) { if (over) return; tt += dt; left -= dt; if (left <= 0) { left = 0; over = true; } v = v.map(x => Math.max(0, x - dt * (.05 + tt * .0012) * f)); if (Math.min(...v) > .3) score += dt * 6; if (Math.min(...v) <= 0) over = true;
       sp -= dt; if (sp <= 0) { sp = .9 / f; const b = Math.floor(Math.random() * 4); tasks.push({ b, x: 40 + Math.random() * (GW - 80), y: 150 + Math.random() * 180, t: 2.6 }); } tasks.forEach(q => q.t -= dt); tasks = tasks.filter(q => q.t > 0); },
@@ -2458,6 +2520,7 @@ function Voices(th, f) {
   const deal = () => { const r = R[order[i]]; opts = shuffle(r.slice(1).map((o, k) => ({ t: o[0], ok: o[1] }))).map((o, k) => Object.assign(o, { x: 16, y: 256 + k * 86, w: GW - 32, h: 76 })); };
   deal();
   return { get score() { return score }, get over() { return over },
+    demo() { return [...MN_P(190, 296), ...MN_P(190, 382), ...MN_P(190, 468)]; },
     input(k, d) { if (over || k !== 'tap' || fT > 0) return; const b = opts.find(o => mgHit(o, d)); if (!b) return; const hoy = order[i] >= 3; if (b.ok) { score += 40; fb = hoy ? '✔ La misma respuesta de Jesús sirve hoy.' : '✔ Así respondió Jesús, con la Escritura bien entendida.'; burstAt(b.x + b.w / 2, b.y); } else { lives--; fb = hoy ? '✖ Esa voz no viene de Dios. Sos hijo amado de Dios: eso va primero.' : '✖ Esa voz no viene de Dios. La identidad de Hijo amado va primero.'; } fT = 1.8; },
     update(dt) { if (over) return; if (fT > 0) { fT -= dt; if (fT <= 0) { i++; if (i >= order.length || lives <= 0) { over = true; return; } deal(); } } },
     draw(c, t) { skyBg(c, th, t); lab(c, th, 'TRES VOCES EN EL DESIERTO · ' + '❤'.repeat(Math.max(0, lives)), 16, 27); c.fillStyle = MG_CARD(th); rr(c, 16, 50, GW - 32, 140, 16); c.fill(); lab(c, th, order[Math.min(i, order.length - 1)] >= 3 ? 'LA MISMA VOZ, HOY · ' + (i + 1) + ' DE ' + order.length : 'LA TENTACIÓN · ' + (i + 1) + ' DE ' + order.length, 30, 76); mgText(c, th, R[order[Math.min(i, order.length - 1)]][0], 30, 104, GW - 60, 17);
@@ -2467,6 +2530,7 @@ function Voices(th, f) {
 function Mustard(th, f) {
   const p = P(); p.mat = p.mat || {}; let g = p.mat.must || 0, score = 0, left = 35 / f, full = left, over = false, weeds = [], water = .6, sp = 0, birds = [];
   return { get score() { return score }, get over() { return over },
+    demo() { sp = 99; water = .3; weeds = [{ x: 120, y: 446 }, { x: 255, y: 452 }]; return [...MN_T(200, 84), ...MN_T(122, 438), ...MN_T(257, 444)]; },
     input(k, d) { if (over || k !== 'tap') return; const w = weeds.findIndex(q => Math.hypot(q.x - d.x, q.y - d.y) < 26); if (w >= 0) { burstAt(weeds[w].x, weeds[w].y); weeds.splice(w, 1); score += 8; return; } if (d.y < 120) { water = Math.min(1, water + .25); score += 2; } },
     update(dt) { if (over) return; left -= dt; if (left <= 0) { left = 0; over = true; p.mat.must = g; save(); return; } water = Math.max(0, water - dt * .07 * f); sp -= dt; if (sp <= 0) { sp = 1.4 / f; weeds.push({ x: 60 + Math.random() * (GW - 120), y: 420 + Math.random() * 50 }); }
       const ok = water > .25 && weeds.length < 4; if (ok) { g = Math.min(1, g + dt * .006); score += dt * 4; } if (g >= 1 && birds.length < 4 && Math.random() < dt) birds.push({ x: Math.random() * GW, y: 60, t: 0 }); birds.forEach(b => { b.t += dt; }); },
@@ -2483,6 +2547,7 @@ function Surprise(th, f) {
     { n: 'El hijo que vuelve', L: ['El hijo menor gastó toda su herencia.', 'Con hambre, decidió volver a la casa de su padre.', 'Ensayó lo que iba a decir: que lo tomara como empleado.', 'El padre lo vio de lejos y corrió hacia él.', 'Lo abrazó, lo besó y organizó una fiesta.'], s: 3, why: 'En esa cultura un hombre mayor no corría en público: el padre deja de lado su dignidad por su hijo.' }];
   let k = 0, line = 0, lt = 0, score = 0, over = false, fb = '', fT = 0, done = false; const btn = { x: 60, y: 430, w: GW - 120, h: 60, t: '¡Acá está la sorpresa!' };
   return { get score() { return score }, get over() { return over },
+    demo() { line = 1; lt = 2 / f; return [['va', 190, 462, .6], ['espera', .9], ...MN_P(190, 462, .1)]; },
     input(kk, d) { if (over || kk !== 'tap' || done) return; if (!mgHit(btn, d)) return; const st = S2[k]; if (line === st.s) { score += 60; fb = '✔ ' + st.why; } else if (line < st.s) { fb = 'Todavía no: esperá un poco más.'; score = Math.max(0, score - 5); return; } else { score += 20; fb = 'Casi: la sorpresa fue un poco antes. ' + st.why; } done = true; fT = 3.2; },
     update(dt) { if (over) return; if (done) { fT -= dt; if (fT <= 0) { k++; line = 0; lt = 0; done = false; if (k >= S2.length) over = true; } return; } lt += dt; if (lt > 2.4 / f) { lt = 0; line++; if (line >= S2[k].L.length) { fb = 'Se te pasó. ' + S2[k].why; done = true; fT = 3.2; line = S2[k].L.length - 1; } } },
     draw(c, t) { skyBg(c, th, t); lab(c, th, 'LA SORPRESA · ' + S2[Math.min(k, S2.length - 1)].n.toUpperCase(), 16, 27); const st = S2[Math.min(k, S2.length - 1)];
@@ -2494,6 +2559,7 @@ function Seder(th, f) {
   let sel = -1, done = [], score = 0, over = false, fb = '', fT = 0, order = shuffle([0, 1, 2, 3]), end = 0;
   const items = I.map((x, i) => ({ i, x: 16, y: 70 + i * 80, w: 130, h: 70, t: x[0] })), mean = order.map((i, k) => ({ i, x: 154, y: 70 + k * 80, w: GW - 170, h: 70, t: I[i][1] }));
   return { get score() { return score }, get over() { return over },
+    demo() { return [...MN_T(80, 108), ...MN_P(250, 108), ...MN_P(250, 188), ...MN_P(250, 268)]; },
     input(k, d) { if (over || k !== 'tap') return; if (end) { if (end > 1.5) over = true; return; } const a = items.find(o => mgHit(o, d) && !done.includes(o.i)); if (a) { sel = a.i; return; } const m = mean.find(o => mgHit(o, d) && !done.includes(o.i)); if (m && sel >= 0) { if (m.i === sel) { done.push(sel); score += 40; burstAt(m.x + 40, m.y); fb = '✔'; if (done.length === 4) end = .01; } else { fb = 'No es ese el significado.'; score = Math.max(0, score - 5); } sel = -1; fT = .8; } },
     update(dt) { fT = Math.max(0, fT - dt); if (end) end += dt; },
     draw(c, t) { skyBg(c, th, t); lab(c, th, 'LA MESA DE LA PASCUA', 16, 27); mgText(c, th, 'Tocá una cosa de la mesa y después su significado.', 16, 50, GW - 32, 12);
@@ -2506,6 +2572,7 @@ function Clues(th, f) {
   let sel = -1, done = [], score = 0, over = false, left = 60 / f, full = left, fb = '', fT = 0, end = 0, ord = shuffle([0, 1, 2, 3, 4]);
   const pist = C.map((x, i) => ({ i, x: 16 + (i % 3) * 110, y: 44 + Math.floor(i / 3) * 54, w: 104, h: 48, t: x[0] })), ev = ord.map((i, k) => ({ i, x: 16, y: 156 + k * 70, w: GW - 32, h: 62, t: '🔎 ' + C[i][1] }));
   return { get score() { return score }, get over() { return over },
+    demo() { return [...MN_T(68, 72), ...MN_P(190, 190), ...MN_P(190, 260), ...MN_P(190, 330)]; },
     input(k, d) { if (over || k !== 'tap') return; if (end) { if (end > 1.5) over = true; return; } const a = pist.find(o => mgHit(o, d) && !done.includes(o.i)); if (a) { sel = a.i; return; } const e = ev.find(o => mgHit(o, d) && !done.includes(o.i)); if (e && sel >= 0) { if (e.i === sel) { done.push(sel); score += 30; burstAt(e.x + 30, e.y); if (done.length === 5) { score += Math.round(left * 3); end = .01; } } else { left -= 4; fb = 'Esa prueba no va con esa pista.'; fT = 1; } sel = -1; } },
     update(dt) { if (over) return; fT = Math.max(0, fT - dt); if (end) { end += dt; return; } left -= dt; if (left <= 0) { left = 0; over = true; } },
     draw(c, t) { skyBg(c, th, t); timeBar(c, th, left, full); lab(c, th, 'PISTAS ' + done.length + ' DE 5', 16, 27); pist.forEach(o => { c.globalAlpha = done.includes(o.i) ? .4 : 1; mgBtn(c, th, o, sel === o.i); c.globalAlpha = 1; }); ev.forEach(o => { c.globalAlpha = done.includes(o.i) ? .4 : 1; mgBtn(c, th, o); c.globalAlpha = 1; });
@@ -2516,35 +2583,36 @@ const ENGINES={tent:Tent,roots:Roots,voices:Voices,mustard:Mustard,surprise:Surp
 const TAPG=['tent','roots','voices','mustard','surprise','seder','clues','stone','mirror','match3','code','snake','chain','plinko','rooster','carry','forgive','pave','spot','coins','missing','awake','guess','hotcold','kind','rotate','scale','blocks','emoji','flood','roof','count','reveal','hop','sort','spell','net','row','pipes','lights','match','memo','simon','verso','pop','slide','order','diff','tf','rhythm','connect','stack','balance'],DRAGG=['hold','puzzle','dark','breakout','wash','sow','trace','pour','herd','swarm','words','lantern'];
 /* ---------- la manito: antes de la primera partida, el minijuego se juega solo unos segundos con una mano (Kids) o una luz (Hero) que hace el gesto.
    Es una partida aparte: el juego de verdad empieza de cero. Vuelve si te va mal dos veces seguidas ---------- */
-const MANITO={
-  net:o=>[['va',o.x,o.y,.6],['baja'],['espera',.14],['sube'],['aparta',o.x+74,o.y+30,.35],['espera',()=>ar.game.score>0,3.4],['espera',.85]],
-  herd:o=>[['va',o.x,o.y,.6],['baja'],['espera',.25],['va',o.x2,o.y2,1.15],['espera',.15],['sube'],['espera',.7]],
-  pour:o=>[['va',o.x,o.y,.6],['baja'],['espera',o.lleno,4],['sube'],['espera',.8]]
-};
+/* cada minijuego trae su jugada en demo(): deja la escena lista y devuelve los pasos.
+   MN_T toca de verdad; MN_P solo señala (para las de pensar: muestra dónde se elige, sin elegir). Las posiciones pueden ser funciones, para seguir lo que se mueve */
+const MN_T=(x,y,d,p)=>[['va',x,y,d||.55],['baja'],['espera',.11],['sube'],['espera',p||.28]],MN_P=(x,y,d)=>[['va',x,y,d||.45],['pulsa'],['espera',.12]];
 const manoToca=()=>!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches);
-function manitoVa(){const p=P(),ty=ar.th.type;return !!MANITO[ty]&&(!(p.mano||{})[ty]||((p.manoMal||{})[ty]||0)>=2);}
-function manitoCuenta(sc){const p=P(),ty=ar.th.type;if(!MANITO[ty])return;const m=p.manoMal=p.manoMal||{};m[ty]=mgStars(ty,sc)?0:(m[ty]||0)+1;}
+function manitoVa(){const p=P(),ty=ar.th.type;return !!ar.game.demo&&(!(p.mano||{})[ty]||((p.manoMal||{})[ty]||0)>=2);}
+function manitoCuenta(sc){const p=P(),ty=ar.th.type;if(!ar.game.demo)return;const m=p.manoMal=p.manoMal||{};m[ty]=mgStars(ty,sc)?0:(m[ty]||0)+1;}
 function runManito(){
   const ty=ar.th.type;ar.game=ENGINES[ty](ar.th,ar.f,P().avatar);bursts.length=0;ar.t=0;
-  const M=ar.mano={x:GW+30,y:GH-40,ap:0,abajo:false,T:0,ondas:[],estela:[],fin:0},pasos=MANITO[ty](ar.game.demo());let i=0,t=0,de=null,last=performance.now();
-  const listo=()=>{if(!ar||ar.mano!==M)return;cancelAnimationFrame(ar.raf);ar.mano=null;$('#arCtrl').innerHTML='';ar.fit();const p=P();(p.mano=p.mano||{})[ty]=1;if(p.manoMal)p.manoMal[ty]=0;save();runGame();};
-  M.listo=listo;$('#arCtrl').innerHTML='<button class="tapbar" id="arMano">Saltar</button>';$('#arMano').onclick=listo;ar.fit();/* el botón ocupa lugar: el lienzo se vuelve a medir para no quedar tapado */
+  const M=ar.mano={x:GW+30,y:GH-40,ap:0,abajo:false,T:0,ondas:[],estela:[],fin:0},pasos=ar.game.demo(),C=$('#arCtrl'),antes=[...C.childNodes],toque=TAPG.includes(ty)||ty==='fly',arr=DRAGG.includes(ty),sigue=arr||ty==='catch',num=v=>typeof v==='function'?v():v;let i=0,t=0,de=null,last=performance.now();
+  const listo=()=>{if(!ar||ar.mano!==M)return;cancelAnimationFrame(ar.raf);ar.mano=null;C.replaceChildren(...antes);ar.fit();const p=P();(p.mano=p.mano||{})[ty]=1;if(p.manoMal)p.manoMal[ty]=0;save();runGame();};
+  M.listo=listo;C.innerHTML='<button class="tapbar" id="arMano">Saltar</button>';$('#arMano').onclick=listo;ar.fit();/* el botón ocupa lugar: el lienzo se vuelve a medir para no quedar tapado */
+  /* lo que el minijuego deja para después corre con el reloj de la muestra, y las rondas nuevas (medio segundo o más) no llegan a empezar */
+  const cola=[],adentro=f=>{const o=window.setTimeout;window.setTimeout=(g,ms)=>{if(ms<500)cola.push([ar.t+ms/1000,g]);return 0;};try{return f();}finally{window.setTimeout=o;}},da=(k,d)=>adentro(()=>ar.game.input(k,d));
   const q=()=>({x:M.x,y:M.y}),paso=dt=>{
-    const s=pasos[i];if(!s){M.fin+=dt;if(M.fin>.95)listo();return;}
-    if(!de){de=q();t=0;if(s[0]==='baja'){M.abajo=true;M.ondas.push(0);ar.game.input('down',q());ar.game.input('tap',q());}if(s[0]==='sube'){M.abajo=false;ar.game.input('up',q());}}
+    const s=pasos[i];if(!s){if(!M.fin){/* la última imagen queda quieta: una ronda nueva no aparece detrás del «¡Ahora vos!» */const o=$('#arc'),f=document.createElement('canvas'),x=f.getContext('2d'),g=ar.game;f.width=o.width;f.height=o.height;x.setTransform(ar.k,0,0,ar.k,0,0);g.draw(x,ar.t);const pt=g.score;ar.game={draw:c=>c.drawImage(f,0,0,GW,GH),demo:1,input(){},update(){},score:pt,over:false};bursts.length=0;}M.fin+=dt;if(M.fin>.95)listo();return;}
+    if(!de){de=q();t=0;if(s[0]==='baja'){M.abajo=true;M.ondas.push(0);if(arr)da('down',q());else if(toque)da('tap',q());else if(sigue)da('move',q());}if(s[0]==='pulsa'){M.abajo=true;M.ondas.push(0);}if(s[0]==='sube'){M.abajo=false;if(arr)da('up',q());else if(!toque&&!sigue)da('tap',q());}}
     t+=dt;let ok=true;
-    if(s[0]==='va'||s[0]==='aparta'){const k=Math.min(1,t/s[3]),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;M.x=de.x+(s[1]-de.x)*e;M.y=de.y+(s[2]-de.y)*e-Math.sin(k*Math.PI)*(M.abajo?0:14);if(M.abajo)ar.game.input('move',q());ok=k>=1;}
+    if(s[0]==='va'||s[0]==='aparta'){const k=Math.min(1,t/s[3]),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;M.x=de.x+(num(s[1])-de.x)*e;M.y=de.y+(num(s[2])-de.y)*e-Math.sin(k*Math.PI)*(M.abajo?0:14);if(M.abajo&&sigue)da('move',q());ok=k>=1;}
+    else if(s[0]==='pulsa'){ok=t>.2;if(ok)M.abajo=false;}
     else if(s[0]==='espera')ok=typeof s[1]==='function'?(s[1]()||t>s[2]):t>=s[1];
     else ok=t>.12;
     if(ok){i++;de=null;}};
-  const loop=now=>{if(!ar||ar.mano!==M)return;const dt=Math.min(.033,(now-last)/1000);last=now;ar.t+=dt;M.T+=dt;M.ap+=((M.abajo?1:0)-M.ap)*Math.min(1,dt*18);if(!M.fin)ar.game.update(dt);paso(dt);if(!ar||ar.mano!==M)return;
+  const loop=now=>{if(!ar||ar.mano!==M)return;const dt=Math.min(.033,(now-last)/1000);last=now;ar.t+=dt;M.T+=dt;M.ap+=((M.abajo?1:0)-M.ap)*Math.min(1,dt*18);if(!M.fin)adentro(()=>{ar.game.update(dt);for(let k=0;k<cola.length;k++)if(cola[k][0]<=ar.t)cola.splice(k--,1)[0][1]();});paso(dt);if(!ar||ar.mano!==M)return;
     M.ondas=M.ondas.map(o=>o+dt).filter(o=>o<.7);M.estela.push([M.x,M.y]);if(M.estela.length>16)M.estela.shift();
     bursts.forEach(b=>b.t+=dt);for(let k=bursts.length-1;k>=0;k--)if(bursts[k].t>.5)bursts.splice(k,1);drawFrame();ar.raf=requestAnimationFrame(loop);};
   ar.raf=requestAnimationFrame(loop);
 }
 function manitoDibuja(c){
   const M=ar.mano,hx=ar.th.hx,x=M.x,y=M.y,sale=M.fin?Math.max(0,1-M.fin/.2):1;
-  const g=c.createRadialGradient(x,y,46,x,y,260);g.addColorStop(0,'rgba(8,10,24,0)');g.addColorStop(1,'rgba(8,10,24,'+(M.fin?.45:.34)+')');c.fillStyle=g;c.fillRect(0,0,GW,GH);
+  const g=c.createRadialGradient(x,y,46,x,y,260);g.addColorStop(0,'rgba(8,10,24,0)');g.addColorStop(1,'rgba(8,10,24,'+(M.fin?.5:.2)+')');c.fillStyle=g;c.fillRect(0,0,GW,GH);if(M.fin){c.fillStyle='rgba(8,10,24,'+Math.min(.3,M.fin*1.5)+')';c.fillRect(0,0,GW,GH);}
   c.save();c.globalAlpha=sale;
   for(const o of M.ondas){const k=o/.7;c.globalAlpha=sale*(1-k);c.strokeStyle=hx?'#FFD27A':'#FFFFFF';c.lineWidth=4*(1-k)+1;c.beginPath();c.arc(x,y,10+k*38,0,7);c.stroke();}
   c.globalAlpha=sale;
