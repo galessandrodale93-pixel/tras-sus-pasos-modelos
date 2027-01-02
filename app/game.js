@@ -1043,7 +1043,7 @@ function openStop(n){
   const el=$('#stop');el.hidden=false;document.body.style.overflow='hidden';
   el.innerHTML=`<div class="sheet-in"><div class="video" id="video"></div><div class="sheet-body"><span class="kicker">Etapa ${n.r+1} · ${esc(n.place)}</span><h2>${esc(n.title)}</h2><p class="story">${esc(n.text.replace('{name}',p.name))}</p><div id="flow">${gameCard(n)}${flowButtons(n)}</div></div></div>`;
   el.scrollTop=0;
-  HSHOTS=null;video=mountVideo($('#video'),n.scene,p.avatar,n);vo(n.text.replace('{name}',p.name));if(n.game&&n.game.how&&!isDone(n.id))vo(n.game.how,'narrador',{queue:1});
+  if(!openStop.ya)huella('abre-mision');HSHOTS=null;video=mountVideo($('#video'),n.scene,p.avatar,n);if(!openStop.ya){openStop.ya=1;setTimeout(()=>huella('mision-abierta'),1500);}vo(n.text.replace('{name}',p.name));if(n.game&&n.game.how&&!isDone(n.id))vo(n.game.how,'narrador',{queue:1});
   const x=document.createElement('button');x.className='close';x.setAttribute('aria-label','Volver al mapa');x.innerHTML='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#22407F" stroke-width="2.6" stroke-linecap="round"/></svg>';x.onclick=closeStop;$('#video').appendChild(x);
   wireFlow(n);
 }
