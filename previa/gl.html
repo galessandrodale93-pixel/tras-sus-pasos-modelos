@@ -1,0 +1,4 @@
+<!doctype html><meta name=viewport content="width=device-width"><pre id=o>...</pre><script type=module>
+const o=document.getElementById('o'),L=[];const t=(c,n)=>{for(const k of ['webgl2','webgl']){try{const g=c.getContext(k);if(g){const e=g.getExtension('WEBGL_debug_renderer_info');L.push(n+' '+k+' '+(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?'));return;}}catch(e){L.push(n+' '+k+' '+e);}}L.push(n+' no');};
+t(document.createElement('canvas'),'pagina');try{t(new OffscreenCanvas(9,9),'off');}catch(e){L.push(String(e));}
+L.push(navigator.userAgent,innerWidth+'x'+innerHeight+'@'+devicePixelRatio);o.textContent=L.join('\n');</script>
