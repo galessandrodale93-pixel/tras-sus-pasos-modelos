@@ -115,8 +115,8 @@ export function une(U, r, primera) {
   U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo: es una sola vez'); } };
   U.arm = function (n) { arm.call(U, n); const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
   U.close = function () { if (fuera) return; fuera = true; ob.disconnect(); if (K !== k || modo !== 'carga') { close.call(U); return; }
-    barra(1); manda({ q: 'listo' }); const nuevo = k.nuevo || (r === 'hero' && verCorto); if (nuevo && r === 'hero') k.corto = corto();
-    const entra = () => { close.call(U); if (K === k) { k.el.classList.add('chau'); setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
+    barra(1); manda({ q: 'listo' }); window.__D && window.__D('nuevo=' + k.nuevo); const nuevo = k.nuevo || (r === 'hero' && verCorto); if (nuevo && r === 'hero') k.corto = corto();
+    const entra = () => { window.__D && window.__D('MUNDO'); close.call(U); if (K === k) { k.el.classList.add('chau'); setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
     const callaMusica = () => { if (!mus) return; const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0 || IOS) { clearInterval(t); m.pause(); } }, 60); mus = null; modo = 'fin'; };
     /* un solo toque. La primera vez: última red llena, en Hero el corto si bajó, y el mundo. Quien ya jugó entra directo. Si el dibujo no contesta, entra igual */
     let ya = false, paso = false; const sigue = () => { if (paso) return; paso = true; clearTimeout(tope); callaMusica(); if (K === k && k.corto) k.corto.pasa(() => { if (k.habla) k.habla({ q: 'chau' }); k.habla = null; }).then(entra, entra); else entra(); }; let tope = 0;

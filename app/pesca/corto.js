@@ -3,8 +3,9 @@
    Nunca frena la entrada: si no bajó a tiempo o se traba, se pasa al mundo.
    Memoria: se empieza a bajar recién con el mundo terminado, llega de a partes y, cuando tapa la pantalla, se apaga el dibujo de la pesca. */
 /* en la biblioteca de medios de la web, que los da de a partes (el iPhone lo necesita): parado (3:5) y acostado (16:9). Vacío: no hay corto */
+window.__D = t => { let e = document.getElementById('dxc'); if (!e) { e = document.createElement('div'); e.id = 'dxc'; e.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99999;background:#000;color:#0f0;font:11px monospace;max-width:393px;pointer-events:none'; document.body.appendChild(e); } e.textContent += ' | ' + Math.round(performance.now() / 100) / 10 + ' ' + t; };
 const WIX = 'https://video.wixstatic.com/video/43ca3b_', VID = { alto: WIX + 'b1158717f66649c78d3f8b1bb5738c4c/720p/mp4/file.mp4', ancho: WIX + '730fb577535b46e49846f8e74ece52a3/720p/mp4/file.mp4' };
-const marca = k => { try { if (window.khMarca) window.khMarca(k); } catch (e) {} }, espera = (p, ms) => Promise.race([p, new Promise((ok, mal) => setTimeout(() => mal(new Error('tiempo')), ms))]);
+const marca = k => { window.__D(k); try { if (window.khMarca) window.khMarca(k); } catch (e) {} }, espera = (p, ms) => Promise.race([p, new Promise((ok, mal) => setTimeout(() => mal(new Error('tiempo')), ms))]);
 export const otra = (() => { /* la portada limpia la dirección: se mira la de cuando se abrió la página */ try { const nv = performance.getEntriesByType('navigation')[0]; return new URL((nv && nv.name) || location.href).searchParams.get('corto') === '1'; } catch (e) { return false; } })();
 const cabe = () => { try { return /^es/.test(document.documentElement.lang || 'es') && !(navigator.connection && navigator.connection.saveData); } catch (e) { return false; } };
 const boton = (c, t) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = t; return b; };
@@ -15,7 +16,7 @@ export function corto() {
   let anda = null; const suelta = () => { v.pause(); v.removeAttribute('src'); v.load(); c.remove(); };
   return {
     /* el iPhone no baja ni deja sonar un video hasta que se le da play adentro de un toque: arranca mudo y escondido atrás de la red, y espera en el primer cuadro */
-    permiso(el) { el.appendChild(c); v.muted = true; anda = Promise.resolve(v.play()).then(() => { v.pause(); v.currentTime = 0; v.muted = false; }); anda.catch(() => {}); },
+    permiso(el) { el.appendChild(c); v.muted = true; window.__D('permiso rs' + v.readyState); anda = Promise.resolve(v.play()).then(() => { window.__D('anda ' + v.currentTime.toFixed(2)); v.pause(); v.currentTime = 0; v.muted = false; }); anda.catch(() => {}); },
     /* tapa(): cuando ya cubre toda la pantalla, para apagar lo de atrás */
     async pasa(tapa) {
       let mudo = false;
