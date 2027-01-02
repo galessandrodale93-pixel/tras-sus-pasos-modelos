@@ -50,16 +50,21 @@
   // se trae todo al entrar por primera vez en la pestaña y cada vez que se llega desde la web o desde otro espacio (por ejemplo, después de ingresar)
   var primera = true; try { if (sessionStorage.getItem('espacio:ya') === '1') { primera = false; sessionStorage.removeItem('espacio:ya'); } else primera = sessionStorage.getItem('espacio:ok') !== '1' || (/^https:\/\/([a-z]+\.)?habitat-cfm\.org(\/|$)/.test(document.referrer) && document.referrer.indexOf(location.origin) !== 0); } catch (e) {}
   window.HABITAT_ESPERA = primera;
+  // mientras no se sepa si en la web hay una cuenta abierta, el cartel de ingreso espera (app/ingreso.js y biblioteca.html). Como mucho, 15 segundos
+  var sabe = false, t0 = Date.now(); window.HABITAT_VIENDO = function () { return !sabe && Date.now() - t0 < 15000; };
+  // si la cuenta no llegó a tiempo (conexión lenta, o un navegador que no dice de dónde viene la persona), se trae apenas contesta la web. Una vez cada medio minuto, para no recargar sin fin
+  var puedeTraer = function () { try { var k = 'espacio:trae', n = Date.now(); if (n - (+sessionStorage.getItem(k) || 0) < 30000) return false; pon0.call(sessionStorage, k, String(n)); return sessionStorage.getItem(k) === String(n); } catch (e) { return false; } };
   var hecho = false, sigue = function () { if (hecho) return; hecho = true; try { pon0.call(sessionStorage, 'espacio:ok', '1'); pon0.call(sessionStorage, 'espacio:ya', '1'); } catch (e) { document.documentElement.style.visibility = ''; return; } location.reload(); };
   window.addEventListener('message', function (e) {
     if (e.origin !== W || !fr || e.source !== fr.contentWindow || !e.data) return; var d = e.data;
     if (d.espacio === 'hola') { if (primera) { var p = pend(), x = {}; Object.keys(p).forEach(function (k) { x[k] = LS.getItem(k); }); fr.contentWindow.postMessage({ espacio: 'todo', d: x }, W); } else { listo = true; manda(); ve(); } }
     // en la web se cerró la sesión, o ingresó otra persona, y esta pestaña no se enteró: se trae todo de nuevo. Con otra persona adentro solo viaja el registro del año, que lleva su dueño
-    else if (d.espacio === 'sesion') { var otra = d.hay && d.ses != null && d.ses !== (LS.getItem('habitat:ses') || ''); if ((!d.hay || otra) && LS.getItem('habitat:mtok') != null) { primera = true; var p1 = pend(), x1 = {}; delete p1['habitat:mtok']; delete p1['habitat:ses']; Object.keys(p1).forEach(function (k) { if (!otra || /^habitat:anio-/.test(k)) x1[k] = LS.getItem(k); }); document.documentElement.style.visibility = 'hidden'; fr.contentWindow.postMessage({ espacio: 'todo', d: x1 }, W); } }
+    else if (d.espacio === 'sesion' && d.hay && LS.getItem('habitat:mtok') == null) { if (!puedeTraer()) { sabe = true; return; } primera = true; var p2 = pend(), x2 = {}; delete p2['habitat:mtok']; delete p2['habitat:ses']; Object.keys(p2).forEach(function (k) { x2[k] = LS.getItem(k); }); document.documentElement.style.visibility = 'hidden'; fr.contentWindow.postMessage({ espacio: 'todo', d: x2 }, W); setTimeout(sigue, 6000); }
+    else if (d.espacio === 'sesion') { sabe = true; var otra = d.hay && d.ses != null && d.ses !== (LS.getItem('habitat:ses') || ''); if ((!d.hay || otra) && LS.getItem('habitat:mtok') != null) { primera = true; var p1 = pend(), x1 = {}; delete p1['habitat:mtok']; delete p1['habitat:ses']; Object.keys(p1).forEach(function (k) { if (!otra || /^habitat:anio-/.test(k)) x1[k] = LS.getItem(k); }); document.documentElement.style.visibility = 'hidden'; fr.contentWindow.postMessage({ espacio: 'todo', d: x1 }, W); } }
     else if (d.espacio === 'todo') { Object.keys(LS).forEach(function (k) { if (bien(k) && !(k in d.d)) saca0.call(LS, k); }); Object.keys(d.d).forEach(function (k) { if (bien(k)) try { pon0.call(LS, k, d.d[k]); } catch (x) {} }); guarda({}); sigue(); }
     else if (d.espacio === 'ok') { var q = pend(); Object.keys(d.n).forEach(function (k) { if (q[k] === d.n[k]) delete q[k]; }); guarda(q); }
   });
-  function ve() { if (listo && fr && LS.getItem('habitat:mtok') != null) fr.contentWindow.postMessage({ espacio: 'sesion' }, W); }
+  function ve() { if (listo && fr) fr.contentWindow.postMessage({ espacio: 'sesion' }, W); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) ve(); });
   function puente() { fr = document.createElement('iframe'); fr.src = W + '/puente.html'; fr.hidden = true; fr.title = 'Tu cuenta'; fr.setAttribute('aria-hidden', 'true'); (document.body || document.documentElement).appendChild(fr); }
   if (primera) { try { window.stop(); } catch (e) {} document.documentElement.style.background = '#10251d'; document.documentElement.style.visibility = 'hidden'; puente(); setTimeout(sigue, 6000); }

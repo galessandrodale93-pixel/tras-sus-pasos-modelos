@@ -22,7 +22,7 @@ beforeEach(async () => {
   (globalThis as any).RED9 = async (u: string, o: any) => {
     const x = JSON.parse(o.body); red.push({ u, b: x });
     if (u.includes("/members/query")) return Response.json({ members: socios.filter((m) => m.loginEmail.toLowerCase() === x.query.filter.loginEmail.toLowerCase()) });
-    if (u.includes("/sign-on")) { const e = x.loginId.email, m = socios.find((y) => y.loginEmail === e); return Response.json({ sessionToken: "pase-" + (m?.id || "nueva"), identity: { id: m?.id || "s9", createdDate: new Date(m ? 0 : Date.now()).toISOString(), email: { address: e, isVerified: x.verifyEmail }, factors: m ? [{ type: "PASSWORD" }] : [], status: { name: "ACTIVE" }, ...alta } }); }
+    if (u.includes("/sign-on")) { const e = x.loginId.email, m = socios.find((y) => y.loginEmail === e); return Response.json({ sessionToken: "pase-" + (m?.id || "nueva"), identity: { id: m?.id || "s9", revision: m ? "7" : "0", createdDate: new Date(m ? 0 : Date.now() + 900).toISOString(), email: { address: e, isVerified: m ? m.loginEmailVerified : x.verifyEmail }, factors: [{ type: "PASSWORD", status: "ACTIVE" }] /* Wix la pone en toda cuenta, también en la recién creada */, status: { name: "ACTIVE" }, ...alta } }); }
     throw new Error("Wix: " + u);
   };
 });
@@ -36,9 +36,9 @@ test("quien ya tiene cuenta entra a la suya, con su mail como está guardado y s
 });
 test("una persona nueva queda con su nombre y su foto de Google, también con una casilla que no es de Google", async () => {
   token = firma(await bueno({ email: "nueva@gmail.com" })); assert.deepEqual((await entra()).j, { s: "pase-nueva", nueva: true });
-  assert.deepEqual(pases().map((x) => x.b.verifyEmail), [false, true]); assert.equal(pases()[0].b.profile, undefined); assert.deepEqual(pases()[1].b.profile, { firstName: "Ana", nickname: "Ana Paz", lastName: "Paz", picture: "https://lh3.googleusercontent.com/a/x" });
-  token = firma(await bueno({ email: "nueva@yahoo.com", picture: "https://otra.com/x" })); await entra(); assert.equal(pases()[3].b.profile.picture, undefined);
-  alta = { status: { name: "PENDING", reasons: ["PENDING_EMAIL_VERIFICATION_REQUIRED"] } }; await entra(); assert.equal(pases().length, 6);
+  assert.deepEqual(pases().map((x) => x.b.verifyEmail), [true]); assert.deepEqual(pases()[0].b.profile, { firstName: "Ana", nickname: "Ana Paz", lastName: "Paz", picture: "https://lh3.googleusercontent.com/a/x" });
+  token = firma(await bueno({ email: "nueva@yahoo.com", picture: "https://otra.com/x" })); await entra(); assert.equal(pases()[1].b.profile.picture, undefined);
+  assert.deepEqual(DB.TutConfig.filter((x: any) => x._id.startsWith("googleIngreso-")).map((x: any) => x._id), ["googleIngreso-entro-cuenta-nueva"]);
 });
 test("siguen por Wix: mail sin confirmar, cuenta bloqueada, y casilla ajena a Google con cuenta o del equipo", async () => {
   DB.TutTutores = [{ _id: "t", email: "tutor@yahoo.com" }];
@@ -61,8 +61,8 @@ test("si Wix devuelve otra cuenta, o una vieja que no habíamos encontrado, no s
   const no = { wix: 1, siempre: 1 }; for (alta of [{ id: "s2" }, { email: { address: "otra@gmail.com" } }, { status: { name: "PENDING" } }]) assert.deepEqual((await entra()).j, no);
   // una cuenta que la búsqueda todavía no mostraba: no se entrega ni se confirma su mail
   token = firma(await bueno({ email: "nueva@gmail.com" })); red = [];
-  for (alta of [{ createdDate: "2026-01-01T00:00:00Z" }, { createdDate: new Date(Date.now() - 3e5).toISOString() }, { factors: [{ type: "PASSWORD" }] }, { status: { name: "PENDING", reasons: ["PENDING_ADMIN_APPROVAL_REQUIRED"] } }, { status: { name: "BLOCKED" } }]) assert.deepEqual((await entra()).j, no, JSON.stringify(alta));
-  assert.equal(pases().length, 5); assert.ok(pases().every((x) => x.b.verifyEmail === false));
+  for (alta of [{ createdDate: "2026-01-01T00:00:00Z" }, { createdDate: new Date(Date.now() - 3e5).toISOString() }, { revision: "2" }, { revision: undefined }, { email: { address: "nueva@gmail.com", isVerified: false } }, { status: { name: "PENDING", reasons: ["PENDING_ADMIN_APPROVAL_REQUIRED"] } }, { status: { name: "BLOCKED" } }]) assert.deepEqual((await entra()).j, no, JSON.stringify(alta));
+  assert.equal(pases().length, 7);
 });
 test("apagado no se usa; en prueba entran solo los mails anotados", async () => {
   const pon = (v: string) => { DB.TutConfig[0].valor = v; }, ve = async () => (await ((await GET({} as never)) as Response).json()) as any;
