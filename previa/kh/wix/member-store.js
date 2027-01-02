@@ -1,2 +1,2 @@
-const Q=new URLSearchParams(location.search),SI=Q.get('socio');const E=SI?{loading:false,loggedIn:true,member:{id:'prueba',firstName:'Prueba',loginEmail:'x@x.x'}}:{loading:false,loggedIn:false};
+const Q=new URLSearchParams(window.PREV||''),SI=Q.get('socio');const E=SI?{loading:false,loggedIn:true,member:{id:'prueba',firstName:'Prueba',loginEmail:'x@x.x'}}:{loading:false,loggedIn:false};
 export const subscribeMember=f=>{setTimeout(f,0);return()=>{};},getMemberState=()=>E,login=async()=>({state:'FAILURE'}),register=login,verifyEmail=login,logout=async()=>{},refreshMember=async()=>{};/* socio */
