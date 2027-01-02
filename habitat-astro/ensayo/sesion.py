@@ -39,8 +39,8 @@ async def caso(p, yo, nombre, demora=0, sinref=False, cae=False, cuenta=True):
         try: vio = vio or await g.evaluate("(location.hostname!=='www.habitat-cfm.org')&&" + CARTEL)
         except Exception: pass
     d = await g.evaluate("({s:!!localStorage.getItem('habitat:mtok'),v:getComputedStyle(document.documentElement).visibility,h:location.hostname})")
-    espera = cuenta and not cae
-    bien = d['s'] == espera and (cae or vio == (not espera)) and d['v'] == 'visible' and d['h'].startswith(yo) and len(cargas) <= int(os.environ.get('TOPE', 7))
+    espera = cuenta and not cae  # sin cuenta tiene que salir el cartel; en Everoom puede esperar a que termine la bienvenida, así que ahí no se exige
+    bien = d['s'] == espera and (not vio if espera else vio or cae or yo == 'everoom') and d['v'] == 'visible' and d['h'].startswith(yo) and len(cargas) <= int(os.environ.get('TOPE', 7))
     if bien and espera and nombre == 'normal':  # al salir de la cuenta en la web, este espacio se entera
         await w.evaluate("localStorage.removeItem('habitat:mtok');localStorage.removeItem('habitat:ses')"); await g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await g.wait_for_timeout(6000)
         bien = not await g.evaluate("!!localStorage.getItem('habitat:mtok')"); d['salir'] = bien
