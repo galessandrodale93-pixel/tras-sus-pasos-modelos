@@ -2,6 +2,8 @@
    La web está escrita en español; assets/i18n/web-<idioma>.json trae las traducciones con el texto en español como clave
    (con {*} para las partes que cambian y {n} para los números). El idioma elegido se guarda en el aparato y es el mismo
    que usa el juego Kids & Hero. Lo que viene cargado desde el Campus (nombres de cursos, clases, materiales) queda como está.
+   Mi año y las insignias tienen su propio archivo (anio-<idioma>.json), que vale solo dentro de ellos (ANIO): son palabras cortas,
+   como «Listo» o «Sí», que en otra parte puede haber escrito una persona. Lo que no está ahí se busca en el general.
    Se carga en el <head> de las páginas públicas y del Campus; los paneles del equipo quedan en español. */
 (function () {
   var SUP = { es: 'ES', en: 'EN', pt: 'PT' };
@@ -85,52 +87,74 @@
   var show = function () { document.documentElement.classList.remove('i18n-wait'); };
   setTimeout(show, 2500);
 
-  var D = null, LOW = null, P = [], CACHE = {}, OUT = {}, MISS = {};
+  /* G: el diccionario general · M: el general con lo propio de Mi año encima. look y t trabajan con uno de los dos */
+  var G = null, M = null, OUT = {}, MISS = {};
+  var ANIO = '[data-mi-anio],hr-insignias,.ma-ho,.ma-ff,.ma-to,.ia-ho,.ia-ff', PAG = /mi-anio/.test(window.HABITAT_RUTA || location.pathname), falta = PAG;
+  function libro(j) {
+    var X = { D: {}, LOW: {}, P: [], C: {} };
+    for (var k in j) { if (k.indexOf('{*}') >= 0) X.P.push([((k.replace(/\{\*\}|\{n\}/g, ' ').match(/[A-Za-zÀ-ÿ]+/g) || []).every(function (w) { return STOP[w.toLowerCase()]; })), new RegExp('^' + k.split('{*}').map(function (s) { return rx(s).replace(/\\\{n\\\}/g, '(\\d+(?:[.,]\\d+)*)'); }).join('(.+?)') + '$'), j[k], k]); else { X.D[k] = j[k]; X.LOW[k.toLowerCase()] = j[k]; } OUT[norm(String(j[k]).replace(/\{\*\}|\{n\}/g, ''))] = 1; }
+    X.P.sort(function (a, b) { return b[3].length - a[3].length; }); return X;
+  }
+  var enAnio = function (e) { return PAG || !!(e && e.closest && e.closest(ANIO)); };
   var STOP = { de: 1, del: 1, y: 1, e: 1, a: 1, al: 1, en: 1, con: 1, o: 1, u: 1, el: 1, la: 1, los: 1, las: 1, lo: 1, por: 1, para: 1, que: 1, un: 1, una: 1 };
   var Y = { en: 'and', pt: 'e' }[LANG];
   var rx = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
   var norm = function (s) { return s.replace(/\s+/g, ' ').trim(); };
   var NAME = /^[A-ZÁÉÍÓÚÑ][A-Za-zÀ-ÿ'’-]*$/;
-  function look(k) {
+  function look(k, X) {
+    var D = X.D, LOW = X.LOW, P = X.P, CACHE = X.C, mira = function (x) { return look(x, X); };
     if (Object.prototype.hasOwnProperty.call(CACHE, k)) return CACHE[k];
     var r = D[k], m, i, g;
     if (r == null) { var nums = [], kn = k.replace(/\d+(?:[.,]\d+)*/g, function (x) { nums.push(x); return '{n}'; }); if (nums.length && D[kn] != null) { i = 0; r = D[kn].replace(/\{n\}/g, function () { return nums[i++] || ''; }); } }
-    if (r == null) { var ps = k.split(/(?<=[.!?…»)])\s+(?=[¡¿«"“(A-ZÁÉÍÓÚÑ0-9])/); if (ps.length > 1) { g = ps.map(look); if (g.indexOf(null) < 0) r = g.join(' '); } }
-    if (r == null) for (var j = 0; j < P.length; j++) { var p = P[j]; m = k.match(p[1]); if (!m) continue; g = m.slice(1).map(function (x) { var y = norm(x); if (!/[A-Za-zÀ-ÿ]/.test(y)) return x; var z0 = p[0] ? null : look(y); return z0 == null ? (NAME.test(y) ? y : null) : x.match(/^\s*/)[0] + z0 + x.match(/\s*$/)[0]; }); if (g.indexOf(null) >= 0) continue; i = 0; r = p[2].replace(/\{\*\}|\{n\}/g, function () { return g[i++] || ''; }); break; }
+    if (r == null) { var ps = k.split(/(?<=[.!?…»)])\s+(?=[¡¿«"“(A-ZÁÉÍÓÚÑ0-9])/); if (ps.length > 1) { g = ps.map(mira); if (g.indexOf(null) < 0) r = g.join(' '); } }
+    if (r == null) for (var j = 0; j < P.length; j++) { var p = P[j]; m = k.match(p[1]); if (!m) continue; g = m.slice(1).map(function (x) { var y = norm(x); if (!/[A-Za-zÀ-ÿ]/.test(y)) return x; var z0 = p[0] ? null : mira(y); return z0 == null ? (NAME.test(y) ? y : null) : x.match(/^\s*/)[0] + z0 + x.match(/\s*$/)[0]; }); if (g.indexOf(null) >= 0) continue; i = 0; r = p[2].replace(/\{\*\}|\{n\}/g, function () { return g[i++] || ''; }); break; }
     if (r == null && k === k.toUpperCase() && k !== k.toLowerCase()) { var x1 = LOW[k.toLowerCase()]; if (x1 != null) r = x1.toUpperCase(); }
-    if (r == null) { m = k.match(/^([^A-Za-zÀ-ÿ¡¿«"“]*)(.*?)([^A-Za-zÀ-ÿ.!?»"”)…]*)$/); if (m && (m[1] || m[3]) && m[2]) { var z = look(m[2]); if (z != null) r = m[1] + z + m[3]; } }
-    if (r == null && k.indexOf(' · ') >= 0) { var any = false; g = k.split(' · ').map(function (x) { if (!/[A-Za-zÀ-ÿ]{2}/.test(x)) return x; var z = look(x); if (z != null) { any = true; return z; } return NAME.test(x) ? x : null; }); if (any && g.indexOf(null) < 0) r = g.join(' · '); }
+    if (r == null) { m = k.match(/^([^A-Za-zÀ-ÿ¡¿«"“]*)(.*?)([^A-Za-zÀ-ÿ.!?»"”)…]*)$/); if (m && (m[1] || m[3]) && m[2]) { var z = mira(m[2]); if (z != null) r = m[1] + z + m[3]; } }
+    if (r == null && k.indexOf(' · ') >= 0) { var any = false; g = k.split(' · ').map(function (x) { if (!/[A-Za-zÀ-ÿ]{2}/.test(x)) return x; var z = mira(x); if (z != null) { any = true; return z; } return NAME.test(x) ? x : null; }); if (any && g.indexOf(null) < 0) r = g.join(' · '); }
     if (r == null) { var x2 = LOW[k.toLowerCase()]; if (x2 != null) r = /^[a-záéíóúñ]/.test(k) && /^[A-Z]/.test(x2) ? x2.charAt(0).toLowerCase() + x2.slice(1) : x2; }
-    if (r == null && /, | y /.test(k) && !/[.!?¿¡:]/.test(k)) { var it = k.split(/, | y /); if (it.length > 1 && it.length < 12) { g = it.map(look); if (g.indexOf(null) < 0) r = g.slice(0, -1).join(', ') + ' ' + Y + ' ' + g[g.length - 1]; } }
+    if (r == null && /, | y /.test(k) && !/[.!?¿¡:]/.test(k)) { var it = k.split(/, | y /); if (it.length > 1 && it.length < 12) { g = it.map(mira); if (g.indexOf(null) < 0) r = g.slice(0, -1).join(', ') + ' ' + Y + ' ' + g[g.length - 1]; } }
     if (r === undefined) r = null; // sin traducción: queda el texto en español
     CACHE[k] = r; return r;
   }
-  function t(s) {
-    if (!D || !s || typeof s !== 'string') return s;
+  function t(s, anio) {
+    var X = anio && M || G; if (!X || !s || typeof s !== 'string') return s;
     var k = norm(s); if (!k || !/[A-Za-zÀ-ÿ]/.test(k)) return s;
-    var r = look(k); if (r == null) { if (!OUT[k]) MISS[k] = 1; return s; }
+    var r = look(k, X); if (r == null) { if (!OUT[k]) MISS[k] = 1; return s; }
     return s.match(/^\s*/)[0] + r + s.match(/\s*$/)[0];
   }
   window.HAB_T = t; window.__webMiss = MISS;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, SELECT: 0, CODE: 1, CANVAS: 1, svg: 1, NOSCRIPT: 1 };
   var ATT = ['title', 'aria-label', 'placeholder', 'alt'];
-  function tn(n) { var v = n.nodeValue; if (!v || n.__tr === v) return; var r = t(v); n.__tr = r; if (r !== v) n.nodeValue = r; }
-  function walk(el) {
-    if (el.nodeType === 3) return tn(el);
-    if (el.nodeType !== 1 || SKIP[el.tagName] || el.hasAttribute('data-notr')) return;
-    for (var a = 0; a < ATT.length; a++) if (el.hasAttribute(ATT[a])) { var v = el.getAttribute(ATT[a]), r = t(v); if (r !== v) el.setAttribute(ATT[a], r); }
-    if (el.tagName === 'INPUT' && /^(button|submit)$/i.test(el.type) && el.value) { var w = t(el.value); if (w !== el.value) el.value = w; }
-    for (var c = el.firstChild; c; c = c.nextSibling) walk(c);
+  function tn(n, an) { var v = n.nodeValue; if (!v || n.__tr === v || an && falta) return; var r = t(v, an); n.__tr = r; if (r !== v) n.nodeValue = r; }
+  function walk(el, an) {
+    if (an == null) an = enAnio(el.nodeType === 1 ? el : el.parentElement);
+    if (el.nodeType === 3) return tn(el, an);
+    // de un texto que se escribe o un dibujo, solo el rótulo: nunca lo de adentro
+    var solo = el.tagName === 'TEXTAREA' || el.tagName === 'svg';
+    if (el.nodeType !== 1 || SKIP[el.tagName] && !solo || el.hasAttribute('data-notr')) return;
+    an = an || el.matches(ANIO);
+    // lo de Mi año espera a su archivo, que viene después
+    if (!(an && falta)) {
+      for (var a = 0; a < ATT.length; a++) if (el.hasAttribute(ATT[a])) { var v = el.getAttribute(ATT[a]), r = t(v, an); if (r !== v) el.setAttribute(ATT[a], r); }
+      if (el.tagName === 'INPUT' && /^(button|submit)$/i.test(el.type) && el.value) { var w = t(el.value, an); if (w !== el.value) el.value = w; }
+    }
+    if (solo) return;
+    for (var c = el.firstChild; c; c = c.nextSibling) walk(c, an);
   }
-  fetch('/assets/i18n/web-' + LANG + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) {
-    D = {}; LOW = {};
-    for (var k in j) { if (k.indexOf('{*}') >= 0) P.push([((k.replace(/\{\*\}|\{n\}/g, ' ').match(/[A-Za-zÀ-ÿ]+/g) || []).every(function (w) { return STOP[w.toLowerCase()]; })), new RegExp('^' + k.split('{*}').map(function (s) { return rx(s).replace(/\\\{n\\\}/g, '(\\d+(?:[.,]\\d+)*)'); }).join('(.+?)') + '$'), j[k], k]); else { D[k] = j[k]; LOW[k.toLowerCase()] = j[k]; } OUT[norm(String(j[k]).replace(/\{\*\}|\{n\}/g, ''))] = 1; }
-    P.sort(function (a, b) { return b[3].length - a[3].length; });
+  var baja = function (q) { return fetch('/assets/i18n/' + q + '-' + LANG + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); };
+  // si el de Mi año tarda más de 5 segundos o no baja, se sigue con el general
+  var propio = function () { return Promise.race([baja('anio'), new Promise(function (ok) { setTimeout(function () { ok({}); }, 5000); })]); }, PR = PAG ? propio() : null;
+  baja('web').then(function (j) {
+    G = libro(j);
     onReady(function () {
-      document.documentElement.lang = LANG; document.title = t(document.title);
-      var md = document.querySelector('meta[name=description]'); if (md) md.setAttribute('content', t(md.getAttribute('content') || ''));
-      walk(document.body); aviso(); cursoEs(); show();
-      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') tn(m.target); else if (m.type === 'attributes') { var v = m.target.getAttribute(m.attributeName), r = t(v); if (r !== v) m.target.setAttribute(m.attributeName, r); } else m.addedNodes.forEach(walk); }); })
+      document.documentElement.lang = LANG;
+      var cabeza = function () { document.title = t(document.title, PAG); var md = document.querySelector('meta[name=description]'); if (md) md.setAttribute('content', t(md.getAttribute('content') || '', PAG)); };
+      // también donde solo puede aparecer un festejo o una tarjeta
+      if (!PR && document.querySelector('script[src*="/insignias.js"],script[src*="/mi-anio.js"]')) { falta = true; PR = propio(); }
+      if (PR) PR.then(function (a) { M = libro(Object.assign({}, j, a)); falta = false; if (PAG) { cabeza(); walk(document.body); show(); } else document.querySelectorAll(ANIO).forEach(function (e) { walk(e); }); });
+      if (!PAG) { cabeza(); walk(document.body); show(); }
+      aviso(); cursoEs();
+      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') tn(m.target, enAnio(m.target.parentElement)); else if (m.type === 'attributes') { var an = enAnio(m.target); if (an && falta) return; var v = m.target.getAttribute(m.attributeName), r = t(v, an); if (r !== v) m.target.setAttribute(m.attributeName, r); } else m.addedNodes.forEach(function (n) { walk(n); }); }); })
         .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATT });
     });
   });
