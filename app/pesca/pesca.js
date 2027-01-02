@@ -81,7 +81,7 @@ const barra = f => { if (!K) return; K.f = f; K.bar.style.width = f * 100 + '%';
 export function portada() {
   if (!document.body.classList.contains('lago') || modo === 'carga') return;
   if (!monta()) return; const v = document.getElementById('profilesView'); if (!v || v.hidden) { quita(); return; }
-  modo = 'portada'; if (!K.pill) { K.pill = $c('div', 'kp-pill', PEZ + '<span>Tocá los peces</span>'); K.pill.hidden = !K.habla; } const l = document.getElementById('profLogo'); if (l) l.after(K.pill); else v.prepend(K.pill);
+  sube(parseFloat(document.documentElement.style.getPropertyValue('--sube')) || 0); modo = 'portada'; if (!K.pill) { K.pill = $c('div', 'kp-pill', PEZ + '<span>Tocá los peces</span>'); K.pill.hidden = !K.habla; } const l = document.getElementById('profLogo'); if (l) l.after(K.pill); else v.prepend(K.pill);
   K.el.className = 'abajo' + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false;
   /* si se va a otra pantalla (Ya tengo cuenta), se apaga; al entrar a jugar sigue como carga */
   if (K.ob) K.ob.disconnect(); K.ob = new MutationObserver(() => { if (v.hidden && modo === 'portada') setTimeout(() => { if (v.hidden && modo === 'portada') quita(); }, 0); }); K.ob.observe(v, { attributes: true, attributeFilter: ['hidden'] });
