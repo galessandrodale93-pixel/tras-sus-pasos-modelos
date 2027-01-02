@@ -394,7 +394,8 @@
    "a": 0,
    "exp": "Bautismo: inmersión en agua como señal de arrepentimiento y de una vida nueva.",
    "ref": "",
-   "id": "bau-28"
+   "id": "bau-28",
+   "espera": "voz"
   },
   {
    "t": "tf",
@@ -556,7 +557,7 @@
    "t": "mc",
    "q": "¿Qué le respondía Juan el Bautista a la gente que le preguntaba qué tenía que hacer?",
    "o": [
-    "Que el que tiene dos camisas comparta con el que no tiene",
+    "Que el que tiene dos túnicas comparta con el que no tiene",
     "Que se fueran a vivir al desierto",
     "Que ayunaran cuarenta días",
     "Que dejaran de trabajar"
@@ -581,40 +582,12 @@
    "id": "bau-m02"
   },
   {
-   "t": "mc",
-   "q": "¿Cuántos días ayunó Jesús en el desierto?",
-   "o": [
-    "Cuarenta",
-    "Siete",
-    "Doce",
-    "Tres"
-   ],
-   "a": 0,
-   "exp": "Después del ayuno vinieron las tres tentaciones.",
-   "ref": "Mateo 4:2",
-   "id": "bau-m03"
-  },
-  {
    "t": "tf",
    "q": "En la segunda tentación el diablo también citó un salmo, pero sacado de contexto.",
    "a": true,
    "exp": "Por eso no alcanza con citar la Biblia: hay que entenderla bien, como hizo Jesús.",
    "ref": "Mateo 4:6",
    "id": "bau-m04"
-  },
-  {
-   "t": "mc",
-   "q": "¿De qué libro sacó Jesús sus tres respuestas al diablo?",
-   "o": [
-    "Deuteronomio",
-    "Salmos",
-    "Isaías",
-    "Génesis"
-   ],
-   "a": 0,
-   "exp": "Las tres respuestas vienen de Deuteronomio 6 a 8.",
-   "ref": "Deuteronomio 6–8",
-   "id": "bau-m05"
   },
   {
    "t": "tf",

@@ -668,21 +668,8 @@
    ],
    "a": 0,
    "exp": "El cambio de los discípulos es una de las pistas más fuertes.",
-   "id": "res-m05"
-  },
-  {
-   "t": "mc",
-   "q": "¿Qué encargo le hizo Jesús a Pedro después de preguntarle tres veces si lo amaba?",
-   "o": [
-    "Que cuidara de sus ovejas",
-    "Que volviera a pescar",
-    "Que escribiera un evangelio",
-    "Que se quedara en Galilea"
-   ],
-   "a": 0,
-   "exp": "Tres veces lo había negado; ahora tres veces le respondió que lo amaba.",
-   "ref": "Juan 21:15-17",
-   "id": "res-m06"
+   "id": "res-m05",
+   "espera": "voz"
   },
   {
    "t": "mc",

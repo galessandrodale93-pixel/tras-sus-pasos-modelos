@@ -119,7 +119,7 @@ export const DIARY = {
 };
 // la cruz: narración reverente (paráfrasis; Isaías 53:5 y Marcos 15:39 en NTV, como en el material)
 export const CROSS = {
-  hero: ['Al mediodía, una oscuridad cubrió toda la tierra hasta las tres de la tarde.', 'Lo clavaron en una cruz entre dos criminales. Le habían puesto una corona de espinas.', 'La gente que pasaba se quedaba en silencio. Algunas mujeres miraban desde lejos.', 'Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.'],
+  hero: ['Al mediodía, una oscuridad cubrió toda la tierra hasta las tres de la tarde.', 'Lo clavaron en una cruz entre dos criminales. Le habían puesto una corona de espinas.', 'La gente que pasaba se burlaba de él. Algunas mujeres miraban desde lejos.', 'Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.'],
   kids: ['Al mediodía, el cielo se puso oscuro.', 'Jesús dio su vida en la cruz por amor a nosotros.', 'Sus amigos y su mamá estaban cerca, muy tristes.'],
   dawn: ['El primer día de la semana, muy temprano, unas mujeres fueron a la tumba.', 'La piedra estaba corrida y la tumba, vacía.', 'Corrieron a contarlo. Todo el campo amanecía distinto.']
 };

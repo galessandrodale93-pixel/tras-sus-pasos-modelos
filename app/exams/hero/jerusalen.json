@@ -235,7 +235,7 @@
     "El nuevo pacto entre Dios y su pueblo, confirmado con su sangre",
     "Una nueva ley para el templo",
     "Que se acabaría la Pascua",
-    "Que tomarían vino en el cielo"
+    "Que Pedro iba a ser el rey de Israel"
    ],
    "a": 0,
    "exp": "Con la copa anunció el nuevo pacto.",
@@ -314,48 +314,6 @@
   },
   {
    "t": "mc",
-   "q": "¿Cuántas veces negó Pedro a Jesús?",
-   "o": [
-    "Tres",
-    "Una",
-    "Dos",
-    "Siete"
-   ],
-   "a": 0,
-   "exp": "Pedro negó conocerlo tres veces.",
-   "ref": "Lucas 22:54-62",
-   "id": "jer-23"
-  },
-  {
-   "t": "mc",
-   "q": "¿Qué pasó cuando cantó el gallo?",
-   "o": [
-    "El Señor se dio vuelta y lo miró, y Pedro salió y lloró amargamente",
-    "Pedro se rió",
-    "Pedro sacó la espada",
-    "Pedro se fue a pescar"
-   ],
-   "a": 0,
-   "exp": "El Señor lo miró, y Pedro lloró amargamente.",
-   "ref": "Lucas 22:61-62",
-   "id": "jer-24"
-  },
-  {
-   "t": "mc",
-   "q": "¿Dónde negó Pedro a Jesús?",
-   "o": [
-    "En el patio del sumo sacerdote",
-    "En el huerto de Getsemaní",
-    "En el templo",
-    "En Galilea"
-   ],
-   "a": 0,
-   "exp": "En el patio del sumo sacerdote, Pedro negó conocerlo tres veces.",
-   "ref": "Lucas 22:55",
-   "id": "jer-25"
-  },
-  {
-   "t": "mc",
    "q": "¿Qué sentido nuevo dio Jesús al pan y a la copa de la Pascua?",
    "o": [
     "Que él es el Cordero cuya entrega trae una liberación más grande",
@@ -431,8 +389,8 @@
      "Lo entregó con un beso"
     ],
     [
-     "Pedro",
-     "Lo negó tres veces antes de que cantara el gallo"
+     "Jesús",
+     "Les lavó los pies a sus discípulos"
     ]
    ],
    "exp": "Personajes de la etapa Jerusalén.",
@@ -550,7 +508,7 @@
     "Les lava los pies a sus discípulos en la última cena",
     "Ora en Getsemaní",
     "Judas lo entrega con un beso",
-    "Pedro lo niega tres veces"
+    "Lo llevan a la casa del sumo sacerdote"
    ],
    "exp": "De Jericó al patio del sumo sacerdote.",
    "ref": "",
@@ -677,20 +635,6 @@
    "exp": "La ley pedía devolver lo robado más una quinta parte; Zaqueo fue mucho más allá.",
    "ref": "Lucas 19:8",
    "id": "jer-m06"
-  },
-  {
-   "t": "mc",
-   "q": "¿Cuál fue el nuevo mandamiento que Jesús dio en la última cena?",
-   "o": [
-    "Que se amen unos a otros como él los amó",
-    "Que guarden el sábado",
-    "Que no coman cerdo",
-    "Que vayan al templo cada día"
-   ],
-   "a": 0,
-   "exp": "Lo dijo después de lavarles los pies.",
-   "ref": "Juan 13:34",
-   "id": "jer-m07"
   },
   {
    "t": "app",

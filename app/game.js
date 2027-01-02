@@ -3,7 +3,9 @@
 const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}button,a,[role=button],.sv-do,.sv-btn{touch-action:manipulation}input,textarea,select{font-size:max(16px,1em)}';document.head.appendChild(st);
 ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!(e.target&&e.target.closest&&e.target.closest('.v3map,#c3d,.inv-pv')))e.preventDefault();},{passive:false});
-let last=0;document.addEventListener('touchend',e=>{const n=Date.now(),t=e.target;if(n-last<320&&!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();try{t.click&&t.click();}catch(x){}}last=n;},{passive:false});}catch(e){}})();
+/* el ícono de un botón (svg) no sabe hacer clic solo: se lo hace el botón. Y si el dedo se movió (joystick, bajar una lista) no es un toque */
+let last=0;const ini=new Map(),dedo=e=>(e.changedTouches||[])[0]||{};document.addEventListener('touchstart',e=>{const q=dedo(e);ini.set(q.identifier,[q.clientX,q.clientY]);},{passive:true,capture:true});
+document.addEventListener('touchend',e=>{const n=Date.now(),t=e.target,q=dedo(e),a=ini.get(q.identifier);ini.delete(q.identifier);const movio=!!a&&Math.hypot(q.clientX-a[0],q.clientY-a[1])>10;if(n-last<320&&!movio&&!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();try{const b=t.click?t:t.closest&&t.closest('button,a,label,[role=button]');if(b&&b.click)b.click();else t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));}catch(x){}}last=n;},{passive:false});}catch(e){}})();
 /* etapa de prueba: solo entran los testers (link con ?tester=galilea2611, queda guardado en el aparato). El resto va a la web nueva de Habitat. */
 /* la app instalada (PWA). En iPhone la app guardada en la pantalla de inicio no comparte datos con Safari: si no sabe que sos tester, te pide el código una vez en lugar de mandarte a la web */
 function tspApp(){try{return !!window.KH_DESKTOP||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;}catch(e){return false;}}
@@ -15,14 +17,14 @@ const css=document.createElement('style');css.textContent='#tspInst{position:fix
 const show=()=>{if(shown||later())return;shown=true;const b=document.createElement('div');b.id='tspInst';b.innerHTML='<span>📲 <b>Instalar la app</b></span><i aria-label="Ahora no">✕</i>';document.body.appendChild(b);
  b.querySelector('i').onclick=e=>{e.stopPropagation();b.remove();try{localStorage.setItem('tsp:noinst',String(Date.now()+7*864e5));}catch(x){}};
  b.onclick=async()=>{if(ev){ev.prompt();try{const r=await ev.userChoice;if(r&&r.outcome==='accepted')b.remove();}catch(x){}ev=null;return;}
-  const s=document.createElement('div');s.id='tspIos';s.innerHTML='<div><b>Instalar Kids &amp; Hero en tu iPhone</b><p style="margin:8px 0 0">1. Abrí esta página en <b>Safari</b>.<br>2. Tocá el botón <b>Compartir</b> (el cuadrado con la flecha para arriba).<br>3. Elegí <b>«Agregar a inicio»</b> y después <b>«Agregar»</b>.</p><p style="margin:8px 0 0;opacity:.8">La primera vez que la abras te va a pedir el código de tester y que entres con tu cuenta.</p><button>Entendido</button></div>';document.body.appendChild(s);s.onclick=x=>{if(x.target===s||x.target.tagName==='BUTTON')s.remove();};};};
+  const s=document.createElement('div');s.id='tspIos';s.innerHTML='<div><b>Instalar Kids &amp; Hero en tu iPhone</b><p style="margin:8px 0 0">1. Abrí esta página en <b>Safari</b>.<br>2. Tocá el botón <b>Compartir</b> (el cuadrado con la flecha para arriba).<br>3. Elegí <b>«Agregar a inicio»</b> y después <b>«Agregar»</b>.</p><p style="margin:8px 0 0;opacity:.8">La primera vez que la abras, entrá con tu cuenta: así seguís con tu avance.</p><button>Entendido</button></div>';document.body.appendChild(s);s.onclick=x=>{if(x.target===s||x.target.tagName==='BUTTON')s.remove();};};};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;const w=()=>document.body?show():setTimeout(w,300);w();});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('tspInst');if(b)b.remove();});
 if(ios){const w=()=>document.body?setTimeout(show,2500):setTimeout(w,300);w();}}catch(e){}})();
 function tspGate(){let q=null;try{q=new URLSearchParams(location.search).get('tester');}catch(e){}try{if(q==='galilea2611')localStorage.setItem('tsp:tester','1');if(q==='salir')localStorage.removeItem('tsp:tester');}catch(e){}if(q!=null){try{const u=new URL(location.href);u.searchParams.delete('tester');history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}}let ok=q==='galilea2611';try{ok=ok||localStorage.getItem('tsp:tester')==='1';}catch(e){}if(ok)return true;/* lanzamiento: desde el 12/12/2026 entra todo el mundo, sin código */if(Date.now()>=Date.parse('2026-12-12T00:00:00-03:00'))return true;if(tspApp()){tspAppGate();return false;}const raw=(location.hash||'').replace('#','');location.replace('https://www.habitat-cfm.org/kids-hero.html'+(/kids/.test(raw)?'#kids':'#hero'));return false;}
 const TSP_OK=tspGate();
 /* idiomas: español por defecto; el resto sale de app/i18n/<idioma>.json (ver app/i18n.js) */
-const I18N=await import('./i18n.js');await I18N.ready;const TT=s=>I18N.t(s);
+const I18N=await import('./i18n.js');await I18N.ready;const TT=s=>I18N.t(s);window.TSP_YO=()=>current&&current.name;
 // Tras Sus Pasos: lógica del juego (servida desde el repositorio; el sitio de Wix solo carga este archivo)
 // guarda los archivos del juego en el aparato (service worker propio; Wix usa /sw.js)
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/localhost|127\.0\.0\.1/.test(location.hostname)){const reg=()=>navigator.serviceWorker.register('/tsp-sw.js',window.TSP_SW_SCOPE?{scope:window.TSP_SW_SCOPE}:undefined).catch(()=>{});if(document.readyState==='complete')reg();else window.addEventListener('load',reg);}}catch(e){}
@@ -46,7 +48,7 @@ nacimiento:{
   game:{type:'run',title:'Rumbo a Belén',how:'Tocá a la izquierda o a la derecha para cambiar de carril. Esquivá las piedras y juntá estrellas.',sky:['#FFD2B8','#FFEBD9'],road:'#EBCB98',side:'#B8CF8A',obs:'rock',item:'star'},
   ch:{t:'mc',q:'¿Por qué viajaron José y María a Belén?',options:['Por el censo de César Augusto','Para escapar de Herodes','Para la fiesta de la Pascua','Para visitar a Elisabet'],answer:'Por el censo de César Augusto',exp:'El censo obligaba a cada uno a ir a su ciudad. José descendía de David, y la ciudad de David era Belén.',ref:'Lucas 2:1-5'}},
  n3:{place:'Belén',title:'El pesebre',scene:'nac_n3',
-  text:'Es de noche y el pueblo está repleto. Como en el mesón había lugar para nadie más, María acuesta a su bebé en un pesebre.',
+  text:'Es de noche y el pueblo está repleto. Como en el mesón no había lugar para nadie más, María acuesta a su bebé en un pesebre.',
   game:{type:'cross',title:'Las calles de Belén',how:'Tocá la flecha de arriba para avanzar y las de los costados para moverte. Cruzá las calles sin chocar con los carros. ¡Las nubes vienen detrás!',sky:['#2E3F86','#5266B0'],night:true,river:0,mover:'cart',land:'#E6CE9E',lane:'#CDB27F'},
   ch:{t:'map',q:'¿Dónde queda Belén?',target:'belen',exp:'Belén está a unos 9 km al sur de Jerusalén, en las colinas de Judea. Su nombre significa “casa del pan”.',ref:'Mateo 2:1 · Lucas 2:4'}},
  fA:{place:'Los campos',title:'Los pastores',fork:1,scene:'nac_fA',
@@ -116,7 +118,7 @@ bautismo:{
  fB:{place:'El agua',title:'Juan se sorprende',fork:1,scene:'bau_fB',
   text:'Jesús llega desde Galilea y le pide a Juan que lo bautice. Juan se sorprende y le contesta algo inesperado.',
   game:{type:'tf',title:'Verdadero o falso',how:'Respondé rápido si cada frase es verdadera o falsa.',pairs:['dove','lamb','honey','bee','scroll','star','sheep','orb'],sky:['#A9D4F8','#EAF6FF'],river:.75,mover:'cart',land:'#C9DE9C',lane:'#E7D3A2'},
-  ch:{t:'who',quote:'Yo soy el que necesita que tú me bautices, entonces, ¿por qué vienes tú a mí?',options:['Juan el Bautista','Pedro','Andrés','Nicodemo'],answer:'Juan el Bautista',exp:'Juan reconoce que Jesús es mayor que él. Jesús le responde que así conviene cumplir toda justicia, y Juan lo bautiza.',ref:'Mateo 3:13-15'}},
+  ch:{t:'who',quote:'Yo soy el que necesita que tú me bautices, entonces, ¿por qué vienes tú a mí?',options:['Juan el Bautista','Pedro','Andrés','José de Arimatea'],answer:'Juan el Bautista',exp:'Juan reconoce que Jesús es mayor que él. Jesús le responde que así conviene cumplir toda justicia, y Juan lo bautiza.',ref:'Mateo 3:13-15'}},
  n4:{place:'El Jordán',title:'Cielos abiertos',scene:'bau_n4',
   text:'Jesús sale del agua, el cielo se abre y el Espíritu de Dios desciende como una paloma. Entonces se escucha una voz.',
   game:{type:'rhythm',title:'Cantos de alegría',how:'Tocá cada carril cuando la luz llega al círculo.',pads:['dove','star','orb','lamb'],sky:['#8FC6F7','#FFF6DA'],player:'dove'},
@@ -142,7 +144,7 @@ galilea:{
  fA:{place:'El lago',title:'Redes llenas',fork:1,scene:'gal_fA',
   text:'Simón pescó toda la noche y no sacó nada. Jesús le pide que vuelva al lago y tire las redes otra vez, en lo profundo.',
   game:{type:'row',title:'Remá mar adentro',how:'Tocá a la izquierda y a la derecha, alternando, para remar. Esquivá las piedras y llegá a lo profundo.',sky:['#7FB8E0','#D9EEFA']},
-  ch:{t:'who',quote:'Maestro, hemos trabajado mucho durante toda la noche y no hemos pescado nada; pero si tú lo dices, echaré las redes nuevamente.',options:['Simón Pedro','Andrés','Juan','Mateo'],answer:'Simón Pedro',exp:'Simón obedeció aunque estaba cansado, y las redes se llenaron de tantos peces que comenzaron a romperse. Desde ese día dejó todo para seguir a Jesús.',ref:'Lucas 5:5-11'}},
+  ch:{t:'who',quote:'Maestro, hemos trabajado mucho durante toda la noche y no hemos pescado nada; pero si tú lo dices, echaré las redes nuevamente.',options:['Simón Pedro','Andrés','Juan el Bautista','Mateo'],answer:'Simón Pedro',exp:'Simón obedeció aunque estaba cansado, y las redes se llenaron de tantos peces que comenzaron a romperse. Desde ese día dejó todo para seguir a Jesús.',ref:'Lucas 5:5-11'}},
  fB:{place:'El pozo de Jacob',title:'Agua viva',fork:1,scene:'gal_fB',
   text:'Camino a Galilea, Jesús pasa por Samaria. Cansado del viaje, se sienta junto al pozo de Jacob al mediodía y le habla a una mujer que viene a sacar agua.',
   game:{type:'pipes',title:'Agua para el pueblo',how:'Tocá los caños para girarlos y llevá el agua desde el pozo hasta el pueblo.',sky:['#F6D28E','#FFF2D6']},
@@ -198,7 +200,7 @@ parabolas:{
  n3:{place:'Camino a Jericó',title:'El buen samaritano',scene:'par_n3',
   text:'Un maestro de la ley le pregunta a Jesús quién es su prójimo. Jesús le cuenta de un hombre herido al costado del camino… y de quién se detuvo a ayudarlo.',
   game:{type:'kind',title:'Ser un buen prójimo',how:'Leé cada situación y tocá rápido la respuesta que muestra amor.',sky:['#F6D28E','#FFF2D6']},
-  ch:{t:'who',quote:'El que mostró compasión.',options:['El experto en la ley','Un sacerdote','Un levita','Pedro'],answer:'El experto en la ley',exp:'Jesús le preguntó cuál de los tres había sido el prójimo del herido, y el experto en la ley respondió bien. Jesús le pidió que hiciera lo mismo.',ref:'Lucas 10:36-37'}},
+  ch:{t:'who',quote:'El que mostró compasión.',options:['El experto en la ley','Un sacerdote','Un levita','El dueño de la posada'],answer:'El experto en la ley',exp:'Jesús le preguntó cuál de los tres había sido el prójimo del herido, y el experto en la ley respondió bien. Jesús le pidió que hiciera lo mismo.',ref:'Lucas 10:36-37'}},
  fA:{place:'Lejos de casa',title:'El hijo pródigo',fork:1,scene:'par_fA',
   text:'Un hijo pide su herencia, se va lejos y la gasta toda. Con hambre y sin nada, decide volver a la casa de su padre, pensando qué le va a decir.',
   game:{type:'rotate',title:'El camino a casa',how:'Tocá cada pieza para girarla hasta armar la imagen.',sky:['#F7B99A','#FFE6CF']},
@@ -262,7 +264,7 @@ cruz:{
  fA:{place:'La cruz del medio',title:'El ladrón arrepentido',fork:1,scene:'cr_fA',
   text:'Uno de los criminales se burla de Jesús. El otro lo reprende, reconoce que Jesús no hizo nada malo y le pide que se acuerde de él cuando venga en su reino.',
   game:{type:'hold',title:'Acordate de mí',how:'Mantené apretado para que suba la luz y soltá justo cuando esté en la franja dorada.',sky:['#8C8FDB','#FFD4C2']},
-  ch:{t:'mc',q:'¿Qué le prometió Jesús al criminal que se arrepintió?',options:['Que ese mismo día estaría con él en el paraíso','Que lo bajaría de la cruz','Que le daría mucho dinero','No le prometió nada'],answer:'Que ese mismo día estaría con él en el paraíso',exp:'Nunca es tarde para volverse a Jesús. Ese hombre solo confió en él, y Jesús lo recibió.',ref:'Lucas 23:39-43'}},
+  ch:{t:'mc',q:'¿Qué le prometió Jesús al criminal que se arrepintió?',options:['Que ese mismo día estaría con él en el paraíso','Que lo bajaría de la cruz','Que le daría mucho dinero','Que sus enemigos fueran castigados'],answer:'Que ese mismo día estaría con él en el paraíso',exp:'Nunca es tarde para volverse a Jesús. Ese hombre solo confió en él, y Jesús lo recibió.',ref:'Lucas 23:39-43'}},
  fB:{place:'Al pie de la cruz',title:'María y Juan',fork:1,scene:'cr_fB',
   text:'Cerca de la cruz están María, la madre de Jesús, y Juan, el discípulo que él amaba. Aun en medio de su dolor, Jesús se ocupa de su mamá y la deja al cuidado de Juan.',
   game:{type:'puzzle',title:'A su casa',how:'Arrastrá cada pieza a su lugar para armar la imagen antes de que termine el tiempo.',sky:['#F3D3B0','#FFF2E2']},
@@ -296,7 +298,7 @@ resurreccion:{
  fB:{place:'La orilla del lago',title:'El desayuno en la playa',fork:1,scene:'res_fB',
   text:'Siete discípulos pescaron toda la noche sin sacar nada. Al amanecer, alguien desde la orilla les dice que echen la red a la derecha… ¡y la red se llena!',
   game:{type:'snake',title:'La red llena',how:'Deslizá o tocá para girar la barca. Juntá peces y no choques con tu propia red.',sky:['#BFE0FF','#FFF3DD']},
-  ch:{t:'mc',q:'¿Cuántos peces grandes sacaron en la red?',options:['153','12','40','7'],answer:'153',exp:'Era Jesús. Les tenía preparado un fuego con pescado y pan, y los invitó a desayunar.',ref:'Juan 21:1-14'}},
+  ch:{t:'mc',q:'¿Cuántos peces grandes sacaron en la red?',options:['153','120','40','300'],answer:'153',exp:'Era Jesús. Les tenía preparado un fuego con pescado y pan, y los invitó a desayunar.',ref:'Juan 21:1-14'}},
  n4:{place:'Un monte en Galilea',title:'La gran misión',scene:'res_n4',
   text:'Jesús le preguntó tres veces a Pedro si lo amaba y le confió a sus ovejas. Después, en un monte de Galilea, les dio a sus discípulos una misión para todos los tiempos.',
   game:{type:'chain',title:'La buena noticia',how:'Tocá una sola vez donde quieras: la buena noticia se contagia de persona en persona. Llegá a la meta.',sky:['#A7CFF7','#FFE4AE']},
@@ -348,14 +350,23 @@ function serialize(p){const o={};KEYS.forEach(k=>o[k]=p[k]);let tot=0;
   return JSON.stringify(o);}
 /* el guardado local se agrupa: muchas acciones seguidas del 3D escriben una sola vez (y se escribe sí o sí al salir o pasar a segundo plano) */
 let saveL=null,saveP=null;
+/* personajes con algo sin mandar a la nube: una pestaña vieja que nadie tocó no tiene nada que mandar y no pisa lo que se jugó en otro aparato */
+let svN=0;const porMandar=new Set();
 function saveLocal(){clearTimeout(saveL);saveL=null;const p=saveP;saveP=null;if(!p)return;try{localStorage.setItem(CACHE+':'+p.id,serialize(p));}catch(e){}}
 function save(){
   if(!current)return;
+  playTick();current.gv=Math.max((current.gv||0)+1,current.playMs||0);/* hasta qué momento de juego llega este guardado: fromItem se queda con el más avanzado */porMandar.add(current.id);svN++;
   if(saveP&&saveP!==current)saveLocal();saveP=current;
   if(!saveL)saveL=setTimeout(saveLocal,400);
   clearTimeout(saveT);saveT=setTimeout(pushCloud,1200);
 }
-addEventListener('pagehide',()=>{if(saveL)saveLocal();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveL)saveLocal();});
+/* tiempo jugado: se cuenta cada 15 s, en cada guardado y al salir; la sala de carga no gasta las horas gratis */
+var playT=Date.now();
+function playTick(sale){const n=Date.now(),d=n-playT;playT=n;if(!current||(document.hidden&&!sale)||d>60000||document.querySelector('.v3lobby'))return;current.playMs=(current.playMs||0)+d;}
+/* al salir o esconderse se guarda siempre (también los minutos caminados sin ningún logro). Si otra pestaña de este aparato ya guardó algo más nuevo, no se pisa */
+function guardaYa(){if(!document.hidden||!playTick.h)playTick(true);playTick.h=document.hidden;if(!saveP&&current){try{const o=JSON.parse(localStorage.getItem(CACHE+':'+current.id)||'null');if(o&&(avance(o)>avance(current)||(o.playMs||0)>(current.playMs||0)))return;}catch(e){}saveP=current;}saveLocal();}
+const avance=p=>p.gv!=null?p.gv:(p.playMs||0);
+addEventListener('pagehide',()=>guardaYa());document.addEventListener('visibilitychange',()=>{if(document.hidden)guardaYa();else{playT=Date.now();playTick.h=false;}});
 /* resumen legible para el Campus (campo "campus" de la colección Perfiles, JSON):
    horas de juego, etapas, exámenes (aprobado, nota, intentos), nivel, insignias, dones (elecciones de rol) y frutos (acciones) */
 function campusSummary(p){const ex=p.exams||{},exams={};REGIONS.forEach(R=>{const e=ex[R.id];if(e)exams[R.id]={etapa:R.name,aprobado:!!e.passed,nota:e.best||0,de:e.of||0,intentos:e.tries||(e.hist||[]).length||1,fecha:e.at||null};});
@@ -367,22 +378,36 @@ const KHT_API='https://www.habitat-cfm.org/api/kh-jugador';let khtLast=0,khtFp='
 function khTutores(p,cs){try{const u=khUid();if(!u||p.demo)return;const fp=[cs.etapas,cs.nivel,Object.keys(cs.examenes||{}).filter(k=>cs.examenes[k].aprobado).length,(cs.insignias||[]).length].join('-');if(fp===khtFp&&Date.now()-khtLast<18e4)return;khtFp=fp;khtLast=Date.now();
   fetch(KHT_API,{method:'POST',body:JSON.stringify({perfil:p.id,socio:u,email:khMail(),apodo:p.name,rama:branch==='ados'?'hero':'kids',edad:(p.avatar||{}).age||0,campus:cs,tester:KH_TESTER}),headers:{'Content-Type':'text/plain'},keepalive:true,credentials:'omit',mode:'cors'}).catch(()=>{});}catch(e){}}
 async function pushCloud(){
-  const p=current;if(!p||p.demo)return;
+  const p=current,n=svN;if(!p||p.demo||!porMandar.has(p.id))return;
   try{
     const cs=campusSummary(p);
     await patchItemFields('Perfiles',p.id,{estado:serialize(p),avatar:JSON.stringify(p.avatar),edad:p.avatar.age,puntos:total(p),etapas:stagesDone(p),medallas:p.medals.length,nivel:cs.nivel,horas:cs.horas,campus:JSON.stringify(cs)});
     if(p.rankId)await patchItemFields('Ranking',p.rankId,{apodo:p.name,avatar:JSON.stringify(p.avatar),puntos:total(p),etapas:stagesDone(p)});
-    khTutores(p,cs);
+    if(svN===n)porMandar.delete(p.id);khTutores(p,cs);
   }catch(e){console.warn(e);clearTimeout(saveT);saveT=setTimeout(pushCloud,8000);}
 }
+/* jugó en dos aparatos y cada copia tiene algo que la otra no (una parada hecha sin señal, por ejemplo): a la que va adelante («a») se le suma lo que solo está en la otra.
+   Son cosas que una vez hechas quedan: paradas, misiones, desafíos aprobados, estrellas, objetos, lugares secretos y prendas. Lo que se gasta (dinero, comida, casa) queda como en «a». Devuelve si sumó algo */
+function une(a,b){let n=0;const m=Math.max,O=k=>a[k]=a[k]||{},L=k=>a[k]=a[k]||[];
+  for(const k of ['done','missions','items','secrets','vida'])for(const x in b[k]||{})if(!O(k)[x]&&(b[k][x]||!(x in a[k]))){a[k][x]=b[k][x];n++;}
+  for(const x in b.games||{})if(b.games[x]>(O('games')[x]||0)){a.games[x]=b.games[x];n++;}
+  for(const x in b.exams||{}){const e=b.exams[x],y=O('exams')[x];if(e&&(!y||e.passed&&!y.passed)){a.exams[x]=e;n++;}else if(e&&!e.passed===!y.passed)for(const k of ['best','pts'])if(e[k]>(y[k]||0)){y[k]=e[k];n++;}}
+  for(const x in b.regions||{}){const e=b.regions[x],y=O('regions')[x];if(e&&(!y||e.complete&&!y.complete)){a.regions[x]={...y,...e,trivia:m(e.trivia||0,y&&y.trivia||0)};n++;}else if(e&&y.complete&&e.stars>(y.stars||0)){y.stars=e.stars;n++;}}
+  for(const k of ['visited','medals','maps','verses'])for(const x of b[k]||[])if(!L(k).includes(x)){a[k].push(x);n++;}
+  for(const [k,c] of [['badges','course'],['relics','n']])for(const x of b[k]||[])if(x&&!L(k).some(y=>y[c]===x[c])){a[k].push(x);n++;}
+  const bolsa=(a.surv&&a.surv.bag&&a.surv.bag.own)||[];for(const x of [...(b.gear&&b.gear.own)||[],...(b.surv&&b.surv.bag&&b.surv.bag.own)||[]]){const g=O('gear');g.own=g.own||[];if(!g.own.includes(x)&&!bolsa.includes(x)){g.own.push(x);n++;}}
+  for(const k of ['trivia','bonus','best','lvSeen','playMs'])if((b[k]||0)>(a[k]||0))n++;
+  if(n){if(a.mact&&(a.missions||{})[a.mact.id])a.mact=null;const gv=m(avance(a),avance(b))+1;for(const k of ['trivia','bonus','best','lvSeen','playMs'])a[k]=m(a[k]||0,b[k]||0);a.gv=gv;}return n>0;}
 function fromItem(it){
   let st={},loc=null,av={};
   try{st=JSON.parse(it.estado||'{}');}catch(e){}
   try{loc=JSON.parse(localStorage.getItem(CACHE+':'+it._id)||'null');}catch(e){}
   try{av=JSON.parse(it.avatar||'{}');}catch(e){}
   const cloud={...blank(),...st},local=loc?{...blank(),...loc}:null;
-  const useLocal=local&&Object.keys(local.done).length+gamesTotal(local)>Object.keys(cloud.done).length+gamesTotal(cloud);
-  return {...(useLocal?local:cloud),id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
+  /* va adelante la copia con más juego encima. Empate (o perfiles viejos, sin horas): la que tiene más hecho, y después la de más minutos. De la otra se suma lo que falte */
+  const hecho=p=>Object.keys(p.done).length+gamesTotal(p)+Object.keys(p.missions||{}).length+Object.keys(p.exams||{}).length;
+  const useLocal=!!local&&([avance(local)-avance(cloud),hecho(local)-hecho(cloud),(local.playMs||0)-(cloud.playMs||0)].find(d=>d!==0)||0)>0,p=useLocal?local:cloud;let sumo=false;try{sumo=!!local&&une(p,useLocal?cloud:local);}catch(e){console.warn(e);}if(useLocal||sumo)porMandar.add(it._id);
+  return {...p,id:it._id,name:it.apodo||'Jugador',rama:it.rama,avatar:{g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av}};
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=s=>document.querySelector(s);
@@ -962,6 +987,7 @@ const isDone=id=>{const p=P();return id in p.done;};
 const visited=id=>{const n=NODES[id];return n.kind==='ch'?isDone(id):P().visited.includes(id);};
 const gateLock=id=>{try{return window.KH_GATE?window.KH_GATE(id):null;}catch(e){return null;}};
 const reachable=id=>visited(id)||id===P().pos||((ADJ[id]||[]).some(visited)&&!gateLock(id));
+const SECRETOS=32; /* los de story/secrets.js, que acá no se carga; la prueba 53 avisa si cambia */
 function regionReq(r){const R=REGIONS[r].id,ids=k=>`${R}-${k}`;const main=['n1','n2','n3','n4','n5'].filter(k=>isDone(ids(k))).length,forks=['fA','fB'].filter(k=>isDone(ids(k))).length;return {done:main+Math.min(1,forks),total:6};}
 const curRegion=()=>{const n=NODES[P().pos];return n.kind==='start'?0:n.r;};
 /* títulos por rango de nivel (1 a 75) */
@@ -1035,7 +1061,7 @@ const kindLabel=t=>`<span class="kicker kind"><svg viewBox="-9 -9 18 18" aria-hi
 function renderMC(c,el){
   const opts=shuffle(c.options.slice()),head=c.t==='who'?`<div class="quote">${esc(c.quote)}</div>`:`<h3>${esc(c.q)}</h3>`;
   el.innerHTML=`<div class="card">${kindLabel(c.t)}${head}<div class="opts">${opts.map((o,k)=>`<button class="opt" data-v="${esc(o)}"><span class="k">${'ABCD'[k]}</span><span>${esc(o)}</span></button>`).join('')}</div></div>`;
-  vo(c.t==='who'?c.quote:c.q,c.t==='who'?(FEMV.test(c.answer||'')?'mujer':'varon'):'narrador');if(voKids())opts.forEach(o=>vo(o,'narrador',{queue:1}));
+  if(c.t==='who'){vo('¿Quién lo dijo?','narrador');/* primero la pregunta: quien no lee sabe qué tiene que escuchar */vo(c.quote,FEMV.test(c.answer||'')?'mujer':'varon',{queue:1});}else vo(c.q,'narrador');if(voKids())opts.forEach(o=>vo(o,'narrador',{queue:1}));
   el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(locked)return;locked=true;const ok=b.dataset.v===c.answer;el.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x.dataset.v===c.answer)x.classList.add('correct');});if(!ok)b.classList.add('wrong');resolve(ok,`<p>Respuesta: <span class="answer">${esc(c.answer)}</span></p>`);});
 }
 function renderOrder(c,el){
@@ -2635,6 +2661,9 @@ milagros:[
 parabolas:[
  {t:'mc',q:'¿Qué es una parábola?',o:['Una historia de la vida diaria que enseña una verdad sobre Dios y su reino','Un milagro de sanidad','Una oración del templo','Un salmo de David'],a:0,exp:'Jesús usaba semillas, ovejas, monedas y casas para enseñar verdades profundas de una forma que todos podían entender.',ref:'Mateo 13:34-35'},
  {t:'verse',parts:['Pero otras semillas cayeron en ',0,', ¡y produjeron una cosecha que fue treinta, sesenta y hasta ',1,' veces más numerosa de lo que se había sembrado!'],blanks:['tierra fértil','cien'],bank:['tierra fértil','el camino','cien','mil','las rocas','diez'],exp:'La tierra fértil es el corazón que escucha la Palabra, la entiende y la vive.',ref:'Mateo 13:8, 23'},
+ {t:'tf',q:'El sacerdote se detuvo a ayudar al hombre herido.',a:false,exp:'Pasó un sacerdote y siguió de largo.',ref:'Lucas 10:31'},
+ {t:'tf',q:'El padre esperó en la puerta a que el hijo le pidiera perdón antes de abrazarlo.',a:false,exp:'Lo vio de lejos, corrió, lo abrazó y lo besó.',ref:'Lucas 15:20'},
+ {t:'tf',q:'En la parábola, los espinos ahogaron parte de la semilla.',a:true,exp:'Otra cayó entre espinos, que la ahogaron.',ref:'Mateo 13:7'},
  {t:'match',q:'Uní cada tipo de tierra con lo que significa',p:[['El camino','Escucha pero no entiende, y la Palabra se pierde'],['Entre piedras','Recibe con alegría pero abandona cuando hay problemas'],['Entre espinos','Las preocupaciones y la riqueza ahogan la Palabra'],['Tierra fértil','Escucha, entiende y da mucho fruto']],exp:'Jesús mismo explicó la parábola del sembrador a sus discípulos.',ref:'Mateo 13:18-23'},
  {t:'tf',q:'En la parábola, el pastor se queda con las noventa y nueve ovejas y espera que la perdida vuelva sola.',a:false,exp:'El pastor deja las noventa y nueve y sale a buscar a la perdida hasta encontrarla.',ref:'Lucas 15:4'},
  {t:'mc',q:'En la parábola del buen samaritano, ¿quiénes pasaron de largo sin ayudar?',o:['Un sacerdote y un levita','Dos soldados romanos','Dos pescadores','Un rey y su siervo'],a:0,exp:'Los que parecían más religiosos pasaron de largo. El samaritano, alguien despreciado en esa época, mostró compasión.',ref:'Lucas 10:31-33'},
@@ -2650,7 +2679,10 @@ jerusalen:[
  {t:'verse',parts:['Pues el Hijo del Hombre vino a ',0,' y a salvar a los que están ',1,'.'],blanks:['buscar','perdidos'],bank:['buscar','juzgar','perdidos','sanos','castigar','lejos'],exp:'Jesús terminó el encuentro con Zaqueo con esta frase que resume su misión.',ref:'Lucas 19:10'},
  {t:'tf',q:'Después de conocer a Jesús, Zaqueo devolvió lo que había robado y dio la mitad de sus bienes a los pobres.',a:true,exp:'El encuentro con Jesús cambió su corazón y su bolsillo.',ref:'Lucas 19:8'},
  {t:'mc',q:'¿En qué animal entró Jesús a Jerusalén?',o:['Un burrito','Un caballo blanco','Un camello','Un carro de guerra'],a:0,exp:'Así se cumplió lo anunciado por el profeta Zacarías: el rey llega humilde.',ref:'Mateo 21:5 · Zacarías 9:9'},
- {t:'mc',q:'¿Qué gritaba la gente cuando Jesús entró a Jerusalén?',o:['¡Bendiciones al que viene en el nombre del Señor!','¡Crucifícalo!','¡Viva el César!','¡Fuera de aquí!'],a:0,exp:'«¡Alaben a Dios por el Hijo de David! ¡Bendiciones al que viene en el nombre del Señor!»',ref:'Mateo 21:9'},
+ {t:'mc',q:'¿Qué gritaba la gente cuando Jesús entró a Jerusalén?',o:['¡Bendiciones al que viene en el nombre del Señor!','¡Crucifícalo!','¡Preparen el camino para la venida del Señor!','¡Fuera de aquí!'],a:0,exp:'«¡Alaben a Dios por el Hijo de David! ¡Bendiciones al que viene en el nombre del Señor!»',ref:'Mateo 21:9'},
+ {t:'tf',q:'La gente murmuró cuando Jesús fue a la casa de Zaqueo.',a:true,exp:'La gente murmuraba, pero Zaqueo cambió.',ref:'Lucas 19:7'},
+ {t:'tf',q:'Jesús les lavó los pies a todos menos a Judas.',a:false,exp:'Jesús lavó los pies incluso de Judas, que lo iba a traicionar.',ref:'Juan 13:1-17'},
+ {t:'tf',q:'Lavar los pies era un trabajo de sirvientes.',a:true,exp:'Empezó a lavarles los pies, un trabajo de sirvientes.',ref:'Juan 13:1-17'},
  {t:'match',q:'Uní cada personaje con lo que hizo',p:[['Zaqueo','Recibió a Jesús en su casa'],['La viuda','Dio dos monedas, todo lo que tenía'],['Jesús','Lavó los pies de sus discípulos'],['La multitud','Extendió mantos y palmas en el camino']],exp:'Cada encuentro de esa semana muestra cómo responder a Jesús.',ref:'Lucas 19 · Marcos 12 · Juan 13 · Mateo 21'},
  {t:'mc',q:'¿Qué les enseñó Jesús al lavarles los pies a sus discípulos?',o:['A servirse unos a otros con humildad','Que había que bañarse antes de comer','Que él era el sirviente de la casa','Que los pies sucios eran pecado'],a:0,exp:'Si el Maestro sirve, sus seguidores también deben servirse unos a otros.',ref:'Juan 13:12-15'},
  {t:'verse',parts:['Así que ahora les doy un nuevo ',0,': ámense unos a otros. Tal como yo los he ',1,', ustedes deben amarse unos a otros.'],blanks:['mandamiento','amado'],bank:['mandamiento','consejo','amado','enseñado','juzgado','castigo'],exp:'El amor entre los discípulos es la señal de que seguimos a Jesús.',ref:'Juan 13:34'},
@@ -2680,6 +2712,9 @@ resurreccion:[
  {t:'mc',q:'¿Qué necesitaba Tomás para creer que Jesús había resucitado?',o:['Ver y tocar las marcas de los clavos','Que se lo contara Pilato','Un milagro en el templo','Leer un libro'],a:0,exp:'Jesús se le apareció y Tomás creyó. Jesús dijo que son bendecidos los que creen sin haber visto.',ref:'Juan 20:24-29'},
  {t:'mc',q:'¿Cuántos peces grandes sacaron en la red, en la orilla del lago?',o:['153','100','12','7'],a:0,exp:'Y aunque eran tantos, la red no se rompió.',ref:'Juan 21:11'},
  {t:'mc',q:'¿Cuántas veces le preguntó Jesús a Pedro si lo amaba?',o:['Tres','Una','Siete','Doce'],a:0,exp:'Pedro lo había negado tres veces. Jesús lo restauró y le confió el cuidado de sus ovejas.',ref:'Juan 21:15-17'},
+ {t:'tf',q:'Las mujeres salieron de la tumba con miedo y con mucha alegría.',a:true,exp:'Ellas salieron corriendo, con miedo y con mucha alegría.',ref:'Mateo 28:8'},
+ {t:'tf',q:'María Magdalena fue la primera en anunciar que había visto al Señor.',a:true,exp:'Ella fue la primera en anunciar que había visto al Señor.',ref:'Juan 20:18'},
+ {t:'tf',q:'Hubo un gran terremoto cuando el ángel bajó del cielo.',a:true,exp:'Hubo un gran terremoto: un ángel del Señor bajó del cielo.',ref:'Mateo 28:2'},
  {t:'match',q:'Uní cada persona con su encuentro con Jesús resucitado',p:[['María Magdalena','Jesús la llamó por su nombre'],['Los de Emaús','Lo reconocieron al partir el pan'],['Tomás','Vio las marcas de los clavos'],['Pedro','Jesús le preguntó si lo amaba']],exp:'Jesús resucitado se encontró con cada uno de una manera personal.',ref:'Juan 20–21 · Lucas 24'},
  {t:'verse',parts:['Por lo tanto, vayan y hagan ',0,' de todas las naciones, bautizándolos en el nombre del Padre y del Hijo y del ',1,' Santo.'],blanks:['discípulos','Espíritu'],bank:['discípulos','amigos','Espíritu','Reino','soldados','Pueblo'],exp:'Es la gran misión que Jesús les dio a sus discípulos, y también a nosotros.',ref:'Mateo 28:19'},
  {t:'app',q:'Un amigo te cuenta que está muy triste y que siente que Dios está lejos. ¿Qué podés hacer?',o:['Escucharlo, orar con él y contarle que Jesús está vivo y cerca','Decirle que no es para tanto','Cambiar de tema','Dejar de hablarle'],a:0,exp:'Como los de Emaús, a veces estamos tristes y no vemos que Jesús camina a nuestro lado.',ref:'Lucas 24:13-35 · Mateo 28:20'},
@@ -2696,14 +2731,20 @@ async function exBank(id){const br=branch==='kids'?'kids':'hero',key=br+':'+id;i
   let ext=[],only=0;const urls=['https://raw.githubusercontent.com/galessandrodale93-pixel/tras-sus-pasos-modelos/main/app/exams/'+br+'/'+id+'.json'];try{urls.push(new URL('./exams/'+br+'/'+id+'.json',import.meta.url).href);}catch(e){}
   for(const u of urls){try{const r=await Promise.race([fetch(u,{cache:'no-cache'}),new Promise((_,j)=>setTimeout(()=>j(0),4000))]);if(r&&r.ok){const j=await r.json();ext=(Array.isArray(j)?j:j.questions||[]);if(j&&j.only&&ext.length>=12)only=1;break;}}catch(e){}}
   const stops=Object.values(STORY[id]||{}).map(n=>n&&n.ch).filter(c=>c&&(c.t==='mc'||c.t==='who'));
-  const all=(only?ext:[...(EXAMS[id]||[]),...stops,...ext]).map(exNorm).filter(exOk),seen=new Set();
+  const all=(only?ext:[...(EXAMS[id]||[]),...stops,...ext]).filter(x=>x&&!x.espera/* espera su voz nueva */).map(exNorm).filter(exOk),seen=new Set();
   return EXB[key]=all.filter(x=>!seen.has(x.id)&&seen.add(x.id));}
 /* arma un intento: N preguntas (Kids menos y más simples), sin repetir las del intento anterior si el banco alcanza, con una reflexión al final */
-function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='reflect'),gr=bank.filter(x=>x.t!=='reflect'&&(!kids||/^(mc|tf|match)$/.test(x.t))),L=new Set(last||[]),sh=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;};
+/* Kids: parejas que preguntan lo mismo con otras palabras (una parada y el Desafío, o una contesta a la otra): en un intento sale una sola */
+const EX_GEM=[['¿Cuántos peces grandes sacaron en la red, en la orilla del lago?','¿Cuántos peces grandes sacaron en la red?'],['¿Qué hizo Jesús por los que lo crucificaban?','¿Qué le pidió Jesús al Padre por los que lo crucificaban?'],['Según el experto en la ley, ¿quién fue el prójimo del hombre herido?','¿Quién dijo: «El que mostró compasión.»?'],['¿Qué diferencia a la casa sobre la roca de la casa sobre la arena?','Según Jesús, ¿quién es como el que construye su casa sobre la roca?'],['Después de que Jesús habló, el viento se detuvo y hubo una gran calma.','¿Qué pasó cuando Jesús le habló al viento y a las olas?'],['¿Qué le ofreció Jesús a la mujer junto al pozo de Jacob?','¿Quién dijo: «Esa agua se convierte en un manantial que brota con frescura dentro de ellos y les da vida eterna.»?']];
+function exPick(bank,last,kids){const N=kids?8:12,ref=bank.filter(x=>x.t==='reflect'),gr=bank.filter(x=>x.t!=='reflect'&&(!kids||/^(mc|tf)$/.test(x.t)/* «Unir» queda para los grandes: sus frases no tienen voz y el que recién lee se quedaba solo */)),L=new Set(last||[]),sh=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;};
   const fresh=sh(gr.filter(x=>!L.has(x.id))),old=sh(gr.filter(x=>L.has(x.id))),n=Math.min(N-(kids?0:1),gr.length);
   /* variedad: primero una de cada tipo, después el resto */
-  const out=[],types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v));if(x&&out.length<n)out.push(x);}
-  for(const x of fresh)if(out.length<n&&!out.includes(x))out.push(x);for(const x of old)if(out.length<n)out.push(x);
+  const out=[],gem=x=>EX_GEM.some(g=>{const i=g.indexOf(x.q);return i>=0&&out.some(o=>o.q===g[1-i]);}),types=[...new Set(fresh.map(x=>x.t))];for(const t of types){const x=fresh.find(v=>v.t===t&&!out.includes(v)&&!gem(v));if(x&&out.length<n)out.push(x);}
+  /* Kids: dos de ocho (alguna más si no hay otras) con la correcta más larga que las demás; si no, eligiendo siempre la más larga se aprobaba sin escuchar */
+  const larga=x=>x.t==='mc'&&x.o.every((o,i)=>i===x.a||o.length<x.o[x.a].length),cabe=x=>!kids||!larga(x)||out.filter(larga).length<N/4;
+  for(const L1 of [fresh,old])for(const x of L1)if(out.length<n&&!out.includes(x)&&!gem(x)&&cabe(x))out.push(x);
+  for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x)&&!gem(x))out.push(x);
+  for(const x of [...fresh,...old])if(out.length<n&&!out.includes(x))out.push(x);
   const o=sh(out);if(!kids&&ref.length)o.push(ref[Math.floor(Math.random()*ref.length)]);return o;}
 function openExam(r,onPass){
   const R=REGIONS[r];if(!EXAMS[R.id]){onPass();return;}
@@ -2713,7 +2754,7 @@ function openExam1(r,onPass,BANK){
   /* requisitos para rendir: se muestran como una lista con barras, para que se vea lo que falta */
   {let L=[];try{L=(window.W3&&W3.examReq)?W3.examReq(r,branch!=='ados'):[];}catch(e){}const miss=L.filter(x=>x.have<x.need);if(miss.length){const g=document.createElement('div');g.className='exam hx';const bar=x=>{const k=Math.min(1,x.have/x.need),ok=x.have>=x.need;return `<div class="ex-req${ok?' ok':''}"><div class="ex-req-h"><b>${ok?'✓ ':''}${esc(x.label)}</b><span>${Math.min(x.have,x.need)} de ${x.need}</span></div><i><u style="width:${(k*100).toFixed(0)}%"></u></i>${ok?'':`<small>${esc(x.tip)}</small>`}</div>`;};
     g.innerHTML=`<div class="ex-card ex-hum"><small>Desafío de la etapa · ${esc(R.name)}</small><h3>Antes del desafío</h3><p>Completá esto y el desafío se abre.</p>${L.map(bar).join('')}<div class="ex-btns"><button class="ex-later">Seguir explorando</button></div></div>`;document.body.appendChild(g);g.querySelector('.ex-later').onclick=()=>g.remove();return;}}
-  {const need=humNeed(r),have=(P().attr&&P().attr.hum)||0;if(need>have){const g=document.createElement('div');g.className='exam hx';g.innerHTML=`<div class="ex-card ex-hum"><small>Desafío de la etapa · ${esc(R.name)}</small><h3>Este desafío pide Humildad ${need}</h3><p>Tenés ${have}. La humildad crece solo dando: invitá a un amigo a una sala y regalale un punto de alguno de tus atributos. Jesús enseñó que el más grande es el que sirve a los demás.</p><p class="ex-ref">Mateo 23:11</p><div class="ex-btns"><button class="ex-room">👥 Invitar a un amigo</button><button class="ex-later">Más tarde</button></div></div>`;document.body.appendChild(g);g.querySelector('.ex-later').onclick=()=>g.remove();g.querySelector('.ex-room').onclick=()=>{g.remove();try{window.W3&&W3.room&&W3.room();}catch(e){}};return;}}
+  {try{window.W3&&W3.humSirve&&W3.humSirve();}catch(e){}const need=humNeed(r),have=(P().attr&&P().attr.hum)||0;if(need>have){const g=document.createElement('div');g.className='exam hx';g.innerHTML=`<div class="ex-card ex-hum"><small>Desafío de la etapa · ${esc(R.name)}</small><h3>Este desafío pide Humildad ${need}</h3><p><span>Tenés ${have}.</span> ${window.W3&&W3.humPista?W3.humPista(need):''}</p><p>Jesús enseñó que el más grande es el que sirve a los demás.</p><p class="ex-ref">Mateo 23:11</p><div class="ex-btns"><button class="ex-room">👥 Invitar a un amigo</button><button class="ex-later">Más tarde</button></div></div>`;document.body.appendChild(g);g.querySelector('.ex-later').onclick=()=>g.remove();g.querySelector('.ex-room').onclick=()=>{g.remove();try{window.W3&&W3.room&&W3.room();}catch(e){}};return;}}
   const p=P(),kids=branch==='kids',ex0=(p.exams=p.exams||{})[R.id]=(p.exams[R.id]||{}),byId={};E.forEach(x=>byId[x.id]=x);
   let items,i=0,ok=0,wrong=[],reflect='',resumed=false;
   const cur=ex0.cur;if(cur&&cur.ids&&cur.ids.every(k=>byId[k])&&cur.i<cur.ids.length){items=cur.ids.map(k=>byId[k]);i=cur.i;ok=cur.ok||0;wrong=(cur.wrong||[]).map(k=>byId[k]).filter(Boolean);resumed=true;}
@@ -2723,7 +2764,7 @@ function openExam1(r,onPass,BANK){
   const box=document.createElement('div');box.className='exam'+(branch==='ados'?' hx':'');document.body.appendChild(box);
   const shuf=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
   const head=()=>`<div class="ex-top"><small>Desafío de la etapa · ${esc(R.name)}</small><div class="ex-bar"><i style="width:${i/items.length*100}%"></i></div><span>${i+1} / ${items.length}</span></div>`;
-  const intro=()=>{box.innerHTML=`<div class="ex-card ex-intro"><div class="ex-seal">✦</div><small>Antes de seguir el camino</small><h2>Desafío de la etapa<br><em>${esc(R.name)}</em></h2><p>Llegó el momento de mostrar todo lo que viviste en esta etapa. Son ${items.length} pasos: personajes para reconocer, pasajes para completar, una situación real para resolver y una reflexión para vos.</p><p class="ex-note">Para abrir la etapa siguiente hacen falta ${need} aciertos de ${graded}. Si no llegás, no pasa nada: repasás y volvés con pasos nuevos.</p>${resumed?`<p class="ex-note"><b>Seguís donde lo dejaste:</b> paso ${i+1} de ${items.length}.</p>`:(ex0.n>1?`<p class="ex-note">Vuelta ${ex0.n}.</p>`:'')}<div class="ex-btns"><button class="ex-go">Empezar</button><button class="ex-later">Más tarde</button></div></div>`;
+  const intro=()=>{box.innerHTML=`<div class="ex-card ex-intro"><div class="ex-seal">✦</div><small>Antes de seguir el camino</small><h2>Desafío de la etapa<br><em>${esc(R.name)}</em></h2><p>${kids?`Son ${items.length} preguntas de lo que viviste en esta etapa. ¡Vos podés!`:`Llegó el momento de mostrar todo lo que viviste en esta etapa. Son ${items.length} pasos: preguntas, pasajes para completar, una situación real para resolver y una reflexión para vos.`}</p><p class="ex-note">Para completar esta etapa hacen falta ${need} aciertos de ${graded}. El camino sigue abierto igual. Si no llegás, no pasa nada: repasás y volvés con pasos nuevos.</p>${resumed?`<p class="ex-note"><b>Seguís donde lo dejaste:</b> paso ${i+1} de ${items.length}.</p>`:(ex0.n>1?`<p class="ex-note">Vuelta ${ex0.n}.</p>`:'')}<div class="ex-btns"><button class="ex-go">Empezar</button><button class="ex-later">Más tarde</button></div></div>`;
     box.querySelector('.ex-go').onclick=()=>show();box.querySelector('.ex-later').onclick=()=>{box.remove();refreshMap();};};
   const next=good=>{if(good===true)ok++;else if(good===false)wrong.push(items[i]);i++;keep();i<items.length?show():end();};
   const feedback=(card,good,x)=>{const f=document.createElement('div');f.className='ex-fb '+(good?'ok':'no');f.innerHTML=`<b>${good?'¡Correcto!':'No es esa'}</b><p>${esc(x.exp||'')}</p><small>${esc(x.ref||'')}</small><button class="ex-next">${i+1<items.length?'Siguiente':'Ver resultado'}</button>`;card.appendChild(f);try{if(good&&window.W3&&W3.glowAdd)W3.glowAdd(1,'examen');}catch(e){}vo(good?'¡Correcto!':'No es esa');vo(x.exp,'narrador',{queue:1});f.querySelector('.ex-next').onclick=()=>next(good);f.scrollIntoView({behavior:'smooth',block:'nearest'});};
@@ -2763,9 +2804,10 @@ function openExam1(r,onPass,BANK){
 
 /* ===== Trama de Hero: capítulos, compañeros, ganchos y rollo de Isaías (datos en app/story/hero_story.js) ===== */
 const HST={mod:null,busy:false,q:[]};
-const hstLoad=()=>HST.mod||(HST.mod=import('./story/hero_story.js').catch(()=>null));
+/* si la bajada falla no queda anotada: se vuelve a pedir a los 10 s, y mientras tanto ningún capítulo se pierde */
+const hstLoad=()=>HST.mod||(Date.now()<(HST.no||0)?Promise.resolve(null):(HST.mod=import('./story/hero_story.js'+(HST.n?'?r='+HST.n:'')).then(m=>{HST.ok=1;return m;}).catch(()=>{HST.mod=null;HST.n=(HST.n||0)+1;HST.no=Date.now()+1e4;return null;})));
 const hstP=()=>{const p=P();p.story=p.story||{open:{},close:{},scroll:[]};p.story.open=p.story.open||{};p.story.close=p.story.close||{};p.story.scroll=p.story.scroll||[];return p.story;};
-const hstFree=()=>{const mv=document.getElementById('mapView'),stp=document.getElementById('stop'),ar=document.getElementById('arcade');if(!mv||mv.hidden)return false;if(stp&&!stp.hidden)return false;if(ar&&!ar.hidden)return false;if(document.body.classList.contains('v3boot'))return false;const lu=document.getElementById('levelup'),mn=document.getElementById('menu');if(lu&&!lu.hidden)return false;if(mn&&!mn.hidden)return false;if(window.W3&&W3.cineBusy&&W3.cineBusy())return false;return !document.querySelector('.exam,.v3lobby,.hst,.cine-ui.on,#v3sheet:not([hidden]),.film,.mg-wrap');};
+const hstFree=()=>{if(Date.now()<(HST.fes||0))return false;const mv=document.getElementById('mapView'),stp=document.getElementById('stop'),ar=document.getElementById('arcade');if(!mv||mv.hidden)return false;if(stp&&!stp.hidden)return false;if(ar&&!ar.hidden)return false;if(document.body.classList.contains('v3boot'))return false;const lu=document.getElementById('levelup'),mn=document.getElementById('menu');if(lu&&!lu.hidden)return false;if(mn&&!mn.hidden)return false;if(window.W3&&W3.cineBusy&&W3.cineBusy())return false;return !document.querySelector('#v3fail,#dim.on,.khp,.exam,.v3lobby,.hst,.cine-ui.on,#v3sheet:not([hidden]),.film,.mg-wrap');};
 function hstCard(html,onClose){const d=document.createElement('div');d.className='hst';d.innerHTML=`<div class="hst-in" role="dialog">${html}<div class="hst-btns"><button class="hst-go">Seguir</button></div></div>`;document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'));const go=d.querySelector('.hst-go');try{go.focus({preventScroll:true});}catch(e){}d.querySelectorAll('[data-hst]').forEach(b=>b.onclick=()=>{if(b.dataset.hst==='scroll')hstScroll();});go.onclick=()=>{d.classList.remove('on');setTimeout(()=>{d.remove();HST.busy=false;onClose&&onClose();hstPump();},350);};HST.busy=true;}
 const hstSay=(M,list)=>list.map(([k,t])=>{const c=M.HCOMP[k];return `<div class="hst-say"><span class="hst-ico">${c.ico}</span><div><b>${esc(c.name)}</b><small>${esc(c.who)}</small><p>${esc(t)}</p></div></div>`;}).join('');
 /* capítulos en formato cinemático (plano y contraplano en el mundo 3D); si no se puede, quedan las tarjetas */
@@ -2794,11 +2836,15 @@ async function hstScroll(full){const M=await hstLoad();if(!M)return;const st=hst
   if(full){try{vo('Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.','narrador',{queue:1});}catch(e){}}}
 /* quien recién empieza: primero el regalo de bienvenida (viene solo en segundos) y después el capítulo 1; si algo falla, a los 45 s arranca igual */
 function hstEspera(){const p=P(),q=p.inicio;if(document.getElementById('v3reveal'))return true;if(q?(q.fin||!q.on):Object.keys(p.done||{}).length)return false;if(q&&q.g)return Date.now()-(q.gt||0)<4500;HST.w=HST.w||Date.now();return Date.now()-HST.w<45000;}
-function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
+function hstPump(){if(HST.busy||!HST.q.length||!hstFree()||hstEspera())return;if(!HST.ok){hstLoad();return;}const [k,r]=HST.q.shift();(k==='open'?hstOpen:hstClose)(r);}
 setInterval(()=>{try{if(branch!=='ados'||!current)return;const p=P(),r=curRegion(),R=REGIONS[r];if(R&&!hstP().open[R.id]&&!HST.q.some(x=>x[0]==='open'&&x[1]===r))HST.q.push(['open',r]);hstPump();}catch(e){}},2500);
-let playT=Date.now();setInterval(()=>{const n=Date.now(),d=n-playT;playT=n;if(!current||document.hidden||d>60000||document.querySelector('.v3lobby'))return;/* la sala de carga no gasta las horas gratis */current.playMs=(current.playMs||0)+d;},15000);
-setInterval(()=>{try{if(branch==='ados'||!current||!window.W3||!W3.dawnScene||!W3.cineOk2)return;const R=REGIONS[curRegion()],st=hstP();if(R&&R.id==='resurreccion'&&!st.dawn&&W3.cineOk2()){st.dawn=1;save();W3.dawnScene();}}catch(e){}},3000);
-function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);if(branch!=='ados'&&REGIONS[r]&&REGIONS[r].id==='cruz'&&window.W3&&W3.crossScene){const st=hstP();if(!st.kcross){st.kcross=1;save();setTimeout(()=>W3.crossScene(true),1200);}}
+setInterval(()=>playTick(),15000);
+/* Kids: la escena de la cruz (al cerrar esa etapa, después del festejo) y la del amanecer. Esperan a que no haya nada en marcha. Se anotan recién cuando se vieron enteras y sin nada encima; la marca vieja (kcross, dawn) se ponía sin mostrarlas */
+async function kEscenas(){try{if(branch==='ados'||!current||HST.busy||!window.W3||!W3.dawnScene||!W3.cineOk2||!W3.cineOk2()||(W3.libre&&!W3.libre())||!hstFree())return;const p=P(),R=REGIONS[curRegion()],st=hstP();if(!R||!/^(cruz|resurreccion)$/.test(R.id))return;
+  const k=((p.regions||{}).cruz||{}).complete&&!st.kcruz?'kcruz':R.id==='resurreccion'&&!st.kalba?'kalba':null;HST.kn=HST.kn||{};if(!k||(HST.kn[k]=(HST.kn[k]||0)+1)>3)return;
+  HST.busy=true;let ok=false;try{ok=await(k==='kcruz'?W3.crossScene(true):W3.dawnScene());}finally{HST.busy=false;}if(ok&&hstFree()){st[k]=1;save();}}catch(e){}}
+setInterval(kEscenas,3000);
+function finishRegion(r){setTimeout(()=>{try{khEval();}catch(e){}},4000);HST.fes=Date.now()+4500;/* el festejo primero: «¡Etapa completada!» sale a los 1,8 s, y la escena (Kids) o el cierre del capítulo (Hero) esperan a que se cierre */
   const p=P(),R=REGIONS[r].id,ids=ORDER.map(k=>`${R}-${k}`).filter(isDone),okN=ids.filter(id=>p.done[id]).length,acc=ids.length?okN/ids.length:0;
   Object.assign(p.regions[R],{complete:true,stars:acc>=.9?3:acc>=.7?2:1,correct:okN,answered:ids.length});
   if(ids.length&&okN===ids.length)award('perfecto');
@@ -2823,7 +2869,7 @@ function showLevelUp(r){
    <div><div class="big" id="luScore">0</div><span class="muted" style="font-size:14px;font-weight:800">puntos en esta etapa</span></div>
    <div class="stats"><div class="stat glass"><b>${st.correct}/${st.answered}</b><span>Correctas</span></div><div class="stat glass"><b>${fmt(gpts)}</b><span>En juegos</span></div><div class="stat glass"><b>${p.best}</b><span>Mejor racha</span></div></div>${mh}
    <div class="btns"><button class="primary" id="luGo">${next?'Seguir hacia '+next.name:'Ver el ranking'}</button></div>
-   ${next?'':'<p class="muted" style="margin:0;font-size:14px;font-weight:700">Terminaste la versión de prueba. Las próximas etapas llegan pronto.</p>'}</div>`;
+   ${next?'':'<p class="muted" style="margin:0;font-size:14px;font-weight:700">¡Terminaste Tras sus pasos! La historia de Jesús sigue en sus discípulos: la vas a vivir en el próximo curso, Hechos.</p>'}</div>`;
   $('#levelup').hidden=false;const sc=$('#luScore');
   setTimeout(()=>countTo(sc,0,(tpts+gpts)*PX,1300,()=>{const b=sc.getBoundingClientRect();sparks(b.left+Math.random()*b.width,b.top+Math.random()*b.height,6,1.2);}),300);
   $('#luGo').onclick=()=>{$('#levelup').hidden=true;$('#dim').classList.remove('on');if(next){toast(`Etapa ${r+2}: ${next.name}. Tocá la primera parada.`);}else{renderRank();show('rankView');}};
@@ -2864,9 +2910,13 @@ function jugarLibre(b){if(invitadoFrena(b)){pedirCuenta(b);return;}startDemo(b);
 function entradaLibre(){
   huella('quien');sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
   const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
-  $('#players').innerHTML=['kids','ados'].map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
-  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));jugarLibre(quiere);});
-  $('#profNote').textContent='Empezá sin cuenta: tu avance se guarda después de la primera parada.';profPie('Ya tengo cuenta',()=>openAuth());
+  /* viene de la web con Kids o Hero ya elegido (?v=kids, ?v=hero): esa puerta va primero y marcada */
+  let eleg=null;try{eleg=fromHash(new URLSearchParams(location.search).get('v')||'');}catch(e){}
+  $('#players').innerHTML=(eleg==='ados'?['ados','kids']:['kids','ados']).map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}${eleg===b?' eleg':''}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
+  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));try{if(window.KP&&!invitadoFrena(quiere))window.KP.elige(quiere==='kids'?'kids':'hero',!primeraHecha(invitadoAntes(quiere)));}catch(e){}jugarLibre(quiere);});
+  $('#profNote').textContent='Empezá sin cuenta. Después de la primera parada creás una y seguís desde ahí.';profPie('Ya tengo cuenta',()=>openAuth());
+  /* la portada con el lago (app/pesca): aparece cuando está lista; mientras tanto, o si el aparato no da, quedan las dos caras */
+  import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));
 }
 function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;}
@@ -2875,13 +2925,33 @@ function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
-function salirDeSala(){try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
+function salirDeSala(){guardaYa();try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
 function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala)openAuth(true);else entradaLibre();}
 function goBack(){goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Caminante',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#5B8DEF'/* con la túnica naranja, aclarada, la nena de Kids parecía sin ropa */}};profiles=[current];enterMap();}
 function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
-addEventListener('hashchange',()=>{const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
+/* ===== Botón «atrás» del celular: cierra lo que esté abierto. En el mundo, sin nada abierto, pregunta antes de salir (y si se toca de nuevo, sale).
+   Se agrega un solo paso al historial («juego») arriba del de la página («base»); cuando el navegador vuelve a «base» es que tocaron atrás. ===== */
+let atrasOn=false,atrasT=0,yendo=false,puesto=(()=>{try{return !!history.state&&history.state.tsp==='juego';}catch(e){return false;}})();/* la página se recargó: el paso ya estaba. Se mira acá, al abrir: entrar al juego borra la marca (setBranch, startDemo) */
+/* a la portada, limpia: primero vuelve al paso de la página y reemplaza ese. Si no, atrás en la portada volvía a entrar al juego (#jugar-kids) en lugar de salir */
+function alInicio(){const u=location.pathname+location.search,va=()=>location.replace(u);yendo=true;if(!atrasOn){va();return;}atrasOn=false;addEventListener('popstate',va,{once:true});setTimeout(va,700);history.back();}
+function atrasArma(){if(atrasOn||yendo)return;try{if(puesto){puesto=false;history.replaceState({tsp:'juego'},'');atrasOn=true;return;}history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
+function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,todos=s=>[...document.querySelectorAll(s)].filter(ve),un=s=>todos(s).pop();
+  /* la ✕ (o el «Volver») que se puede tocar en este momento: la que no tiene nada encima */
+  const x=todos('.kh-x,.khp.hard .kh-home,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
+  const ex=un('.exam');if(ex){const l=ex.querySelector('.ex-later')||(ex.querySelector('.ex-end.pass')&&ex.querySelector('.ex-go'));if(l)l.click();else{ex.remove();refreshMap();}return true;}/* superado: es como tocar «Continuar», se abre la etapa. En la mitad, el intento queda guardado: se sigue donde quedó */
+  const h=un('.hst');if(h){const g=h.querySelector('.hst-go');if(g)g.click();return true;}
+  const m=un('#menu');if(m){m.hidden=true;return true;}const rv=un('#v3reveal');if(rv){rv.click();return true;}const cs=un('.cine-ui.on .cine-skip');if(cs){cs.click();return true;}
+  return !!un('#v3sheet,.khp');}
+function atrasPide(){const kid=branch!=='ados',d=document.createElement('div');d.id='atrasPide';d.className='khp'+(kid?' kid':' hx');
+  d.innerHTML='<div class="kh-in" role="dialog" aria-modal="true" aria-label="¿Querés salir del juego?"><h3>¿Querés salir del juego?</h3><p>Lo que hiciste queda guardado.</p><div class="kh-act"><button type="button" class="kh-go">Seguir jugando</button></div><button type="button" class="kh-later">Volver al inicio</button></div>';
+  document.body.appendChild(d);d.querySelector('.kh-go').onclick=()=>d.remove();d.querySelector('.kh-later').onclick=()=>{guardaYa();alInicio();};}
+addEventListener('popstate',e=>{puesto=false;if(!atrasOn||!e.state||e.state.tsp!=='base')return;atrasOn=false;atrasT=Date.now();
+  if(document.getElementById('atrasPide')){history.back();return;}
+  if(!atrasCierra()){if(!current){history.back();return;}atrasPide();}
+  if(current||$('#authView').hidden===false||$('#createView').hidden===false)atrasArma();});
+addEventListener('hashchange',()=>{if(Date.now()-atrasT<800)return;const h=fromHash(location.hash.replace('#',''));if(h&&branch===h&&!onLanding())return;route();});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-session] [data-act]');if(a){if(a.dataset.act==='login')openAuth();else doLogout();return;}
   const g=e.target.closest('[data-go]');if(g){if(location.hash==='#'+g.dataset.go)landing(fromHash(g.dataset.go));else location.hash=g.dataset.go;return;}
@@ -2901,7 +2971,7 @@ async function renderFamily(){
   famBusy=false;
   if(!ps.length){el.innerHTML='<p class="fam-empty">Todavía no hay personajes. Elegí Kids o Hero más arriba para crear el primero.</p>';return;}
   ps.sort((a,b)=>total(b)-total(a));
-  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/3 etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
+  el.innerHTML='<div class="fam-grid">'+ps.map(p=>`<button class="fam-card" data-id="${esc(p.id)}"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg><span class="info"><b data-notr>${esc(p.name)}</b><span class="meta"><span class="br-${esc(p.rama)}">${p.rama==='kids'?'Kids':'Hero'} · ${p.avatar.age} años</span><span class="pts">${fmt(total(p))} pts</span><span>${stagesDone(p)}/${REGIONS.length} etapas</span><span>${p.medals.length}/${MEDALS.length} medallas</span></span></span></button>`).join('')+'</div>';
   el.querySelectorAll('.fam-card').forEach(c=>c.onclick=()=>{const p=ps.find(x=>x.id===c.dataset.id);if(!p)return;setBranch(p.rama);contacto().then(ok=>{if(!ok)return;profiles=ps.filter(x=>x.rama===p.rama);current=p;enterMap();});});
 }
 $('#family').addEventListener('click',e=>{if(e.target.closest('[data-act="login"]'))openAuth();});
@@ -2936,7 +3006,7 @@ renderReto();
 function doLogout(){current=null;logout(location.pathname).catch(()=>{});}
 
 /* ingreso */
-function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');huella(nueva&&!conCuenta()?'crear-cuenta':'ingresar');}
+function openAuth(nueva){showForm(nueva&&!conCuenta()?'fSignup':'fLogin');$('#demoBtn').hidden=!TESTER();sinRama();entradaArma();motivo('');$('#authView').classList.remove('espera');show('authView');atrasArma();huella(nueva&&!conCuenta()?'crear-cuenta':'ingresar');}
 /* ¿en este aparato ya entró alguien con su cuenta? Entonces se abre «Ingresar»; si no, «Crear cuenta» */
 const conCuenta=()=>{try{return !!localStorage.getItem('kh:cuenta');}catch(e){return false;}};
 const teen=()=>branch==='ados';
@@ -3096,7 +3166,7 @@ function openCreate(edit){
   $('#cName').value=p?p.name:'';$('#cName').disabled=!!p;$('#cName').placeholder='Apodo para el juego';
   $('#createTitle').textContent=p?'Editar personaje':'Creá tu personaje';$('#cGo').textContent=p?'Guardar cambios':cGoT();$('#cErr').hidden=true;$('#cGo').disabled=false;
   document.querySelectorAll('.swatches').forEach(s=>{const k=s.dataset.k,arr={skin:SKINS,hair:HAIRS,outfit:OUTFITS,eye:EYES}[k];s.innerHTML=arr.map((c,i)=>`<button class="sw" style="background:${c}" data-v="${c}" aria-label="Color ${i+1}"></button>`).join('');});
-  paintCreate();show('createView');pv3Start();
+  paintCreate();show('createView');atrasArma();pv3Start();
 }
 /* opciones extra del personaje (se agregan a la pantalla de creación una sola vez) y la ropa queda para lo que se gana jugando */
 function creatorFields(){
@@ -3178,7 +3248,7 @@ function courseDone(){const p=P(),ex=p.exams||{};if(!REGIONS.some(R=>R.id==='res
 /* versículos NTV de cada etapa, copiados del material del alumno Hero (materiales/hero-tras-sus-pasos) */
 const MATV={"bautismo":[["¡Miren! ¡El Cordero de Dios, que quita el pecado del mundo!","Juan 1:29"]],"cruz":[["Él, cargando su propia cruz, fue al sitio llamado Lugar de la Calavera (en hebreo, Gólgota).","Juan 19:17"],["Después de probar el vino, Jesús dijo: «¡Todo está cumplido!». Entonces inclinó la cabeza y entregó su espíritu.","Juan 19:30"],["Pero él fue traspasado por nuestras rebeliones y aplastado por nuestros pecados.","Isaías 53:5"],["¡Este hombre era verdaderamente el Hijo de Dios!","Marcos 15:39"]],"galilea":[["El Espíritu del Señor está sobre mí, porque me ha ungido para llevar la Buena Noticia a los pobres.","Lucas 4:18"],["Ustedes son la luz del mundo, como una ciudad en lo alto de una colina que no puede esconderse.","Mateo 5:14"]],"infancia":[["Jesús crecía en sabiduría y en estatura, y en el favor de Dios y de toda la gente.","Lucas 2:52"]],"jerusalen":[["Pues el Hijo del Hombre vino a buscar y a salvar a los que están perdidos.","Lucas 19:10"],["¡Alaben a Dios por el Hijo de David! ¡Bendiciones al que viene en el nombre del Señor!","Mateo 21:9"],["Así que ahora les doy un nuevo mandamiento: ámense unos a otros. Tal como yo los he amado, ustedes deben amarse unos a otros.","Juan 13:34"],["Padre, si quieres, te pido que quites esta copa de sufrimiento de mí. Sin embargo, quiero que se haga tu voluntad, no la mía.","Lucas 22:42"]],"milagros":[],"nacimiento":[["¡El Salvador —sí, el Mesías, el Señor— ha nacido hoy en Belén, la ciudad de David!","Lucas 2:11"]],"parabolas":[["Pero otras semillas cayeron en tierra fértil, ¡y produjeron una cosecha que fue treinta, sesenta y hasta cien veces más numerosa de lo que se había sembrado!","Mateo 13:8"],["De la misma manera, ¡hay más alegría en el cielo por un pecador perdido que se arrepiente y regresa a Dios que por noventa y nueve justos que no se extraviaron!","Lucas 15:7"],["Lleno de amor y de compasión, corrió hacia su hijo, lo abrazó y lo besó.","Lucas 15:20"]],"resurreccion":[["¡No está aquí! Ha resucitado tal como dijo que sucedería. Vengan, vean el lugar donde estaba su cuerpo.","Mateo 28:6"],["Entonces se dijeron el uno al otro: «¿No ardía nuestro corazón cuando nos hablaba en el camino y nos explicaba las Escrituras?».","Lucas 24:32"],["Por lo tanto, vayan y hagan discípulos de todas las naciones, bautizándolos en el nombre del Padre y del Hijo y del Espíritu Santo.","Mateo 28:19"]]};
 function stageLine(){try{const r=curRegion(),R=REGIONS[r],ex=(branch==='ados'&&MATV[R.id]&&MATV[R.id].length?MATV[R.id].map(([t,ref])=>`${t} (${ref})`):(EXAMS[R.id]||[]).map(q=>q.exp).filter(t=>t&&/«/.test(t))),st=Object.values(NODES).filter(n=>n.r===r&&n.text).map(n=>n.text.replace('{name}',P().name));const pool=ex.concat(st);if(!pool.length)return null;let t=pool[Math.floor(Math.random()*pool.length)];if(t===stageLine.last&&pool.length>1)t=pool[(pool.indexOf(t)+1)%pool.length];stageLine.last=t;return t;}catch(e){return null;}}
-function lobbyLines(){try{if(branch==='ados')return Object.values(MATV).flat().map(([t,ref])=>`${t} (${ref})`);const nm=(P()&&P().name)||'';const fx=t=>nm?t.replace(/\{name\}/g,nm):t.replace(/\{name\}[,!]?\s*/g,'').replace(/^[¡¿]?\s*[a-záéíóúñ]/,c=>c.toUpperCase());return Object.values(NODES).filter(n=>n.text).map(n=>fx(n.text)).filter(t=>t.length<220);}catch(e){return [];}}
+function lobbyLines(){try{if(branch==='ados')return Object.values(MATV).flat().map(([t,ref])=>`${t} (${ref})`);const nm=(P()&&P().name)||'';const fx=t=>nm?t.replace(/\{name\}/g,nm):t.replace(/\{name\}[,!]?\s*/g,'').replace(/^[¡¿]?\s*[a-záéíóúñ]/,c=>c.toUpperCase());const hasta=curRegion();return Object.values(NODES).filter(n=>n.text&&n.r<=hasta).map(n=>fx(n.text)).filter(t=>t.length<220);}catch(e){return [];}}
 /* celular Android: con el primer toque (Jugar, Entrar…) pasa a pantalla completa y apaisado; iPhone no lo permite en páginas */
 (function(){try{const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),coarse=matchMedia('(pointer: coarse)').matches,sa=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;if(!coarse||ios||sa)return;
 const go=()=>{try{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)return;const rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq)return;const r=rq.call(el,{navigationUI:'hide'});const lock=()=>{try{const o=screen.orientation;if(o&&o.lock){const p=o.lock('landscape');if(p&&p.catch)p.catch(()=>{});}}catch(e){}};if(r&&r.then)r.then(lock).catch(()=>{});else lock();}catch(e){}};
@@ -3355,17 +3425,22 @@ setInterval(()=>{try{
 }catch(e){}},5000);
 addEventListener('pagehide',()=>{try{ksSend();ksVivo(false);}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.hidden)try{ksSend();ksVivo(false);}catch(e){}});
 {const _sa=startArcade;startArcade=function(n){try{const k=String((n&&n.game&&(n.game.title||n.game.type))||(n&&n.id)||'juego').slice(0,60);KS.games[k]=(KS.games[k]||0)+1;}catch(e){}return _sa.apply(this,arguments);};}
-window.GAME={PX,dev:()=>ksDev(),mgPrueba:ty=>{try{if(localStorage.getItem('tsp:tester')!=='1')return false;}catch(e){return false;}const n=Object.values(NODES).find(x=>x.game&&x.game.type===ty);if(!n)return false;startArcade(n,()=>{try{endArcade(true);}catch(e){}});return true;}, /* solo en aparatos de prueba: abrir un minijuego directo para revisarlo */lvNeed:n=>lvNeed(n),mgStarsTotal:()=>mgStarsTotal(P()),MG_PRIZE,gateLock:id=>gateLock(id),amId:()=>{try{const u=khUid(),p=P();return u&&p&&!p.demo&&!/^demo-/.test(String(p.id))&&/^[a-zA-Z0-9-]{8,60}$/.test(String(p.id))?{perfil:String(p.id),socio:u}:null;}catch(e){return null;}},khLocked:()=>khLocked(),khPill,playMat:(def,done)=>{if(ar)return false;startArcade({id:'mat-'+def.type,game:def},done||null);return true;},hstTest:r=>HST.q.push(['close',r]),hstScroll:()=>hstScroll(false),hstHas:()=>branch==='ados'&&hstP().scroll.length>0,stageLine,lobbyLines,lobbyStage:()=>{try{const r=curRegion();return {n:r+1,total:REGIONS.length,name:REGIONS[r].name,names:REGIONS.map(x=>x.name)};}catch(e){return null;}},vo:(t,v,o)=>vo(t,v,o),voPre:L=>voPre(L),voCalla:()=>!VO.cur,voState:()=>({log:VO.log.slice(-12),on:VO.on,src:VO.el&&VO.el.src,paused:VO.el?VO.el.paused:null,cur:VO.cur&&VO.cur.t,q:VO.q.length}),voStop:()=>voStop(),voOn:()=>VO.on,NODES,EDGES,ADJ,REGIONS,VIGN,TOP,RH,WIDTH,get branch(){return branch},level:()=>lvOf(total(P())),points:()=>total(P()),EXAMS,P,reachable,visited,isDone,bfs,arrive,save,toast,refreshHud,syncMap(){refreshMap();const n=NODES[P().pos];placeAv(n.x,n.y);requestAnimationFrame(()=>camTo(n.x,n.y,false));}};
+window.GAME={PX,falla:(m,b,q)=>mundoFalla(m,b,q),dev:()=>ksDev(),mgPrueba:ty=>{try{if(localStorage.getItem('tsp:tester')!=='1')return false;}catch(e){return false;}const n=Object.values(NODES).find(x=>x.game&&x.game.type===ty);if(!n)return false;startArcade(n,()=>{try{endArcade(true);}catch(e){}});return true;}, /* solo en aparatos de prueba: abrir un minijuego directo para revisarlo */lvNeed:n=>lvNeed(n),mgStarsTotal:()=>mgStarsTotal(P()),MG_PRIZE,humNeed:r=>humNeed(r),gateLock:id=>gateLock(id),amId:()=>{try{const u=khUid(),p=P();return u&&p&&!p.demo&&!/^demo-/.test(String(p.id))&&/^[a-zA-Z0-9-]{8,60}$/.test(String(p.id))?{perfil:String(p.id),socio:u}:null;}catch(e){return null;}},khLocked:()=>khLocked(),khPill,playMat:(def,done)=>{if(ar)return false;startArcade({id:'mat-'+def.type,game:def},done||null);return true;},hstTest:r=>HST.q.push(['close',r]),hstScroll:()=>hstScroll(false),hstHas:()=>branch==='ados'&&hstP().scroll.length>0,stageLine,lobbyLines,lobbyStage:()=>{try{const r=curRegion();return {n:r+1,total:REGIONS.length,name:REGIONS[r].name,names:REGIONS.map(x=>x.name),nuevo:!Object.keys(P().done||{}).length};}catch(e){return null;}},vo:(t,v,o)=>vo(t,v,o),voPre:L=>voPre(L),voCalla:()=>!VO.cur,voState:()=>({log:VO.log.slice(-12),on:VO.on,src:VO.el&&VO.el.src,paused:VO.el?VO.el.paused:null,cur:VO.cur&&VO.cur.t,q:VO.q.length}),voStop:()=>voStop(),voOn:()=>VO.on,NODES,EDGES,ADJ,REGIONS,VIGN,TOP,RH,WIDTH,get branch(){return branch},level:()=>lvOf(total(P())),points:()=>total(P()),EXAMS,P,reachable,visited,isDone,bfs,arrive,save,toast,refreshHud,syncMap(){refreshMap();const n=NODES[P().pos];placeAv(n.x,n.y);requestAnimationFrame(()=>camTo(n.x,n.y,false));}};
 function enterMap(){
   khCheck().then(()=>{try{khEval();if(khLocked()&&!KH.shown){KH.shown=true;KH.want='lock';khEval();}}catch(e){}});
   const p=P();
   $('#hudAv').innerHTML=headBox(p.avatar);
   // si se juega en 3D, el mapa viejo no se ve ni un instante: lo tapa la pantalla de carga hasta que el mundo nuevo está listo
   document.body.classList.add('v3boot');
-  show('mapView');refreshMap();
-  if(p.pos==='start'&&!isDone('nacimiento-n1'))setTimeout(()=>{toast(`¡Hola, ${p.name}! Tocá la parada que brilla para empezar.`,0,1);vo('¡Hola! Tocá la parada que brilla para empezar.','narrador',{queue:1});},500);
-  import(new URL('./walk3d.js', import.meta.url).href).then(m=>m.enter()).catch(e=>{console.warn(e);document.body.classList.remove('v3boot');toast('No se pudo abrir el mundo. Revisá la conexión y recargá la página.');});
+  show('mapView');atrasArma();refreshMap();
+  const lento=setTimeout(()=>mundoFalla('Revisá la conexión a internet y volvé a intentar.'),60000);/* la red no contesta: se ofrece una salida; si el mundo llega igual, el cartel se va solo */
+  import(new URL('./walk3d.js', import.meta.url).href).then(m=>{clearTimeout(lento);const f=document.getElementById('v3fail');if(f)f.remove();if(current===p)m.enter();}).catch(e=>{clearTimeout(lento);console.warn(e);mundoFalla('Revisá la conexión a internet y volvé a intentar.');});
 }
+/* un solo cartel para todo lo que impide abrir el mundo, siempre con salida. baja: la falla fue al armarlo, así que se ofrece la calidad más liviana */
+function mundoFalla(msg,baja,paso){try{if(window.KP)window.KP.quita();}catch(e){}document.body.classList.remove('v3boot');let box=document.getElementById('v3fail');if(!box){box=document.createElement('div');box.id='v3fail';box.setAttribute('role','alert');box.style.cssText='position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:auto;background:#14110C;color:#F3E6D6;font:600 16px Nunito,sans-serif;text-align:center;padding:16px 24px';document.body.appendChild(box);}
+  let q='';try{q=localStorage.getItem('tsp:q')||'';}catch(e){}const conBaja=!!baja&&q!=='bajo',b=(a,t,pr)=>`<button type="button" data-f="${a}" style="border:0;border-radius:99px;min-height:48px;padding:0 22px;background:${pr?'#E9B44C':'rgba(243,230,214,.14)'};color:${pr?'#2A1B08':'#F3E6D6'};font:800 15px Nunito,sans-serif;cursor:pointer">${t}</button>`;
+  box.innerHTML=`<div style="max-width:460px"><p style="font-size:19px;font-weight:800;margin:0 0 10px">No pudimos abrir el mundo</p><p style="margin:0 0 18px;opacity:.85">${paso?`<span hidden data-notr>Paso: ${esc(paso)}. </span>`:''/* para el contador de pasos de la web: en qué etapa del armado se cortó */}${conBaja?'Con la calidad Baja se ve más simple, pero anda en cualquier celular.':msg}</p><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${conBaja?b('baja','Probar en calidad Baja',1):''}${b('otra','Probar de nuevo',!conBaja)}${b('inicio','Volver al inicio')}</div></div>`;
+  box.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const a=x.dataset.f;try{if(a==='baja')localStorage.setItem('tsp:q','bajo');}catch(e){}if(a==='inicio'){try{sessionStorage.removeItem('kh:sigue');}catch(e){}alInicio();}else location.reload();});}
 $('#menuBtn').onclick=()=>{voMenu();$('#menu').hidden=false;};
 $('#hudLv').onclick=$('#hudTitle').onclick=()=>openProg();
 /* foto de la cuenta en el HUD (Hero: cada chico entra con su propia cuenta) */
@@ -3381,7 +3456,7 @@ function openProg(){
   el.innerHTML=`<div class="prog-in" role="dialog" aria-label="Mi progreso"><button class="prog-x" aria-label="Cerrar">✕</button>
     <div class="prog-top"><label class="prog-phw" title="Cambiar mi foto">${ph?`<img class="prog-ph" src="${esc(ph)}" alt="" referrerpolicy="no-referrer">`:`<svg class="prog-ph" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg>`}<span class="prog-cam">📷</span><input type="file" accept="image/*" class="prog-file" hidden></label><div><small>${esc(p.name||'')}</small><b>Nivel ${n}</b><span>${esc(rank)}</span><button class="prog-chg" type="button">${ph?'Cambiar foto':'Poner mi foto'}</button>${p.photo?'<button class="prog-chg prog-del" type="button">Quitar</button>':''}</div></div>
     <div class="prog-xp"><div class="prog-bar"><i style="width:${Math.round((T-a)/(b-a)*100)}%"></i></div><small>${fmt(T-a)} de ${fmt(b-a)} puntos para el nivel ${n+1}</small></div>
-    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Exámenes</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/12</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
+    <div class="prog-stats"><div><b>${fmt(T)}</b><small>Puntos</small></div><div><b>${p.streak||0}</b><small>Racha</small></div><div><b>${mis}</b><small>Misiones</small></div><div><b>${exOk}</b><small>Desafíos</small></div>${branch==='ados'?`<div><b>${Object.keys(p.secrets||{}).length}/${SECRETOS}</b><small>Lugares secretos</small></div>`:''}</div>${branch==='ados'&&(p.relics||[]).length?`<details class="prog-relics"><summary>Objetos únicos encontrados (${p.relics.length})</summary>${p.relics.map(r=>`<p><b>${r.i} ${esc(r.n)}</b> · <small>${esc(r.from)} · ${esc(r.ref)}</small><br><small>${esc(r.d)}</small></p>`).join('')}</details>`:''}
     <h3>Tu camino</h3><p class="prog-now">Estás en la etapa ${r+1} de ${REGIONS.length} · <b>${esc(REGIONS[r].name)}</b></p><div class="prog-bar sm"><i style="width:${Math.round(q.done/q.total*100)}%"></i></div>
     <ol class="prog-st">${st}</ol>
     <button class="prog-med" data-a="med">🏅 Ver mis medallas</button></div>`;
@@ -3394,7 +3469,7 @@ function openProg(){
 /* el mundo 3D tapa toda la pantalla: para ver medallas, ranking, editar el personaje o cambiar de jugador se esconde
    (sin cambiar la preferencia de 3D); al volver al mapa, enterMap lo vuelve a mostrar */
 const off3d=()=>{try{const v=document.getElementById('view3d');if(v&&!v.hidden){v.hidden=true;document.body.classList.remove('v3on','v3boot');}}catch(e){}};
-$('#menu').onclick=e=>{const a=e.target.closest('[data-a]');if(e.target.id==='menu'||a)$('#menu').hidden=true;if(!a)return;if(a.dataset.a==='who'&&current&&current.demo){guestWho();return;}if(/^(medals|rank|edit|who)$/.test(a.dataset.a))off3d();
+$('#menu').onclick=e=>{const a=e.target.closest('[data-a]');if(e.target.id==='menu'||a)$('#menu').hidden=true;if(!a)return;if(a.dataset.a==='who'&&current&&current.demo){guestWho();return;}if(/^(medals|rank|edit|who|home)$/.test(a.dataset.a))off3d();
   ({full:()=>{try{const d=document,on=d.fullscreenElement||d.webkitFullscreenElement;if(on){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}else{const el=d.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq){toast('Este navegador no permite pantalla completa desde el juego. Probá con F11.');}else{const r=rq.call(el,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>toast('No se pudo activar la pantalla completa. Probá con F11 (en Mac: Ctrl+Cmd+F).'));}}}catch(e){toast('No se pudo activar la pantalla completa.');}},fps:()=>{try{toast('Mostrar rendimiento: '+(W3.qFpsToggle()?'Sí':'No'));}catch(e){}},calidad:()=>{try{if(W3.qPick)W3.qPick();else toast(W3.qCycle());}catch(e){}},mundo:()=>{try{W3.dlWorld();}catch(e){}},narr:()=>voToggle(),prog:()=>openProg(),medals:()=>{renderMedals();show('medalsView');},rank:()=>{renderRank();show('rankView');},edit:()=>openCreate(true),who:()=>{pushCloud();loadProfiles();},home:()=>{pushCloud();goHome();},logout:()=>{pushCloud().then(doLogout);},close:()=>{}})[a.dataset.a]();};
 document.querySelectorAll('.back').forEach(b=>b.onclick=enterMap);
 function renderMedals(){const p=P();$('#medals').innerHTML=MEDALS.map(m=>`<div class="medal glass ${p.medals.includes(m.id)?'':'off'}">${coin(m)}<b>${m.name}</b><span>${m.desc}</span></div>`).join('');}
@@ -3407,7 +3482,7 @@ async function renderRank(){
   catch(e){el.innerHTML='<li class="empty glass">No pudimos cargar el ranking. Revisá la conexión.</li>';return;}
   items=items.filter(i=>(i.puntos||0)>0);
   const me=P()&&P().rankId;
-  el.innerHTML=items.length?items.map((it,k)=>{let av={};try{av=JSON.parse(it.avatar||'{}');}catch(e){}av={g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av};return `<li class="glass ${it._id===me?'me':''}"><span class="pos">${k+1}</span><svg width="42" height="42" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(av)}</svg><span class="nm">${esc(it.apodo||'Jugador')}<small>${+it.etapas||0} de 3 etapas</small></span><span class="sc">${fmt(it.puntos||0)}</span></li>`;}).join(''):'<li class="empty glass" style="display:block">Todavía está vacío. Jugá tu primera parada y aparecés acá.</li>';
+  el.innerHTML=items.length?items.map((it,k)=>{let av={};try{av=JSON.parse(it.avatar||'{}');}catch(e){}av={g:'chica',age:12,skin:'#E6B691',hair:'#2A1B14',outfit:'#5B8DEF',...av};return `<li class="glass ${it._id===me?'me':''}"><span class="pos">${k+1}</span><svg width="42" height="42" viewBox="-22 -84 44 44" aria-hidden="true">${headBox(av)}</svg><span class="nm">${esc(it.apodo||'Jugador')}<small>${+it.etapas||0} de ${REGIONS.length} etapas</small></span><span class="sc">${fmt(it.puntos||0)}</span></li>`;}).join(''):'<li class="empty glass" style="display:block">Todavía está vacío. Jugá tu primera parada y aparecés acá.</li>';
 }
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pushCloud();});
 
