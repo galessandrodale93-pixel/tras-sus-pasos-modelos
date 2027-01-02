@@ -23,10 +23,12 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768 (0 graves, 0 medias), 116
 - Preguntame con «Salmos 23» en el código: sin confirmar en pantalla; `cf713eea` dice que la tarjeta ya toma el pasaje de la mesa.
 - Logo y fotos rotas en las capturas: las fotos externas no cargan en el ensayo.
 
-### Esperan el sí de Gui
-- P1 Ingresar: «¿Olvidaste tu contraseña?» dice que el mail ya salió antes de mandarlo (`ingresar.html:105`), y quien llega desde Mi año o Preacheroom lee «Entrá con la misma cuenta que usás hoy para tus cursos» (`ingresar.html:81`, faltan en la lista; lo mismo en «Crear cuenta»).
-- P2 Mi año en inglés y portugués está casi toda en español; también Normas y partes de Privacidad. El aviso de idioma tapa botones en 360 (Mi año, Formación, Reportar) hasta que se cierra.
-- Pregunta: «Comprar libro» de la portada (`index.html:80`) va a `/lead-collection-1`, que no está en el repositorio. Sin comprobar en vivo. Cambio propuesto: `/libro.html#pedir`.
+### Propuestas: Gui dijo que sí a todo (2/1) y quedaron publicadas
+- P1 `23d9762a` y `ca33ce8f`. «¿Olvidaste tu contraseña?» pide el mail antes de prometer el envío; desde Mi año, Preacheroom y Armá tu devocional, Ingresar cuenta qué queda guardado. «Crear cuenta» traducido.
+- P2 `86674d41` y `f356061c`. Mi año e insignias en inglés y portugués, con el versículo en la Biblia de ese idioma. El aviso de idioma se va solo a los 7 segundos y no vuelve en esa pestaña.
+- P3 `c4774077`. «Comprar libro» lleva a `/libro.html#pedir`.
+- Visitante frenó la primera versión: las palabras nuevas del diccionario («Listo», «Sí») traducían lo que escribía la persona en Deeperoom. Ahora Mi año e insignias tienen diccionario propio (`assets/i18n/anio-en.json` y `anio-pt.json`), que vale solo en los contenedores de `ANIO` (`i18n-web.js`). Regla que deja: una palabra corta nueva nunca va al diccionario general.
+- Queda: la tarjeta de Mi año en Mi perfil, Normas y partes de Privacidad en español; buena parte de Deeperoom mezclada en inglés y portugués; «Crear cuenta» entrando directo sigue hablando de «tus cursos»; comprobar en un teléfono real. La Biblia en inglés dice «Yahweh» y la portuguesa «SENHOR».
 
 ### Confirmado y pendiente (para próximas noches)
 - Mi año: «Judas 24», «Filemón 6», «3 Juan 2», «Abdías 4» contestan «No lo encontramos así» (`assets/app/mi-anio.js:150`). Regla probada: libro de un capítulo y número mayor que 1 o con rango.
