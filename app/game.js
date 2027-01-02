@@ -2915,7 +2915,7 @@ function entradaLibre(){
   $('#players').innerHTML=(eleg==='ados'?['ados','kids']:['kids','ados']).map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}${eleg===b?' eleg':''}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
   $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));try{window.KP&&window.KP.suena();}catch(e){}jugarLibre(quiere);});
   $('#profNote').textContent='Empezá sin cuenta. Después de la primera parada creás una y seguís desde ahí.';profPie('Ya tengo cuenta',()=>openAuth());
-  const q=window.khToca;window.khToca=null;if(q){const x=$('#players').querySelector('[data-libre="'+(q==='kids'?'kids':'ados')+'"]');if(x)x.click();}/* tocó Kids o Hero en la primera foto, antes de que el juego terminara de llegar */
+  const q=window.khToca;window.khToca=null;if(q==='cuenta'){openAuth();return;}if(q){const x=$('#players').querySelector('[data-libre="'+(q==='kids'?'kids':'ados')+'"]');if(x)x.click();}/* tocó Kids o Hero en la primera foto, antes de que el juego terminara de llegar */
 }
 /* el lago de la entrada (app/pesca): en el celular, parado o acostado, y en cualquier ventana angosta. La foto va primero y los peces aparecen arriba de ella cuando llegan. En la compu queda la portada de siempre */
 const LAGO=matchMedia('(max-aspect-ratio:1/1),(max-height:520px)');
