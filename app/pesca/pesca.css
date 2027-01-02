@@ -33,7 +33,6 @@ body.khpesca .v3rot,body.khpesca .v3lobby{display:none!important}
 #kp.fin .kp-hud,#kp.fin .kp-pie{opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 /* el corto (corto.js) */
 .kp-corto{position:absolute;inset:0;background:#05070f;opacity:0;transition:opacity .45s;pointer-events:none}.kp-corto.ve{opacity:1;pointer-events:auto}.kp-corto video{width:100%;height:100%;display:block;object-fit:contain}
-@media (orientation:portrait){.kp-corto.alto video{object-fit:cover}}
 .kp-corto button{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));min-height:44px;padding:0 20px;border:1px solid #b98a45;border-radius:6px;background:#120a1ecc;color:#f8ead0;font:600 16px Cinzel,Georgia,serif;cursor:pointer}.kp-corto .kp-oir{right:auto;left:max(14px,env(safe-area-inset-left))}
 /* Kids es siempre de día: la barra, del azul del cielo */
 #kp.kids .kp-hud{background:#0f4f8fe0}

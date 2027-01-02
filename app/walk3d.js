@@ -4699,9 +4699,11 @@ function musGesture() { // en un toque del usuario: habilita la reproducción (i
   const m = AU.mus; if (!m) return;
   [m.adv, m.pray, m.mg].filter(Boolean).forEach(t => { if (t.primed) return; t.primed = true; if (t.loop && !t.b) { t.b = auEl(t.list[0]); auVol(t.b, 0); const q = t.b.play(); if (q) q.then(() => t.b.pause()).catch(() => {}); } const p = t.el.play(); if (p) p.then(() => { if (t.want <= 0) t.el.pause(); }).catch(() => { t.primed = false; }); });
 }
+/* la pesca de la carga y el corto tienen su propio sonido: atrás, el mundo no suena */
+const enEntrada = () => document.body.classList.contains('khpesca') || !!(window.KHA && window.KHA.on && !window.KHA.paso);
 function musTick() {
   const m = AU.mus; if (!m) return false; if (S && (S.hx ? 'hero' : 'kids') !== m.br) { m.adv.el.pause(); m.adv = musTrack(MUS[S.hx ? 'hero' : 'kids']); m.br = S.hx ? 'hero' : 'kids'; m.adv.primed = false; }
-  const arcOpen = !document.getElementById('arcade').hidden, shown = !document.getElementById('view3d').hidden && !arcOpen, pray = S && (S.pose === 'pray' || S.solemn === 2), on = AU.on && shown && !(S && S.solemn === 1) && !(window.KHA && window.KHA.calla), kidsMg = !!(m.mg && arcOpen); /* Gui: los minijuegos de Hero con la misma música que Kids */
+  const arcOpen = !document.getElementById('arcade').hidden, shown = !document.getElementById('view3d').hidden && !arcOpen, pray = S && (S.pose === 'pray' || S.solemn === 2), on = AU.on && shown && !(S && S.solemn === 1) && !(window.KHA && window.KHA.calla) && !enEntrada(), kidsMg = !!(m.mg && arcOpen); /* Gui: los minijuegos de Hero con la misma música que Kids */
   if (!(pray ? m.pray : m.adv).ok && on) { if (m.adv.loop && !m.adv.ok) musFail(m.adv); return !pray && !!m.adv.loop && (m.adv.err || 0) <= 5; } /* mientras reintenta cargar la pista elegida queda en silencio; la música de reserva entra recién si falla del todo */
   m.adv.want = on && !pray ? (AU.speaking || AU.narr ? .22 : .55) : 0; m.pray.want = on && pray ? (AU.speaking || AU.narr ? .35 : .7) : 0; if (m.mg) m.mg.want = AU.on && kidsMg ? (AU.speaking || AU.narr ? .22 : .5) : 0;
   for (const t of [m.adv, m.pray, m.mg]) { if (!t) continue;
@@ -4790,7 +4792,7 @@ function sndTick(dt) {
   const c = AU.ctx; if (!c) return; sndInit(); if (!S || !S.av) return;
   const now = c.currentTime, view = !document.getElementById('view3d').hidden, arc = !document.getElementById('arcade').hidden, cine = !!(typeof CINE !== 'undefined' && CINE && CINE.on);
   const duck = AU.speaking || AU.narr ? .45 : 1, pray = S.pose === 'pray' ? .6 : 1, a = S.av.position, hx = !!S.hx, dn = dayNow(), dawn = dn.i === 0 ? 1 - dn.k * .85 : dn.k * .15, dark = document.querySelector('.v3dark') ? 1 : 0;
-  const busA = view && !arc ? mixV('amb') * duck * pray : 0;
+  const busA = view && !arc && !enEntrada() ? mixV('amb') * duck * pray : 0;
   AU.amb.gain.setTargetAtTime(busA, now, busA > AU.amb.gain.value ? .9 : .25); AU.sfx.gain.setTargetAtTime(mixV('sfx'), now, .1);
   if (busA <= 0.001 && AU.amb.gain.value < .01) return;
   // viento: siempre, más fuerte en Hero y en lo alto; ráfagas lentas

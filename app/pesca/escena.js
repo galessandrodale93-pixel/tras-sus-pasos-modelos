@@ -84,16 +84,18 @@ function llega() { /* la red sale del agua: cada pez vuela a la barca */
   yo.base = 'quieto'; if (n >= 6) { yo.hace('festeja', 1.9); grito(['¡Qué pesca!', '¡Tremendo!', '¡Increíble!'][Math.min(2, n / 9 | 0)]); acorde(n > 14 ? 3 : 1); } else if (!n) { yo.hace('rie', 1.8); grito(['¡Una sandalia!', '¡Se escaparon!'][lanz % 2]); nota(0, .15, .5, 'sawtooth'); sandalia.v = 1; } else yo.hace('saluda', 1.4);
   prof = Math.min(28, 12 + lanz * 4);
 }
-/* la última red (pedido de Gui, 2/1/2027): la primera vez que alguien entra, al tocar «Entrar al mundo» baja una vez más y sube siempre llena hasta el borde, haya pescado mucho o nada. Dura 3,6 s y avisa con «fin»: atrás viene el corto (Hero) o el mundo (Kids) */
-const BAJA = .8, SUBE = 1.5, FIN = 3.6;
-function final() { if (M === 'portada' || M === 'final') return; M = 'final'; tf = 0; ny0 = Math.max(ny, -6); nx0 = nx; baja = false; colma = false; ayuda(''); yo.base = 'fuerza'; yo.hace('tira', .8, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); }
+/* la última red (pedido de Gui, 2/1/2027): la primera vez que alguien entra, al tocar «Entrar al mundo» baja una vez más y sube siempre llena hasta el borde, haya pescado mucho o nada. Pesa: se sube tocando muchas veces, y entre toque y toque se va un poco para abajo (en Kids, menos toques). Si no se toca por 5 s, sube sola: nunca frena la entrada. Avisa con «fin»: atrás viene el corto (Hero) o el mundo (Kids) */
+const BAJA = .8, FIN = 1.3; let jala = 0, ver = 0, tj = 0, tot = 0, arriba = false;
+function tironea() { if (!colma || arriba) return; tj = 0; jala = Math.min(1.06, jala + (rama === 'kids' ? .13 : .085) * (tot > 9 ? 1.8 : 1)); yo.hace('tira', .3, 2.2); temblor = Math.max(temblor, .1); vib(22); nota(Math.min(11, jala * 11 | 0), .14, .22); agu(.16, 900, 260, .3); for (let i = 0; i < 9; i++) gota(nx + (R() - .5) * 1.8, ny + .2 + R() * .5, 3, (R() - .5) * 1.6, 1.5 + R(), -1, .8, BL); if (ny > -1.8) splash(nx, 10, .8); }
+function final() { if (M === 'portada' || M === 'final') return; M = 'final'; tf = jala = ver = tj = tot = 0; arriba = false; ny0 = Math.max(ny, -6); nx0 = nx; baja = false; colma = false; ayuda(''); yo.base = 'fuerza'; yo.hace('tira', .8, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); }
 /* el cardumen se mete en la red: los de abajo adentro y los de arriba en montaña, asomando por el borde */
-function colmada() { colma = true; vib([40, 40, 80]); temblor = .2; agu(1, 300, 90, .9); yo.hace('fuerza'); const L = peces.filter(p => p.e !== 2).sort((a, b) => a.e === -1 ? 1 : b.e === -1 ? -1 : 0).slice(0, 84); cargaRed = L;
+function colmada() { colma = true; vib([40, 40, 80]); temblor = .2; agu(1, 300, 90, .9); yo.base = 'tira'; yo.hace('tira'); /* tira sin parar: cada toque solo lo apura, así no se mezclan poses */ const L = peces.filter(p => p.e !== 2).sort((a, b) => a.e === -1 ? 1 : b.e === -1 ? -1 : 0).slice(0, 84); cargaRed = L;
   L.forEach((p, i) => { if (p.e < 0) { p.x = (R() < .5 ? -1 : 1) * (ancho() + 1); p.y = ny - 2 + R() * 4; } p.e = 1; const a = R() * 6.28, r = Math.sqrt(R()), h = R(), b = i % 3 ? .8 * (1 - h * .55) : .84; /* adentro, más angosto hacia el fondo; arriba, en montaña */ p.ox = Math.cos(a) * r * b; p.oz = Math.sin(a) * r * .4; p.oy = i % 3 ? .1 - h * .95 : .1 + (1 - r) * .5 + R() * .1; p.s = Math.max(.8, Math.min(1.15, p.T.s)) * (.85 + R() * .3); }); }
-function asoma() { agu(1.2, 4000, 300, 1); splash(.3, 110, 1.6); temblor = .4; vib([60, 30, 60, 30, 120]); acorde(0); setTimeout(() => acorde(3), 260); setTimeout(() => acorde(5), 560); grito('¡La red sube llena!'); pm({ q: 'llena' }); }
+function asoma() { yo.base = 'fuerza'; yo.hace('fuerza'); agu(1.2, 4000, 300, 1); splash(.3, 110, 1.6); temblor = .4; vib([60, 30, 60, 30, 120]); acorde(0); setTimeout(() => acorde(3), 260); setTimeout(() => acorde(5), 560); grito('¡La red sube llena!'); pm({ q: 'llena' }); }
 /* dedo */
 const mundoX = x => (x / an * 2 - 1) * ancho() * .95;
 function toca(px, py) { dedoX = mundoX(px); if (M === 'portada') { let m = null, d = 75; saltan.forEach(s => { if (!s.on) return; const [a, b] = pantalla(s.x, s.y, s.z), q = Math.hypot(a - px, b - py); if (q < d) { d = q; m = s; } }); if (m) { m.on = 0; tap++; suma(1); nota(tap % 11, .18, .35); vib(15); numero('+1', m.x, m.y, m.z, 1); for (let i = 0; i < 22; i++) gota(m.x, m.y, m.z, (R() - .5) * 5, (R() - .2) * 4, 6, .7, i % 2 ? ORO : BL); const k = tap % 2 ? 'kids' : 'hero'; if (tap % 3 === 0) { P.kids.hace('festeja', 1.6); P.hero.hace('festeja', 1.6); } else P[k].hace('rie', 1.6); } else splash(mundoX(px), 8, .6); return; }
+  if (M === 'final') { tironea(); return; }
   if (M === 'listo') { baja = true; nx = clamp(dedoX, -ancho() * .5, ancho() * .5); lanza(); } }
 const suelta = () => { if (baja && M === 'baja') vuelve(); baja = false; };
 function vuelve() { M = 'vuelve'; ayuda(''); yo.hace('sube', 0, 1.5); nota(3, .12, .2); nota(6, .12, .3, 'triangle', .08); }
@@ -123,8 +125,12 @@ function paso(dt) {
     rT -= dt; if (rT <= 0) racha = 0; for (const p of peces) if (p.e === 0) { const dx = nx - p.x, dy = ny - p.y; if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.45) { p.x += dx * dt * 3; } if (Math.abs(dx) < .95 && dy > -.55 && dy < .5) atrapa(p); }
     if (ny >= -.25) llega(); }
   if (M === 'sube') { tf += dt; ny = sua(ny, .5, 5, dt); if (tf > 1.5 + Math.min(1.1, sub.length * .05)) { M = 'listo'; } }
-  if (M === 'final') { const a = tf; tf += dt; const s1 = BAJA + SUBE, k = tf < BAJA ? 0 : escalon(tf, BAJA, s1); nx = lerp(nx0, .3, escalon(tf, 0, BAJA)) + (colma && tf < s1 ? Math.sin(t * 9) * .05 : 0); ny = tf < BAJA ? lerp(ny0, -3.6, escalon(tf, 0, BAJA)) : tf < s1 ? lerp(-3.6, -.5, k) : sua(ny, .16, 7, dt);
-    if (!colma && tf > BAJA * .7) colmada(); if (a < s1 && tf >= s1) asoma(); if (colma && R() < .7) gota((R() - .5) * 2, ny + R(), 3, R() - .5, 1.5, tf < s1 ? -1 : 2, .9, tf < s1 ? BL : ORO); if (a < FIN && tf >= FIN) pm({ q: 'fin' }); }
+  if (M === 'final') { const a = tf; if (arriba || tf < BAJA) tf += dt; nx = lerp(nx0, .3, arriba ? 1 : escalon(tf, 0, BAJA)) + (colma && !arriba ? Math.sin(t * 9) * .05 : 0);
+    if (!colma && tf > BAJA * .7) colmada();
+    if (arriba) { ny = sua(ny, .16, 7, dt); if (a < FIN && tf >= FIN) pm({ q: 'fin' }); }
+    else if (tf < BAJA) ny = lerp(ny0, -3.6, escalon(tf, 0, BAJA));
+    else { tj += dt; tot += dt; ayuda('¡Está llena! Tocá muchas veces para subirla', 1); jala = tj > 5 || tot > 20 ? jala + dt * .5 : Math.max(0, jala - dt * (rama === 'kids' ? .02 : .06)); ver = sua(ver, Math.min(1.06, jala), 9, dt); ny = lerp(-3.6, -.5, Math.min(1, ver)) + Math.sin(t * 5) * .04; if (ver >= .98) { arriba = true; tf = 0; ayuda(''); asoma(); } }
+    if (colma && R() < .7) gota((R() - .5) * 2, ny + R(), 3, R() - .5, 1.5, arriba ? 2 : -1, .9, arriba ? ORO : BL); }
   VE.red = M !== 'portada'; const lleno = colma && M === 'final'; abre_ = sua(abre_, lleno ? 1.25 : M === 'baja' ? .55 : 1, 9, dt); hondo = sua(hondo, lleno ? 1.5 : .95 + Math.min(.5, cargaRed.length * .03), 5, dt);
   /* peces */
   for (const p of peces) { if (p.e === -1 || p.e === -2) { if (p.e === -2) nace(p); continue; }
@@ -202,6 +208,6 @@ return m => { latido = performance.now(); switch (m.q) {
   case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
   case 'avance': meta = Math.max(meta, m.f); velo = Math.max(.004, (meta - carga) / Math.max(.3, (m.ms || 300) / 1000)); break;
   case 'final': final(); break; case 'listo': lista = true; meta = 1; velo = 1.2; pm({ q: 'peor', v: peor }); break;
-  case 'estado': pm({ q: 'estado', M, carga, pts, ny, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), nadan: peces.filter(p => p.e === 0).length, vista: peces.filter(p => { if (p.e !== 0) return false; const a = pantalla(p.x, p.y, p.z); return a[0] > 0 && a[0] < an && a[1] < al; }).length, saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
+  case 'estado': pm({ q: 'estado', M, jala, arriba, carga, pts, ny, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), nadan: peces.filter(p => p.e === 0).length, vista: peces.filter(p => { if (p.e !== 0) return false; const a = pantalla(p.x, p.y, p.z); return a[0] > 0 && a[0] < an && a[1] < al; }).length, saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
   case 'chau': vive = false; for (const n in HE) cierra(n); for (const n in NOCHE) { NOCHE[n].width = 0; delete NOCHE[n]; } if (capa) capa.width = 0; if (!o.worker) lienzo.width = lienzo.height = 0; break; } };
 }

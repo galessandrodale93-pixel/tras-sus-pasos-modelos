@@ -13,6 +13,8 @@ const $c = (t, c, h) => { const e = document.createElement(t); if (c) e.classNam
 const marca = k => { try { if (window.khMarca) window.khMarca(k); else (window.khCola = window.khCola || []).push(k); } catch (e) {} };
 const LLAMA = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M33 5c3 10 15 15 15 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 4 4 6 6 7 2-6 3-12 3-19z" fill="currentColor"/><path d="M32 33c2 5 7 7 7 13a7 7 0 0 1-14 0c0-5 5-8 7-13z" fill="#FFD986"/></svg>';
 const CORRE = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="11" r="6" fill="currentColor" stroke="none"/><path d="M35 23 25 38l11 7-3 14M25 38l-6 9H7M35 23l-13-1-7 9M35 23l8 10 10-1"/></svg>';
+/* con el celular derecho el corto se ve entero pero chico */
+const GIRA = '<p class="ape-gi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M20.5 8a9 9 0 0 1 0 8M3.5 16a9 9 0 0 1 0-8"/></svg><span>Girá el celular para verlo en grande</span></p>';
 const K = window.KHA = { on: false, tapa: false, calla: false, paso: '', corto: 0, listo: 0 };
 let W = null, S = null, T = null, A = null, css = null;
 
@@ -43,8 +45,8 @@ const pronto = () => new Promise(q => { const t0 = Date.now(), v = () => { if (!
 
 /* el corto que sale de la red llena (app/pesca/corto.js) es el de siempre, en español. Acá se le suman los subtítulos y, cuando está terminando, el botón «Correr» que flota. Solo si ese no toca (inglés, portugués, o un aparato sin la pesca) se usa el de abajo */
 function enCorto(v, salta, cierraCorto) {
-  K.corto = 1; try { const I = W.inicio(); I.ap = 1; W.save(); } catch (e) {}
-  const el = $c('div', 'ape ape-film ape-enc', `<p class="ape-sub" aria-live="polite"></p><button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`), sb = el.querySelector('.ape-sub'), b = el.querySelector('.ape-b'); document.body.appendChild(el); let ult = '', fin = false;
+  K.corto = 1; K.calla = true; /* la música del mundo espera hasta que se enciende el fuego */ try { const I = W.inicio(); I.ap = 1; W.save(); } catch (e) {}
+  const el = $c('div', 'ape ape-film ape-enc', `<p class="ape-sub" aria-live="polite"></p>${GIRA}<button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`), sb = el.querySelector('.ape-sub'), b = el.querySelector('.ape-b'); document.body.appendChild(el); let ult = '', fin = false;
   const ya = () => { if (fin) return; fin = true; marca('ap-corre'); sale(); cierraCorto(); }, sale = () => { clearInterval(t); removeEventListener('keydown', tecla); el.remove(); K.listo = 1; }, tecla = e => { if (b.classList.contains('on') && /^(Enter|Space|KeyE|KeyW|ArrowUp)$/.test(e.code)) { e.preventDefault(); ya(); } };
   b.onclick = e => { e.stopPropagation(); ya(); }; addEventListener('keydown', tecla);
   const t = setInterval(() => { if (!v.isConnected) return sale(); const c = v.currentTime, s = v.ended ? null : SUBS.find(q => c >= q[0] && c < q[1]), tx = s ? s[2] : ''; if (tx !== ult) { ult = tx; if (tx) sb.textContent = tx; sb.classList.toggle('on', !!tx); }
@@ -53,7 +55,7 @@ function enCorto(v, salta, cierraCorto) {
 
 /* ---------- el corto de respaldo ---------- */
 function film(visto) {
-  const el = $c('div', 'ape ape-film', `<video playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><p class="ape-sub" aria-live="polite"></p><button type="button" class="ape-x">Saltar ›</button><button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`);
+  const el = $c('div', 'ape ape-film', `<video playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><p class="ape-sub" aria-live="polite"></p>${GIRA}<button type="button" class="ape-x">Saltar ›</button><button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`);
   document.body.appendChild(el); const v = el.querySelector('video'), sb = el.querySelector('.ape-sub'), x = el.querySelector('.ape-x'), b = el.querySelector('.ape-b'); let fin = null, listo = false, tope = 0, ult = '', rel = 0;
   const baja = () => { v.src = `https://video.wixstatic.com/video/${VID}/${calidad()}p/mp4/file.mp4`; };
   const muestra = () => { if (listo) return; listo = true; K.tapa = false; /* el mundo se vuelve a dibujar atrás: cuando se toca ya está fluido */ x.hidden = true; b.classList.add('on'); try { b.focus({ preventScroll: true }); } catch (e) {} };

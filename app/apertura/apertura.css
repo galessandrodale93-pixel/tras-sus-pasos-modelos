@@ -23,6 +23,14 @@ body.ape.ape-v #v3joy{visibility:hidden!important}
 .ape-film .ape-b.on{transform:translate(-50%,0)}
 /* sobre el corto de la pesca: solo los subtítulos y el botón */
 .ape-enc{z-index:10001;background:none;pointer-events:none}.ape-enc .ape-b.on{pointer-events:auto}
+/* con el celular derecho: el corto entero al medio, lo que dicen justo debajo y el aviso de girarlo abajo */
+.ape-gi{display:none}
+@media (orientation:portrait){
+.ape-film .ape-sub{top:calc(50% + 28.2vw + 18px);bottom:auto;width:88vw;font-size:20px}
+.ape-gi{position:absolute;left:50%;bottom:calc(8% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:88vw;margin:0;display:flex;justify-content:center;align-items:center;gap:10px;font-weight:800;font-size:16px;line-height:1.25;color:#FFD998;transition:opacity .3s}
+.ape-gi svg{flex:none;width:28px;height:28px}
+.ape-gi:has(~.ape-b.on){opacity:0}
+}
 @keyframes ape-o{from{transform:scale(1);opacity:.85}to{transform:scale(1.75);opacity:0}}
 .ape-run{pointer-events:none;z-index:8;transition:opacity .6s}
 .ape-run .ape-x{pointer-events:auto}
