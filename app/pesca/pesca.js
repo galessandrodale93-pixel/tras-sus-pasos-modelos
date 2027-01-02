@@ -1,11 +1,12 @@
 /* Portada y carga con la pesca en el lago. Lo que se lee, se toca y se escucha; el dibujo está en escena.js.
    - Portada y «¿Cómo querés jugar?» (game.js): el lago va de fondo y los peces que saltan se pueden tocar.
-   - Carga: se pesca con la red mientras el mundo baja y se arma. Quien todavía no hizo su primera parada tira la última red de noche y sube llena.
+   - Carga: se pesca con la red mientras el mundo baja y se arma, y después todo lo que se quiera. Al tocar «Entrar al mundo» la red baja una última vez y sube llena: atrás viene el corto (corto.js, solo Hero) o el mundo.
    Una cosa por vez: arriba la barra, debajo un solo cartel, y abajo de todo los botones cuando hacen falta. Nada se pisa con nada.
    Si los dibujos no bajan, queda la foto del lago con la misma barra: la sala vieja no vuelve a aparecer. Para apagarla: ?pesca=0 */
+import { corto } from './corto.js';
 const base = new URL('./', import.meta.url).href, $c = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 const PEZ = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M2 5l9 9-9 9c-1-6-1-12 0-18zM9 14C14 4 29 2 38 14 29 26 14 24 9 14z" fill="#ffcf5a"/><circle cx="30" cy="12" r="2.2" fill="#3a1b04"/></svg>';
-const HERO = { '¡Racha!': 'Buena racha', '¡Imparable!': 'Nada la frena', '¡Dorado!': 'Pez dorado', '¡Qué pesca!': 'Buena pesca', '¡Tremendo!': 'Gran pesca', '¡Increíble!': 'Pesca enorme', '¡Una sandalia!': 'Una sandalia', '¡Se escaparon!': 'Se escaparon', '¡Viene pesadísima!': 'Está pesada. No la sueltes', '¡La red sube llena!': 'La red sube llena' };
+const HERO = { '¡Racha!': 'Buena racha', '¡Imparable!': 'Nada la frena', '¡Dorado!': 'Pez dorado', '¡Qué pesca!': 'Buena pesca', '¡Tremendo!': 'Gran pesca', '¡Increíble!': 'Pesca enorme', '¡Una sandalia!': 'Una sandalia', '¡Se escaparon!': 'Se escaparon', '¡La red sube llena!': 'La red sube llena' };
 let K = null, modo = '', rama = 'kids', AC = null, sal = null, mus = null, latT = 0;
 const marca = k => { try { if (window.khMarca) window.khMarca(k); else (window.khCola = window.khCola || []).push(k); } catch (e) {} };
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), SAF = IOS || (/AppleWebKit/.test(UA) && !/Chrom(e|ium)|Android/.test(UA));
@@ -19,9 +20,9 @@ function monta() {
   if (K || !apta()) return !!K;
   if (!document.getElementById('kp-css')) { const l = $c('link'); l.id = 'kp-css'; l.rel = 'stylesheet'; l.href = base + 'pesca.css'; document.head.appendChild(l); }
   const el = $c('div'); el.id = 'kp'; el.hidden = true;
-  el.innerHTML = `<canvas></canvas><div class="kp-bu" aria-hidden="true">${'<i></i>'.repeat(7)}</div><div class="kp-ui"><div class="kp-hud"><div class="kp-car" role="status"><p><span class="kp-t">Cargando el mundo</span><b class="kp-n" data-notr>0 %</b></p><i><b></b></i><small class="kp-s"></small></div><div class="kp-pts" data-notr>${PEZ}<span>0</span></div></div><div class="kp-av"><p class="kp-gr" hidden></p><p class="kp-ay"></p><div class="kp-ti" hidden><b></b></div></div><div class="kp-pie"></div></div>`;
+  el.innerHTML = `<canvas></canvas><div class="kp-bu" aria-hidden="true">${'<i></i>'.repeat(7)}</div><div class="kp-ui"><div class="kp-hud"><div class="kp-car" role="status"><p><span class="kp-t">Cargando el mundo</span><b class="kp-n" data-notr>0 %</b></p><i><b></b></i><small class="kp-s"></small></div><div class="kp-pts" data-notr>${PEZ}<span>0</span></div></div><div class="kp-av"><p class="kp-gr" hidden></p><p class="kp-ay"></p></div><div class="kp-pie"></div></div>`;
   document.body.appendChild(el); const s = q => el.querySelector(q);
-  K = { el, cv: s('canvas'), t: s('.kp-t'), n: s('.kp-n'), bar: s('.kp-car i b'), car: s('.kp-car'), s: s('.kp-s'), p: s('.kp-pts'), pn: s('.kp-pts span'), ay: s('.kp-ay'), gr: s('.kp-gr'), ti: s('.kp-ti'), pie: s('.kp-pie'), f: 0, cola: [], habla: null };
+  K = { el, cv: s('canvas'), t: s('.kp-t'), n: s('.kp-n'), bar: s('.kp-car i b'), car: s('.kp-car'), s: s('.kp-s'), p: s('.kp-pts'), pn: s('.kp-pts span'), ay: s('.kp-ay'), gr: s('.kp-gr'), pie: s('.kp-pie'), f: 0, cola: [], habla: null };
   const yo = K;
   latT = setInterval(() => manda({ q: 'late' }), 250); addEventListener('resize', tam); addEventListener('pointerdown', toca, true); addEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, suelta, true)); addEventListener('blur', suelta); addEventListener('keydown', tecla); addEventListener('keyup', tecla); document.addEventListener('visibilitychange', oculta);
   dibujante(yo).catch(e => { /* si aparte no anduvo, lo intenta la página con otro lienzo */ if (!yo.w || K !== yo) throw e; console.warn('pesca aparte', e); yo.w.terminate(); yo.w = null; yo.dos = 1; const c = $c('canvas'); yo.cv.replaceWith(c); yo.cv = c; return dibujante(yo); }).catch(e => { console.warn('pesca', e); if (K === yo) { yo.quieto = true; yo.el.classList.add('quieto'); } });
@@ -71,9 +72,8 @@ function llega(m) {
     case 'num': { const e = $c('div', 'kp-num' + (m.oro ? ' oro' : '')); e.textContent = m.t; e.dataset.notr = '1'; e.style.left = m.x + 'px'; e.style.top = m.y + 'px'; (modo === 'portada' ? document.body : K.el).appendChild(e); setTimeout(() => e.remove(), 800); break; }
     case 'grito': if (modo === 'carga') cartel(rama === 'hero' ? HERO[m.t] || m.t : m.t); break;
     case 'ayuda': K.ay.textContent = m.t; K.ay.classList.toggle('late', !!m.late); break;
-    case 'tira': K.ti.hidden = m.v == null; if (m.v != null) K.ti.firstChild.style.width = m.v * 100 + '%'; break;
     case 'carga': barra(m.f); break;
-    case 'llena': marca('pesca-llena'); break; case 'peor': window.__pausas = [Math.round(m.v), Math.round(K.peor || 0)]; marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
+    case 'llena': marca('pesca-llena'); break; case 'fin': if (K.fin) K.fin(); break; case 'peor': window.__pausas = [Math.round(m.v), Math.round(K.peor || 0)]; marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
   }
 }
 /* para saber si se tildó (queda en el contador anónimo de pasos): la pausa más larga de la red y la de la página, de la a (nada) a la g (más de 5 s) */
@@ -100,7 +100,7 @@ export const suena = () => { if (K) audio(); };
 export function elige(r, primera) { if (modo === 'carga') return true; if (!monta()) return false; audio(); empieza(r, primera); return true; }
 function empieza(r, primera) {
   rama = r; modo = 'carga'; document.body.classList.add('khpesca'); if (K.pill) { K.pill.remove(); K.pill = null; } if (K.ob) K.ob.disconnect();
-  K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); pulso(K);
+  K.fin = null; K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); pulso(K);
   clearTimeout(K.red); const k = K; K.red = setTimeout(() => { if (K === k && modo === 'carga' && !K.une) quita(); }, 75000); /* nadie tomó la carga: no se queda tapando */
 }
 const boton = (t, f, c) => { const b = $c('button', 'kp-b' + (c ? ' ' + c : '')); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
@@ -113,10 +113,14 @@ export function une(U, r, primera) {
   let pie = ''; const espejo = () => { if (K !== k || fuera) return; const q = ['.lb-go', '.lb-alt'].flatMap(c => [...U.ov.querySelectorAll(c)]).filter((b, i, a) => !b.hidden && a.indexOf(b) === i), n = q.map(b => b.textContent).join('|'); if (n === pie) return; pie = n; k.pie.innerHTML = ''; if (!n) return; const t = U.note.textContent; if (t) k.pie.appendChild($c('p')).textContent = t; q.forEach((b, i) => k.pie.appendChild(boton(b.textContent, () => b.click(), i ? 'dos' : ''))); };
   const ob = new MutationObserver(espejo); ob.observe(U.ov, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'], characterData: true });
   U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo: es una sola vez'); } };
-  U.arm = function (n) { arm.call(U, n); const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
+  U.arm = function (n) { arm.call(U, n); if (r === 'hero' && !k.corto) k.corto = corto(); /* el mundo ya bajó: la conexión queda libre para el corto */ const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
   U.close = function () { if (fuera) return; fuera = true; ob.disconnect(); if (K !== k || modo !== 'carga') { close.call(U); return; }
     barra(1); manda({ q: 'listo' });
-    let ya = false; const va = () => { if (ya) return; ya = true; marca('entra'); close.call(U); if (K === k) { k.el.classList.add('chau'); if (mus) { const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0) { clearInterval(t); m.pause(); } }, 60); mus = null; } setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
+    const entra = () => { close.call(U); if (K === k) { k.el.classList.add('chau'); setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
+    const callaMusica = () => { if (!mus) return; const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0 || IOS) { clearInterval(t); m.pause(); } }, 60); mus = null; modo = 'fin'; };
+    /* un solo toque: última red llena, después el corto si ya bajó y todavía no lo vio, y el mundo. Si el dibujo no contesta, entra igual */
+    let ya = false, paso = false; const sigue = () => { if (paso) return; paso = true; clearTimeout(tope); callaMusica(); if (K === k && k.corto) k.corto.pasa(k.el, () => { if (k.habla) k.habla({ q: 'chau' }); k.habla = null; }).then(entra, entra); else entra(); }; let tope = 0;
+    const va = () => { if (ya) return; ya = true; marca('entra'); if (k.corto) k.corto.permiso(); if (K !== k || !k.habla || k.quieto) { sigue(); return; } k.el.classList.add('fin'); k.fin = sigue; manda({ q: 'final' }); tope = setTimeout(sigue, 8000); };
     k.pie.innerHTML = ''; /* no entra solo (pedido de Gui, 2/1/2027: «no te da tiempo para pescar»): el botón va arriba, donde estaba la barra, y se pesca hasta que lo toque */ const b = boton('Entrar al mundo', va, 'va'); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M3 2.5v19L18 12z"/></svg>'); k.car.replaceChildren(b); if (!k.quieto) cartel('¡El mundo está listo!'); };
 }
 export function quita() {
