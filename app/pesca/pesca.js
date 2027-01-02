@@ -73,7 +73,7 @@ function llega(m) {
     case 'ayuda': K.ay.textContent = m.t; K.ay.classList.toggle('late', !!m.late); break;
     case 'tira': K.ti.hidden = m.v == null; if (m.v != null) K.ti.firstChild.style.width = m.v * 100 + '%'; break;
     case 'carga': barra(m.f); break;
-    case 'llena': marca('pesca-llena'); break; case 'peor': marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
+    case 'llena': marca('pesca-llena'); break; case 'peor': window.__pausas = [Math.round(m.v), Math.round(K.peor || 0)]; marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
     case 'fin': if (finR) finR(); break;
   }
 }
