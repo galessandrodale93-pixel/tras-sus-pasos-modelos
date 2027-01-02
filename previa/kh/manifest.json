@@ -1,0 +1,35 @@
+{
+  "name": "Kids & Hero",
+  "short_name": "Kids & Hero",
+  "description": "Un juego para caminar la historia de Jesús: Kids y Hero.",
+  "lang": "es",
+  "start_url": "/jugar.html",
+  "scope": "/jugar",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0E0C08",
+  "theme_color": "#0E0C08",
+  "icons": [
+    {
+      "src": "/kh/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/kh/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/kh/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "id": "/jugar.html"
+}
