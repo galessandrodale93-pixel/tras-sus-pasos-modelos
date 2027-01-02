@@ -37,11 +37,12 @@
   window.addEventListener('hashchange', ir);
   // llegó algo nuevo desde otro dispositivo
   document.addEventListener('habitat:datos', function () { if (document.querySelector('.ap-m, .or-f:not([hidden])')) return; if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOrW').hidden) O.montar($('inOr')); });
-  var vEs = null, vAb = false;
-  function pintaV() { var p = vEs[0].split('|'), corto = p[1] && !vAb, L = $('ntL'); $('ntV').textContent = corto ? p[0] + (/[.!?»]$/.test(p[0]) ? '' : '…') : p.join(''); $('ntC').textContent = vEs[1]; L.hidden = !p[1]; L.setAttribute('aria-expanded', vAb); $('ntV').classList.toggle('mas', !!p[1]); }
+  // en inglés y portugués, el versículo viene de la Biblia de ese idioma (deeperoom-<idioma>.json)
+  var vEs = null, vAb = false, T_ = function (t) { return window.HAB_T ? window.HAB_T(t) : t; };
+  function pintaV() { var p = T_(vEs[0]).split('|'), corto = p[1] && !vAb, L = $('ntL'); $('ntV').textContent = corto ? p[0].replace(/[,;:]$/, '') + (/[.!?»”]$/.test(p[0]) ? '' : '…') : p.join(''); $('ntC').textContent = T_(vEs[1]); L.hidden = !p[1]; L.setAttribute('aria-expanded', vAb); $('ntV').classList.toggle('mas', !!p[1]); }
   function versiculo() { vEs = VD[O.nDia() % VD.length]; vAb = false; pintaV(); }
-  $('ntL').onclick = $('ntV').onclick = function () { if (vEs[0].indexOf('|') < 0 || (this.id === 'ntV' && String(getSelection()))) return; vAb = !vAb; pintaV(); var sol = $('hbSol'); if (sol) sol.classList.add('cj'); };
-  versiculo();
+  $('ntL').onclick = $('ntV').onclick = function () { if (T_(vEs[0]).indexOf('|') < 0 || (this.id === 'ntV' && String(getSelection()))) return; vAb = !vAb; pintaV(); var sol = $('hbSol'); if (sol) sol.classList.add('cj'); };
+  versiculo(); document.addEventListener('hab:idioma', pintaV);
   // la página quedó abierta de un día para otro: se pone al día sola, salvo que esté escribiendo o con una ventana abierta
   var diaV = O.nDia(), tecla = 0; addEventListener('input', function () { tecla = Date.now(); }, true);
   function alDia() {
@@ -50,7 +51,7 @@
     if (!$('inDe').hidden) window.HabitatDevocional.montar($('inDe')); else if (!$('inTi').hidden) T.montar($('inTi'), location.hash.slice(1)); else if (!$('inOrW').hidden) O.montar($('inOr'));
   }
   document.addEventListener('visibilitychange', alDia); window.addEventListener('pageshow', alDia); setInterval(alDia, 30000);
-  $('ntX').onclick = function () { var t = '“' + vEs[0].replace('|', '') + '” ' + vEs[1] + ' (NTV)'; if (navigator.share) navigator.share({ text: t + '\n\nhabitat-cfm.org' }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Versículo copiado'); }); };
+  $('ntX').onclick = function () { var x = T_(vEs[0]), t = '“' + x.replace('|', '') + '” ' + T_(vEs[1]) + ' (' + (x === vEs[0] ? 'NTV' : { en: 'WEB', pt: 'BLIVRE' }[window.HAB_LANG]) + ')'; if (navigator.share) navigator.share({ text: t + '\n\nhabitat-cfm.org' }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { window.HabitatApp.toast('Versículo copiado'); }); };
   document.querySelectorAll('.nt-nav a').forEach(function (a) { a.addEventListener('click', function (e) { if (a.hash && a.hash === location.hash) { e.preventDefault(); ir(); } }); });
   /* Quien sale a ingresar desde una parte vuelve a esa parte (ingresar.html trae de vuelta solo a la página). Se usa una vez; un # en la dirección manda siempre. */
   var KV = 'habitat:parte', A = window.HabitatAuth, sale = 0, dentro = function () { return !!(A && A.loggedIn()); };

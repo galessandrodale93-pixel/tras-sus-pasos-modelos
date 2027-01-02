@@ -25,7 +25,9 @@
     else if (!on) H += '<p>Te avisamos a la hora que elijas para estar con Dios, si te falta para tu meta y una hora antes de cada clase.</p><button type="button" class="ap-b" data-on>Activar avisos</button>';
     else {
       if (!cargado) { try { P = (await N.api('avisos')).prefs || P0; cargado = true; } catch (e) { el.innerHTML = H + '<p>' + esc(e.message) + '</p>'; return; } }
-      var DN = ['D', 'L', 'M', 'M', 'J', 'V', 'S'], DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+      var DN = ['D', 'L', 'M', 'M', 'J', 'V', 'S'], DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], LG = window.HAB_LANG;
+      if (LG === 'en') DN = ['S', 'M', 'T', 'W', 'T', 'F', 'S']; if (LG === 'pt') DN = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+      if (window.HAB_FECHA) DL = DL.map(function (x, i) { return window.HAB_FECHA(new Date(2027, 0, 3 + i), { weekday: 'long' }); });
       H += sw('orar', 'Hora de estar con Dios', 'Todos los días que elijas', P.orar.on, P.orar.on ? '<div class="av-x"><input type="time" data-h="orar" aria-label="Hora de orar" value="' + P.orar.h + '"><div role="group" aria-label="Días">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<button type="button" data-d="' + d + '" aria-label="' + DL[d] + '" aria-pressed="' + (P.orar.d.indexOf(d) >= 0) + '">' + DN[d] + '</button>'; }).join('') + '</div></div>' : '') +
         sw('meta', 'Meta del día', 'Solo si todavía te falta', P.meta.on, P.meta.on ? '<div class="av-x"><input type="time" data-h="meta" aria-label="Hora del aviso de la meta" value="' + P.meta.h + '"></div>' : '') + (NAT ? '' : sw('clases', 'Clases', 'Una hora antes de cada una', P.clases.on) + sw('com', 'Comunidad', 'Mensajes, pedidos y llamadas', P.com.on) + (P.pasos && (P.pasos.d.length || P.pasos.m) ? sw('pasos', 'Mis metas', 'Cuando te espera un paso', P.pasos.on, P.pasos.on ? '<div class="av-x"><input type="time" data-h="pasos" aria-label="Hora del aviso de mis metas" value="' + P.pasos.h + '"></div>' : '') : '')) + '<button type="button" class="ap-t" data-probar>Mandarme uno de prueba</button>';
     }
