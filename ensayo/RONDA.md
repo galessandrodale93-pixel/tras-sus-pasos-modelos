@@ -37,7 +37,8 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768 (0 graves, 0 medias), 116
 - Conviene que alguien que hable cada idioma lea los devocionales y los textos legales.
 - Sigue en español: lo que carga el equipo, audios, notificaciones y errores del servidor, los botones de Comunidad «Bloquear o denunciar» y de Everoom «Empezar de nuevo».
 - Pendiente: en Comunidad, un mensaje igual a una frase del diccionario general se traduce (falta `data-notr`); sin conexión los archivos de idioma no quedan en el teléfono; en la Biblia en portugués asoma un texto que empieza con «Tocá»; Salmo 46 de Bíblia Livre tiene la numeración corrida.
-- Espera a Gui: Privacidad no nombra a Anthropic (respuestas de Esdras) ni a GIPHY (Comunidad); dice «mayores de 13» y Normas «desde los 13»; Normas y Privacidad dan mails distintos.
+- `585324a9` Gui aprobó: Privacidad nombra a Anthropic y a GIPHY, Comunidad «desde los 13 años» en las dos páginas, y solo info@habitat-cfm.org (también en Borrar cuenta).
+- Espera a Gui: el asistente del panel de tutores (`api/agente.ts`) también usa Claude y recibe los pendientes sobre alumnos; Privacidad no lo dice. «Borrar cuenta» sigue en español en los otros idiomas.
 
 ### Confirmado y pendiente (para próximas noches)
 - Mi año: «Judas 24», «Filemón 6», «3 Juan 2», «Abdías 4» contestan «No lo encontramos así» (`assets/app/mi-anio.js:150`). Regla probada: libro de un capítulo y número mayor que 1 o con rango.
