@@ -176,7 +176,8 @@ function dibuja() {
   for (const p of enRed) pez(p.T, p.x, p.y, p.z, p.d < 0, (p.d < 0 ? -1 : 1) * Math.sin(t * 14 + p.f) * .4 + (p.i % 2 ? .5 : -.4), Math.min(.72, p.s * .62), t * 1.5 + p.f); cero();
   if (r) { cx.setTransform(Math.cos(r.g), Math.sin(r.g), -Math.sin(r.g), Math.cos(r.g), r[0], r[1]); cx.scale(abre_, hondo / .95); pinta('red-frente', r[2] / S); cero(); }
   for (const p of alAire) { const k = p.kk || 0; pez(p.T, p.x, p.y, p.z, false, t * 9 + p.f, Math.min(.95, p.s * lerp(.62, .9, k)) * (k > .85 ? (1 - k) / .15 : 1), t * 1.5); } cero();
-  for (const s of saltan) if (s.on) pez(s.T, s.x, s.y, s.z, s.dx < 0, Math.cos(Math.PI * s.k) * 1.05, s.T.s * .95, t * 1.3); cero();
+  /* salen del agua y vuelven a entrar: nunca pasan por encima de los textos */
+  cx.save(); cx.beginPath(); cx.rect(0, 0, W, borde[1] + 5 * dpr); cx.clip(); for (const s of saltan) if (s.on) pez(s.T, s.x, s.y, s.z, s.dx < 0, Math.cos(Math.PI * s.k) * 1.05, s.T.s * .95, t * 1.3); cero(); cx.restore();
   if (sandalia.v > 0 && HE['sandalia.webp']) { const k = 1 - sandalia.v, q = proj(.4, .3 + Math.sin(Math.PI * k) * 2, 2.9), g = t * 4; cx.setTransform(Math.cos(g), Math.sin(g), -Math.sin(g), Math.cos(g), q[0], q[1]); figura('sandalia', HE['sandalia.webp'], 0, 0, 0, q[2] / S); cero(); }
   cx.globalCompositeOperation = 'lighter'; for (const b of bur) if (b.l > 0) { const q = proj(b.x, b.y, b.z), d = .095 * q[2]; if (q[1] > -20 && q[1] < H + 20) luz(b.c, q[0], q[1], d, d, b.l / b.L); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
 }
