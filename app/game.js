@@ -2936,8 +2936,8 @@ function pasoModo(seguir){
     caja.querySelector('[data-md=solo]').onclick=()=>va('solo');caja.querySelector('[data-md=amigos]').onclick=amigos;
     const mu=caja.querySelector('[data-md=multi]');if(mu)mu.onclick=()=>{if(conMulti){va('multi');return;}huella('modo-falta');mu.querySelector('small').textContent=libre?'Empezá individual y creá tu cuenta: se abre en el nivel 5':'Se abre en el nivel 5. Vas por el '+nivel;mu.classList.remove('avisa');void mu.offsetWidth;mu.classList.add('avisa');};
     profPie('Volver',()=>{try{window.KP&&window.KP.suena();}catch(e){}goHome();});};
-  const amigos=()=>{tit.textContent='¿Creás la sala o te pasaron un código?';nota.textContent='';
-    caja.innerHTML=carta('crear','Crear una sala','Te damos el código para invitar')+`<li><form class="md cod"><input maxlength="6" placeholder="Código" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Código de la sala"><button type="submit" disabled>Entrar</button></form></li>`;
+  const amigos=()=>{tit.textContent='¿Tenés un código?';nota.textContent='';
+    caja.innerHTML=carta('crear','No, crear una sala','Te damos el código para invitar')+`<li><form class="md cod"><input maxlength="6" placeholder="Sí, es este" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Código de la sala"><button type="submit" disabled>Entrar</button></form></li>`;
     caja.querySelector('[data-md=crear]').onclick=()=>va('amigos');const f=caja.querySelector('form'),i=f.querySelector('input'),b=f.querySelector('button');i.oninput=()=>{i.value=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);b.disabled=i.value.length<6;};f.onsubmit=e=>{e.preventDefault();if(i.value.length===6){i.blur();va('amigos',i.value);}};
     profPie('Volver',modos);};
   modos();
