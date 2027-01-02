@@ -1365,21 +1365,23 @@ const withTO = (p, ms, n) => Promise.race([p, new Promise((_, j) => setTimeout((
 /* ---------- la primera vez que se dibuja el mundo ----------
    La placa tenía que preparar todos los programas, las texturas y las formas en un solo cuadro, y la página quedaba quieta 2 o 3 segundos justo mientras se pescaba (reporte de Gui, 2/1/2027).
    Ahora los programas se piden antes, de a tandas; se espera a que estén sin frenar nada, y el mundo entra en los primeros cuadros de a pocas cosas por vez. */
-const CAL = { on: false, n: 0 };
+const CAL = { on: false, n: 0 }, KP_AP = () => { try { return !!(window.KP && KP.aparte()); } catch (e) { return false; } };
 async function calienta(me) {
-  CAL.on = false; if (/[?&]calor=0/.test(location.search)) return; const R = me.renderer, sc = me.scene, todos = sc.children.slice(), luces = [], A = me.av.position, L = todos.filter(o => !o.isLight && !o.isCamera && o.visible && (o === me.av || (!o.position.x && !o.position.z) || Math.hypot(o.position.x - A.x, o.position.z - A.z) < 130)); /* lo que está lejos se prepara al acercarse (PREC) */
-  sc.traverseVisible(o => { if (o.isLight) luces.push(o); }); const t0 = performance.now();
-  for (let i = 0; i < L.length && S === me;) { if (toca()) await cede(); const va = []; while (i < L.length && va.length < 6) va.push(L[i++]);
+  CAL.on = false; if (/[?&]calor=0/.test(location.search)) return; const R = me.renderer, sc = me.scene, luces = [];
+  /* dos vueltas sin dibujar: acomodan las luces, la cámara y quién se ve, y dejan la lista exacta de lo que va a entrar en el primer cuadro */
+  CAL.V = null; CAL.mudo = true; try { loop(performance.now()); await cede(); loop(performance.now()); } finally { CAL.mudo = false; } if (!CAL.V || S !== me) return;
+  const L = CAL.V.filter(o => !o.isCamera); for (const o of L) o.traverseVisible(q => { if (q.isLight) luces.push(q); }); CAL.V = null;
+  const t0 = performance.now();
+  for (let i = 0; i < L.length && S === me && performance.now() - t0 < 9000;) { if (toca()) await cede(); const va = []; while (i < L.length && va.length < 4) va.push(L[i++]);
     /* compile() recorre la escena entera buscando luces: se le dan ya juntadas */
-    sc.traverseVisible = f => luces.forEach(f); try { R.compile({ traverseVisible() {}, traverse(f) { for (const o of va) o.traverse(f); } }, me.camera, sc); } catch (e) { r2log('preparar: ' + e.message); i = L.length; } finally { delete sc.traverseVisible; }
-    if (performance.now() - t0 > 9000) break; }
+    sc.traverseVisible = f => luces.forEach(f); try { R.compile({ traverseVisible() {}, traverse(f) { for (const o of va) o.traverseVisible(f); } }, me.camera, sc); } catch (e) { r2log('preparar: ' + e.message); i = L.length; } finally { delete sc.traverseVisible; } }
   const P = CAL.P = (R.info.programs || []).slice(), t1 = performance.now(); let falta = P;
   while (falta.length && performance.now() - t1 < 6000 && S === me) { falta = falta.filter(p => { try { return !p.isReady(); } catch (e) { return false; } }); if (falta.length) await new Promise(r => setTimeout(r, 60)); }
   for (const p of P) { if (toca()) await cede(); try { p.getUniforms(); p.getAttributes(); } catch (e) {} }
   CAL.on = true; CAL.n = 10; CAL.tot = 0; CAL.v = 0; /* si el cuadro no pasa por podaRender, tot queda en 0 y se dibuja todo como siempre */
 }
 /* cuántas cosas entran en el próximo cuadro: más si el anterior fue liviano, menos si costó */
-function calSigue(ms) { if (!CAL.on) return; if (CAL.n >= CAL.tot || ++CAL.v > 240) { CAL.on = false; if (S.renderer.shadowMap.enabled) S.renderer.shadowMap.needsUpdate = true; return; } CAL.n += ms < 12 ? 40 : ms < 25 ? 16 : ms < 50 ? 6 : 2; }
+function calSigue(ms) { if (!CAL.on) return; if (CAL.n >= CAL.tot || ++CAL.v > 240) { CAL.on = false; if (!window.GLF) CAL.P = null; if (S.renderer.shadowMap.enabled) S.renderer.shadowMap.needsUpdate = true; return; } CAL.n += ms < 12 ? 40 : ms < 25 ? 16 : ms < 50 ? 6 : 2; }
 async function build() {
   H3.npcs = []; CROWD.ppl = []; CROWD.live = []; await heroLoad(); buildStep('terreno y casas');
   const g = G(), hx = g.branch === 'ados', root = document.getElementById('view3d'), _c = root.classList.toggle('hx', hx), cv = document.getElementById('c3d');
@@ -1502,7 +1504,7 @@ const KL = {};
   setTimeout(() => { /* el pasto va por su cuenta: si algo de los árboles se traba, el piso igual se cubre */ pgBuild().catch(e => r2log('pasto nuevo falló: ' + ((e && e.message) || e))); galTrees().catch(e => r2log('árboles: ' + ((e && e.message) || e))).then(() => galPalms()).then(() => galRocks()).catch(e => r2log('árboles fallaron: ' + ((e && e.message) || e))); }, 1500); [1200, 9000, 25000].forEach(ms => setTimeout(() => { try { if (!/[?&]nomerge/.test(location.search) && S && S.scene === scene) worldMerge(scene); } catch (e) { console.warn('wmerge', e); } }, ms)); 
   const me = S, run = n => { if (S !== me) return; requestAnimationFrame(run);
     /* con la pesca todavía tapando, el mundo de atrás casi no se dibuja: el celular queda para la pesca y nadie lo nota. Primero se muestra de a pocas cosas por cuadro (CAL), así la placa no recibe todo junto */
-    S.tapa = (run.k >= 4 || CAL.on) && document.body.classList.contains('khpesca'); if (S.tapa) { if (n - (run.u || 0) < (CAL.on ? 60 : 500)) return; run.u = n; S.last = n - 50; }
+    S.tapa = (run.k >= 4 || CAL.on) && document.body.classList.contains('khpesca'); if (S.tapa) { if (n - (run.u || 0) < (CAL.on ? 60 : KP_AP() ? 1000 : 3000)) return; run.u = n; S.last = n - 50; }
     try { const c0 = performance.now(); loop(n); calSigue(performance.now() - c0); if (!run.k) { run.k = 1; buildStep('cuadro dibujado'); } if (!CAL.on && run.k < 4 && ++run.k === 4 && BSTEP.vivo) BSTEP.vivo(); } catch (e) { if (CAL.on) CAL.on = false; if (!run.err || run.err !== e.message) { run.err = e.message; r2log('error en el bucle: ' + e.message); console.error(e); } } }; respiro().then(() => requestAnimationFrame(run));
 }
 // tres formas de pantalla, cada una con su propio CSS: pc, movil-v (celular parado) y movil-h (celular acostado)
@@ -1932,6 +1934,7 @@ function podaRender(dt) {
   podaLista(dt); const all = sc.children, L = PODA.L; let V = L;
   if (!S.renderer.shadowMap.enabled || !S.renderer.shadowMap.needsUpdate) { /* en los cuadros que rehacen sombras hace falta también lo de atrás */ const cam = S.camera; cam.updateMatrixWorld(); const F = PODA.f || (PODA.f = new THREE.Frustum()), M = PODA.m || (PODA.m = new THREE.Matrix4()), B = PODA.b2 || (PODA.b2 = new THREE.Sphere()); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); V = PODA.V || (PODA.V = []); V.length = 0;
     for (const o of L) { const bb = o.userData.terrain && o.geometry && o.geometry.boundingBox; if (bb && !F.intersectsBox(bb)) continue; /* las franjas del suelo son largas y finas: la esfera dejaba pasar las que la cámara no ve */ const e = PODA.c.get(o); if (!e || e.keep || e.r === undefined || o === S.av) { V.push(o); continue; } const p = o.position; B.center.set(p.x + e.x, p.y + e.y, p.z + e.z); B.radius = e.r * 1.05 + .3; if (F.intersectsSphere(B)) V.push(o); } }
+  if (CAL.mudo) { CAL.V = V.slice(); return; }
   if (!S.ordOk) { S.ordOk = 1; S.renderer.setOpaqueSort(ordDib); }
   if (CAL.on) { CAL.tot = L.length; if (V === L || V.length > CAL.n || L.length > CAL.n) { const ok = new Set(); let k = 0; for (const o of L) if (o.isLight || o === S.av || k++ < CAL.n) ok.add(o); V = V.filter(o => ok.has(o)); } }
   if (PREC.on) try { V = precFiltra(V); } catch (e) { PREC.on = false; r2log('preparar dibujos: ' + e.message); }
@@ -2885,11 +2888,11 @@ function planPois(g) {
     else { q.flat = [[x, z]]; for (let i = 0; i < 10; i++) { const an = i / 10 * 6.28; q.flat.push([x + Math.cos(an) * 5, z + Math.sin(an) * 5]); } }
     return q; });
 }
-function buildPois(scene, pois, hx, HW, R, ribbon) {
+async function buildPois(scene, pois, hx, HW, R, ribbon) {
   const yAt = (x, z) => HW ? HW.hAt(x, z) : 0, M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .9, flatShading: !!hx }, o || {}));
   const add = (o, x, z, ry) => { o.position.set(x, yAt(x, z), z); if (ry) o.rotation.y = ry; if (hx) o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); scene.add(o); return o; };
   const sign = (p) => { const s = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 1.6, 6), M('#6A4A2C')); post.position.y = .8; s.add(post); const lb = poiLb(textSprite(p.name, hx)); lb.position.y = 2.1; lb.scale.multiplyScalar(1.15); s.add(lb); const sx = p.k === 'river' ? p.x - p.side * 4.5 : p.x - p.side * 4.2; add(s, sx, p.z + 3); };
-  for (const p of pois) {
+  for (const p of pois) { if (toca()) await cede();
     if (p.k === 'village' && false) { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + .3, r = 10 + R() * 2.5, h = house(R, hx); R(); const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (HW && HW.dAt(x, z) < 5.5) continue; add(h, x, z, -a + Math.PI / 2); HCOLS.push(wBox(x, z, -a + Math.PI / 2, ...h.userData.box)); } const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .6, .55, 12), M('#8C8374')); w.position.y = .27; const gw = new THREE.Group(); gw.add(w); add(gw, p.x, p.z); }
     if (p.k === 'pastores' && false) { const f = new THREE.Group(); for (let i = 0; i < 9; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.16, 0), M('#6E665A')); const a = i / 9 * 6.28; st.position.set(Math.cos(a) * .55, .08, Math.sin(a) * .55); f.add(st); } [0, 1.2].forEach(a => { const l = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .8, 6), M('#5A3E24')); l.rotation.set(Math.PI / 2, a, 0); l.position.y = .1; f.add(l); });
       const fl = new THREE.Mesh(new THREE.ConeGeometry(.25, .7, 7), new THREE.MeshBasicMaterial({ color: '#FFB347' })); fl.position.y = .4; f.add(fl); if (hx && qEarly() >= 1) { const pl = new PLuz('#FF9A3C', 6, 9, 1.6); pl.position.y = .8; f.add(pl); } add(f, p.x, p.z);
@@ -4363,9 +4366,9 @@ function placeCard(info) {
   clearInterval(placeCard.w); const p0 = S && S.av ? S.av.position.clone() : null; if (p0) placeCard.w = setInterval(() => { if (el.hidden || !S || !S.av) { clearInterval(placeCard.w); return; } if (Math.hypot(S.av.position.x - p0.x, S.av.position.z - p0.z) > 16) { el.hidden = true; clearInterval(placeCard.w); } }, 700);
 }
 // arma todo: Nazaret con sus talleres, el templo y el lago (si existe la etapa de Galilea)
-function buildTowns(scene, g, hx, HW, pois) {
+async function buildTowns(scene, g, hx, HW, pois) {
   S.cols = HCOLS; HCOLS = []; S.lore = S.loreEarly || []; S.loreEarly = null; S.lawns = []; S.desert = null; S.judea = null; S.garden = null; S.tomb = null; S.golg = null; S.past = null; S.flock = null; S.tombFl = null; S.tombMist = null; S.floors = []; S.ramps = []; S.rooms = []; FLORA.poiProps = []; const poiProp = (id, list, o) => FLORA.poiProps.push([id, list, o]); const yAt = (x, z) => HW ? HW.hAt(x, z) : 0;
-  for (const p of pois) {
+  for (const p of pois) { if (toca()) await cede();
     if (p.k === 'taller') { // Nazaret: cuatro talleres alrededor de una plaza con pozo
       const pv = new THREE.Mesh(new THREE.CircleGeometry(15, 40), new THREE.MeshStandardMaterial({ map: townTex().pave, color: hx ? '#BFAE8E' : '#FFFFFF', roughness: 1 })); pv.rotation.x = -Math.PI / 2; pv.position.set(p.x, yAt(p.x, p.z) + .03, p.z); pv.receiveShadow = true; scene.add(pv);
       const w = well(hx); w.position.set(p.x, yAt(p.x, p.z), p.z); w.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(w); S.cols.push({ x0: p.x - 1, x1: p.x + 1, z0: p.z - 1, z1: p.z + 1 });
