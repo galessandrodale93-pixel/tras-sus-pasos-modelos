@@ -2947,7 +2947,7 @@ function pasoModo(seguir){
 }
 /* mientras se elige cómo jugar, el código del mundo ya va bajando */
 function adelanta(){if(adelanta.ya)return;adelanta.ya=1;try{const l=document.createElement('link');l.rel='modulepreload';l.href=new URL('./walk3d.js',import.meta.url).href;document.head.appendChild(l);}catch(e){}}
-function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
+function logoLibre(si){if(si)entradaArma();/* con cuenta se entra directo acá, sin haber pasado por el ingreso: el logo todavía no estaba armado */let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;const ins=document.getElementById('tspInst');if(ins&&ins.parentNode!==pie&&document.body.classList.contains('lago'))pie.append(ins);}
 /* volvió alguien que ya hizo su primera parada sin cuenta: se le pide ahí mismo, sin cargar el mundo para frenarlo adentro */
 function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}openAuth(true);motivo('¡Ya hiciste tu primera parada! Con tu cuenta guardás tu avance y seguís desde ahí.');}
