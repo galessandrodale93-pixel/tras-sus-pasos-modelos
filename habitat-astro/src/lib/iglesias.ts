@@ -53,7 +53,7 @@ const BLOQUES = ["pri", "dev", "ora", "pre", "cel", "ani", "chi", "cua"], COLORE
 function look(b: Record<string, unknown>, antes: Partial<Look> = {}): Look {
   const ver = (b.ver && typeof b.ver === "object" ? b.ver : antes.ver || {}) as Record<string, unknown>, lh = Array.isArray(b.lh) && b.lh.length === 2 && b.lh.every((x) => Number.isInteger(x)) ? [ent(b.lh[0], 0, 359, 0), ent(b.lh[1], 0, 100, 45)] : null;
   return {
-    l: linea(b.l, 60), em: ent(b.em, -1, 6, 0), col: COLORES.includes(String(b.col)) ? String(b.col) : "verde", h: ent(b.h, 0, 359, 150), s: ent(b.s, 0, 100, 45), lh, foto: ent(b.foto, -1, 23, 14),
+    l: linea(b.l, 60), em: ent(b.em, -1, 6, 0), col: COLORES.includes(String(b.col)) ? String(b.col) : "verde", h: ent(b.h, 0, 359, 150), s: ent(b.s, 0, 100, 45), lh, foto: b.foto === -1 ? -1 : ent(b.foto, 100, 114, 100),
     dias: [...new Set((Array.isArray(b.dias) ? b.dias : []).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) as number[])].sort(), hora: hora(b.hora), dir: linea(b.dir, 90), tel: celular(b.tel),
     ver: Object.fromEntries(BLOQUES.map((k) => [k, ver[k] === 0 || ver[k] === false ? 0 : 1])) as Record<string, 0 | 1>, logo: antes.logo || 0, mia: antes.mia || 0,
   };
@@ -364,7 +364,7 @@ async function fotos(id: string, b: Record<string, unknown>, g: Look) {
     if (!d) { g[campo] = 0; await borra("IglesiaFotos", id + "-" + k).catch(() => null); continue; }
     const x = imagen(d, max); if (!x) throw new No("imagen", 400); await pone("IglesiaFotos", { _id: id + "-" + k, title: id, datos: x }); g[campo] = Math.floor(Date.now() / 1000);
   }
-  if (g.em === -1 && !g.logo) g.em = 0; if (g.foto === -1 && !g.mia) g.foto = 14; if (g.col === "logo" && !g.lh) g.col = "verde";
+  if (g.em === -1 && !g.logo) g.em = 0; if (g.foto === -1 && !g.mia) g.foto = 100; if (g.col === "logo" && !g.lh) g.col = "verde";
 }
 export const fotoDe = async (id: string, k: string) => { const f = await iglesiaDe(id); if (!f || f.estado === "cerrada" || !["logo", "foto"].includes(k)) return ""; return (await una<{ _id: string; datos: string }>("IglesiaFotos", id + "-" + k))?.datos || ""; };
 
