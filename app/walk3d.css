@@ -2200,8 +2200,8 @@ button.md:active{transform:translateY(4px);box-shadow:0 1px 0 #9cc4e6}.md:focus-
 body.ent #profilesView[data-paso=modo] #players{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;width:100%;max-width:430px}
 body.ent #profilesView[data-paso=modo] #profTitle{text-transform:none;letter-spacing:0;text-wrap:balance}body.ent #profNote:empty{display:none}
 /* ===== El lago de la entrada (app/pesca): la foto primero y los peces arriba de ella. Una columna: logo y peces arriba, la pregunta y las opciones en el agua, debajo de la barca ===== */
-body.lago.ent::before{background:#1b8fb0 url(pesca/dib/foto-alta.jpg) center/auto 100% no-repeat}
-@media (min-aspect-ratio:4/5){body.lago.ent::before{background-image:url(pesca/dib/foto-ancha.jpg);background-size:cover}}
+body.lago.ent::before{background:#1b8fb0 url(pesca/dib/foto-alta.jpg) center calc(-1*var(--sube,0px))/auto 120% no-repeat}
+@media (min-aspect-ratio:4/5){body.lago.ent::before{background-image:url(pesca/dib/foto-ancha.jpg)}}
 html:has(body.lago),body.lago{height:100%;overflow:hidden;overscroll-behavior:none}
 body.lago.ent #profilesView{justify-content:flex-start;gap:0;height:100vh;height:100dvh;min-height:0;overflow:hidden auto;padding:calc(2.6vh + env(safe-area-inset-top,0px)) 18px calc(10px + env(safe-area-inset-bottom,0px));touch-action:manipulation}
 body.lago #profLogo{flex:none;margin:0;width:min(82%,370px)}body.lago #profLogo img{width:100%;filter:drop-shadow(0 3px 10px #0008)}body.lago #profLogo small{display:none}

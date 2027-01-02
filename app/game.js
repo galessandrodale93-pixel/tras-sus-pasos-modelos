@@ -2919,7 +2919,10 @@ function entradaLibre(){
 }
 /* el lago de la entrada (app/pesca): en el celular, parado o acostado, y en cualquier ventana angosta. La foto va primero y los peces aparecen arriba de ella cuando llegan. En la compu queda la portada de siempre */
 const LAGO=matchMedia('(max-aspect-ratio:1/1),(max-height:520px)');
-function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
+function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;requestAnimationFrame(lagoAlto);import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
+/* en las pantallas bajas el lago sube lo justo para que la pregunta quede en el agua y no arriba de la barca (la misma cuenta está en la primera foto, jugar.html) */
+function lagoAlto(){if(!document.body.classList.contains('lago'))return;const H=innerHeight,agua=H*(innerWidth/H<.8?.6:.627),y=$('#profTitle').getBoundingClientRect().top,v=Math.round(Math.max(0,Math.min(H*.19,agua+12-y)));document.documentElement.style.setProperty('--sube',v+'px');try{window.KP&&window.KP.sube(v);}catch(e){}}
+addEventListener('resize',()=>requestAnimationFrame(lagoAlto));
 LAGO.addEventListener&&LAGO.addEventListener('change',()=>{if(!$('#profilesView').hidden){if(!LAGO.matches&&window.KP)window.KP.quita();lago();}});
 /* ¿Cómo querés jugar? Un paso propio, antes de la carga: individual, con amigos o multijugador (solo Hero). Lo elegido queda en window.KHMODO y lo usa walk3d.js al abrir el mundo */
 let modoYa=false;
@@ -2935,11 +2938,11 @@ function pasoModo(seguir){
     caja.innerHTML=carta('solo','Individual','Tu mundo, a tu ritmo')+carta('amigos','Con amigos','Hasta 5, con un código')+(kid?'':carta('multi','Multijugador',conMulti?'Con jugadores de todos lados':'Con tu cuenta, desde el nivel 5',conMulti?'':'falta'));
     caja.querySelector('[data-md=solo]').onclick=()=>va('solo');caja.querySelector('[data-md=amigos]').onclick=amigos;
     const mu=caja.querySelector('[data-md=multi]');if(mu)mu.onclick=()=>{if(conMulti){va('multi');return;}huella('modo-falta');mu.querySelector('small').textContent=libre?'Empezá individual y creá tu cuenta: se abre en el nivel 5':'Se abre en el nivel 5. Vas por el '+nivel;mu.classList.remove('avisa');void mu.offsetWidth;mu.classList.add('avisa');};
-    profPie('Volver',()=>{try{window.KP&&window.KP.suena();}catch(e){}goHome();});};
+    profPie('Volver',()=>{try{window.KP&&window.KP.suena();}catch(e){}goHome();});requestAnimationFrame(lagoAlto);};
   const amigos=()=>{tit.textContent='¿Tenés un código?';nota.textContent='';
     caja.innerHTML=carta('crear','No, crear una sala','Te damos el código para invitar')+`<li><form class="md cod"><input maxlength="6" placeholder="Sí, es este" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Código de la sala"><button type="submit" disabled>Entrar</button></form></li>`;
     caja.querySelector('[data-md=crear]').onclick=()=>va('amigos');const f=caja.querySelector('form'),i=f.querySelector('input'),b=f.querySelector('button');i.oninput=()=>{i.value=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);b.disabled=i.value.length<6;};f.onsubmit=e=>{e.preventDefault();if(i.value.length===6){i.blur();va('amigos',i.value);}};
-    profPie('Volver',modos);};
+    profPie('Volver',modos);requestAnimationFrame(lagoAlto);};
   modos();
 }
 /* mientras se elige cómo jugar, el código del mundo ya va bajando */
@@ -3165,6 +3168,7 @@ async function loadProfiles(){
   renderProfiles();
 }
 function renderProfiles(){
+  requestAnimationFrame(lagoAlto);
   const list=profiles.slice().sort((a,b)=>(a.rama===b.rama?0:a.rama==='kids'?-1:1)||total(b)-total(a));
   const inv=['kids','ados'].map(b=>[b,invitadoAntes(b)]).filter(x=>x[1]),tag=b=>`<i class="qj-t">${b==='kids'?'Kids':'Hero'}</i>`;
   $('#players').innerHTML=list.map(p=>`<li><button class="qj ${p.rama==='kids'?'kids':'hero'}" type="button" data-id="${esc(p.id)}"><span class="qj-c"><svg viewBox="-22 -84 44 44" aria-hidden="true">${headBox(p.avatar)}</svg></span><b data-notr>${esc(p.name)}</b><small>${tag(p.rama)}<em>Nivel ${lvOf(total(p))}</em></small></button></li>`).join('')
