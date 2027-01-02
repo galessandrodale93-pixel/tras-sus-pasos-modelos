@@ -28,7 +28,16 @@ Recorrido: 39 secciones en 360x740, 390x844 y 1366x768 (0 graves, 0 medias), 116
 - P2 `86674d41` y `f356061c`. Mi año e insignias en inglés y portugués, con el versículo en la Biblia de ese idioma. El aviso de idioma se va solo a los 7 segundos y no vuelve en esa pestaña.
 - P3 `c4774077`. «Comprar libro» lleva a `/libro.html#pedir`.
 - Visitante frenó la primera versión: las palabras nuevas del diccionario («Listo», «Sí») traducían lo que escribía la persona en Deeperoom. Ahora Mi año e insignias tienen diccionario propio (`assets/i18n/anio-en.json` y `anio-pt.json`), que vale solo en los contenedores de `ANIO` (`i18n-web.js`). Regla que deja: una palabra corta nueva nunca va al diccionario general.
-- Queda: la tarjeta de Mi año en Mi perfil, Normas y partes de Privacidad en español; buena parte de Deeperoom mezclada en inglés y portugués; «Crear cuenta» entrando directo sigue hablando de «tus cursos»; comprobar en un teléfono real. La Biblia en inglés dice «Yahweh» y la portuguesa «SENHOR».
+- Queda: la tarjeta de Mi año en Mi perfil en español; «Crear cuenta» entrando directo sigue hablando de «tus cursos»; comprobar en un teléfono real. La Biblia en inglés dice «Yahweh» y la portuguesa «SENHOR»: Gui decidió dejarlas así.
+
+### Traducción a inglés y portugués (pedido de Gui del 2/1, publicada, `f2341549` a `d20a7ce3`)
+- Deeperoom entero con sus 60 devocionales, Normas, Privacidad y el versículo del pie de toda la web. Cada agente revisó lo que tradujo el otro.
+- Diccionarios por zona en `assets/i18n/`: `deeperoom-*`, `devocionales-*`, `legal-*`, `anio-*`. Lo que escribe la persona va con `data-notr`.
+- Versículos: World English Bible y Bíblia Livre, comparados con los archivos. Algunas reflexiones se adaptaron a lo que dice el versículo de ese idioma. Si cambia el español de una página, cambiar también su diccionario.
+- Conviene que alguien que hable cada idioma lea los devocionales y los textos legales.
+- Sigue en español: lo que carga el equipo, audios, notificaciones y errores del servidor, los botones de Comunidad «Bloquear o denunciar» y de Everoom «Empezar de nuevo».
+- Pendiente: en Comunidad, un mensaje igual a una frase del diccionario general se traduce (falta `data-notr`); sin conexión los archivos de idioma no quedan en el teléfono; en la Biblia en portugués asoma un texto que empieza con «Tocá»; Salmo 46 de Bíblia Livre tiene la numeración corrida.
+- Espera a Gui: Privacidad no nombra a Anthropic (respuestas de Esdras) ni a GIPHY (Comunidad); dice «mayores de 13» y Normas «desde los 13»; Normas y Privacidad dan mails distintos.
 
 ### Confirmado y pendiente (para próximas noches)
 - Mi año: «Judas 24», «Filemón 6», «3 Juan 2», «Abdías 4» contestan «No lo encontramos así» (`assets/app/mi-anio.js:150`). Regla probada: libro de un capítulo y número mayor que 1 o con rango.
