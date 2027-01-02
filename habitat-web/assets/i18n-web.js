@@ -2,8 +2,9 @@
    La web está escrita en español; assets/i18n/web-<idioma>.json trae las traducciones con el texto en español como clave
    (con {*} para las partes que cambian y {n} para los números). El idioma elegido se guarda en el aparato y es el mismo
    que usa el juego Kids & Hero. Lo que viene cargado desde el Campus (nombres de cursos, clases, materiales) queda como está.
-   Mi año y las insignias tienen su propio archivo (anio-<idioma>.json), que vale solo dentro de ellos (ANIO): son palabras cortas,
-   como «Listo» o «Sí», que en otra parte puede haber escrito una persona. Lo que no está ahí se busca en el general.
+   Cada zona (ZONA) tiene además su archivo propio, <zona>-<idioma>.json, que vale solo ahí: son palabras cortas, como «Listo» o «Sí»,
+   que en otra parte puede haber escrito una persona. Lo que no está en el propio se busca en el general.
+   Lo que escribe una persona (o un nombre, o la Biblia que eligió) se dibuja siempre dentro de algo con data-notr: eso no se toca nunca.
    Se carga en el <head> de las páginas públicas y del Campus; los paneles del equipo quedan en español. */
 (function () {
   var SUP = { es: 'ES', en: 'EN', pt: 'PT' };
@@ -11,6 +12,8 @@
   if (q && SUP[q]) { try { localStorage.setItem('tsp:lang', q); } catch (e) {} }
   var LANG = 'es'; try { var s = localStorage.getItem('tsp:lang'); if (SUP[s]) LANG = s; } catch (e) {}
   window.HAB_LANG = LANG;
+  /* fechas: en inglés y portugués las escribe el navegador; en español, cada módulo como siempre. HAB_FECHA(fecha, qué lleva) */
+  window.HAB_FECHA = LANG === 'es' ? null : function (d, o) { var x = d.toLocaleDateString({ en: 'en-US', pt: 'pt-BR' }[LANG], o); return x.charAt(0).toUpperCase() + x.slice(1); };
   function setLang(l) { try { localStorage.setItem('tsp:lang', l); } catch (e) {} try { var u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href); } catch (e) { location.reload(); } }
   var AVISO = {
     en: 'For now, apart from Kids & Hero, our classes, videos and other audiovisual materials are only available in Spanish.',
@@ -87,15 +90,18 @@
   var show = function () { document.documentElement.classList.remove('i18n-wait'); };
   setTimeout(show, 2500);
 
-  /* G: el diccionario general · M: el general con lo propio de Mi año encima. look y t trabajan con uno de los dos */
-  var G = null, M = null, OUT = {}, MISS = {};
-  var ANIO = '[data-mi-anio],hr-insignias,.ma-ho,.ma-ff,.ma-to,.ia-ho,.ia-ff', PAG = /mi-anio/.test(window.HABITAT_RUTA || location.pathname), falta = PAG;
+  /* G: el diccionario general · L: el de cada zona (el general con lo propio encima). look y t trabajan con uno de ellos */
+  var G = null, L = {}, FALTA = {}, OUT = {}, MISS = {}, RUTA = window.HABITAT_RUTA || location.pathname;
+  /* Mi año e insignias valen en su página y adentro de sus partes, estén donde estén; las otras, en sus páginas enteras */
+  var ANIO = '[data-mi-anio],hr-insignias,.ma-ho,.ma-ff,.ma-to,.ia-ho,.ia-ff', ZONA = { anio: /mi-anio/, deeperoom: /\/(intimidad|diario)\b/, legal: /\/(normas|privacidad)\b/ };
+  var ACA = Object.keys(ZONA).filter(function (z) { return ZONA[z].test(RUTA); })[0] || '';
   function libro(j) {
     var X = { D: {}, LOW: {}, P: [], C: {} };
     for (var k in j) { if (k.indexOf('{*}') >= 0) X.P.push([((k.replace(/\{\*\}|\{n\}/g, ' ').match(/[A-Za-zÀ-ÿ]+/g) || []).every(function (w) { return STOP[w.toLowerCase()]; })), new RegExp('^' + k.split('{*}').map(function (s) { return rx(s).replace(/\\\{n\\\}/g, '(\\d+(?:[.,]\\d+)*)'); }).join('(.+?)') + '$'), j[k], k]); else { X.D[k] = j[k]; X.LOW[k.toLowerCase()] = j[k]; } OUT[norm(String(j[k]).replace(/\{\*\}|\{n\}/g, ''))] = 1; }
     X.P.sort(function (a, b) { return b[3].length - a[3].length; }); return X;
   }
-  var enAnio = function (e) { return PAG || !!(e && e.closest && e.closest(ANIO)); };
+  var zona = function (e) { return e && e.closest && e.closest(ANIO) ? 'anio' : ACA; };
+  var ajeno = function (e) { return !!(e && e.closest && e.closest('[data-notr]')); };
   var STOP = { de: 1, del: 1, y: 1, e: 1, a: 1, al: 1, en: 1, con: 1, o: 1, u: 1, el: 1, la: 1, los: 1, las: 1, lo: 1, por: 1, para: 1, que: 1, un: 1, una: 1 };
   var Y = { en: 'and', pt: 'e' }[LANG];
   var rx = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
@@ -116,46 +122,52 @@
     if (r === undefined) r = null; // sin traducción: queda el texto en español
     CACHE[k] = r; return r;
   }
-  function t(s, anio) {
-    var X = anio && M || G; if (!X || !s || typeof s !== 'string') return s;
+  function t(s, z) {
+    var X = z && L[z] || G; if (!X || !s || typeof s !== 'string') return s;
     var k = norm(s); if (!k || !/[A-Za-zÀ-ÿ]/.test(k)) return s;
     var r = look(k, X); if (r == null) { if (!OUT[k]) MISS[k] = 1; return s; }
     return s.match(/^\s*/)[0] + r + s.match(/\s*$/)[0];
   }
-  window.HAB_T = t; window.__webMiss = MISS;
+  // para los textos que se arman en el momento. z: la zona; si no se dice, la de la página (1: Mi año)
+  window.HAB_T = function (s, z) { return t(s, z === 1 ? 'anio' : z || ACA); }; window.__webMiss = MISS;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, SELECT: 0, CODE: 1, CANVAS: 1, svg: 1, NOSCRIPT: 1 };
   var ATT = ['title', 'aria-label', 'placeholder', 'alt'];
-  function tn(n, an) { var v = n.nodeValue; if (!v || n.__tr === v || an && falta) return; var r = t(v, an); n.__tr = r; if (r !== v) n.nodeValue = r; }
-  function walk(el, an) {
-    if (an == null) an = enAnio(el.nodeType === 1 ? el : el.parentElement);
-    if (el.nodeType === 3) return tn(el, an);
+  function tn(n, z) { var v = n.nodeValue; if (!v || n.__tr === v || FALTA[z]) return; var r = t(v, z); n.__tr = r; if (r !== v) n.nodeValue = r; }
+  function walk(el, z) {
+    if (z == null) z = zona(el.nodeType === 1 ? el : el.parentElement);
+    if (el.nodeType === 3) return tn(el, z);
     // de un texto que se escribe o un dibujo, solo el rótulo: nunca lo de adentro
     var solo = el.tagName === 'TEXTAREA' || el.tagName === 'svg';
     if (el.nodeType !== 1 || SKIP[el.tagName] && !solo || el.hasAttribute('data-notr')) return;
-    an = an || el.matches(ANIO);
-    // lo de Mi año espera a su archivo, que viene después
-    if (!(an && falta)) {
-      for (var a = 0; a < ATT.length; a++) if (el.hasAttribute(ATT[a])) { var v = el.getAttribute(ATT[a]), r = t(v, an); if (r !== v) el.setAttribute(ATT[a], r); }
-      if (el.tagName === 'INPUT' && /^(button|submit)$/i.test(el.type) && el.value) { var w = t(el.value, an); if (w !== el.value) el.value = w; }
+    if (el.matches(ANIO)) z = 'anio';
+    // lo de cada zona espera a su archivo, que viene después
+    if (!FALTA[z]) {
+      for (var a = 0; a < ATT.length; a++) if (el.hasAttribute(ATT[a])) { var v = el.getAttribute(ATT[a]), r = t(v, z); if (r !== v) el.setAttribute(ATT[a], r); }
+      if (el.tagName === 'INPUT' && /^(button|submit)$/i.test(el.type) && el.value) { var w = t(el.value, z); if (w !== el.value) el.value = w; }
     }
     if (solo) return;
-    for (var c = el.firstChild; c; c = c.nextSibling) walk(c, an);
+    for (var c = el.firstChild; c; c = c.nextSibling) walk(c, z);
   }
   var baja = function (q) { return fetch('/assets/i18n/' + q + '-' + LANG + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); };
-  // si el de Mi año tarda más de 5 segundos o no baja, se sigue con el general
-  var propio = function () { return Promise.race([baja('anio'), new Promise(function (ok) { setTimeout(function () { ok({}); }, 5000); })]); }, PR = PAG ? propio() : null;
+  // si el de una zona tarda más de 5 segundos o no baja, se sigue con el general
+  var PR = {}, propio = function (z) { FALTA[z] = true; PR[z] = Promise.race([baja(z), new Promise(function (ok) { setTimeout(function () { ok({}); }, 5000); })]); };
+  if (ACA) propio(ACA);
   baja('web').then(function (j) {
     G = libro(j);
     onReady(function () {
       document.documentElement.lang = LANG;
-      var cabeza = function () { document.title = t(document.title, PAG); var md = document.querySelector('meta[name=description]'); if (md) md.setAttribute('content', t(md.getAttribute('content') || '', PAG)); };
-      // también donde solo puede aparecer un festejo o una tarjeta
-      if (!PR && document.querySelector('script[src*="/insignias.js"],script[src*="/mi-anio.js"]')) { falta = true; PR = propio(); }
-      if (PR) PR.then(function (a) { M = libro(Object.assign({}, j, a)); falta = false; if (PAG) { cabeza(); walk(document.body); show(); } else document.querySelectorAll(ANIO).forEach(function (e) { walk(e); }); });
-      if (!PAG) { cabeza(); walk(document.body); show(); }
+      // también donde solo puede aparecer un festejo o una tarjeta de Mi año
+      if (!PR.anio && document.querySelector('script[src*="/insignias.js"],script[src*="/mi-anio.js"]')) propio('anio');
+      var pagina = function () { document.title = t(document.title, ACA); var md = document.querySelector('meta[name=description]'); if (md) md.setAttribute('content', t(md.getAttribute('content') || '', ACA)); walk(document.body); show(); };
+      Object.keys(PR).forEach(function (z) { PR[z].then(function (p) { L[z] = libro(Object.assign({}, j, p)); FALTA[z] = false; if (z === ACA) { pagina(); document.dispatchEvent(new CustomEvent('hab:idioma')); } else document.querySelectorAll(ANIO).forEach(function (e) { if (!ajeno(e)) walk(e); }); }); });
+      if (!ACA) pagina();
       aviso(); cursoEs();
-      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') tn(m.target, enAnio(m.target.parentElement)); else if (m.type === 'attributes') { var an = enAnio(m.target); if (an && falta) return; var v = m.target.getAttribute(m.attributeName), r = t(v, an); if (r !== v) m.target.setAttribute(m.attributeName, r); } else m.addedNodes.forEach(function (n) { walk(n); }); }); })
-        .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATT });
+      new MutationObserver(function (ms) { ms.forEach(function (m) {
+        if (ajeno(m.type === 'characterData' ? m.target.parentElement : m.target) || (m.type !== 'attributes' && (m.target.closest ? m.target : m.target.parentElement || document.body).closest('textarea'))) return;
+        if (m.type === 'characterData') tn(m.target, zona(m.target.parentElement));
+        else if (m.type === 'attributes') { var z = zona(m.target); if (FALTA[z]) return; var v = m.target.getAttribute(m.attributeName), r = t(v, z); if (r !== v) m.target.setAttribute(m.attributeName, r); }
+        else m.addedNodes.forEach(function (n) { walk(n); });
+      }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATT });
     });
   });
 })();
