@@ -2921,8 +2921,8 @@ function entradaLibre(){
 const LAGO=matchMedia('(max-aspect-ratio:1/1),(max-height:520px)');
 function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;requestAnimationFrame(lagoAlto);import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
 /* en las pantallas bajas el lago sube lo justo para que la pregunta quede en el agua y no arriba de la barca (la misma cuenta está en la primera foto, jugar.html) */
-function lagoAlto(){if(!document.body.classList.contains('lago'))return;const H=innerHeight,agua=H*(innerWidth/H<.8?.6:.627),y=$('#profTitle').getBoundingClientRect().top,v=Math.round(Math.max(0,Math.min(H*.19,agua+12-y)));document.documentElement.style.setProperty('--sube',v+'px');try{window.KP&&window.KP.sube(v);}catch(e){}}
-addEventListener('resize',()=>requestAnimationFrame(lagoAlto));
+function lagoAlto(){if(!document.body.classList.contains('lago')||getComputedStyle($('#profilesView')).display!=='flex')return;/* los estilos todavía no llegaron */const H=innerHeight,agua=H*(innerWidth/H<.8?.6:.627),y=$('#profTitle').getBoundingClientRect().top,v=Math.round(Math.max(0,Math.min(H*.19,agua+12-y)));document.documentElement.style.setProperty('--sube',v+'px');try{window.KP&&window.KP.sube(v);}catch(e){}}
+addEventListener('resize',()=>requestAnimationFrame(lagoAlto));try{new ResizeObserver(()=>lagoAlto()).observe($('#players'));}catch(e){setTimeout(lagoAlto,1500);}
 LAGO.addEventListener&&LAGO.addEventListener('change',()=>{if(!$('#profilesView').hidden){if(!LAGO.matches&&window.KP)window.KP.quita();lago();}});
 /* ¿Cómo querés jugar? Un paso propio, antes de la carga: individual, con amigos o multijugador (solo Hero). Lo elegido queda en window.KHMODO y lo usa walk3d.js al abrir el mundo */
 let modoYa=false;
