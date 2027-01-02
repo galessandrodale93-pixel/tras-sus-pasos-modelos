@@ -24,14 +24,16 @@ function monta() {
   K = { el, cv: s('canvas'), t: s('.kp-t'), n: s('.kp-n'), bar: s('.kp-car i b'), car: s('.kp-car'), s: s('.kp-s'), p: s('.kp-pts'), pn: s('.kp-pts span'), ay: s('.kp-ay'), gr: s('.kp-gr'), ti: s('.kp-ti'), pie: s('.kp-pie'), f: 0, cola: [], habla: null };
   const yo = K;
   latT = setInterval(() => manda({ q: 'late' }), 250); addEventListener('resize', tam); addEventListener('pointerdown', toca, true); addEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, suelta, true)); addEventListener('blur', suelta); addEventListener('keydown', tecla); addEventListener('keyup', tecla); document.addEventListener('visibilitychange', oculta);
-  dibujante(yo).catch(e => { console.warn('pesca', e); if (K === yo) { yo.quieto = true; yo.el.classList.add('quieto'); } });
+  dibujante(yo).catch(e => { /* si aparte no anduvo, lo intenta la página con otro lienzo */ if (!yo.w || K !== yo) throw e; console.warn('pesca aparte', e); yo.w.terminate(); yo.w = null; yo.dos = 1; const c = $c('canvas'); yo.cv.replaceWith(c); yo.cv = c; return dibujante(yo); }).catch(e => { console.warn('pesca', e); if (K === yo) { yo.quieto = true; yo.el.classList.add('quieto'); } });
   return true;
 }
-/* el dibujo: en Chrome y Android va aparte de la página (sigue vivo aunque el mundo la tenga ocupada). En el iPhone, no: ahí cada cuadro hecho aparte hace cola en la página,
-   y si el mundo la tenía ocupada se juntaban de a cientos. Ahí dibuja la página misma, y el mundo se arma de a pedacitos para dejarle lugar */
+/* el iPhone con iOS 18 o más nuevo muestra enseguida lo que se dibuja aparte, aunque la página esté ocupada; en los de antes dibuja la página */
+const VER = +((/Version\/(\d+)/.exec(UA) || /OS (\d+)_/.exec(UA) || [])[1] || 0), APARTE = !SAF || VER >= 18;
+/* el dibujo va aparte de la página: así el lago sigue vivo aunque el mundo la tenga ocupada. En el iPhone además queda guardado cada cuadro hasta que la página lo recibe,
+   y por eso escena.js los espacia si la página no responde. En los iPhone de antes dibuja la página misma */
 async function dibujante(yo) {
-  const mem = navigator.deviceMemory || 8, o = { base, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, flojo: mem <= 3 || +(localStorage.getItem('tsp:cortes') || 0) > 1 }, listo = f => { if (K !== yo) { f({ q: 'chau' }); return; } yo.habla = f; yo.el.classList.add('vivo'); manda({ q: 'sube', v: alto, ya: 1 }); manda({ q: 'tam', w: innerWidth, h: innerHeight }); yo.cola.splice(0).forEach(f); if (yo.pill) yo.pill.hidden = false; bajaMusica(); };
-  if (pide !== 'pagina' && !SAF && window.Worker && window.OffscreenCanvas && yo.cv.transferControlToOffscreen) {
+  const mem = navigator.deviceMemory || 8, o = { base, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, ios: SAF, flojo: mem <= 3 || +(localStorage.getItem('tsp:cortes') || 0) > 1 }, listo = f => { if (K !== yo) { f({ q: 'chau' }); return; } yo.habla = f; yo.el.classList.add('vivo'); manda({ q: 'sube', v: alto, ya: 1 }); manda({ q: 'tam', w: innerWidth, h: innerHeight }); yo.cola.splice(0).forEach(f); if (yo.pill) yo.pill.hidden = false; bajaMusica(); };
+  if (pide !== 'pagina' && APARTE && !yo.dos && window.Worker && window.OffscreenCanvas && yo.cv.transferControlToOffscreen) {
     const off = yo.cv.transferControlToOffscreen(), cod = `let f=null,c=[];self.onmessage=async e=>{const m=e.data;if(m.q!=='abre'){f?f(m):c.push(m);return;}try{const s=await import(m.base+'escena.js');f=await s.escena(Object.assign(m,{worker:true}),x=>{x.cu=Date.now();self.postMessage(x);});c.forEach(f);}catch(x){self.postMessage({q:'mal',t:String(x&&x.stack||x)});}};`;
     const u = URL.createObjectURL(new Blob([cod], { type: 'text/javascript' })), w = yo.w = new Worker(u, { type: 'module' });
     return new Promise((ok, mal) => { const tope = setTimeout(() => mal(new Error('tiempo')), 30000); w.onerror = e => mal(new Error(e.message || 'worker')); w.onmessage = e => { const m = e.data; if (m.q === 'vivo') { clearTimeout(tope); listo(x => w.postMessage(x)); ok(); } else if (m.q === 'mal') mal(new Error(m.t)); else if (K === yo) llega(m); }; w.postMessage(Object.assign({ q: 'abre', lienzo: off }, o), [off]); });
@@ -71,10 +73,13 @@ function llega(m) {
     case 'ayuda': K.ay.textContent = m.t; K.ay.classList.toggle('late', !!m.late); break;
     case 'tira': K.ti.hidden = m.v == null; if (m.v != null) K.ti.firstChild.style.width = m.v * 100 + '%'; break;
     case 'carga': barra(m.f); break;
-    case 'llena': marca('pesca-llena'); break; case 'estado': if (K.est) K.est(m); break;
+    case 'llena': marca('pesca-llena'); break; case 'peor': window.__pausas = [Math.round(m.v), Math.round(K.peor || 0)]; marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
     case 'fin': if (finR) finR(); break;
   }
 }
+/* para saber si se tildó (queda en el contador anónimo de pasos): la pausa más larga de la red y la de la página, de la a (nada) a la g (más de 5 s) */
+const letra = ms => 'abcdefg'[[120, 250, 500, 1000, 2500, 5000].filter(x => ms > x).length];
+function pulso(yo) { let u = 0; const f = n => { if (K !== yo || modo !== 'carga') return; if (u && !document.hidden) yo.peor = Math.max(yo.peor || 0, n - u); u = document.hidden ? 0 : n; requestAnimationFrame(f); }; requestAnimationFrame(f); }
 const barra = f => { if (!K) return; K.f = f; K.bar.style.width = f * 100 + '%'; K.n.textContent = Math.floor(f * 100) + ' %'; };
 
 /* ---------- el lago de fondo, en la portada y en «¿Cómo querés jugar?» ---------- */
@@ -96,7 +101,7 @@ export const suena = () => { if (K) audio(); };
 export function elige(r, primera) { if (modo === 'carga') return true; if (!monta()) return false; audio(); empieza(r, primera); return true; }
 function empieza(r, primera) {
   rama = r; modo = 'carga'; document.body.classList.add('khpesca'); if (K.pill) { K.pill.remove(); K.pill = null; } if (K.ob) K.ob.disconnect();
-  K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca');
+  K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); pulso(K);
   clearTimeout(K.red); const k = K; K.red = setTimeout(() => { if (K === k && modo === 'carga' && !K.une) quita(); }, 75000); /* nadie tomó la carga: no se queda tapando */
 }
 const boton = (t, f, c) => { const b = $c('button', 'kp-b' + (c ? ' ' + c : '')); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
@@ -120,5 +125,5 @@ export function quita() {
   if (mus) { mus.pause(); mus = null; } if (AC) { const a = AC; AC = null; setTimeout(() => a.close().catch(() => {}), 1500); }
   if (!K) return; const k = K; K = null; clearTimeout(k.red); clearTimeout(k.gt); if (k.ob) k.ob.disconnect(); if (k.pill) k.pill.remove(); if (k.habla) k.habla({ q: 'chau' }); if (k.w) setTimeout(() => k.w.terminate(), 400); k.el.remove();
 }
-/* para las pruebas */ export const estado = () => new Promise(r => { if (!K || !K.habla) { r(null); return; } K.est = r; manda({ q: 'estado' }); setTimeout(() => r(null), 3000); });
-window.KP = { portada, sube, suena, elige, une, quita, estado, apta };
+/* para las pruebas */ export const aparte = () => !!(K && K.w); export const estado = () => new Promise(r => { if (!K || !K.habla) { r(null); return; } K.est = r; manda({ q: 'estado' }); setTimeout(() => r(null), 3000); });
+window.KP = { portada, sube, suena, elige, une, quita, estado, apta, aparte };
