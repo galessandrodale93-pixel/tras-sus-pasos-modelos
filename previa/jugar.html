@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
-<head><script>window.ERR=[];addEventListener("error",function(e){ERR.push((e.message||"carga")+" "+(e.filename||(e.target&&(e.target.src||e.target.href))||"")+":"+e.lineno);pinta();},true);addEventListener("unhandledrejection",function(e){ERR.push("promesa "+(e.reason&&(e.reason.stack||e.reason)));pinta();});function pinta(){if(!/errores/.test(location.search))return;var d=document.getElementById("errs")||document.body.appendChild(Object.assign(document.createElement("pre"),{id:"errs"}));d.style.cssText="position:fixed;left:0;bottom:0;z-index:99999;background:#fff;color:#000;font:11px monospace;max-width:100%;white-space:pre-wrap";d.textContent=ERR.join("\n");}</script><script>(function(){var q=new URLSearchParams(location.search);try{if(q.get("limpio")!=="0"){localStorage.clear();sessionStorage.clear();}if(q.get("corte")){localStorage.setItem("tsp:cortes","1");localStorage.setItem("tsp:kpmal","1");localStorage.setItem("tsp:kpva","1");localStorage.setItem("tsp:vivo",String(Date.now()));}if(q.get("lang"))localStorage.setItem("tsp:lang",q.get("lang"));if(q.get("cuenta"))localStorage.setItem("kh:cuenta","1");}catch(e){}})();</script>
+<head><script>window.ERR=[];addEventListener("error",function(e){ERR.push((e.message||"carga")+" "+(e.filename||(e.target&&(e.target.src||e.target.href))||"")+":"+e.lineno);pinta();},true);addEventListener("unhandledrejection",function(e){ERR.push("promesa "+(e.reason&&(e.reason.stack||e.reason)));pinta();});function pinta(){if(!/errores/.test(location.search))return;var d=document.getElementById("errs")||document.body.appendChild(Object.assign(document.createElement("pre"),{id:"errs"}));d.style.cssText="position:fixed;left:0;top:0;z-index:99999;background:#fff;color:#000;font:11px monospace;max-width:100%;white-space:pre-wrap";d.textContent=ERR.join("\n");}
+(function(){var q=new URLSearchParams(location.search);try{if(q.get("limpio")!=="0"){localStorage.clear();sessionStorage.clear();}if(q.get("corte")){localStorage.setItem("tsp:cortes","1");localStorage.setItem("tsp:kpmal","1");localStorage.setItem("tsp:kpva","1");localStorage.setItem("tsp:vivo",String(Date.now()));}if(q.get("lang"))localStorage.setItem("tsp:lang",q.get("lang"));if(q.get("cuenta"))localStorage.setItem("kh:cuenta","1");if(q.get("ins")){setTimeout(function(){dispatchEvent(new Event("beforeinstallprompt"));},3000);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kids &amp; Hero</title>
@@ -641,7 +642,7 @@ function arma(){try{mo=new MutationObserver(mira);mo.observe(document.body,{subt
   <div class="ar-ctrl" id="arCtrl"></div>
 </div></div>
 
-<script>window.TSP_WIX=location.origin+"./kh/wix";window.TSP_SW_SCOPE="/jugar";var s=document.createElement("script");s.type="module";s.src="../app/game.js";setTimeout(function(){document.body.appendChild(s);},+(new URLSearchParams(location.search).get("demora")||0));</script>
+<script>window.TSP_WIX=new URL("./kh/wix",location.href).href;window.TSP_SW_SCOPE="/jugar";var s=document.createElement("script");s.type="module";s.src="../app/game.js";setTimeout(function(){document.body.appendChild(s);},+(new URLSearchParams(location.search).get("demora")||0));</script>
 
 <script src="./kh/home.js" defer></script>
 <script src="./kh/portal.js" defer></script>
