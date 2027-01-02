@@ -8,7 +8,7 @@ const ULT = .6; /* desde acá la próxima red de quien recién empieza es la úl
 export async function escena(o, pm) {
 const lienzo = o.lienzo, pri0 = lienzo.getContext('2d', { alpha: false }), tela = (w, h) => { if (o.worker) return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 let cx = pri0; const enCapa = (c, f) => { cx = c; try { f(); } finally { cx = pri0; } };
-let an = o.w, al = o.h, dpr = Math.min(o.flojo ? 1 : 1.5, o.dpr || 1), vive = true;
+let an = o.w, al = o.h, dpr = Math.min(o.flojo ? 1 : o.ios ? 1.35 : 1.5, o.dpr || 1), vive = true;
 
 /* ---------- dibujos: se bajan enteros y se abren cuando hacen falta; de los personajes quedan abiertos pocos a la vez ---------- */
 const CR = {}, AB = {}, HE = {}, baja_ = n => CR[n] || (CR[n] = fetch(o.base + 'dib/' + n).then(r => r.ok ? r.blob() : Promise.reject(new Error(n + ' ' + r.status))).catch(e => { CR[n] = null; throw e; }));
@@ -193,8 +193,9 @@ function barca() {
 }
 
 /* 30 cuadros por segundo alcanzan y le dejan lugar al celular para armar el mundo; si igual no llega, baja la nitidez */
-let ult0 = 0, lento = 0, cuad = 0; const pide = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 16);
-function cuadro(a) { if (!vive) return; pide(cuadro); if (a - ult0 < (M === 'portada' ? 15 : 30)) return; const d = Math.min(1, (a - ult0) / 1000); ult0 = a; const c0 = performance.now(); paso(Math.min(.05, d)); dibuja(); const c1 = performance.now() - c0; if (++cuad > 30) { lento = lerp(lento, c1, .05); if (lento > 14 && dpr > .8) { dpr = Math.max(.75, dpr * .8); lento = 0; cuad = 0; mide(); dibuja(); } } }
+/* en el iPhone cada cuadro hecho aparte se muestra enseguida, aunque la página esté ocupada, pero además queda uno guardado hasta que la página lo recibe: si no responde se dibuja más espaciado, para no juntar memoria */
+let ult0 = 0, lento = 0, cuad = 0, peor = 0; const c0_ = () => performance.now(); const pide = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 16);
+function cuadro(a) { if (!vive) return; pide(cuadro); const sin = o.worker ? c0_() - latido : 0; if (a - ult0 < (o.ios && sin > 400 ? (sin > 2500 ? 250 : sin > 800 ? 80 : 30) : M === 'portada' ? 15 : 30)) return; if (M !== 'portada' && M !== 'fin' && a - ult0 < 2e4 && sin <= 800) peor = Math.max(peor, a - ult0); const d = Math.min(1, (a - ult0) / 1000); ult0 = a; const c0 = performance.now(); paso(Math.min(.05, d)); dibuja(); const c1 = performance.now() - c0; if (++cuad > 30) { lento = lerp(lento, c1, .05); if (lento > 14 && dpr > .8) { dpr = Math.max(.75, dpr * .8); lento = 0; cuad = 0; mide(); dibuja(); } } }
 mide(); P.hero = persona('hero', .4, 0, -.05); P.kids = persona('kids', -.78, 0, .12);
 /* lo primero que se ve: el lago, la barca y los dos. Lo demás entra solo cuando llega */
 await Promise.all(['cielo.jpg', 'lago-kids.jpg', 'abajo-kids.jpg', 'barca.webp', 'borda.webp', 'kids-quieto.webp', 'hero-quieto.webp'].map(abre));
@@ -204,7 +205,7 @@ return m => { latido = performance.now(); switch (m.q) {
   case 'toca': toca(m.x, m.y); break; case 'mueve': dedoX = mundoX(m.x); break; case 'suelta': suelta(); break;
   case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
   case 'avance': meta = Math.max(meta, m.f); velo = Math.max(.004, (meta - carga) / Math.max(.3, (m.ms || 300) / 1000)); break;
-  case 'listo': lista = true; meta = 1; velo = 1.2; break;
+  case 'listo': lista = true; meta = 1; velo = 1.2; pm({ q: 'peor', v: peor }); break;
   case 'estado': pm({ q: 'estado', M, carga, pts, ny, hecha, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
   case 'chau': vive = false; for (const n in HE) cierra(n); for (const n in NOCHE) { NOCHE[n].width = 0; delete NOCHE[n]; } if (capa) capa.width = 0; if (!o.worker) lienzo.width = lienzo.height = 0; break; } };
 }
