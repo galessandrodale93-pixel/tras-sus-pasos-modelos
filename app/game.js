@@ -2919,7 +2919,7 @@ function entradaLibre(){
 }
 /* el lago de la entrada (app/pesca): en el celular, parado o acostado, y en cualquier ventana angosta. La foto va primero y los peces aparecen arriba de ella cuando llegan. En la compu queda la portada de siempre */
 const LAGO=matchMedia('(max-aspect-ratio:1/1),(max-height:520px)');
-function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;const ins=document.getElementById('tspInst'),pie=$('#profPie');if(ins&&pie&&ins.parentNode!==pie)pie.append(ins);import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
+function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
 LAGO.addEventListener&&LAGO.addEventListener('change',()=>{if(!$('#profilesView').hidden){if(!LAGO.matches&&window.KP)window.KP.quita();lago();}});
 /* ¿Cómo querés jugar? Un paso propio, antes de la carga: individual, con amigos o multijugador (solo Hero). Lo elegido queda en window.KHMODO y lo usa walk3d.js al abrir el mundo */
 let modoYa=false;
@@ -2945,7 +2945,7 @@ function pasoModo(seguir){
 /* mientras se elige cómo jugar, el código del mundo ya va bajando */
 function adelanta(){if(adelanta.ya)return;adelanta.ya=1;try{const l=document.createElement('link');l.rel='modulepreload';l.href=new URL('./walk3d.js',import.meta.url).href;document.head.appendChild(l);}catch(e){}}
 function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
-function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;}
+function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;const ins=document.getElementById('tspInst');if(ins&&ins.parentNode!==pie&&document.body.classList.contains('lago'))pie.append(ins);}
 /* volvió alguien que ya hizo su primera parada sin cuenta: se le pide ahí mismo, sin cargar el mundo para frenarlo adentro */
 function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}openAuth(true);motivo('¡Ya hiciste tu primera parada! Con tu cuenta guardás tu avance y seguís desde ahí.');}
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
