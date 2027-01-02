@@ -49,7 +49,7 @@ function nace(p, todo) { const [a, b] = p.T.y, mx = Math.min(b, prof + 3); p.e =
 /* de noche los peces se ven más azules: la misma hoja, teñida una sola vez */
 const hojaPez = k => 'pez-' + rama + k, NOCHE = {};
 const denoche = (n, tinta) => abre(n + '.webp').then(im => { if (!im || NOCHE[n]) return; const c = tela(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = tinta; x.fillRect(0, 0, c.width, c.height); NOCHE[n] = c; }).catch(() => {});
-function ramaDib(q) { rama = q; TIPO.forEach((T, k) => { denoche('pez-' + q + k, T.oro ? 'rgba(52,26,70,.34)' : 'rgba(14,22,66,.62)'); }); ['red-' + q, 'red-frente-' + q].forEach(n => denoche(n, 'rgba(20,20,60,.42)')); abre('lago-' + q + '.jpg').catch(() => {}); abre('abajo-' + q + '.jpg').catch(() => {});
+function ramaDib(q) { rama = q; /* Hero pesca hasta la noche; Kids, siempre de día */ const no = q === 'hero'; TIPO.forEach((T, k) => { const n = 'pez-' + q + k; if (no) denoche(n, T.oro ? 'rgba(52,26,70,.34)' : 'rgba(14,22,66,.62)'); else abre(n + '.webp').catch(() => {}); }); ['red-' + q, 'red-frente-' + q].forEach(n => no ? denoche(n, 'rgba(20,20,60,.42)') : abre(n + '.webp').catch(() => {})); (no ? ['cielo-noche', 'lago-noche'] : ['cielo-dia', 'lago-dia']).forEach(n => abre(n + '.jpg').catch(() => {})); abre('lago-' + q + '.jpg').catch(() => {}); abre('abajo-' + q + '.jpg').catch(() => {});
   for (const k in P) if (k !== q) ['quieto', 'saluda', 'rie', 'festeja'].forEach(a => { cierra(k + '-' + a + '.webp'); const i = orden.indexOf(k + '-' + a); if (i >= 0) orden.splice(i, 1); });
   const rs = { kids: 'hero', hero: 'kids' }[q]; TIPO.forEach((T, k) => { cierra('pez-' + rs + k + '.webp'); delete NOCHE['pez-' + rs + k]; }); ['red-', 'red-frente-'].forEach(n => { cierra(n + rs + '.webp'); delete NOCHE[n + rs]; }); }
 function pez(T, x, y, z, izq, gir, s, paso_) { const n = hojaPez(T.k), im = HE[n + '.webp']; if (!im || s <= 0) return; const q = proj(x, y, z), e = q[2] / S * s / T.s; if (q[1] < -200 || q[1] > lienzo.height + 200) return; const c = Math.cos(gir), d = Math.sin(gir), m = izq ? -1 : 1; cx.setTransform(c * m, -d * m, d, c, q[0], q[1]); const f = ((paso_ * 14 | 0) % 8 + 8) % 8; figura(n, im, f, 0, 0, e); if (noche > .04 && NOCHE[n]) figura(n, NOCHE[n], f, 0, 0, e, noche); }
@@ -67,7 +67,7 @@ const nota = (k, v, d, tipo, dt) => pm({ q: 'nota', a: [k, v, d, tipo, dt] }), a
 const acorde = (b = 0) => [0, 2, 3, 5, 7].forEach((k, i) => nota(k + b, .13, .6, 'triangle', i * .07));
 
 /* ---------- juego ---------- */
-let primera = true, hecha = false, grande = false, quieto = 0, ny0 = 0, lista = false, meta = 0, velo = .1, dicho = -1, espera = 0, latido = performance.now(), M = 'portada', yo = null, rama = 'kids', pts = 0, carga = 0, lanz = 0, baja = false, dedoX = 0, nx = 0, ny = .6, cargaRed = [], racha = 0, rT = 0, temblor = 0, mar = 0, fuerza = 0, fT = 0, camY = 0, noche = 0, sub = [], tf = 0, tap = 0;
+let primera = true, hecha = false, grande = false, quieto = 0, ny0 = 0, lista = false, meta = 0, velo = .1, dicho = -1, espera = 0, latido = performance.now(), M = 'portada', yo = null, rama = 'kids', pts = 0, carga = 0, lanz = 0, baja = false, dedoX = 0, nx = 0, ny = .6, cargaRed = [], racha = 0, rT = 0, temblor = 0, mar = 0, fuerza = 0, fT = 0, camY = 0, noche = 0, dia = 0, sub = [], tf = 0, tap = 0;
 let ayT = ''; const ayuda = (t, late) => { if (t === ayT) return; ayT = t; pm({ q: 'ayuda', t, late }); }, grito = t => pm({ q: 'grito', t });
 const pantalla = (x, y, z) => { const q = proj(x, y, z); return [q[0] / dpr, q[1] / dpr]; };
 const numero = (t, x, y, z, oro) => { const [a, b] = pantalla(x, y, z); pm({ q: 'num', t, x: a, y: b, oro: !!oro }); };
@@ -89,7 +89,7 @@ function pesada() { M = 'pesada'; fuerza = 0; fT = 0; ny0 = ny; grande = false; 
   let c = 0; peces.forEach(p => { if (c < 90 && p.e !== 2) { p.e = 1; const a = R() * 6.28, r = Math.sqrt(R()) * .95; p.ox = Math.cos(a) * r; p.oz = Math.sin(a) * r * .5; p.oy = .35 - R() * 1.15; p.s = p.T.s * .75; c++; cargaRed.push(p); } }); }
 function llena() { pm({ q: 'tira', v: null }); ayuda(''); M = 'llena'; tf = 0; agu(1.2, 4000, 300, 1); splash(0, 120, 1.7); temblor = .5; vib([60, 30, 60, 30, 120]); acorde(0); setTimeout(() => acorde(3), 260); setTimeout(() => acorde(5), 560); grito('¡La red sube llena!'); yo.base = 'festeja'; yo.hace('festeja'); pm({ q: 'llena' });
   cargaRed.forEach((p, i) => { p.e = 2; p.t = -i * .02; p.x0 = p.x; p.y0 = p.y; p.z0 = p.z; p.x1 = (R() - .5) * 2.6; p.z1 = R() * .6; p.h = 2.4 + R() * 2.6; }); sub = cargaRed.slice(); cargaRed = []; }
-/* ya es de noche y la red salió llena. En Kids aparece la estrella; en Hero queda la noche tranquila (acá se engancha la noche del lago cuando esté) */
+/* ya es de noche y la red salió llena. En Kids sale una lucecita, de día; en Hero queda la noche tranquila (acá se engancha la noche del lago cuando esté) */
 function nocturna() { M = 'noche'; hecha = true; tf = 0; if (rama === 'kids') { yo.base = 'saluda'; yo.hace('saluda'); grito('¡Mirá esa luz!'); [0, 3, 5, 7, 10].forEach((k, i) => nota(k, .12, 1.4, 'sine', i * .16)); } else { yo.base = 'quieto'; yo.hace('mira', 4); } }
 const tocaUltima = () => primera && !hecha && (carga >= ULT || lista);
 /* dedo */
@@ -100,24 +100,27 @@ const suelta = () => { if (baja && M === 'baja') vuelve(); baja = false; };
 function vuelve() { if (grande) { if (ny > -5) return; pesada(); return; } M = 'vuelve'; ayuda(''); yo.hace('sube', 0, 1.5); nota(3, .12, .2); nota(6, .12, .3, 'triangle', .08); }
 /* peces que saltan en la portada */
 const saltan = TIPO.map((T, i) => ({ T, on: 0, t: -i * .9, x: 0, y: 0, z: 2.5 })), sandalia = { v: 0 };
-function portada() { M = 'portada'; noche = 0; mar = 0; tap = 0; for (const k in P) { P[k].ve = true; P[k].base = 'quieto'; } P.kids.x = -.78; P.kids.z = .12; P.hero.x = .4; P.hero.z = -.05; P.kids.hace('saluda', 2.6); P.hero.hace('quieto'); peces.forEach(p => { if (p.i < p.T.n) nace(p, true); else p.e = -1; }); ny = .6; }
+function portada() { M = 'portada'; noche = 0; dia = 0; mar = 0; tap = 0; for (const k in P) { P[k].ve = true; P[k].base = 'quieto'; } P.kids.x = -.78; P.kids.z = .12; P.hero.x = .4; P.hero.z = -.05; P.kids.hace('saluda', 2.6); P.hero.hace('quieto'); peces.forEach(p => { if (p.i < p.T.n) nace(p, true); else p.e = -1; }); ny = .6; }
 
 /* ---------- cada cuadro: primero lo que pasa, después el dibujo ---------- */
-let t = 0, abre_ = 1, hondo = .95, estr = 0, cen = [0, 0, 0];
+let t = 0, abre_ = 1, hondo = .95, estr = 0, luce = [0, 0], cen = [0, 0, 0];
 const VE = { red: false };
 function paso(dt) {
   t += dt; temblor = Math.max(0, temblor - dt * .5);
   /* la barra: avanza hacia donde va la carga de verdad, sin saltos */
   carga = Math.min(meta, carga + dt * velo); espera = Math.max(0, espera - dt); const quedo = !!o.worker && performance.now() - latido > 900; /* la página está ocupada armando el mundo: la red sigue sola */
   if (M !== 'portada' && Math.abs(carga - dicho) > .004) { dicho = carga; pm({ q: 'carga', f: carga }); }
-  noche = sua(noche, M === 'portada' ? 0 : !primera ? carga * .4 : hecha || M === 'pesada' || M === 'llena' || lista ? 1 : escalon(carga, .1, ULT), 1.5, dt);
+  /* Kids no tiene noche: mientras carga, el atardecer se abre en un día claro, como el mundo al que entra */
+  dia = sua(dia, M === 'portada' || rama !== 'kids' ? 0 : hecha || lista || M === 'pesada' || M === 'llena' ? 1 : escalon(carga, .04, primera ? ULT * .8 : .8), 1.5, dt);
+  noche = sua(noche, M === 'portada' || rama === 'kids' ? 0 : !primera ? carga * .4 : hecha || M === 'pesada' || M === 'llena' || lista ? 1 : escalon(carga, .1, ULT), 1.5, dt);
   /* mar y barca */
   mar = sua(mar, M === 'pesada' ? .8 : hecha ? .5 : .25, 2, dt); barY = -.28 + Math.sin(t * 1.5) * .05 * (1 + mar) - (M === 'pesada' ? .05 : 0); giro = -(Math.sin(t * 1.15) * .028 * (1 + mar * 2.2) - (M === 'pesada' ? .1 * (1 - fuerza * .4) : 0));
-  estr = sua(estr, hecha && rama === 'kids' ? 1 + Math.sin(t * 3) * .07 : 0, 2.2, dt);
+  /* Kids: de la red llena sale una lucecita y sube hacia el cielo */
+  if (M === 'noche' && rama === 'kids') { const k = clamp(tf / 3, 0, 1), e = k * k * (3 - 2 * k); estr = Math.min(1, k * 5) * (k > .88 ? (1 - k) / .12 : 1) * (1 + Math.sin(t * 9) * .07); luce[0] = -.1 + Math.sin(k * 8) * 1.1 * (1 - k * .5) + e * .5; luce[1] = .7 + e * 4.2; for (let i = 0; i < 2; i++) gota(luce[0] + (R() - .5) * .3, luce[1] + (R() - .5) * .3, 3, (R() - .5) * .7, -.3 - R() * .6, .4, .9, ORO); } else estr = 0;
   for (const k in P) if (P[k].ve) P[k].tick(dt);
   /* red */
   const w = ancho(), lim = w * .95;
-  if (M === 'listo') { nx = sua(nx, .35, 6, dt); ny = sua(ny, .15 + Math.sin(t * 2) * .08, 6, dt); const ult = tocaUltima(); ayuda(espera ? '' : ult ? (rama === 'hero' ? 'Ya es de noche. Tirá la última red' : '¡Ya es de noche! Tirá la última red') : lanz ? '' : 'Mantené apretado para bajar la red', 1); quieto = ult ? quieto + dt : 0; /* con el mundo listo se sigue pescando todo lo que se quiera: se entra con el botón */ if (quieto > 7) { dedoX = 0; lanza(); } }
+  if (M === 'listo') { nx = sua(nx, .35, 6, dt); ny = sua(ny, .15 + Math.sin(t * 2) * .08, 6, dt); const ult = tocaUltima(); ayuda(espera ? '' : ult ? (rama === 'hero' ? 'Ya es de noche. Tirá la última red' : '¡Tirá la red una vez más!') : lanz ? '' : 'Mantené apretado para bajar la red', 1); quieto = ult ? quieto + dt : 0; /* con el mundo listo se sigue pescando todo lo que se quiera: se entra con el botón */ if (quieto > 7) { dedoX = 0; lanza(); } }
   if (M === 'baja') { nx = sua(nx, clamp(dedoX, -lim, lim), 7, dt); ny -= dt * (4.6 + Math.min(lanz, 8) * .35); if (R() < .4) gota(nx + (R() - .5) * 1.2, ny + .3, 2.8, 0, 1.6, -1, 1.1, BL); if (quedo) baja = false; if (lanz === 1 && !grande) ayuda(ny < -6 ? '¡Soltá para subir!' : 'Mové el dedo para los costados', ny < -6); if (quedo && !grande && ny < -4) vuelve(); if (ny < -(grande ? 8 : prof) || (grande && !baja && ny < -5)) vuelve(); }
   if (M === 'vuelve') { nx = sua(nx, clamp(dedoX, -lim, lim), 8, dt); ny += dt * (3.9 + Math.min(1.8, cargaRed.length * .06)); if (R() < .5) gota(nx + (R() - .5) * 1.4, ny - .6, 2.8, 0, -.6, 0, .7, BL); if (lanz < 3 && !cargaRed.length) ayuda('Llevá la red hacia los peces'); else ayuda('');
     rT -= dt; if (rT <= 0) racha = 0; for (const p of peces) if (p.e === 0) { const dx = nx - p.x, dy = ny - p.y; if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.45) { p.x += dx * dt * 3; } if (Math.abs(dx) < .95 && dy > -.55 && dy < .5) atrapa(p); }
@@ -148,14 +151,12 @@ function dibuja() {
   if (borde[1] > -20) {
     /* cielo */
     const a = proj(0, 53.6, -42), b = proj(38.75, -.4, -42), ex = Math.max(b[0] - W / 2, W / 2 + 4), c0 = (i, al2) => { if (!i) return; cx.globalAlpha = al2; cx.drawImage(i, W / 2 - ex, a[1], ex * 2, b[1] - a[1]); cx.globalAlpha = 1; };
-    cx.fillStyle = '#6b4673'; cx.fillRect(0, 0, W, Math.max(0, hor[1])); if (noche < .99) c0(im('cielo'), 1); if (noche > .01) c0(im('cielo-noche'), noche);
+    cx.fillStyle = '#6b4673'; cx.fillRect(0, 0, W, Math.max(0, hor[1])); if (noche < .99) c0(im('cielo'), 1); if (noche > .01) c0(im('cielo-noche'), noche); if (dia > .01) c0(im('cielo-dia'), dia);
     if (noche > .4) { cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 14; i++) { const x = (i * 137.5 % 100) / 100, y = (i * 61.8 % 100) / 100, br = (noche - .4) * (.5 + .5 * Math.sin(t * 2 + i * 9)); luz(BLA, x * W, (.08 + y * .8) * hor[1], 9 * dpr, 9 * dpr, br); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
     /* lago visto de arriba: por franjas que se corren, más anchas cuanto más cerca */
     const la = im('lago-' + he), ln = im('lago-noche'), y0 = hor[1] - 1, y1 = borde[1] + 3, N = 12, Y = k => Math.round(y0 + (y1 - y0) * k / N)/* filas en píxeles enteros: si no, de noche se ven rayas */, lx = F * LAGO.lado * 2, tira = (i, al2) => { if (!i) return; cx.globalAlpha = al2; const hh = i.height * .955; for (let k = 0; k < N; k++) { const f0 = k / N, p = 1 + k * .55, dx = (Math.sin(t * .9 + k * 1.9) * 2.2 + Math.sin(t * 1.7 + k * .8)) * p * dpr, es = 1 + Math.sin(t * 1.3 + k * 1.1) * .01; cx.drawImage(i, 0, f0 * hh, i.width, hh / N, W / 2 - lx * es / 2 + dx, Y(k), lx * es, Y(k + 1) - Y(k)); } cx.globalAlpha = 1; };
-    tira(la, 1); if (noche > .01) tira(ln, noche);
-    cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const f = ((i * .618) % 1), br = Math.max(0, Math.sin(t * (1.6 + f) + i * 2.4)), y = y0 + (y1 - y0) * (.12 + f * .7), x = W / 2 - (.09 + Math.sin(i * 7.1) * .07) * F * (.6 + f * .5); luz(noche > .5 ? BLA : ORO, x, y, (18 + f * 30) * dpr, (3 + f * 3) * dpr, br * (.75 - noche * .5)); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
-    /* la estrella (Kids) */
-    if (estr > .01) { const q = proj(1.1, 5, -3), u = q[2] * estr; cx.globalCompositeOperation = 'lighter'; luz(EST, q[0], q[1], 2.6 * u, 2.6 * u, .5); luz(BLA, q[0], q[1], .8 * u, .8 * u, 1); luz(EST, q[0], q[1], .16 * u, 5.2 * u, .9); luz(EST, q[0], q[1], 4 * u, .14 * u, .9); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
+    tira(la, 1); if (noche > .01) tira(ln, noche); if (dia > .01) tira(im('lago-dia'), dia);
+    cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const f = ((i * .618) % 1), br = Math.max(0, Math.sin(t * (1.6 + f) + i * 2.4)), y = y0 + (y1 - y0) * (.12 + f * .7), x = W / 2 - (.09 + Math.sin(i * 7.1) * .07) * F * (.6 + f * .5); luz(noche > .5 || dia > .5 ? BLA : ORO, x, y, (18 + f * 30) * dpr, (3 + f * 3) * dpr, br * (.75 - noche * .5)); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
     barca();
   }
   /* abajo del agua */
@@ -178,6 +179,7 @@ function dibuja() {
   /* salen del agua y vuelven a entrar: nunca pasan por encima de los textos */
   cx.save(); cx.beginPath(); cx.rect(0, 0, W, borde[1] + 5 * dpr); cx.clip(); for (const s of saltan) if (s.on) pez(s.T, s.x, s.y, s.z, s.dx < 0, Math.cos(Math.PI * s.k) * 1.05, s.T.s * .95, t * 1.3); cero(); cx.restore();
   if (sandalia.v > 0 && HE['sandalia.webp']) { const k = 1 - sandalia.v, q = proj(.4, .3 + Math.sin(Math.PI * k) * 2, 2.9), g = t * 4; cx.setTransform(Math.cos(g), Math.sin(g), -Math.sin(g), Math.cos(g), q[0], q[1]); figura('sandalia', HE['sandalia.webp'], 0, 0, 0, q[2] / S); cero(); }
+  if (estr > .01) { const q = proj(luce[0], luce[1], 3), u = q[2] * estr; luz(ORO, q[0], q[1], 2.1 * u, 2.1 * u, .9); luz(EST, q[0], q[1], 1.3 * u, 1.3 * u, 1); luz(BLA, q[0], q[1], .8 * u, .8 * u, 1); luz(BLA, q[0], q[1], .5 * u, .5 * u, 1); cx.globalAlpha = 1; }
   cx.globalCompositeOperation = 'lighter'; for (const b of bur) if (b.l > 0) { const q = proj(b.x, b.y, b.z), d = .095 * q[2]; if (q[1] > -20 && q[1] < H + 20) luz(b.c, q[0], q[1], d, d, b.l / b.L); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
 }
 function barca() {
@@ -199,7 +201,7 @@ mide(); P.hero = persona('hero', .4, 0, -.05); P.kids = persona('kids', -.78, 0,
 /* lo primero que se ve: el lago, la barca y los dos. Lo demás entra solo cuando llega */
 await Promise.all(['cielo.jpg', 'lago-kids.jpg', 'abajo-kids.jpg', 'barca.webp', 'borda.webp', 'kids-quieto.webp', 'hero-quieto.webp'].map(abre));
 orden.push('kids-quieto', 'hero-quieto'); rama = 'kids'; trae(); portada(); camY = .55; if (!o.foto) paso(.016); dibuja(); pide(cuadro); pm({ q: 'vivo' });
-function trae() { TIPO.forEach((T, k) => abre('pez-kids' + k + '.webp').catch(() => {})); ['sandalia.webp', 'cielo-noche.jpg', 'lago-noche.jpg'].forEach(n => abre(n).catch(() => {})); ['saluda', 'rie', 'festeja'].forEach(a => ['kids', 'hero'].forEach(k => baja_(k + '-' + a + '.webp').catch(() => {}))); }
+function trae() { TIPO.forEach((T, k) => abre('pez-kids' + k + '.webp').catch(() => {})); abre('sandalia.webp').catch(() => {}); ['cielo-noche', 'lago-noche', 'cielo-dia', 'lago-dia'].forEach(n => baja_(n + '.jpg').catch(() => {})); ['saluda', 'rie', 'festeja'].forEach(a => ['kids', 'hero'].forEach(k => baja_(k + '-' + a + '.webp').catch(() => {}))); }
 return m => { latido = performance.now(); switch (m.q) {
   case 'toca': toca(m.x, m.y); break; case 'mueve': dedoX = mundoX(m.x); break; case 'suelta': suelta(); break;
   case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;

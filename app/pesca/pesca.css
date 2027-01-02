@@ -30,6 +30,8 @@ body.khpesca .v3rot,body.khpesca .v3lobby{display:none!important}
 .kp-bu{position:absolute;inset:60% 0 0;overflow:hidden;pointer-events:none}.kp-bu i{position:absolute;bottom:-20px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffc,#cfefff55 60%,#cfefff22);animation:kpBu 6s infinite linear;will-change:transform}
 .kp-bu i:nth-child(1){left:8%}.kp-bu i:nth-child(2){left:24%;animation-duration:8s;animation-delay:-3s;width:6px;height:6px}.kp-bu i:nth-child(3){left:39%;animation-delay:-4.4s}.kp-bu i:nth-child(4){left:55%;animation-duration:7s;animation-delay:-1.5s;width:6px;height:6px}.kp-bu i:nth-child(5){left:68%;animation-duration:9s;animation-delay:-6s}.kp-bu i:nth-child(6){left:81%;animation-delay:-2.2s;width:5px;height:5px}.kp-bu i:nth-child(7){left:93%;animation-duration:7.5s;animation-delay:-5s}
 @keyframes kpBu{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:.9}50%{transform:translate3d(10px,-21vh,0)}90%{opacity:.7}100%{transform:translate3d(-4px,-42vh,0);opacity:0}}
+/* Kids es siempre de día: la barra, del azul del cielo */
+#kp.kids .kp-hud{background:#0f4f8fe0}
 /* Hero */
 #kp.hero .kp-car .kp-b.va{background:linear-gradient(#f6dc9c,#b98a45);color:#2a1608;box-shadow:inset 0 0 0 1px #fff3d0,0 0 18px #e9bf6a66;font-size:20px}
 #kp.hero .kp-hud{background:#120a1ee0;box-shadow:0 1px 0 #b98a45}
