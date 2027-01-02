@@ -6,7 +6,7 @@
 const base = new URL('./', import.meta.url).href, $c = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 const PEZ = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M2 5l9 9-9 9c-1-6-1-12 0-18zM9 14C14 4 29 2 38 14 29 26 14 24 9 14z" fill="#ffcf5a"/><circle cx="30" cy="12" r="2.2" fill="#3a1b04"/></svg>';
 const HERO = { '¡Racha!': 'Buena racha', '¡Imparable!': 'Nada la frena', '¡Dorado!': 'Pez dorado', '¡Qué pesca!': 'Buena pesca', '¡Tremendo!': 'Gran pesca', '¡Increíble!': 'Pesca enorme', '¡Una sandalia!': 'Una sandalia', '¡Se escaparon!': 'Se escaparon', '¡Viene pesadísima!': 'Está pesada. No la sueltes', '¡La red sube llena!': 'La red sube llena' };
-let K = null, modo = '', rama = 'kids', finR = null, AC = null, sal = null, mus = null, latT = 0;
+let K = null, modo = '', rama = 'kids', AC = null, sal = null, mus = null, latT = 0;
 const marca = k => { try { if (window.khMarca) window.khMarca(k); else (window.khCola = window.khCola || []).push(k); } catch (e) {} };
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), SAF = IOS || (/AppleWebKit/.test(UA) && !/Chrom(e|ium)|Android/.test(UA));
 const pide = (() => { /* la portada limpia la dirección: se mira la de cuando se abrió la página */ try { const nv = performance.getEntriesByType('navigation')[0]; return new URL((nv && nv.name) || location.href).searchParams.get('pesca'); } catch (e) { return null; } })();
@@ -74,7 +74,6 @@ function llega(m) {
     case 'tira': K.ti.hidden = m.v == null; if (m.v != null) K.ti.firstChild.style.width = m.v * 100 + '%'; break;
     case 'carga': barra(m.f); break;
     case 'llena': marca('pesca-llena'); break; case 'peor': window.__pausas = [Math.round(m.v), Math.round(K.peor || 0)]; marca('red-' + letra(m.v)); marca('hoja-' + letra(K.peor || 0)); break; case 'estado': if (K.est) K.est(m); break;
-    case 'fin': if (finR) finR(); break;
   }
 }
 /* para saber si se tildó (queda en el contador anónimo de pasos): la pausa más larga de la red y la de la página, de la a (nada) a la g (más de 5 s) */
@@ -116,12 +115,12 @@ export function une(U, r, primera) {
   U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo: es una sola vez'); } };
   U.arm = function (n) { arm.call(U, n); const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
   U.close = function () { if (fuera) return; fuera = true; ob.disconnect(); if (K !== k || modo !== 'carga') { close.call(U); return; }
-    k.t.textContent = '¡El mundo está listo!'; k.s.textContent = ''; k.car.classList.add('ya'); barra(1); manda({ q: 'listo' });
-    let ya = false; const va = () => { if (ya) return; ya = true; close.call(U); if (K === k) { k.el.classList.add('chau'); if (mus) { const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0) { clearInterval(t); m.pause(); } }, 60); mus = null; } setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
-    finR = va; k.pie.innerHTML = ''; k.pie.appendChild(boton('Entrar', va)); setTimeout(va, primera && k.habla ? 11000 : 2500); };
+    barra(1); manda({ q: 'listo' });
+    let ya = false; const va = () => { if (ya) return; ya = true; marca('entra'); close.call(U); if (K === k) { k.el.classList.add('chau'); if (mus) { const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0) { clearInterval(t); m.pause(); } }, 60); mus = null; } setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
+    k.pie.innerHTML = ''; /* no entra solo (pedido de Gui, 2/1/2027: «no te da tiempo para pescar»): el botón va arriba, donde estaba la barra, y se pesca hasta que lo toque */ const b = boton('Entrar al mundo', va, 'va'); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M3 2.5v19L18 12z"/></svg>'); k.car.replaceChildren(b); if (!k.quieto) cartel('¡El mundo está listo!'); };
 }
 export function quita() {
-  modo = ''; finR = null; document.body.classList.remove('khpesca'); clearInterval(latT); removeEventListener('resize', tam); removeEventListener('pointerdown', toca, true); removeEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => removeEventListener(k, suelta, true)); removeEventListener('blur', suelta); removeEventListener('keydown', tecla); removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', oculta);
+  modo = ''; document.body.classList.remove('khpesca'); clearInterval(latT); removeEventListener('resize', tam); removeEventListener('pointerdown', toca, true); removeEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => removeEventListener(k, suelta, true)); removeEventListener('blur', suelta); removeEventListener('keydown', tecla); removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', oculta);
   if (mus) { mus.pause(); mus = null; } if (AC) { const a = AC; AC = null; setTimeout(() => a.close().catch(() => {}), 1500); }
   if (!K) return; const k = K; K = null; clearTimeout(k.red); clearTimeout(k.gt); if (k.ob) k.ob.disconnect(); if (k.pill) k.pill.remove(); if (k.habla) k.habla({ q: 'chau' }); if (k.w) setTimeout(() => k.w.terminate(), 400); k.el.remove();
 }
