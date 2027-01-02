@@ -34,6 +34,7 @@
   function mira() {
     if (A.loggedIn()) { if (D) D.close(); return; }
     if (document.hidden) return;
+    if (window.HABITAT_VIENDO && window.HABITAT_VIENDO()) return; // en un subdominio: primero se sabe si ya hay una cuenta abierta en la web
     if (!hay()) { try { var z = otro(), u = Math.max(+(sessionStorage.getItem('hb-uso') || 0), Math.min(z, TOPE - 1)) + 1; sessionStorage.setItem('hb-uso', u); if (u % 10 === 0) localStorage.setItem('hb-uso', Math.max(u, z) + '|' + Date.now()); if (u < TOPE) return; localStorage.setItem('hb-muro', '1'); } catch (e) { return; } }
     if (D && D.open) return;
     // si está escribiendo, se espera a que haga una pausa (como mucho, un minuto)

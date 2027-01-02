@@ -29,7 +29,7 @@ const manda = async (ruta: string, body: unknown) => {
   if (!r.ok) throw new Error(ruta.split("/").slice(-2).join("/") + " " + r.status);
   return r.json();
 };
-type Pase = { sessionToken?: string; identity?: { id?: string; createdDate?: string; email?: { address?: string }; status?: { name?: string; reasons?: string[] }; factors?: unknown[] } };
+type Pase = { sessionToken?: string; identity?: { id?: string; revision?: string | number; createdDate?: string; email?: { address?: string; isVerified?: boolean }; status?: { name?: string; reasons?: string[] }; } };
 type Socio = { id: string; loginEmail?: string; loginEmailVerified?: boolean; status?: string };
 /** La cuenta de Habitat con ese mail. El filtro de Wix no distingue mayúsculas; acá se compara entero. */
 async function cuenta(email: string): Promise<Socio | undefined> {
@@ -92,13 +92,13 @@ async function entra(request: Request): Promise<Fin> {
       const r = await pase(m.loginEmail || p.email, {});
       return suya(r) && r.identity?.id === m.id && r.identity?.status?.name === "ACTIVE" ? { b: { s: r.sessionToken, nueva: false }, como: "entro" } : noCierra();
     }
-    // Cuenta nueva, en dos pasos. El primero no confirma el mail: si resulta que la cuenta ya existía (otra persona pudo registrarla con una contraseña
-    // suya y la búsqueda todavía no la mostraba), se sigue por Wix sin haberla confirmado. Recién con la cuenta vacía y del momento se da el mail por confirmado.
+    // Cuenta nueva: se crea con su nombre y su mail confirmado, en un solo pedido. Wix confirma el mail solo al crearla: si la cuenta ya existía (otra persona
+    // pudo registrarla con una contraseña suya y la búsqueda todavía no la mostraba), queda sin confirmar o con más de una revisión, y se sigue por Wix.
+    // «factors» no sirve para distinguirlas: Wix le pone una contraseña interna a toda cuenta nueva (comprobado el 2/1/2027).
     const perfil = { ...(p.nombre ? { firstName: p.nombre, nickname: [p.nombre, p.apellido].filter(Boolean).join(" ") } : {}), ...(p.apellido ? { lastName: p.apellido } : {}), ...(p.foto ? { picture: p.foto } : {}) };
-    const a = await pase(p.email, {}), i = a.identity || {}, espera = (i.status?.reasons || []).every((x) => x === "PENDING_EMAIL_VERIFICATION_REQUIRED");
-    if (!suya(a) || !i.id || (i.factors || []).length || !(Math.abs(Date.now() - Date.parse(i.createdDate || "")) < 6e4) || (i.status?.name !== "ACTIVE" && !(i.status?.name === "PENDING" && espera))) return noCierra();
-    const b = await pase(p.email, { verifyEmail: true, profile: perfil });
-    return suya(b) && b.identity?.id === i.id && !(b.identity?.factors || []).length && b.identity?.status?.name === "ACTIVE" ? { b: { s: b.sessionToken, nueva: true }, como: "entro cuenta nueva" } : noCierra();
+    const a = await pase(p.email, { verifyEmail: true, profile: perfil }), i = (a.identity || {}) as NonNullable<Pase["identity"]>;
+    const recien = i.email?.isVerified === true && Number(i.revision ?? 1) === 0 && Math.abs(Date.now() - Date.parse(i.createdDate || "")) < 6e4;
+    return suya(a) && !!i.id && recien && i.status?.name === "ACTIVE" ? { b: { s: a.sessionToken, nueva: true }, como: "entro cuenta nueva" } : noCierra();
   } catch (e) {
     if (e instanceof NoVale) { console.warn("google-ingreso", e.message); return { b: { error: "google", wix: 1 }, status: 401, como: "google " + e.message }; }
     console.error("google-ingreso", String((e as Error)?.message || e).slice(0, 200));
