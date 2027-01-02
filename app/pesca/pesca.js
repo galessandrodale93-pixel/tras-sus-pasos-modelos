@@ -120,7 +120,7 @@ export function une(U, r, primera) {
     const callaMusica = () => { if (!mus) return; const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0 || IOS) { clearInterval(t); m.pause(); } }, 60); mus = null; modo = 'fin'; };
     /* un solo toque: última red llena, después el corto si ya bajó y todavía no lo vio, y el mundo. Si el dibujo no contesta, entra igual */
     let ya = false, paso = false; const sigue = () => { if (paso) return; paso = true; clearTimeout(tope); callaMusica(); if (K === k && k.corto) k.corto.pasa(k.el, () => { if (k.habla) k.habla({ q: 'chau' }); k.habla = null; }).then(entra, entra); else entra(); }; let tope = 0;
-    const va = () => { if (ya) return; ya = true; marca('entra'); if (k.corto) k.corto.permiso(); if (K !== k || !k.habla || k.quieto) { sigue(); return; } k.el.classList.add('fin'); k.fin = sigue; manda({ q: 'final' }); tope = setTimeout(sigue, 8000); };
+    const va = () => { if (ya) return; ya = true; marca('entra'); if (k.corto) k.corto.permiso(); if (K !== k || !k.habla || k.quieto) { sigue(); return; } k.el.classList.add('fin'); k.fin = sigue; manda({ q: 'final' }); tope = setTimeout(sigue, 80000); };
     k.pie.innerHTML = ''; /* no entra solo (pedido de Gui, 2/1/2027: «no te da tiempo para pescar»): el botón va arriba, donde estaba la barra, y se pesca hasta que lo toque */ const b = boton('Entrar al mundo', va, 'va'); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M3 2.5v19L18 12z"/></svg>'); k.car.replaceChildren(b); if (!k.quieto) cartel('¡El mundo está listo!'); };
 }
 export function quita() {
