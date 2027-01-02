@@ -11,3 +11,14 @@ test('el código de sala admite pegarlo con guiones o espacios',()=>{
   const m=/placeholder="Sí, es este"/.exec(src);assert.ok(m);const t=src.slice(m.index-40,m.index);assert.ok(+/maxlength="(\d+)"/.exec(t)[1]>=8);
   assert.equal('ab1-2cd '.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6),'AB12CD');
 });
+test('«Probar de nuevo» vuelve con el mismo modo, una sola vez y solo en la misma rama',()=>{
+  const m=new Map(),ss={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+  const f=new Function('sessionStorage','window','KHMODO','current',linea('otraGuarda')+linea('otraVez')+';return[otraGuarda,otraVez];');
+  const K={k:'amigos',code:'ABC123',crear:false,ya:1},[g,v]=f(ss,{KHMODO:K},K,{rama:'ados'});
+  g();assert.deepEqual(v('ados'),{k:'amigos',code:'ABC123',crear:false});assert.equal(v('ados'),null);g();assert.equal(v('kids'),null);
+});
+test('si el mundo ya estaba armado, el modo recién elegido se aplica una vez',()=>{
+  const w=fs.readFileSync(new URL('../walk3d.js',import.meta.url),'utf8'),i=w.indexOf('function modoVuelve('),l=w.slice(i,w.indexOf('\n',i));let n=0,a=0;
+  const MODO={k:'solo'},win={KHMODO:{k:'multi',code:'',crear:false}},f=new Function('window','MODO','modoAplicar','mpAuto',l+';return modoVuelve;')(win,MODO,()=>n++,()=>a++);
+  f();f();assert.equal(MODO.k,'multi');assert.equal(n,1);assert.equal(a,2);
+});
