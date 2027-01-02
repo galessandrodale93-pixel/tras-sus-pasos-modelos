@@ -123,7 +123,7 @@ function paso(dt) {
     rT -= dt; if (rT <= 0) racha = 0; for (const p of peces) if (p.e === 0) { const dx = nx - p.x, dy = ny - p.y; if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.45) { p.x += dx * dt * 3; } if (Math.abs(dx) < .95 && dy > -.55 && dy < .5) atrapa(p); }
     if (ny >= -.25) llega(); }
   if (M === 'sube') { tf += dt; ny = sua(ny, .5, 5, dt); if (tf > 1.5 + Math.min(1.1, sub.length * .05)) { M = 'listo'; } }
-  if (M === 'final') { const a = tf; tf += dt * .1; const s1 = BAJA + SUBE, k = tf < BAJA ? 0 : escalon(tf, BAJA, s1); nx = lerp(nx0, .3, escalon(tf, 0, BAJA)) + (colma && tf < s1 ? Math.sin(t * 9) * .05 : 0); ny = tf < BAJA ? lerp(ny0, -3.6, escalon(tf, 0, BAJA)) : tf < s1 ? lerp(-3.6, -.5, k) : sua(ny, .16, 7, dt);
+  if (M === 'final') { const a = tf; tf += dt; const s1 = BAJA + SUBE, k = tf < BAJA ? 0 : escalon(tf, BAJA, s1); nx = lerp(nx0, .3, escalon(tf, 0, BAJA)) + (colma && tf < s1 ? Math.sin(t * 9) * .05 : 0); ny = tf < BAJA ? lerp(ny0, -3.6, escalon(tf, 0, BAJA)) : tf < s1 ? lerp(-3.6, -.5, k) : sua(ny, .16, 7, dt);
     if (!colma && tf > BAJA * .7) colmada(); if (a < s1 && tf >= s1) asoma(); if (colma && R() < .7) gota((R() - .5) * 2, ny + R(), 3, R() - .5, 1.5, tf < s1 ? -1 : 2, .9, tf < s1 ? BL : ORO); if (a < FIN && tf >= FIN) pm({ q: 'fin' }); }
   VE.red = M !== 'portada'; const lleno = colma && M === 'final'; abre_ = sua(abre_, lleno ? 1.25 : M === 'baja' ? .55 : 1, 9, dt); hondo = sua(hondo, lleno ? 1.5 : .95 + Math.min(.5, cargaRed.length * .03), 5, dt);
   /* peces */
