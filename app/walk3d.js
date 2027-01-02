@@ -1758,7 +1758,7 @@ function lobbyTier() { let manual = false; try { const m = localStorage.getItem(
 async function lobby() {
   const kid = G().branch !== 'ados'; if (window.KHMODO) { Object.assign(MODO, window.KHMODO); window.KHMODO.ya = 1; } /* ya se eligió en «¿Cómo querés jugar?» (game.js) */ const U = lobbyUI(kid); { const c0 = U.close; U.close = function () { c0.call(U); const f = U.fin; U.fin = null; if (f) f(); }; } /* lo que tiene que pasar recién cuando la sala se corrió de adelante: los avisos de la sala de amigos quedaban tapados */
   /* mientras carga, la pesca en el lago tapa la sala (app/pesca): lo que la sala diga o pregunte sale ahí */
-  try { const pz = await withTO(import(new URL('./pesca/pesca.js', import.meta.url).href), 6000, 'pesca'); if (pz.apta()) pz.une(U, kid ? 'kids' : 'hero', !Object.keys(G().P().done || {}).length); } catch (e) { console.warn('pesca', e); }
+  try { const pz = await withTO(import(new URL('./pesca/pesca.js', import.meta.url).href), 6000, 'pesca'); if (pz.apta()) pz.une(U, kid ? 'kids' : 'hero', G().primeraVez()); } catch (e) { console.warn('pesca', e); }
   U.prog(null, 'Preparando el mundo…');
   if (LOBBY.done || !('caches' in window)) { LOBBY.done = true; U.prog(null, 'Armando el mundo…'); return U; }
   let list = null, c = null, miss = [], files = [];

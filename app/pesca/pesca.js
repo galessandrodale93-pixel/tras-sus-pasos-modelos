@@ -1,9 +1,9 @@
 /* Portada y carga con la pesca en el lago. Lo que se lee, se toca y se escucha; el dibujo está en escena.js.
    - Portada y «¿Cómo querés jugar?» (game.js): el lago va de fondo y los peces que saltan se pueden tocar.
-   - Carga: se pesca con la red mientras el mundo baja y se arma, y después todo lo que se quiera. Al tocar «Entrar al mundo» la red baja una última vez y sube llena: atrás viene el corto (corto.js, solo Hero) o el mundo.
+   - Carga: se pesca con la red mientras el mundo baja y se arma, y después todo lo que se quiera. Se entra con el botón «Entrar al mundo». La primera vez la red baja una vez más y sube llena: atrás viene el corto (corto.js, solo Hero) o el mundo.
    Una cosa por vez: arriba la barra, debajo un solo cartel, y abajo de todo los botones cuando hacen falta. Nada se pisa con nada.
    Si los dibujos no bajan, queda la foto del lago con la misma barra: la sala vieja no vuelve a aparecer. Para apagarla: ?pesca=0 */
-import { corto } from './corto.js';
+import { corto, otra as verCorto } from './corto.js';
 const base = new URL('./', import.meta.url).href, $c = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 const PEZ = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M2 5l9 9-9 9c-1-6-1-12 0-18zM9 14C14 4 29 2 38 14 29 26 14 24 9 14z" fill="#ffcf5a"/><circle cx="30" cy="12" r="2.2" fill="#3a1b04"/></svg>';
 const HERO = { '¡Racha!': 'Buena racha', '¡Imparable!': 'Nada la frena', '¡Dorado!': 'Pez dorado', '¡Qué pesca!': 'Buena pesca', '¡Tremendo!': 'Gran pesca', '¡Increíble!': 'Pesca enorme', '¡Una sandalia!': 'Una sandalia', '¡Se escaparon!': 'Se escaparon', '¡La red sube llena!': 'La red sube llena' };
@@ -100,7 +100,7 @@ export const suena = () => { if (K) audio(); };
 export function elige(r, primera) { if (modo === 'carga') return true; if (!monta()) return false; audio(); empieza(r, primera); return true; }
 function empieza(r, primera) {
   rama = r; modo = 'carga'; document.body.classList.add('khpesca'); if (K.pill) { K.pill.remove(); K.pill = null; } if (K.ob) K.ob.disconnect();
-  K.fin = null; K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); pulso(K);
+  K.fin = null; K.nuevo = primera; K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); pulso(K);
   clearTimeout(K.red); const k = K; K.red = setTimeout(() => { if (K === k && modo === 'carga' && !K.une) quita(); }, 75000); /* nadie tomó la carga: no se queda tapando */
 }
 const boton = (t, f, c) => { const b = $c('button', 'kp-b' + (c ? ' ' + c : '')); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
@@ -113,14 +113,14 @@ export function une(U, r, primera) {
   let pie = ''; const espejo = () => { if (K !== k || fuera) return; const q = ['.lb-go', '.lb-alt'].flatMap(c => [...U.ov.querySelectorAll(c)]).filter((b, i, a) => !b.hidden && a.indexOf(b) === i), n = q.map(b => b.textContent).join('|'); if (n === pie) return; pie = n; k.pie.innerHTML = ''; if (!n) return; const t = U.note.textContent; if (t) k.pie.appendChild($c('p')).textContent = t; q.forEach((b, i) => k.pie.appendChild(boton(b.textContent, () => b.click(), i ? 'dos' : ''))); };
   const ob = new MutationObserver(espejo); ob.observe(U.ov, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'], characterData: true });
   U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo: es una sola vez'); } };
-  U.arm = function (n) { arm.call(U, n); if (r === 'hero' && !k.corto) k.corto = corto(); /* el mundo ya bajó: la conexión queda libre para el corto */ const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
+  U.arm = function (n) { arm.call(U, n); const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
   U.close = function () { if (fuera) return; fuera = true; ob.disconnect(); if (K !== k || modo !== 'carga') { close.call(U); return; }
-    barra(1); manda({ q: 'listo' });
+    barra(1); manda({ q: 'listo' }); const nuevo = k.nuevo || (r === 'hero' && verCorto); if (nuevo && r === 'hero') k.corto = corto();
     const entra = () => { close.call(U); if (K === k) { k.el.classList.add('chau'); setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
     const callaMusica = () => { if (!mus) return; const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0 || IOS) { clearInterval(t); m.pause(); } }, 60); mus = null; modo = 'fin'; };
-    /* un solo toque: última red llena, después el corto si ya bajó y todavía no lo vio, y el mundo. Si el dibujo no contesta, entra igual */
-    let ya = false, paso = false; const sigue = () => { if (paso) return; paso = true; clearTimeout(tope); callaMusica(); if (K === k && k.corto) k.corto.pasa(k.el, () => { if (k.habla) k.habla({ q: 'chau' }); k.habla = null; }).then(entra, entra); else entra(); }; let tope = 0;
-    const va = () => { if (ya) return; ya = true; marca('entra'); if (k.corto) k.corto.permiso(); if (K !== k || !k.habla || k.quieto) { sigue(); return; } k.el.classList.add('fin'); k.fin = sigue; manda({ q: 'final' }); tope = setTimeout(sigue, 8000); };
+    /* un solo toque. La primera vez: última red llena, en Hero el corto si bajó, y el mundo. Quien ya jugó entra directo. Si el dibujo no contesta, entra igual */
+    let ya = false, paso = false; const sigue = () => { if (paso) return; paso = true; clearTimeout(tope); callaMusica(); if (K === k && k.corto) k.corto.pasa(() => { if (k.habla) k.habla({ q: 'chau' }); k.habla = null; }).then(entra, entra); else entra(); }; let tope = 0;
+    const va = () => { if (ya) return; ya = true; marca('entra'); try { window.khEntro && window.khEntro(); } catch (e) {} if (k.corto) k.corto.permiso(k.el); if (!nuevo || K !== k || !k.habla || k.quieto) { sigue(); return; } k.el.classList.add('fin'); k.fin = sigue; manda({ q: 'final' }); tope = setTimeout(sigue, 8000); };
     k.pie.innerHTML = ''; /* no entra solo (pedido de Gui, 2/1/2027: «no te da tiempo para pescar»): el botón va arriba, donde estaba la barra, y se pesca hasta que lo toque */ const b = boton('Entrar al mundo', va, 'va'); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M3 2.5v19L18 12z"/></svg>'); k.car.replaceChildren(b); if (!k.quieto) cartel('¡El mundo está listo!'); };
 }
 export function quita() {
