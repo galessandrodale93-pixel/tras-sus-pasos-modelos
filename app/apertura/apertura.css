@@ -21,6 +21,8 @@ body.ape.ape-v #v3joy{visibility:hidden!important}
 .ape-b:focus-visible{outline:none}.ape-b:focus-visible i{box-shadow:0 0 0 5px #fff}
 .ape-film .ape-b{top:auto;bottom:calc(9% + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px)}
 .ape-film .ape-b.on{transform:translate(-50%,0)}
+/* sobre el corto de la pesca: solo los subtítulos y el botón */
+.ape-enc{z-index:10001;background:none;pointer-events:none}.ape-enc .ape-b.on{pointer-events:auto}
 @keyframes ape-o{from{transform:scale(1);opacity:.85}to{transform:scale(1.75);opacity:0}}
 .ape-run{pointer-events:none;z-index:8;transition:opacity .6s}
 .ape-run .ape-x{pointer-events:auto}

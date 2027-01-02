@@ -24,7 +24,7 @@ export function corto() {
       marca('corto');
       const b = boton('kp-salta', 'Saltar'), o = boton('kp-oir', 'Con sonido'); c.append(b); if (mudo) c.append(o); requestAnimationFrame(() => c.classList.add('ve')); setTimeout(tapa, 600);
       const sigue = () => { if (!document.hidden) v.play().catch(() => {}); }, oculta = () => document.hidden ? v.pause() : sigue(); document.addEventListener('visibilitychange', oculta); c.onclick = () => { if (v.paused) sigue(); }; o.onclick = () => { v.muted = false; o.remove(); };
-      await new Promise(ok => { let u = -1, q = 0; const t = setInterval(() => { if (document.hidden) return; if (v.currentTime !== u) { u = v.currentTime; q = 0; } else if (++q > 12) fin('corto-traba'); }, 500), fin = k => { clearInterval(t); marca(k); ok(); }; v.onended = () => fin('corto-fin'); v.onerror = () => fin('corto-traba'); b.onclick = e => { e.stopPropagation(); fin('corto-salta'); }; });
+      await new Promise(ok => { let u = -1, q = 0; const t = setInterval(() => { if (document.hidden || v.ended) return; if (v.currentTime !== u) { u = v.currentTime; q = 0; } else if (++q > 12) fin('corto-traba'); }, 500), fin = k => { clearInterval(t); marca(k); ok(); }; const H = window.KHA && window.KHA.on && window.KHA.enCorto; /* atrás viene la corrida (app/apertura): subtítulos, y al final el botón «Correr», que es lo que lo cierra */ if (H) H(v, b, () => fin('corto-fin')); v.onended = () => { if (!H) fin('corto-fin'); }; v.onerror = () => fin('corto-traba'); b.onclick = e => { e.stopPropagation(); fin('corto-salta'); }; });
       document.removeEventListener('visibilitychange', oculta); v.pause(); setTimeout(suelta, 800);
     } };
 }

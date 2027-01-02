@@ -13,10 +13,10 @@ const $c = (t, c, h) => { const e = document.createElement(t); if (c) e.classNam
 const marca = k => { try { if (window.khMarca) window.khMarca(k); else (window.khCola = window.khCola || []).push(k); } catch (e) {} };
 const LLAMA = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M33 5c3 10 15 15 15 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 4 4 6 6 7 2-6 3-12 3-19z" fill="currentColor"/><path d="M32 33c2 5 7 7 7 13a7 7 0 0 1-14 0c0-5 5-8 7-13z" fill="#FFD986"/></svg>';
 const CORRE = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="41" cy="11" r="6" fill="currentColor" stroke="none"/><path d="M35 23 25 38l11 7-3 14M25 38l-6 9H7M35 23l-13-1-7 9M35 23l8 10 10-1"/></svg>';
-const K = window.KHA = { on: false, tapa: false, calla: false, paso: '' };
+const K = window.KHA = { on: false, tapa: false, calla: false, paso: '', corto: 0, listo: 0 };
 let W = null, S = null, T = null, A = null, css = null;
 
-export function toca(P) { const nv = performance.getEntriesByType('navigation')[0], q = new URL((nv && nv.name) || location.href).searchParams.get('apertura'); /* la portada limpia la dirección: se mira la de cuando se abrió */ if (q === '0') return false; if (q === '1') return true; const i = P.inicio; return !Object.keys(P.done || {}).length && !!(i ? i.on && !i.fin && !i.g && i.ap !== 2 : true); }
+export function toca(P, nuevo) { const nv = performance.getEntriesByType('navigation')[0], q = new URL((nv && nv.name) || location.href).searchParams.get('apertura'); /* la portada limpia la dirección: se mira la de cuando se abrió */ if (q === '0') return false; if (q === '1') return true; const i = P.inicio; return !Object.keys(P.done || {}).length && !!(i ? i.on && !i.fin && !i.g && i.ap !== 2 && (i.ap === 1 || nuevo) : nuevo); } /* nuevo: nunca entró (game.js, yaEntro); ap 1: vio el corto y se fue antes de llegar a la casa */
 /* los estilos y el video se piden antes, mientras se arma el mundo */
 export function prepara() { if (css) return; css = $c('link'); css.rel = 'stylesheet'; css.href = new URL('./apertura.css', import.meta.url).href; document.head.appendChild(css); }
 const calidad = () => { const c = navigator.connection || {}, t = matchMedia('(pointer: coarse)').matches; if (c.saveData || /2g|3g/.test(c.effectiveType || '') || c.downlink < 2) return 360; return t || navigator.deviceMemory < 4 || c.downlink < 5 ? 480 : innerWidth * devicePixelRatio > 1700 ? 1080 : 720; };
@@ -24,28 +24,38 @@ const parado = () => W && W.parado();
 
 /* w: lo que presta el mundo (walk3d.js). Devuelve cuando terminó todo */
 export async function abre(w) {
-  W = w; S = w.S; T = w.THREE; const I = w.inicio(), yo = S; if (!toca(w.P())) return false;
-  K.on = true; document.body.classList.add('ape', 'ape-v'); prepara();
+  W = w; S = w.S; T = w.THREE; const I = w.inicio(), yo = S; 
+  K.on = true; K.corto = K.listo = 0; K.enCorto = enCorto; document.body.classList.add('ape', 'ape-v'); prepara();
   try {
-    arma(); marca('ap-llega'); const f = film(I.ap === 1);
+    arma(); marca('ap-llega'); const visto = I.ap === 1, f = film(visto);
     await sinNada(); if (W.viva() !== yo) throw 0;
-    await f.corre(); if (W.viva() !== yo) throw 0;
+    if (!K.corto) await f.corre(); K.listo = 1; if (W.viva() !== yo) throw 0;
     I.ap = 1; W.save(); await pronto(); if (W.viva() !== yo) throw 0; await corrida(f); if (W.viva() !== yo) throw 0;
     I.ap = 2; W.save(); await historia(); marca('ap-fin');
   } catch (e) { if (e) { console.warn('apertura', e); marca('ap-falla'); } I.ap = I.ap || 2; }
   cierra(); return true;
 }
 /* la pesca de la carga y la sala se van primero; el corto ya espera negro debajo */
-const sinNada = () => new Promise(q => { const t0 = Date.now(), v = () => { if ((!document.querySelector('#kp:not(.chau),.v3lobby:not(.off):not(.out)') || Date.now() - t0 > 20000) && !parado()) q(); else setTimeout(v, 120); }; v(); });
+const sinNada = () => new Promise(q => { const v = () => { if (!document.querySelector('#kp:not(.chau),.v3lobby:not(.off):not(.out)') && !parado()) q(); else setTimeout(v, 120); }; v(); });
 
 /* el mundo muestra lo nuevo recién a los 1,5 s de empezar a dibujarlo: se espera eso detrás del negro, así la lluvia y las lámparas están desde el primer instante (con el botón a la vista ya pasó) */
 const pronto = () => new Promise(q => { const t0 = Date.now(), v = () => { if (!A || (A.fr > 7 && A.v0 && Date.now() - A.v0 > 1900) || Date.now() - t0 > 5000) q(); else setTimeout(v, 80); }; v(); });
 
-/* ---------- el corto ---------- */
+/* el corto que sale de la red llena (app/pesca/corto.js) es el de siempre, en español. Acá se le suman los subtítulos y, cuando está terminando, el botón «Correr» que flota. Solo si ese no toca (inglés, portugués, o un aparato sin la pesca) se usa el de abajo */
+function enCorto(v, salta, cierraCorto) {
+  K.corto = 1; try { const I = W.inicio(); I.ap = 1; W.save(); } catch (e) {}
+  const el = $c('div', 'ape ape-film ape-enc', `<p class="ape-sub" aria-live="polite"></p><button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`), sb = el.querySelector('.ape-sub'), b = el.querySelector('.ape-b'); document.body.appendChild(el); let ult = '', fin = false;
+  const ya = () => { if (fin) return; fin = true; marca('ap-corre'); sale(); cierraCorto(); }, sale = () => { clearInterval(t); removeEventListener('keydown', tecla); el.remove(); K.listo = 1; }, tecla = e => { if (b.classList.contains('on') && /^(Enter|Space|KeyE|KeyW|ArrowUp)$/.test(e.code)) { e.preventDefault(); ya(); } };
+  b.onclick = e => { e.stopPropagation(); ya(); }; addEventListener('keydown', tecla);
+  const t = setInterval(() => { if (!v.isConnected) return sale(); const c = v.currentTime, s = v.ended ? null : SUBS.find(q => c >= q[0] && c < q[1]), tx = s ? s[2] : ''; if (tx !== ult) { ult = tx; if (tx) sb.textContent = tx; sb.classList.toggle('on', !!tx); }
+    if ((c >= BOTON || v.ended) && !b.classList.contains('on')) { K.listo = 1; /* el mundo vuelve a dibujarse seguido: cuando toca ya está fluido */ salta.hidden = true; salta.style.display = 'none'; b.classList.add('on'); } }, 100);
+}
+
+/* ---------- el corto de respaldo ---------- */
 function film(visto) {
   const el = $c('div', 'ape ape-film', `<video playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><p class="ape-sub" aria-live="polite"></p><button type="button" class="ape-x">Saltar ›</button><button type="button" class="ape-b"><i>${CORRE}</i><b>Correr</b></button>`);
   document.body.appendChild(el); const v = el.querySelector('video'), sb = el.querySelector('.ape-sub'), x = el.querySelector('.ape-x'), b = el.querySelector('.ape-b'); let fin = null, listo = false, tope = 0, ult = '', rel = 0;
-  if (!visto) v.src = `https://video.wixstatic.com/video/${VID}/${calidad()}p/mp4/file.mp4`;
+  const baja = () => { v.src = `https://video.wixstatic.com/video/${VID}/${calidad()}p/mp4/file.mp4`; };
   const muestra = () => { if (listo) return; listo = true; K.tapa = false; /* el mundo se vuelve a dibujar atrás: cuando se toca ya está fluido */ x.hidden = true; b.classList.add('on'); try { b.focus({ preventScroll: true }); } catch (e) {} };
   const sale = como => { if (!fin) return; const f = fin; fin = null; clearInterval(rel); removeEventListener('keydown', tecla); K.tapa = false; marca(como); f(); };
   const tecla = e => { if (!listo || !/^(Enter|Space|KeyE|KeyW|ArrowUp)$/.test(e.code)) return; e.preventDefault(); sale('ap-corre'); };
@@ -53,7 +63,7 @@ function film(visto) {
   return { el,
     corre: () => new Promise(q => {
       fin = q; addEventListener('keydown', tecla); if (visto) { muestra(); return; }
-      K.tapa = true; K.calla = true; const t0 = Date.now(); let ant = -1, quieto = 0;
+      baja(); K.tapa = true; K.calla = true; const t0 = Date.now(); let ant = -1, quieto = 0;
       const dale = () => { const p = v.play(); if (p) p.catch(er => { if (!er || er.name !== 'NotAllowedError') return; /* sin un toque previo el navegador no deja sonar: se pide uno */ if (!v.paused || v.dataset.pide) return; v.dataset.pide = 1; const o = $c('button', 'ape-b on', `<i><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 14l28 18-28 18z" fill="currentColor"/></svg></i><b>Empezar</b>`); o.type = 'button'; el.appendChild(o); o.onclick = () => { o.remove(); delete v.dataset.pide; quieto = Date.now(); dale(); }; }); };
       quieto = t0; dale(); v.onplaying = () => { if (!tope) { tope = 1; marca('ap-video'); } };
       v.onended = muestra; v.onerror = () => { marca('ap-sinvideo'); muestra(); };
