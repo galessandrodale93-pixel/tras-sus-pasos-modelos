@@ -24,7 +24,7 @@ const A0=pr(0,-.28,0);
 P.hero.o.visible=P.kids.o.visible=false; solo(X.barca); await hoja('barca',[await chica(pinta())],A0);
 { const no=new THREE.Vector3(-.2955,0,.955); ren.clippingPlanes=[new THREE.Plane(no,-.34)]; X.lam.visible=false; await hoja('borda',[await chica(pinta())],A0); ren.clippingPlanes=[]; X.lam.visible=true; }
 /* personajes: parados en el lugar 0; en la barca se corren a donde haga falta */
-const AN={quieto:['Idle_Loop',0,2.5,20,1],tira:['M_Throw',0,1.44,18,0],sube:['M_Pulling_A_Rope',.3,2.5,18,1],fuerza:['M_Pull_Heavy_Object',0,1.1,12,1],festeja:['M_Cheering',0,2.9,18,1],rie:['M_Laughing',0,1.8,18,0],saluda:['M_Waving',0,.55,9,1],mira:['M_Looking_Around',0,4,18,0]};
+const AN={quieto:['Idle_Loop',0,2.5,20,1],tira:['M_Throw',0,1.44,18,0],sube:['M_Pulling_A_Rope',.3,2.5,18,1],fuerza:['M_Pull_Heavy_Object',0,1.1,12,1],festeja:['M_Cheering',0,2.9,28,1],rie:['M_Laughing',0,1.8,18,0],saluda:['M_Waving',0,.55,9,1],mira:['M_Looking_Around',0,4,18,0]};
 info.anim={}; for(const k in AN)info.anim[k]={d:+(AN[k][2]-AN[k][1]).toFixed(2),n:AN[k][3],loop:AN[k][4]};
 if(!process.env.SIN_GENTE)for(const r of (process.env.RAMA?[process.env.RAMA]:['kids','hero'])){ const p=P[r]; X.casco.visible=X.lam.visible=false; P.kids.o.visible=r==='kids';P.hero.o.visible=r==='hero'; p.o.position.set(0,r==='kids'?.42:.2,0); p.o.rotation.y=.12; solo(X.barca);
   for(const k in AN){ const [cl,a,b,n]=AN[k]; const M=[]; for(const q in p.A)p.A[q].stop(); const ac=p.A[cl]; ac.reset().setEffectiveWeight(1).play(); 
