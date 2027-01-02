@@ -87,7 +87,7 @@ export function portada() {
   if (K.ob) K.ob.disconnect(); K.ob = new MutationObserver(() => { if (v.hidden && modo === 'portada') setTimeout(() => { if (v.hidden && modo === 'portada') quita(); }, 0); }); K.ob.observe(v, { attributes: true, attributeFilter: ['hidden'] });
 }
 /* cuánto sube el lago para dejarle lugar a las opciones (game.js, lagoAlto) */
-let alto = 0; export const sube = v => { alto = v; manda({ q: 'sube', v }); };
+let alto = 0; /* si la barca sube hasta el cartelito de arriba, el cartelito se guarda */ export const sube = v => { alto = v; document.body.classList.toggle('kpalto', v > innerHeight * .13); manda({ q: 'sube', v }); };
 /* el primer toque deja sonar la música */
 export const suena = () => { if (K) audio(); };
 

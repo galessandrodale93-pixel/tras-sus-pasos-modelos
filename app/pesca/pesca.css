@@ -44,3 +44,5 @@ body.khpesca .v3rot,body.khpesca .v3lobby{display:none!important}
 @media (min-aspect-ratio:1/1){.kp-hud{grid-template-columns:minmax(0,620px) auto;justify-content:center}}
 @media (max-height:480px){.kp-hud{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:5px}.kp-car p{font-size:15px}.kp-n{font-size:16px}.kp-car i{height:11px;margin:3px 0 1px}.kp-s{font-size:12px;line-height:15px;min-height:15px}.kp-av{padding-top:6px;min-height:40px}.kp-ay{font-size:19px}.kp-gr{font-size:27px}.kp-pts{font-size:21px}.kp-pts svg{width:25px}.kp-ti{margin-top:6px;height:16px}.kp-pie{padding-top:4px;padding-bottom:max(10px,env(safe-area-inset-bottom))}.kp-b{min-height:46px;font-size:17px}#kp.hero .kp-ay{font-size:17px}#kp.hero .kp-gr{font-size:23px}#kp.hero .kp-car p{font-size:14px}#kp.hero .kp-car i{height:7px;margin:4px 0 3px}}
 @media (prefers-reduced-motion:reduce){.kp-ay.late,.pum,.kp-bu i{animation:none}.kp-bu{display:none}}
+
+body.kpalto .kp-pill{visibility:hidden}
