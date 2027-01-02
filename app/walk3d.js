@@ -2435,6 +2435,7 @@ function fullHint() {
 }
 // iPhone: Safari no deja usar pantalla completa en páginas; una tarjeta (una sola vez) explica cómo instalarlo en el inicio
 function iosHint() {
+  if (aperOn()) { setTimeout(iosHint, 5000); return; }
   try { const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); if (!ios || navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || localStorage.getItem('tsp:a2hs')) return; localStorage.setItem('tsp:a2hs', '1'); } catch (e) { return; }
   const ua = navigator.userAgent, how = /CriOS/i.test(ua) ? 'tocá <b>Compartir</b> <span class="sh">⬆︎</span> (el ícono junto a la barra de direcciones) y elegí <b>«Agregar a pantalla de inicio»</b>' : /FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua) ? 'abrí este link en <b>Safari</b>, tocá <b>Compartir</b> <span class="sh">⬆︎</span> y elegí <b>«Agregar a inicio»</b>' : 'tocá <b>Compartir</b> <span class="sh">⬆︎</span> (abajo) y elegí <b>«Agregar a inicio»</b>';
   const el = document.createElement('div'); el.className = 'v3full ios'; el.innerHTML = `<span>📲</span><p>Para jugar en pantalla completa: ${how}. Después abrí <b>Kids &amp; Hero</b> desde el ícono.</p><button class="v3full-x" aria-label="Cerrar">✕</button>`;
@@ -4700,7 +4701,7 @@ function musGesture() { // en un toque del usuario: habilita la reproducción (i
 }
 function musTick() {
   const m = AU.mus; if (!m) return false; if (S && (S.hx ? 'hero' : 'kids') !== m.br) { m.adv.el.pause(); m.adv = musTrack(MUS[S.hx ? 'hero' : 'kids']); m.br = S.hx ? 'hero' : 'kids'; m.adv.primed = false; }
-  const arcOpen = !document.getElementById('arcade').hidden, shown = !document.getElementById('view3d').hidden && !arcOpen, pray = S && (S.pose === 'pray' || S.solemn === 2), on = AU.on && shown && !(S && S.solemn === 1), kidsMg = !!(m.mg && arcOpen); /* Gui: los minijuegos de Hero con la misma música que Kids */
+  const arcOpen = !document.getElementById('arcade').hidden, shown = !document.getElementById('view3d').hidden && !arcOpen, pray = S && (S.pose === 'pray' || S.solemn === 2), on = AU.on && shown && !(S && S.solemn === 1) && !(window.KHA && window.KHA.calla), kidsMg = !!(m.mg && arcOpen); /* Gui: los minijuegos de Hero con la misma música que Kids */
   if (!(pray ? m.pray : m.adv).ok && on) { if (m.adv.loop && !m.adv.ok) musFail(m.adv); return !pray && !!m.adv.loop && (m.adv.err || 0) <= 5; } /* mientras reintenta cargar la pista elegida queda en silencio; la música de reserva entra recién si falla del todo */
   m.adv.want = on && !pray ? (AU.speaking || AU.narr ? .22 : .55) : 0; m.pray.want = on && pray ? (AU.speaking || AU.narr ? .35 : .7) : 0; if (m.mg) m.mg.want = AU.on && kidsMg ? (AU.speaking || AU.narr ? .22 : .5) : 0;
   for (const t of [m.adv, m.pray, m.mg]) { if (!t) continue;
@@ -4925,7 +4926,7 @@ function sayCortado() {
   AU.voSay = false; AU.speaking = false; if (AU.prayVoice) AU.nextSay = 5; AU.resto = 1; clearTimeout(caption.t); caption.t = setTimeout(() => { AU.resto = 0; caption(null); }, Math.max(0, AU.sayMs - (performance.now() - AU.sayT)));
 }
 function voiceTick(dt) {
-  if (!S) return; const pray = S.pose === 'pray'; try { sayCortado(); } catch (e) {}
+  if (!S || aperOn()) return; const pray = S.pose === 'pray'; try { sayCortado(); } catch (e) {}
   if (pray !== AU.wasPray) { AU.wasPray = pray; topicUI(pray); if (!pray && AU.prayVoice) { stopVoice(); AU.prayVoice = false; } AU.nextSay = pray ? 3.5 : AU.nextSay; }
   if (sheetUp() || document.getElementById('view3d').hidden) { if (AU.speaking) stopVoice(); else if (AU.resto) { AU.resto = 0; caption(null); } return; }
   if (pray) { if (AU.speaking || AU.narr) return; AU.nextSay -= dt; if (AU.nextSay <= 0) { const T = VERSOS[AU.topic] || VERSOS.paz, v = T.v[(AU.vi = (AU.vi ?? -1) + 1) % T.v.length]; AU.prayVoice = true; AU.nextSay = 99; say(v[0], v[1], () => { AU.nextSay = 5; }); } return; }
@@ -6663,11 +6664,12 @@ const mixC = (a, b, k) => { if (!_c1) { _c1 = new THREE.Color(); _c2 = new THREE
 function dayNow() { const n = Date.now(), i = Math.floor(n / DAYP) % 2, f = n % DAYP, k = f < DAYX ? f / DAYX : 1; return { i, prev: (i + 1) % 2, k: k * k * (3 - 2 * k) }; }
 /* la noche de Getsemaní: en Hero, al entrar al huerto cae la noche (luna, estrellas, luz azulada) y al salir vuelve el día */
 const NIGHT = { top: '#060A1C', mid: '#141C3C', hor: '#2C3260', sunC: '#C8D4FF', dir: [.32, .5, -.8], sunL: '#8EA4E6', sI: .75, hs: '#4A5C9C', hg: '#15141C', hI: .42, fog: '#161C36', fd: .011, st: 1, ex: .92 };
+/* la noche de lluvia de la apertura: cielo cerrado, sin estrellas */ const LLUVIA = { tnt: [.34, .4, .55], top: '#070A14', mid: '#121A2C', hor: '#222C44', sunC: '#6A7CA8', dir: [.32, .6, -.7], sunL: '#8296CC', sI: .6, hs: '#4C6090', hg: '#171A26', hI: .62, fog: '#161E33', fd: .0095, st: 0, ex: 1.05 };
 const DAWN = { tnt: [1.12, .78, .7], top: '#2E4486', mid: '#B9839E', hor: '#FFAE74', sunC: '#FFC48A', dir: [.62, .07, -.78], sunL: '#FFB078', sI: 2.1, hs: '#B4A4D2', hg: '#4A3A30', hI: .62, fog: '#D49A88', fd: .0085, st: .12, ex: 1.02 };
 const STORM = { tnt: [.62, .6, .62], top: '#2A2A30', mid: '#4A4440', hor: '#6A5A4C', sunC: '#8A7A6A', dir: [.2, .6, -.7], sunL: '#9A8E84', sI: .7, hs: '#6A6A72', hg: '#2A2420', hI: .5, fog: '#3E3834', fd: .0065, st: 0, ex: .9 };
 const STORMK = { tnt: [.82, .82, .86], top: '#7A8090', bot: '#B8B2AA', sun: '#D8D2C8', sI: .9, hs: '#C8C8D0', hg: '#7A6E62', hI: .8, fog: '#A8A49E', st: 0, kb: .25 };
 const DAWNK = { tnt: [1.08, .86, .8], top: '#8FA0E0', bot: '#FFC9A6', sun: '#FFC08A', sI: 1.2, hs: '#F2D2E0', hg: '#B49070', hI: .9, fog: '#F6CDB8', st: .05, kb: .12 };
-function nightTarget() { if (S && S.moodForce) { const [m, t] = S.moodForce; S.moodP = m === 'dawn' ? DAWN : m === 'storm' ? STORM : NIGHT; S.moodK = m === 'dawn' ? DAWNK : m === 'storm' ? STORMK : NIGHTK; return t; } if (!S.pois) return 0; const a = S.av.position; for (const p of S.pois) if (p.k === 'garden' || p.k === 'tomb' || p.k === 'golgota' || p.k === 'pastores') { const d = Math.hypot(a.x - p.x, a.z - p.z), t = 1 - sstep(p.k === 'garden' || p.k === 'pastores' ? 28 : 20, p.k === 'garden' || p.k === 'pastores' ? 44 : 38, d); if (t > 0) { const k = p.k; S.moodP = k === 'tomb' ? DAWN : k === 'golgota' ? STORM : NIGHT; /* Getsemaní y los pastores: de noche */ S.moodK = k === 'tomb' ? DAWNK : k === 'golgota' ? STORMK : NIGHTK; return t * (S.hx ? 1 : k === 'tomb' ? .9 : k === 'golgota' ? .8 : .78); } } return 0; } /* Getsemaní de noche; la tumba al amanecer (Marcos 16:2) */ /* en Kids, un anochecer suave: azul lavanda, sin oscuridad */
+function nightTarget() { if (S && S.moodForce) { const [m, t] = S.moodForce; S.moodP = m === 'dawn' ? DAWN : m === 'storm' ? STORM : m === 'lluvia' ? LLUVIA : NIGHT; S.moodK = m === 'dawn' ? DAWNK : m === 'storm' ? STORMK : NIGHTK; return t; } if (!S.pois) return 0; const a = S.av.position; for (const p of S.pois) if (p.k === 'garden' || p.k === 'tomb' || p.k === 'golgota' || p.k === 'pastores') { const d = Math.hypot(a.x - p.x, a.z - p.z), t = 1 - sstep(p.k === 'garden' || p.k === 'pastores' ? 28 : 20, p.k === 'garden' || p.k === 'pastores' ? 44 : 38, d); if (t > 0) { const k = p.k; S.moodP = k === 'tomb' ? DAWN : k === 'golgota' ? STORM : NIGHT; /* Getsemaní y los pastores: de noche */ S.moodK = k === 'tomb' ? DAWNK : k === 'golgota' ? STORMK : NIGHTK; return t * (S.hx ? 1 : k === 'tomb' ? .9 : k === 'golgota' ? .8 : .78); } } return 0; } /* Getsemaní de noche; la tumba al amanecer (Marcos 16:2) */ /* en Kids, un anochecer suave: azul lavanda, sin oscuridad */
 const NIGHTK = { top: '#3A4A8E', bot: '#B39AC8', sun: '#B9C4FF', sI: .5, hs: '#9EA8E6', hg: '#4A4058', hI: .62, fog: '#7E7AA8' };
 function dayTick(dt) {
   if (!S) return; { const now = performance.now(), rd = Math.min(.25, (now - (S.nkT || now)) / 1000); S.nkT = now; const t = nightTarget() * (legOn('lampnoche') ? .55 : 1); S.nk = (S.nk || 0) + (t - (S.nk || 0)) * Math.min(1, rd * 1.1); if (S.nk < .003 && !t) S.nk = 0; if (S.nk > .997 && t === 1) S.nk = 1; }
@@ -6685,7 +6687,7 @@ function dayTick(dt) {
     S.W.hemi.color.copy(mixC(A.hs, B.hs, k)); S.W.hemi.groundColor.copy(mixC(A.hg, B.hg, k)); S.W.hemi.intensity = A.hI + (B.hI - A.hI) * k;
     S.scene.fog.color.copy(mixC(A.fog, B.fog, k)); S.scene.fog.density = A.fd + (B.fd - A.fd) * k; u.gnd.value.copy(S.scene.fog.color); if (S.scene.environment) S.W.hemi.intensity *= .6;
     S.renderer.toneMappingExposure = (A.ex + (B.ex - A.ex) * k) * (S.hx ? 1 : 1.06);
-    const nk = S.nk || 0, N = S.moodP || NIGHT; u.kb.value = 1 - nk * (N === NIGHT ? .78 : .25); u.hz.value = nk * (N === NIGHT ? .75 : N === DAWN ? .35 : .6); u.tnt.value.setRGB(1, 1, 1); if (N.tnt) u.tnt.value.setRGB(1 + (N.tnt[0] - 1) * nk, 1 + (N.tnt[1] - 1) * nk, 1 + (N.tnt[2] - 1) * nk);
+    const nk = S.nk || 0, N = S.moodP || NIGHT; u.kb.value = 1 - nk * (N === NIGHT || N === LLUVIA ? .78 : .25); u.hz.value = nk * (N === NIGHT || N === LLUVIA ? .75 : N === DAWN ? .35 : .6); u.tnt.value.setRGB(1, 1, 1); if (N.tnt) u.tnt.value.setRGB(1 + (N.tnt[0] - 1) * nk, 1 + (N.tnt[1] - 1) * nk, 1 + (N.tnt[2] - 1) * nk);
     if (nk > 0) { const c = new THREE.Color(); ['top', 'mid', 'hor', 'sunC'].forEach(n => u[n].value.lerp(c.set(N[n]), nk)); u.stars.value += (N.st - u.stars.value) * nk;
       S.W.sunDir.lerp(new THREE.Vector3(N.dir[0], N.dir[1], N.dir[2]).normalize(), nk).normalize(); S.W.sunL.color.lerp(c.set(N.sunL), nk); S.W.sunL.intensity += (N.sI - S.W.sunL.intensity) * nk;
       S.W.hemi.color.lerp(c.set(N.hs), nk); S.W.hemi.groundColor.lerp(c.set(N.hg), nk); S.W.hemi.intensity += (N.hI - S.W.hemi.intensity) * nk;
@@ -7771,7 +7773,7 @@ const guiaDef = k => GUIA_PISTAS[k] || GUIA_PREG.find(q => 'q_' + q.k === k);
 function guiaP() { const p = G().P(); p.guia = p.guia || {}; return p.guia; }
 function guiaVis(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { if (e.hidden) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue; const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight) return e; } return null; }
 const PARADO = matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:700px)'); /* con el cartel «Girá el celular» puesto nada arranca detrás */
-function guiaReady() { const b = document.body.classList; if (PARADO.matches || !S || !b.contains('v3on') || b.contains('v3lb') || b.contains('v3talk') || b.contains('v3cine') || sheetUp()) return false; const v = document.getElementById('view3d'), m = document.getElementById('v3map'), mo = document.getElementById('v3more'); return !(v && v.hidden) && !(m && !m.hidden) && !(mo && !mo.hidden) && !document.getElementById('v3recap'); }
+function guiaReady() { const b = document.body.classList; if (aperOn() || PARADO.matches || !S || !b.contains('v3on') || b.contains('v3lb') || b.contains('v3talk') || b.contains('v3cine') || sheetUp()) return false; const v = document.getElementById('view3d'), m = document.getElementById('v3map'), mo = document.getElementById('v3more'); return !(v && v.hidden) && !(m && !m.hidden) && !(mo && !mo.hidden) && !document.getElementById('v3recap'); }
 const aLp = l => /^el /i.test(l) ? 'al ' + l.slice(3) : 'a ' + l;
 function nodeWp(id) { const m = S.markers && S.markers[id], n = G().NODES[id]; if (m) guiaWp(m.position.x, m.position.z, n ? n.label : 'Tu próxima parada'); }
 function guiaWp(x, z, name) { S.wp = { x, z, name }; try { wpSync(); } catch (e) {} }
@@ -8282,7 +8284,7 @@ function iniBuild() {
 }
 function iniTick(t) {
   if (S && S.av) iniLuzTick();
-  const st = iniP(); if (st.fin || !S || !S.av) return; const g = G(); INI.T = t;
+  const st = iniP(); if (st.fin || !S || !S.av || aperOn()) return; const g = G(); INI.T = t;
   if (!st.g) { if (!INI.gift || INI.gift.scene !== S.scene) iniBuild(); const G0 = INI.gift; if (G0) { G0.grp.rotation.y = t * .8; G0.lb.position.y = 1.9 + Math.sin(t * 3) * .1; G0.lid.position.y = .9 + Math.max(0, Math.sin(t * 4)) * .04;
     if (Math.hypot(S.av.position.x - G0.x, S.av.position.z - G0.z) < 1.9) iniGift(); else iniSolo(t, G0); } }
   /* la primera parada: se marca sola apenas se cierra la prenda nueva */
@@ -10146,10 +10148,10 @@ function oleanders(scene, W, R) {
 }
 // lluvia: líneas que caen alrededor de la cámara, solo en ratos de lluvia (se decide por tramos de 20 minutos, igual para todos)
 function rainTick(dt) {
-  if (!S || !S.scene) return; const s = SEAS.cur, slot = Math.floor(Date.now() / 12e5), hsh2 = Math.abs(Math.sin(slot * 12.9898) * 43758.5453) % 1, on = !S.indoor && hsh2 < s.rain;
-  if (on && !SEAS.rain) { const n = QUAL.lv >= 2 ? 1800 : 700, P = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 40, y = Math.random() * 18, z = (Math.random() - .5) * 40; P.set([x, y, z, x - .05, y - .55, z], i * 6); }
+  if (!S || !S.scene) return; const s = SEAS.cur, slot = Math.floor(Date.now() / 12e5), hsh2 = Math.abs(Math.sin(slot * 12.9898) * 43758.5453) % 1, fz = S.lluvia /* la apertura manda su lluvia, de 0 a 1 */, on = fz != null ? fz > .03 : !S.indoor && hsh2 < s.rain;
+  if (on && !SEAS.rain) { const n = (QUAL.lv >= 2 ? 1800 : 700) * (fz != null ? 2 : 1), P = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 40, y = Math.random() * 18, z = (Math.random() - .5) * 40; P.set([x, y, z, x - .05, y - .55, z], i * 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); SEAS.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#C8D2DC', transparent: true, opacity: .38, depthWrite: false })); SEAS.rain.frustumCulled = false; S.scene.add(SEAS.rain); }
-  if (SEAS.rain) { SEAS.rain.visible = on; if (on) { const c = S.camera.position, P = SEAS.rain.geometry.attributes.position, a = P.array; for (let i = 0; i < a.length; i += 6) { a[i + 1] -= dt * 16; a[i + 4] -= dt * 16; if (a[i + 1] < -2) { a[i + 1] += 20; a[i + 4] += 20; } } P.needsUpdate = true; SEAS.rain.position.set(c.x, c.y - 6, c.z); } }
+  if (SEAS.rain) { SEAS.rain.material.opacity = fz != null ? .62 * fz : .38; SEAS.rain.visible = on; if (on) { const c = S.camera.position, P = SEAS.rain.geometry.attributes.position, a = P.array; for (let i = 0; i < a.length; i += 6) { a[i + 1] -= dt * 16; a[i + 4] -= dt * 16; if (a[i + 1] < -2) { a[i + 1] += 20; a[i + 4] += 20; } } P.needsUpdate = true; SEAS.rain.position.set(c.x, c.y - 6, c.z); } }
   SEAS.rainOn = on;
 }
 function seasonTick(dt) {
@@ -10810,7 +10812,7 @@ function etapaPend() { const g = G(), p = g.P(); return g.REGIONS.findIndex(R =>
 function gatePend(r) { return r >= 0 ? G().REGIONS[r].id + '-gate' : null; }
 function sheetUp() { const v = document.getElementById('v3sheet'); return CINE.on || (v && !v.hidden) || !!document.querySelector('.sheet:not([hidden])') || !document.getElementById('arcade').hidden; }
 function autoEnter() {
-  if (ARR.on) return; /* con un juego de arranque en marcha, las paradas esperan */
+  if (ARR.on || aperOn()) return; /* con un juego de arranque en marcha, o en la apertura, las paradas esperan */
   const g = G(), p = g.P(), a = S.av.position, pri = !S.hx || (p.inicio && !p.inicio.fin && !p.inicio.s) ? (!S.hx && gatePend(etapaPend()) || nodeActive()) : null; let best = null, bd = .95 * .95;
   if (pri && S.markers[pri] && pri !== S.onStop) { const m = S.markers[pri]; if ((m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2 < 3.4 * 3.4) best = pri; }
   for (const id in S.markers) { const m = S.markers[id], d = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2; if (d < bd) { bd = d; best = id; } }
@@ -10906,6 +10908,7 @@ function loop(now) {
   const root = S.root, mn = root && root.closest('main'); if (!root || root.hidden || (mn && mn.hidden) || document.hidden) { S.last = 0; return; }
   // con un minijuego abierto el mundo 3D no se dibuja: toda la máquina queda para el minijuego
   const arc = S.arcEl || (S.arcEl = document.getElementById('arcade')); if (arc && !arc.hidden) { S.last = 0; return; }
+  if (window.KHA && window.KHA.tapa) { S.last = 0; return; } /* con el corto de la apertura encima no se dibuja: toda la máquina es para el video */
   const raw = now - (S.last || now), t = now / 1000, dt = Math.max(0, Math.min(.05, raw / 1000)); S.last = now; S.t = t; const q0 = performance.now(); S.renderer.info.reset(); if (raw > 0 && raw < 1500 && !S.tapa) qFrame(Math.min(raw, 250));
   /* en los celulares que van justos, los controles que no se ven (brújula, misiones, cercanía de lugares, terreno lejano) se reparten: la mitad en un cuadro y la mitad en el otro, con el tiempo acumulado */
   let tA = dt, tB = dt; if (QUAL.lv === 0 && ahK()) { S.tAc = (S.tAc || 0) + dt; S.tBc = (S.tBc || 0) + dt; if ((S.par = !S.par)) { tA = Math.min(.1, S.tAc); S.tAc = 0; tB = 0; } else { tB = Math.min(.1, S.tBc); S.tBc = 0; tA = 0; } }
@@ -10929,6 +10932,7 @@ function loop(now) {
   S.fill.position.copy(S.camera.position); S.fill.target.position.copy(a);
   { let i = 0; for (const id in S.markers) { const m = S.markers[id], o = m.userData.orb; i++; const d2 = (m.position.x - a.x) ** 2 + (m.position.z - a.z) ** 2, vis = d2 < [4900, 8100, 14400, 22500][QUAL.lv]; if (m.visible !== vis) m.visible = vis; if (d2 > 6400) continue; o.rotation.y = t * 1.4 + i; o.position.y = (o.geometry.type === 'TorusGeometry' ? .2 : 1.05 + Math.sin(t * 2 + i) * .08); } }
   if (S.flies) { S.flies.visible = false; S.flies.material.opacity = .6 + Math.sin(t * 3) * .3; S.flies.rotation.y = Math.sin(t * .05) * .02; }
+  if (S.ape) try { S.ape(dt, t); } catch (e) { S.ape = null; console.warn('apertura', e); }
   cineTick(dt); if (INI.fly) try { iniCam(dt); } catch (e) { INI.fly = null; document.body.classList.remove('v3toma'); } if (window.__camFix) { const f = window.__camFix; S.camera.position.set(...f.p); S.camera.lookAt(...f.l); }
   fxWatch(now); if (S.W) { const u = S.W.sky.material.uniforms; u.inv.value = S.fx ? 1 : 0; u.ex.value = S.renderer.toneMappingExposure; }
   const p5 = PF ? performance.now() : 0; const cover = S.lowm && (!document.getElementById('v3sheet').hidden || !(document.getElementById('v3map') || { hidden: true }).hidden || !!document.getElementById('v3recap')); if (cover && (S.rsk = (S.rsk || 0) + 1) % 8) { } else { if (S.tlMark === 1) { S.tlMark = 2; try { window.tspMark && tspMark('taller-cuadro'); } catch (e) {} } luzTick(dt); pintTick(dt); if (S.fx) S.fx.render(dt); else podaRender(dt); if (S.tlMark === 2) { S.tlMark = 0; try { window.tspMark && tspMark('taller-cuadro-ok'); } catch (e) {} } } const p6 = PF ? performance.now() : 0; qRealFin(q0); QUAL.lastCalls = S.renderer.info.render.calls; QUAL.lastTris = S.renderer.info.render.triangles;
@@ -11003,7 +11007,7 @@ function idle(dt) {
 
 // dónde quedó el jugador: se guarda cada pocos segundos para volver al mismo lugar si el celular recarga la página (falta de memoria, cierre de pestaña)
 function posKey() { const g = G(); return 'tsp:pos2:' + (g.branch || '') + ':' + ((g.P() || {}).id || 'p'); } /* pos2: el mundo se estiró, las posiciones viejas ya no sirven */
-function posSave(force) { if (!S || !S.av || S.walking || S.pocket || S.inRoom) return; try { const g = G(), a = S.av.position; localStorage.setItem(posKey(), JSON.stringify({ n: g.P().pos, x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +S.yaw.toFixed(3), t: Date.now() })); } catch (e) {} }
+function posSave(force) { if (aperOn() || !S || !S.av || S.walking || S.pocket || S.inRoom) return; try { const g = G(), a = S.av.position; localStorage.setItem(posKey(), JSON.stringify({ n: g.P().pos, x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +S.yaw.toFixed(3), t: Date.now() })); } catch (e) {} }
 function posLoad() { try { const q = JSON.parse(localStorage.getItem(posKey()) || 'null'); if (!q || q.n !== G().P().pos || Date.now() - q.t > 3 * 864e5 || !(Math.abs(q.x) < XW - 12) || !isFinite(q.z)) return null; if (blockedAt(q.x, q.z)) { const l = libreCerca(q.x, q.z); if (!l) return null; q.x = l[0]; q.z = l[1]; } return q; } catch (e) { return null; } }
 function posTick(dt) { S.posT = (S.posT || 0) - dt; if (S.posT > 0) return; S.posT = 3; posSave(); }
 addEventListener('pagehide', () => posSave(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) posSave(true); });
@@ -11030,6 +11034,15 @@ function soltarPiezas(v) {
 /* ---------- entrada pública ---------- */
 let loading = null, builtFor = null;
 function v3fail(msg, baja, paso) { try { if (window.KP) window.KP.quita(); } catch (e) {} G().falla(msg, baja, paso); } /* el cartel vive en game.js: también hace falta cuando este archivo no baja */
+/* LA APERTURA (app/apertura): el corto «La última red» y la corrida bajo la lluvia, solo para quien recién empieza en Hero. Mientras dura, lo demás espera */
+function aperOn() { return !!(window.KHA && window.KHA.on); }
+async function apertura() {
+  const g = G(), P = () => g.P(); let sala = ''; try { sala = sessionStorage.getItem('tsp:join') || ''; } catch (e) {} if (!S || !S.hx || !H3.ok || sala || MODO.k === 'multi' || MODO.k === 'amigos') return;
+  const m = await withTO(import(new URL('./apertura/apertura.js', import.meta.url).href), 8000, 'apertura'); if (!S || !m.toca(P())) return; const me = S;
+  m.abre({ S, THREE, P, inicio: iniP, save: () => g.save(), viva: () => S, parado: () => PARADO.matches, blocked: blockedAt, glow: glowSpr, dot: dotTex, haz: softBeam, luz: (...a) => new PLuz(...a), ctx: fxCtx, vol: () => mixV('sfx'), fogata: ambCamp, cine, cinePaso: () => CINE.st && CINE.on ? CINE.st : null, hace: h3do,
+    casa: () => vHouse(rng(41), { w: 6.4, d: 5, h: 3.1, yard: false, upper: false, tone: '#E8D9BF' }), pone: (H, x, z, rot, y, cols) => { if (H.armar) H.armar(); H.g.position.set(x, y, z); H.g.rotation.y = rot; me.scene.add(H.g); H.cols.forEach(c => cols.push(wBox(x, z, rot, ...c))); },
+    gente: (k, x, z, ry) => { const o = buildHero3(Object.assign({}, CMP_CAST[k].look)); o.position.set(x, me.W.hAt(x, z), z); o.rotation.y = ry; o.userData.stay = 1; me.scene.add(o); return o; }, saca: o => { me.scene.remove(o); const i = H3.npcs.indexOf(o); if (i >= 0) H3.npcs.splice(i, 1); }, sinRegalo: () => { if (INI.gift) { INI.gift.scene.remove(INI.gift.grp); INI.gift = null; } INI.go = INI.r0 = INI.goT = 0; }, listo: () => { S.sig = ''; refresh(); } }).catch(e => console.warn('apertura', e));
+}
 async function show3d(on) {
   // el visor cuelga directo del body: si queda dentro de una sección con transform, 'fixed' se mide contra esa sección y aparecen franjas a los costados en el celular
   try { const rt = document.getElementById('view3d'); if (rt && rt.parentElement !== document.body) document.body.appendChild(rt); const sh = document.getElementById('v3sheet'); if (sh && sh.parentElement !== document.body) document.body.appendChild(sh); } catch (e) {}
@@ -11042,7 +11055,7 @@ async function show3d(on) {
   r2hooks(); let LBU = null; if (builtFor !== key || !S) { if (!window.__noLobby && !/[?&]lobby=0/.test(location.search)) { try { LBU = await lobby(); } catch (e) { console.warn('lobby', e); } } if (S) soltarMundo(); builtFor = key; BSTEP.u = LBU; BSTEP.log = []; const vivo = new Promise(q => { BSTEP.vivo = q; });
     let ok = false; try { await withTO(build(), 120000, 'armado'); ok = true; } catch (e) { builtFor = null; console.warn('armado', e); if (LBU) LBU.close(); v3fail('Cerrá otras pestañas o apps y volvé a intentar.', true, (BSTEP.log[BSTEP.log.length - 1] || ['inicio'])[0]); return; } finally { if (!ok) BSTEP.u = null; if (ok) try { tribuAuraYo(); } catch (e) {}
       /* la sala se abre recién cuando el mundo ya se dibujó: antes se cerraba justo cuando el celular hacía el primer cuadro (lo más pesado) y quedaba la pantalla quieta sin explicación */
-      if (LBU && ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => { BSTEP.u = null; LBU.fin = () => { try { modoAplicar(); } catch (e) {} }; LBU.close(); }); } if (ok) setTimeout(r2summary, 6000); }
+      if (ok) Promise.race([vivo, new Promise(q => setTimeout(q, 25000))]).then(() => withTO(apertura(), 9000, 'apertura')).catch(e => console.warn('apertura', e)).then(() => { if (!LBU) return; BSTEP.u = null; LBU.fin = () => { try { modoAplicar(); } catch (e) {} }; LBU.close(); }); } if (ok) setTimeout(r2summary, 6000); }
   else { S.sig = ''; S.quiet = false; try { if (window.KP) window.KP.quita(); } catch (e) {} modoVuelve(); } /* al volver de Medallas o del menú, el personaje sigue donde estaba */
   resize(); refresh(); bagBtn(); try { fanInit(); miniInit(); bagHud(); } catch (e) { console.warn('hud', e); } setTimeout(fullHint, 1500); setTimeout(iosHint, 1800); setTimeout(fidDaily, 5000); document.body.classList.remove('v3boot');
 }
@@ -11366,7 +11379,7 @@ function axGain(k, n) { if (legOn('sacerdote')) n *= 1.25;
 const AXS = {};
 // contadores de comportamiento (para el futuro descubrimiento de dones)
 function behav(k, n) { try { const p = G().P(); p.behav = p.behav || {}; p.behav[k] = (p.behav[k] || 0) + (n || 1); } catch (e) {} }
-function fidDaily() { try { if (!S || !S.hx) return; const p = G().P(), d = metaHoy(); /* el día del jugador: con la hora de Londres, en Argentina cambiaba a las 21 y cortaba la racha */ if (p.fidDay === d || p.fidDay === metaHoy(1)) return; /* «mañana» queda de la versión anterior o de un viaje; más adelante es un aparato que tuvo mal la fecha: no se espera hasta ese día */ const prev = p.fidDay; p.fidDay = d; const y = metaHoy(-1), y2 = metaHoy(-2);
+function fidDaily() { try { if (!S || !S.hx) return; if (aperOn()) { setTimeout(fidDaily, 5000); return; } const p = G().P(), d = metaHoy(); /* el día del jugador: con la hora de Londres, en Argentina cambiaba a las 21 y cortaba la racha */ if (p.fidDay === d || p.fidDay === metaHoy(1)) return; /* «mañana» queda de la versión anterior o de un viaje; más adelante es un aparato que tuvo mal la fecha: no se espera hasta ese día */ const prev = p.fidDay; p.fidDay = d; const y = metaHoy(-1), y2 = metaHoy(-2);
   p.fidRun = prev === y || (prev === y2 && fv('fid') >= 20) ? (p.fidRun || 0) + 1 : 1; axGain('fid', 4); const b = fv('fid') >= 30 ? 10 : fv('fid') >= 10 ? 5 : 0; if (b && p.fidRun > 1) { p.bonus = (p.bonus || 0) + b * Math.min(7, p.fidRun); setTimeout(() => svToast(`📅 Volviste ${p.fidRun} días seguidos: +${ptsV(b * Math.min(7, p.fidRun))} puntos por tu Fidelidad.`, 'Volviste otro día seguido. Tu fidelidad suma puntos.'), 4000); }
   if (fv('fid') >= 50) { const w = Math.floor(Date.now() / 6048e5); if (p.fidWeek !== w) { p.fidWeek = w; setTimeout(() => { svAdd('bread', 3); svAdd('money', 10); svToast('🎁 Cofre semanal de la Fidelidad: 3 panes y 10 denarios.'); }, 6000); } } behav('dias'); G().save(); } catch (e) {} }
 function axFloat(t, big) { const d = document.createElement('div'); d.className = 'v3ax' + (big ? ' up' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
