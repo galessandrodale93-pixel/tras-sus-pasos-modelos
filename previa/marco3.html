@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><style>html,body{margin:0;background:#111}iframe{border:0;display:block}</style><iframe id=f allow="autoplay"></iframe><script>
+const q=new URLSearchParams(location.search);f.style.width=(q.get('w')||393)+'px';f.style.height=(q.get('h')||852)+'px';f.src='jugar.html'+location.search;
+const b=q.get('b')||'ados';let n=0;const t=setInterval(()=>{let d;try{d=f.contentDocument;}catch(e){return;}if(!d)return;
+ if(n===0){const x=d.querySelector('[data-libre="'+b+'"]');if(x&&x.offsetParent&&!d.querySelector('#kp[hidden]')){n=1;x.click();}}
+ else if(n===1){const x=d.querySelector('[data-md=solo]');if(x&&x.offsetParent){n=2;x.click();}}
+ else if(n===2&&q.get('todo')){const x=d.querySelector('.kp-b.va');if(x){n=3;setTimeout(()=>x.click(),1500);clearInterval(t);}}},700);</script>
