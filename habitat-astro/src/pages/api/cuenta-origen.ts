@@ -8,7 +8,7 @@ import { q, guardar } from "../../lib/sem";
 import { mail } from "../../lib/contacto";
 
 const COL = "CuentasOrigen", W = "https://www.wixapis.com", fetchAuth = auth.elevate(httpClient.fetchWithAuth);
-export const ORIGENES = ["Deeperoom", "Everoom", "Preacheroom", "Kids & Hero", "Comunidad", "Campus"];
+export const ORIGENES = ["Deeperoom", "Everoom", "Preacheroom", "Iglesias", "Kids & Hero", "Comunidad", "Campus"];
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const manda = async (ruta: string, body: unknown) => {
   const r = await fetchAuth(W + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

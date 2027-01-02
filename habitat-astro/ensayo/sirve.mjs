@@ -11,7 +11,7 @@ const aca = dirname(fileURLToPath(import.meta.url)), raiz = join(aca, "../.."), 
 const { datos, CUENTAS, CAMPUS } = await import("./datos.js");
 const api = join(aca, "../src/pages/api"), sale = mkdtempSync(join(tmpdir(), "ensayo-")), falso = join(aca, "../pruebas/wix.js");
 const R = readdirSync(api).filter((f) => f.endsWith(".ts"));
-await build({ entryPoints: [...R.map((f) => join(api, f)), join(api, "../d/[id].ts"), falso], bundle: true, splitting: true, platform: "node", format: "esm", outdir: sale, outbase: join(aca, ".."), outExtension: { ".js": ".mjs" }, logLevel: "error", loader: { ".json": "json" }, plugins: [{ name: "wix", setup(b) { b.onResolve({ filter: /^@wix\// }, () => ({ path: falso })); } }], banner: { js: 'import{createRequire as cR9}from"node:module";const require=cR9(import.meta.url);' } });
+await build({ entryPoints: [...R.map((f) => join(api, f)), join(api, "../d/[id].ts"), join(api, "../i/[...ruta].ts"), falso], bundle: true, splitting: true, platform: "node", format: "esm", outdir: sale, outbase: join(aca, ".."), outExtension: { ".js": ".mjs" }, logLevel: "error", loader: { ".json": "json" }, plugins: [{ name: "wix", setup(b) { b.onResolve({ filter: /^@wix\// }, () => ({ path: falso })); } }], banner: { js: 'import{createRequire as cR9}from"node:module";const require=cR9(import.meta.url);' } });
 const { vacia, DB } = await import(pathToFileURL(join(sale, "pruebas/wix.mjs"))); vacia(datos());
 const ALTAS = [], MAILS = [], AFUERA = [], FALLAS = [], J = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const quien = (t) => { const r = /^ensayo-(\w+)$/.exec(String(t || "").replace(/^Bearer /, ""))?.[1], c = CUENTAS[r]; return c && { id: "socio-" + r, loginEmail: c.email, loginEmailVerified: true, createdDate: "2026-03-01T00:00:00Z", contact: { firstName: c.n.split(" ")[0], lastName: c.n.split(" ").slice(1).join(" ") }, profile: { nickname: c.n } }; };
@@ -66,6 +66,8 @@ createServer(async (q, s) => {
     }
     // la página que abre el QR de un devocional de iglesia
     if (/^\/d\/[^/]+$/.test(p)) { const r = await (await import(pathToFileURL(join(sale, "src/pages/d/[id].mjs")))).GET({ params: { id: p.slice(3) } }); return manda(await r.text(), r.status, Object.fromEntries(r.headers)); }
+    // la página de una iglesia y su plan
+    if (/^\/i\//.test(p)) { const r = await (await import(pathToFileURL(join(sale, "src/pages/i/[...ruta].mjs")))).GET({ params: { ruta: p.slice(3) } }); return manda(await r.text(), r.status, Object.fromEntries(r.headers)); }
     // El escudo tapa la pantalla cuando lo mira un programa: en el ensayo va apagado.
     if (p === "/assets/escudo.js") return manda("", 200, { "content-type": T[".js"] });
     const n = p.endsWith("/") ? p + "index.html" : extname(p) ? p : p + ".html", f = [join(web, n), join(juego, n), join(wixjs, "dist/client", n)].find((x) => [web, juego, wixjs].some((d) => x.startsWith(d)) && existsSync(x) && statSync(x).isFile());
