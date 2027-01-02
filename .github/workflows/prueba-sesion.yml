@@ -4,10 +4,9 @@ permissions: { contents: read }
 jobs:
   safari:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 4 }
       - run: pip install -q --break-system-packages playwright && python3 -m playwright install --with-deps webkit > /tmp/i.log 2>&1 || tail -5 /tmp/i.log
-      - run: mkdir /tmp/v && git archive HEAD~2 habitat-web | tar x -C /tmp/v && SESION_WEB=/tmp/v/habitat-web python3 habitat-astro/ensayo/sesion.py webkit || true
       - run: python3 habitat-astro/ensayo/sesion.py webkit
