@@ -758,24 +758,28 @@ function olInit(HW, Q, hx) {
   OL.X1 = HW.X1; OL.kk = hx ? 1 : .5; OL.Z1 = HW.Z1; OL.Z0 = HW.Z0; OL.dz = HW.dz; OL.TZ = 32 * HW.dz; OL.mat = HW.terrain.material; OL.seg = Q.tg > 1.8 ? 22 : 28; OL.on = true; OL.tiles.clear(); OL.mt = null; OL.hx = hx; OL.R = hx ? 300 : 230;
   const h1 = HW.hAt; HW.hAt0 = h1; HW.hAt = (x, z) => olH(h1, x, z); HW.mtnH = null;
   OL.sg.clear(); OL.sites = []; const PL = OL.plan || []; PL.forEach(p => { p.y = HW.hAt(p.x, p.z); }); PL.forEach(p => olSiteAdd({ x: p.x, z: p.z, r: p.r, y: p.y, dirt: p.dirt, id: p.id }));
-  OL.far = null; let esp = 0; const lej = () => { if (!S && esp++ < 60) { setTimeout(lej, 1500); return; } try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }; setTimeout(lej, 4000); /* si el mundo todavía se está armando, espera */
+  OL.far = null; const ficha = OL.ficha = {}; /* un armado viejo que quedó esperando no se mete en el mundo nuevo */ let esp = 0; const lej = () => { if (OL.ficha !== ficha) return; if (!S && esp++ < 60) { setTimeout(lej, 1500); return; } try { olFar(HW); } catch (e) { console.warn('tierras lejanas', e); } }; setTimeout(lej, 4000); /* si el mundo todavía se está armando, espera */
 }
 /* tierras lejanas: una malla gruesa (24 m) de todo lo de afuera y de las montañas del borde, un poco hundida para que las parcelas de detalle la tapen donde existen.
    Sin esto, desde la cima del monte (donde la niebla se abre para ver los reinos) más allá de 300 m no había suelo y se veía una llanura vacía */
 /* la malla gruesa nunca tiene que quedar por encima del suelo de detalle: donde el relieve cambia mucho (el pie de la montaña,
    el cañón del desierto, el sendero tallado en la ladera) cada punto toma el más bajo de alrededor. Antes, ahí aparecía
    «un plano arriba del otro» y parecía que el jugador quedaba adentro de la montaña */
-function olFarH(HW, x, z, ST) { const h = HW.hAt(x, z), B = TRL.bb, tr = B && x > B.x0 - 40 && x < B.x1 + 40 && z > B.z0 - 40 && z < B.z1 + 40;
-  if (!tr) { const q = [HW.hAt(x + 12, z), HW.hAt(x - 12, z), HW.hAt(x, z + 12), HW.hAt(x, z - 12)]; if (Math.max(h, ...q) - Math.min(h, ...q) < 2.5) return h; }
-  const st = tr ? 4 : 6; let m = h; for (let a = -ST; a <= ST; a += st) for (let c = -ST; c <= ST; c += st) m = Math.min(m, HW.hAt(x + a, z + c)); return m - .6; }
+/* H(a, c): altura a tantos metros del punto. Los vecinos piden los mismos lugares una y otra vez: olFar los guarda */
+function olFarH(H, x, z, ST) { const h = H(0, 0), B = TRL.bb, tr = B && x > B.x0 - 40 && x < B.x1 + 40 && z > B.z0 - 40 && z < B.z1 + 40;
+  if (!tr) { const q = [H(12, 0), H(-12, 0), H(0, 12), H(0, -12)]; if (Math.max(h, ...q) - Math.min(h, ...q) < 2.5) return h; }
+  const st = tr ? 4 : 6; let m = h; for (let a = -ST; a <= ST; a += st) for (let c = -ST; c <= ST; c += st) m = Math.min(m, H(a, c)); return m - .6; }
 function olFar(HW) {
   if (OL.far || !S || !S.scene) return; const ST = 24, X2 = XW + 420, za = OL.Z0 - 700, zb = OL.Z1 + 700, NX = Math.round(2 * X2 / ST), NZ = Math.round((zb - za) / ST), n = (NX + 1) * (NZ + 1);
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), SP = new Float32Array(n * 4), U = new Float32Array(n * 2); let j = 0;
-  const step = () => { if (!S || !S.scene) return; const j1 = Math.min(NZ + 1, j + 24);
-    for (; j < j1; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -X2 + i * ST, z = za + j * ST, h = olFarH(HW, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), SP = new Float32Array(n * 4), U = new Float32Array(n * 2), ficha = OL.ficha, core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2; let i = 0, j = 0, x = 0, z = 0;
+  /* alturas cada 2 m, solo las 25 filas que alcanza un punto: se pisan al avanzar. Sin esto cada altura se calculaba unas 3 veces */
+  const GW = NX * 12 + 25, G = new Float64Array(GW * 25), T = new Int32Array(25).fill(-1);
+  const H = (a, c) => { const r = j * 12 + 12 + c / 2, f = r % 25, o = f * GW; if (T[f] !== r) { T[f] = r; G.fill(NaN, o, o + GW); } const k = o + i * 12 + 12 + a / 2; let v = G[k]; if (v !== v) v = G[k] = HW.hAt(x + a, z + c); return v; };
+  const step = () => { if (!S || !S.scene || OL.ficha !== ficha) return; const j1 = Math.min(NZ + 1, j + 24);
+    for (; j < j1; j++) for (i = 0; i <= NX; i++) { x = -X2 + i * ST; z = za + j * ST; if (core(x - ST, z - ST) && core(x + ST, z - ST) && core(x - ST, z + ST) && core(x + ST, z + ST)) continue; /* en medio del valle no se dibuja */ const k = j * (NX + 1) + i, h = olFarH(H, x, z, ST), ax = Math.abs(x), mt = sstep(XW - 40, XW + 60, ax), no = fbm(x * .02, z * .02);
       P.set([x, h - 1.2, z], k * 3); U.set([x / 16, z / 16], k * 2); const wr = mt * sstep(8, 30, h) * .8, wy = Math.max(.25 + no * .3, mt * .5), wg = (1 - wr) * (1 - wy * .9), tt = wg + wy + wr || 1; SP.set([wg / tt, wy / tt, 0, wr / tt], k * 4); const v = .84 + no * .24; C.set([v, v, v], k * 3); }
     if (j <= NZ) { setTimeout(step, 30); return; }
-    const BL = new Map(), core = (x, z) => Math.abs(x) < OL.X1 - 2 && z > OL.Z0 + 2 && z < OL.Z1 - 2;
+    const BL = new Map();
     for (let jj = 0; jj < NZ; jj++) for (let i = 0; i < NX; i++) { const a = jj * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1, xa = -X2 + i * ST, za2 = za + jj * ST; if (core(xa, za2) && core(xa + ST, za2) && core(xa, za2 + ST) && core(xa + ST, za2 + ST)) continue; const q = (jj >> 4) * 4096 + (i >> 4); let L = BL.get(q); if (!L) BL.set(q, L = []); L.push(a, c, b, b, c, d); }
     const I = []; BL.forEach(L => { for (const k of L) I.push(k); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('splat', new THREE.BufferAttribute(SP, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
     /* en bloques de 384 m que comparten puntos y normales: entera eran 45.792 triángulos en cada cuadro aunque la cámara viera unos 3.000 */
