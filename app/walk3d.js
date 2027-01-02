@@ -6649,7 +6649,7 @@ function dayTick(dt) {
     const nk = S.nk || 0, N = S.moodP || NIGHT; u.kb.value = 1 - nk * (N === NIGHT ? .78 : .25); u.hz.value = nk * (N === NIGHT ? .75 : N === DAWN ? .35 : .6); u.tnt.value.setRGB(1, 1, 1); if (N.tnt) u.tnt.value.setRGB(1 + (N.tnt[0] - 1) * nk, 1 + (N.tnt[1] - 1) * nk, 1 + (N.tnt[2] - 1) * nk);
     if (nk > 0) { const c = new THREE.Color(); ['top', 'mid', 'hor', 'sunC'].forEach(n => u[n].value.lerp(c.set(N[n]), nk)); u.stars.value += (N.st - u.stars.value) * nk;
       S.W.sunDir.lerp(new THREE.Vector3(N.dir[0], N.dir[1], N.dir[2]).normalize(), nk).normalize(); S.W.sunL.color.lerp(c.set(N.sunL), nk); S.W.sunL.intensity += (N.sI - S.W.sunL.intensity) * nk;
-      const kn = !S.hx && N === NIGHT; /* en Kids la noche es azul lavanda y se ve el suelo: con la luz de Hero, Getsemaní quedaba casi negro */ S.W.hemi.color.lerp(c.set(kn ? NIGHTK.hs : N.hs), nk); S.W.hemi.groundColor.lerp(c.set(N.hg), nk); S.W.hemi.intensity += ((kn ? 2.9 : N.hI) - S.W.hemi.intensity) * nk;
+      S.W.hemi.color.lerp(c.set(N.hs), nk); S.W.hemi.groundColor.lerp(c.set(N.hg), nk); S.W.hemi.intensity += (N.hI - S.W.hemi.intensity) * nk;
       S.scene.fog.color.lerp(c.set(N.fog), nk); S.scene.fog.density += (N.fd - S.scene.fog.density) * nk; u.gnd.value.copy(S.scene.fog.color); S.renderer.toneMappingExposure += (N.ex - S.renderer.toneMappingExposure) * nk;
       if (S.scene.environment && nk > .5) S.scene.environment = null; }
   } else if (S.KL && S.KL.cv) {
