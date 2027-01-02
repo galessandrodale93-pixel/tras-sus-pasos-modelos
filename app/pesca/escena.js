@@ -33,7 +33,7 @@ function persona(k, x, y, z) {
     tick(dt) { if (Q.tt > 0 && (Q.tt -= dt) <= 0) Q.hace(Q.base); Q.t += dt * Q.vel; if (Q.fa < 1 && (Q.fa += dt / .16) >= 1) Q.ant = ''; },
     cuadro(c, t) { const h = HOJA[k + '-' + c], f = t / DURA[c] * h[2] % h[2]; return [f | 0, f % 1]; },
     /* dos cuadros seguidos mezclados: con pocas figuras el movimiento se ve continuo */
-    dibuja() { const q = lugar(Q.x, Q.z), e = q[2] / S, una = (c, t, a) => { const n = k + '-' + c, im = HE[n + '.webp']; if (!im) return; const [f, m] = Q.cuadro(c, t); if (a <= 0) return; figura(n, im, f, q[0], q[1], e, a); if (m > .08) figura(n, im, f + 1, q[0], q[1], e, a * m); }; if (Q.ant && Q.fa < 1) una(Q.ant, Q.ta, 1); una(Q.cur, Q.t, Q.ant ? Q.fa : 1); },
+    dibuja() { const q = lugar(Q.x, Q.z), e = q[2] / S, una = (c, t, a) => { const n = k + '-' + c, im = HE[n + '.webp']; if (!im) return; const [f, m] = Q.cuadro(c, t); if (a <= 0) return; figura(n, im, f, q[0], q[1], e, a); const s2 = escalon(m, .35, .75); if (s2 > .04) figura(n, im, f + 1, q[0], q[1], e, a * s2); }; if (Q.ant && Q.fa < 1) una(Q.ant, Q.ta, 1); una(Q.cur, Q.t, Q.ant ? Q.fa : 1); },
     mano() { const [f] = Q.cuadro(Q.cur, Q.t), L = MANO[k + '-' + Q.cur], q = lugar(Q.x, Q.z), e = q[2] / S, x = q[0] + L[f * 2] * e, y = q[1] + L[f * 2 + 1] * e, g = giro, a = ancla; return [a[0] + (x - a[0]) * Math.cos(g) - (y - a[1]) * Math.sin(g), a[1] + (x - a[0]) * Math.sin(g) + (y - a[1]) * Math.cos(g)]; } };
   return Q;
 }
@@ -197,7 +197,7 @@ function cuadro(a) { if (!vive) return; pide(cuadro); if (a - ult0 < (M === 'por
 mide(); P.hero = persona('hero', .4, 0, -.05); P.kids = persona('kids', -.78, 0, .12);
 /* lo primero que se ve: el lago, la barca y los dos. Lo demás entra solo cuando llega */
 await Promise.all(['cielo.jpg', 'lago-kids.jpg', 'abajo-kids.jpg', 'barca.webp', 'borda.webp', 'kids-quieto.webp', 'hero-quieto.webp'].map(abre));
-orden.push('kids-quieto', 'hero-quieto'); rama = 'kids'; trae(); portada(); camY = .55; paso(.016); dibuja(); pide(cuadro); pm({ q: 'vivo' });
+orden.push('kids-quieto', 'hero-quieto'); rama = 'kids'; trae(); portada(); camY = .55; if (!o.foto) paso(.016); dibuja(); pide(cuadro); pm({ q: 'vivo' });
 function trae() { TIPO.forEach((T, k) => abre('pez-kids' + k + '.webp').catch(() => {})); ['sandalia.webp', 'cielo-noche.jpg', 'lago-noche.jpg'].forEach(n => abre(n).catch(() => {})); ['saluda', 'rie', 'festeja'].forEach(a => ['kids', 'hero'].forEach(k => baja_(k + '-' + a + '.webp').catch(() => {}))); }
 return m => { latido = performance.now(); switch (m.q) {
   case 'toca': toca(m.x, m.y); break; case 'mueve': dedoX = mundoX(m.x); break; case 'suelta': suelta(); break;

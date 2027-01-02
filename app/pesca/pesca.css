@@ -17,7 +17,7 @@ body.khpesca .v3rot,body.khpesca .v3lobby{display:none!important}
 .pum{animation:kpPum .22s}@keyframes kpPum{40%{transform:scale(1.18)}}
 /* el cartel: uno solo a la vez, siempre en el mismo lugar */
 .kp-av{flex:none;padding:12px 18px 0;min-height:64px}.kp-av p{margin:0;text-wrap:balance}
-.kp-ay{font-size:23px;line-height:1.15;text-shadow:0 2px 0 #0009,0 0 14px #000a}.kp-ay.late{animation:kpLate 1s infinite alternate ease-in-out}@keyframes kpLate{to{transform:scale(1.05)}}
+.kp-ay{display:inline-block;padding:7px 16px;border-radius:16px;background:#0b1030b8;font-size:21px;line-height:1.15}.kp-ay:empty{display:none}.kp-ay.late{animation:kpLate 1s infinite alternate ease-in-out}@keyframes kpLate{to{transform:scale(1.05)}}
 .kp-gr{font-size:36px;line-height:1.05;color:#ffe07a;-webkit-text-stroke:6px #4a1d08;paint-order:stroke fill}.kp-gr.va{animation:kpVa 1.5s both cubic-bezier(.2,1.6,.4,1)}
 @keyframes kpVa{0%{transform:scale(.3);opacity:0}18%,80%{transform:none;opacity:1}100%{opacity:0}}
 .kp-ti{width:min(76%,420px);height:22px;box-sizing:border-box;margin:10px auto 0;border-radius:22px;background:#0009;border:3px solid #fff;overflow:hidden}.kp-ti b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb52e,#fff08a)}
@@ -36,7 +36,7 @@ body.khpesca .v3rot,body.khpesca .v3lobby{display:none!important}
 #kp.hero .kp-car i{height:10px;border:1px solid #b98a45;border-radius:2px;background:#1a0f16;margin:9px 0 7px}#kp.hero .kp-car i b{border-radius:0;min-width:4px;background:linear-gradient(90deg,#7c4a1c,#e9bf6a)}
 #kp.hero .kp-car.ya i b{background:linear-gradient(90deg,#c98a35,#fff0c0)}#kp.hero .kp-car.ya .kp-n{color:#fff0c0}#kp.hero .kp-s{color:#cbbba0}
 #kp.hero .kp-pts{font-size:22px;color:#f3e2bd}#kp.hero .kp-pts svg{width:26px}#kp.hero .kp-pts path{fill:#d9a24e;stroke:#1a0f16;stroke-width:3px}
-#kp.hero .kp-ay{font-size:20px;color:#f8ead0;text-shadow:0 1px 3px #000,0 0 16px #000}
+#kp.hero .kp-ay{border-radius:4px;background:#120a1ecc;font-size:18px;color:#f8ead0}
 #kp.hero .kp-gr{font-size:29px;color:#ffe2a2;-webkit-text-stroke:0;text-shadow:0 2px 3px #000,0 0 26px #000,0 0 50px #c9781e}#kp.hero .kp-gr.va{animation:kpVh 1.5s both ease-out}@keyframes kpVh{0%{opacity:0;letter-spacing:.2em}22%,80%{opacity:1;letter-spacing:0}100%{opacity:0}}
 #kp.hero .kp-num{font-size:21px;color:#f4d48e}
 #kp.hero .kp-ti{height:14px;border:1px solid #d9a24e;border-radius:2px;background:#1a0f16cc}#kp.hero .kp-ti b{background:linear-gradient(90deg,#7c4a1c,#ffe2a2)}
