@@ -1,48 +1,46 @@
-/* Portada y carga con la pesca en el lago. Lo que se lee, se toca y se escucha; el dibujo está en escena.js, en un worker.
-   - Portada (sin cuenta, celular o ventana angosta): Kids y Hero en la barca; los peces que saltan se pueden tocar.
-   - Carga: se pesca mientras el mundo baja y se arma. Quien todavía no hizo su primera parada tira la última red de noche y sube llena.
-   Si el aparato no da para esto, o algo falla, queda lo de siempre: la portada con las dos caras y la sala de espera. Para apagarla: ?pesca=0 */
+/* Portada y carga con la pesca en el lago. Lo que se lee, se toca y se escucha; el dibujo está en escena.js.
+   - Portada y «¿Cómo querés jugar?» (game.js): el lago va de fondo y los peces que saltan se pueden tocar.
+   - Carga: se pesca con la red mientras el mundo baja y se arma. Quien todavía no hizo su primera parada tira la última red de noche y sube llena.
+   Una cosa por vez: arriba la barra, debajo un solo cartel, y abajo de todo los botones cuando hacen falta. Nada se pisa con nada.
+   Si los dibujos no bajan, queda la foto del lago con la misma barra: la sala vieja no vuelve a aparecer. Para apagarla: ?pesca=0 */
 const base = new URL('./', import.meta.url).href, $c = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 const PEZ = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M2 5l9 9-9 9c-1-6-1-12 0-18zM9 14C14 4 29 2 38 14 29 26 14 24 9 14z" fill="#ffcf5a"/><circle cx="30" cy="12" r="2.2" fill="#3a1b04"/></svg>';
 const HERO = { '¡Racha!': 'Buena racha', '¡Imparable!': 'Nada la frena', '¡Dorado!': 'Pez dorado', '¡Qué pesca!': 'Buena pesca', '¡Tremendo!': 'Gran pesca', '¡Increíble!': 'Pesca enorme', '¡Una sandalia!': 'Una sandalia', '¡Se escaparon!': 'Se escaparon', '¡Viene pesadísima!': 'Está pesada. No la sueltes', '¡La red sube llena!': 'La red sube llena' };
-let K = null, modo = '', rama = 'kids', vivo = null, finR = null, AC = null, sal = null, mus = null, latT = 0, rota = false;
+let K = null, modo = '', rama = 'kids', finR = null, AC = null, sal = null, mus = null, latT = 0;
 const marca = k => { try { if (window.khMarca) window.khMarca(k); else (window.khCola = window.khCola || []).push(k); } catch (e) {} };
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), SAF = IOS || (/AppleWebKit/.test(UA) && !/Chrom(e|ium)|Android/.test(UA));
+const pide = (() => { /* la portada limpia la dirección: se mira la de cuando se abrió la página */ try { const nv = performance.getEntriesByType('navigation')[0]; return new URL((nv && nv.name) || location.href).searchParams.get('pesca'); } catch (e) { return null; } })();
+/* anda en todos los aparatos: son dibujos, no un segundo mundo en 3D. Haberse cortado una vez ya no la apaga */
+export const apta = () => pide !== '0';
+try { localStorage.removeItem('tsp:kpmal'); localStorage.removeItem('tsp:kpva'); } catch (e) {} /* marcas de la versión anterior, que la apagaban para siempre */
 
-/* ¿este aparato puede? Los iPhone con poca memoria y los que ya se cortaron siguen con lo de siempre */
-export function apta() {
-  try {
-    if (rota) return false; /* la portada limpia la dirección: se mira la de cuando se abrió la página */ const nv = performance.getEntriesByType('navigation')[0], q = new URL((nv && nv.name) || location.href).searchParams.get('pesca'); if (q === '0') return false;
-    if (!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap || !HTMLCanvasElement.prototype.transferControlToOffscreen) return false;
-    if (q === '1') return true;
-    /* si la vez pasada el navegador se cortó justo mientras se pescaba, en este aparato no se ofrece más */ if (!modo && localStorage.getItem('tsp:kpva')) { localStorage.setItem('tsp:kpmal', '1'); localStorage.removeItem('tsp:kpva'); } if (+(localStorage.getItem('tsp:cortes') || 0) > 0 || localStorage.getItem('tsp:kpmal')) return false;
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); if (ios && (devicePixelRatio || 2) < 3) return false;
-    return !(navigator.deviceMemory && navigator.deviceMemory < 3);
-  } catch (e) { return false; }
-}
-const manda = m => { if (K && K.w) K.w.postMessage(m); };
+const manda = m => { if (!K) return; if (K.habla) K.habla(m); else if (!/^(late|mueve|suelta|toca)$/.test(m.q)) K.cola.push(m); };
 function monta() {
-  if (vivo) return vivo;
-  if (!apta()) return Promise.resolve(false);
-  return vivo = new Promise(ok => {
-    try {
-      if (!document.getElementById('kp-css')) { const l = $c('link'); l.id = 'kp-css'; l.rel = 'stylesheet'; l.href = base + 'pesca.css'; document.head.appendChild(l); }
-      const el = $c('div'); el.id = 'kp'; el.hidden = true;
-      el.innerHTML = `<canvas></canvas><div class="kp-hud"><div class="kp-car" role="status"><p><span class="kp-t">Cargando el mundo</span><b class="kp-n" data-notr>0 %</b></p><i><b></b></i><small class="kp-s"></small></div><div class="kp-pts" data-notr>${PEZ}<span>0</span></div></div><div class="kp-ay"></div><div class="kp-gr"></div><div class="kp-ti" hidden><b></b></div><button type="button" class="kp-am" hidden>Jugar con amigos</button><div class="kp-in"><span>Cargando el mundo…</span><b>Mientras tanto, ¡a pescar!</b></div>`;
-      document.body.appendChild(el); const cv = el.querySelector('canvas'), off = cv.transferControlToOffscreen(), s = q => el.querySelector(q);
-      K = { el, cv, hud: s('.kp-hud'), t: s('.kp-t'), n: s('.kp-n'), bar: s('.kp-car i b'), car: s('.kp-car'), s: s('.kp-s'), p: s('.kp-pts'), pn: s('.kp-pts span'), ay: s('.kp-ay'), gr: s('.kp-gr'), ti: s('.kp-ti'), am: s('.kp-am'), inn: s('.kp-in'), f: 0 };
-      const cod = `let f=null,c=[];self.onmessage=async e=>{const m=e.data;if(m.q!=='abre'){f?f(m):c.push(m);return;}try{const THREE=await import(m.three);self.__THREE=THREE;const g=await import(m.gltf),s=await import(m.base+'escena.js');f=await s.escena(Object.assign(m,{THREE,GLTFLoader:g.GLTFLoader}),x=>{x.cu=Date.now();self.postMessage(x);});c.forEach(f);}catch(x){self.postMessage({q:'mal',t:String(x&&x.stack||x)});}};`;
-      const u = URL.createObjectURL(new Blob([cod], { type: 'text/javascript' })), w = K.w = new Worker(u, { type: 'module' });
-      const mal = t => { console.warn('pesca', t); rota = true; clearTimeout(tope); ok(false); quita(); }, tope = setTimeout(() => mal('tiempo'), 30000);
-      w.onerror = e => mal(e.message || 'worker'); w.onmessage = e => { const m = e.data; if (m.q === 'vivo') { clearTimeout(tope); K.ya = true; ok(true); bajaMusica(); } else if (m.q === 'mal') mal(m.t); else llega(m); };
-      const mem = navigator.deviceMemory || 8;
-      w.postMessage({ q: 'abre', three: window.THREE_URL || 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', gltf: window.H3_BASE ? window.H3_BASE + 'gltf.js' : new URL('../../hero/gltf.js', import.meta.url).href, base, lienzo: off, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, flojo: mem <= 4 }, [off]);
-      latT = setInterval(() => manda({ q: 'late' }), 250); addEventListener('resize', tam); addEventListener('pointerdown', toca, true); addEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, suelta, true)); addEventListener('blur', suelta); addEventListener('keydown', tecla); addEventListener('keyup', tecla); document.addEventListener('visibilitychange', oculta);
-    } catch (e) { console.warn('pesca', e); rota = true; ok(false); quita(); }
-  });
+  if (K || !apta()) return !!K;
+  if (!document.getElementById('kp-css')) { const l = $c('link'); l.id = 'kp-css'; l.rel = 'stylesheet'; l.href = base + 'pesca.css'; document.head.appendChild(l); }
+  const el = $c('div'); el.id = 'kp'; el.hidden = true;
+  el.innerHTML = `<canvas></canvas><div class="kp-bu" aria-hidden="true">${'<i></i>'.repeat(7)}</div><div class="kp-ui"><div class="kp-hud"><div class="kp-car" role="status"><p><span class="kp-t">Cargando el mundo</span><b class="kp-n" data-notr>0 %</b></p><i><b></b></i><small class="kp-s"></small></div><div class="kp-pts" data-notr>${PEZ}<span>0</span></div></div><div class="kp-av"><p class="kp-gr" hidden></p><p class="kp-ay"></p><div class="kp-ti" hidden><b></b></div></div><div class="kp-pie"></div></div>`;
+  document.body.appendChild(el); const s = q => el.querySelector(q);
+  K = { el, cv: s('canvas'), t: s('.kp-t'), n: s('.kp-n'), bar: s('.kp-car i b'), car: s('.kp-car'), s: s('.kp-s'), p: s('.kp-pts'), pn: s('.kp-pts span'), ay: s('.kp-ay'), gr: s('.kp-gr'), ti: s('.kp-ti'), pie: s('.kp-pie'), f: 0, cola: [], habla: null };
+  const yo = K;
+  latT = setInterval(() => manda({ q: 'late' }), 250); addEventListener('resize', tam); addEventListener('pointerdown', toca, true); addEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, suelta, true)); addEventListener('blur', suelta); addEventListener('keydown', tecla); addEventListener('keyup', tecla); document.addEventListener('visibilitychange', oculta);
+  dibujante(yo).catch(e => { console.warn('pesca', e); if (K === yo) { yo.quieto = true; yo.el.classList.add('quieto'); } });
+  return true;
+}
+/* el dibujo: en Chrome y Android va aparte de la página (sigue vivo aunque el mundo la tenga ocupada). En el iPhone, no: ahí cada cuadro hecho aparte hace cola en la página,
+   y si el mundo la tenía ocupada se juntaban de a cientos. Ahí dibuja la página misma, y el mundo se arma de a pedacitos para dejarle lugar */
+async function dibujante(yo) {
+  const mem = navigator.deviceMemory || 8, o = { base, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, flojo: mem <= 3 || +(localStorage.getItem('tsp:cortes') || 0) > 1 }, listo = f => { if (K !== yo) { f({ q: 'chau' }); return; } yo.habla = f; yo.el.classList.add('vivo'); manda({ q: 'tam', w: innerWidth, h: innerHeight }); yo.cola.splice(0).forEach(f); if (yo.pill) yo.pill.hidden = false; bajaMusica(); };
+  if (pide !== 'pagina' && !SAF && window.Worker && window.OffscreenCanvas && yo.cv.transferControlToOffscreen) {
+    const off = yo.cv.transferControlToOffscreen(), cod = `let f=null,c=[];self.onmessage=async e=>{const m=e.data;if(m.q!=='abre'){f?f(m):c.push(m);return;}try{const s=await import(m.base+'escena.js');f=await s.escena(Object.assign(m,{worker:true}),x=>{x.cu=Date.now();self.postMessage(x);});c.forEach(f);}catch(x){self.postMessage({q:'mal',t:String(x&&x.stack||x)});}};`;
+    const u = URL.createObjectURL(new Blob([cod], { type: 'text/javascript' })), w = yo.w = new Worker(u, { type: 'module' });
+    return new Promise((ok, mal) => { const tope = setTimeout(() => mal(new Error('tiempo')), 30000); w.onerror = e => mal(new Error(e.message || 'worker')); w.onmessage = e => { const m = e.data; if (m.q === 'vivo') { clearTimeout(tope); listo(x => w.postMessage(x)); ok(); } else if (m.q === 'mal') mal(new Error(m.t)); else if (K === yo) llega(m); }; w.postMessage(Object.assign({ q: 'abre', lienzo: off }, o), [off]); });
+  }
+  const { escena } = await import(new URL('./escena.js', import.meta.url).href); if (K !== yo) return; const f = await escena(Object.assign(o, { lienzo: yo.cv }), m => { if (K === yo) llega(m); }); listo(f);
 }
 const tam = () => manda({ q: 'tam', w: innerWidth, h: innerHeight });
 const tapa = e => e.target && e.target.closest && e.target.closest('button,a,input,select,#v3fail,.khp');
-function toca(e) { if (!K || !K.ya || !modo || tapa(e)) return; if (modo === 'portada' && !document.body.classList.contains('kpport')) return; audio(); manda({ q: 'toca', x: e.clientX, y: e.clientY }); if (modo === 'carga' && e.cancelable) e.preventDefault(); }
+function toca(e) { if (!K || !modo || tapa(e)) return; audio(); manda({ q: 'toca', x: e.clientX, y: e.clientY }); if (modo === 'carga' && e.cancelable) e.preventDefault(); }
 function mueve(e) { if (modo === 'carga' && (e.pointerType !== 'mouse' || e.buttons)) manda({ q: 'mueve', x: e.clientX }); }
 function suelta(e) { if (AC && modo && e && e.type === 'pointerup') audio(); /* en el celular el permiso para sonar llega al levantar el dedo */ if (modo === 'carga') manda({ q: 'suelta' }); }
 function tecla(e) { if (modo !== 'carga' || e.code !== 'Space' || tapa(e)) return; e.preventDefault(); if (e.type === 'keyup') suelta(); else if (!e.repeat) { audio(); manda({ q: 'toca', x: innerWidth / 2, y: innerHeight / 2 }); } }
@@ -59,63 +57,66 @@ function agu([d, f0, f1, v]) { if (!AC) return; const n = AC.sampleRate * d | 0,
 
 /* ---------- avisos del dibujo ---------- */
 const otra = (e, c) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); };
+/* un solo cartel a la vez: mientras se lee el festejo, la ayuda espera */
+function cartel(t) { clearTimeout(K.gt); K.gr.textContent = t; K.gr.hidden = false; K.ay.hidden = true; otra(K.gr, 'va'); const k = K; K.gt = setTimeout(() => { k.gr.hidden = true; k.ay.hidden = false; }, 1500); }
 function llega(m) {
   if (!K) return;
   /* si la página estuvo ocupada, los sonidos y carteles que quedaron en la fila ya no van: sonarían todos juntos */
   if (m.cu && Date.now() - m.cu > (m.q === 'grito' ? 5000 : 700) && /^(nota|agu|vib|num|grito)$/.test(m.q)) return;
   switch (m.q) {
     case 'nota': nota(m.a); break; case 'agu': agu(m.a); break; case 'vib': try { navigator.vibrate && navigator.vibrate(m.p); } catch (e) {} break;
-    case 'pts': K.pn.textContent = m.n; otra(K.p, 'pum'); if (modo === 'portada' && K.pill) { K.pill.lastChild.textContent = m.n; K.pill.className = 'kp-pill n'; otra(K.pill, 'pum'); } break;
+    case 'pts': K.pn.textContent = m.n; otra(K.p, 'pum'); if (modo === 'portada' && K.pill) { K.pill.lastChild.textContent = m.n; K.pill.classList.add('n'); otra(K.pill, 'pum'); } break;
     case 'num': { const e = $c('div', 'kp-num' + (m.oro ? ' oro' : '')); e.textContent = m.t; e.dataset.notr = '1'; e.style.left = m.x + 'px'; e.style.top = m.y + 'px'; (modo === 'portada' ? document.body : K.el).appendChild(e); setTimeout(() => e.remove(), 800); break; }
-    case 'grito': if (modo === 'carga') { K.gr.textContent = rama === 'hero' ? HERO[m.t] || m.t : m.t; otra(K.gr, 'va'); } break;
+    case 'grito': if (modo === 'carga') cartel(rama === 'hero' ? HERO[m.t] || m.t : m.t); break;
     case 'ayuda': K.ay.textContent = m.t; K.ay.classList.toggle('late', !!m.late); break;
     case 'tira': K.ti.hidden = m.v == null; if (m.v != null) K.ti.firstChild.style.width = m.v * 100 + '%'; break;
-    case 'carga': K.f = m.f; K.bar.style.width = m.f * 100 + '%'; K.n.textContent = Math.floor(m.f * 100) + ' %'; break;
+    case 'carga': barra(m.f); break;
     case 'llena': marca('pesca-llena'); break; case 'estado': if (K.est) K.est(m); break;
     case 'fin': if (finR) finR(); break;
   }
 }
+const barra = f => { if (!K) return; K.f = f; K.bar.style.width = f * 100 + '%'; K.n.textContent = Math.floor(f * 100) + ' %'; };
 
-/* ---------- portada ---------- */
-/* solo con el celular o la ventana parada: en la compu la portada ancha queda como estaba */
-export async function portada() {
-  if (!matchMedia('(max-aspect-ratio:1/1)').matches || !apta()) return;
-  if (!await monta() || modo === 'carga' || !K) return; const v = document.getElementById('profilesView'); if (!v || v.hidden || !v.querySelector('.qj.libre')) { if (!modo) quita(); return; }
-  modo = 'portada'; if (!K.pill) { K.pill = $c('div', 'kp-pill', PEZ + '<span>Tocá los peces</span>'); } const l = document.getElementById('profLogo'); if (l) l.after(K.pill); else v.prepend(K.pill);
-  K.el.className = 'abajo'; K.el.hidden = false; document.body.classList.add('kpport');
+/* ---------- el lago de fondo, en la portada y en «¿Cómo querés jugar?» ---------- */
+export function portada() {
+  if (!document.body.classList.contains('lago') || modo === 'carga') return;
+  if (!monta()) return; const v = document.getElementById('profilesView'); if (!v || v.hidden) { quita(); return; }
+  modo = 'portada'; if (!K.pill) { K.pill = $c('div', 'kp-pill', PEZ + '<span>Tocá los peces</span>'); K.pill.hidden = !K.habla; } const l = document.getElementById('profLogo'); if (l) l.after(K.pill); else v.prepend(K.pill);
+  K.el.className = 'abajo' + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false;
   /* si se va a otra pantalla (Ya tengo cuenta), se apaga; al entrar a jugar sigue como carga */
   if (K.ob) K.ob.disconnect(); K.ob = new MutationObserver(() => { if (v.hidden && modo === 'portada') setTimeout(() => { if (v.hidden && modo === 'portada') quita(); }, 0); }); K.ob.observe(v, { attributes: true, attributeFilter: ['hidden'] });
 }
+/* el primer toque deja sonar la música */
+export const suena = () => { if (K) audio(); };
 
 /* ---------- carga ---------- */
-/* al tocar Kids o Hero, dentro del mismo toque (así el celular deja sonar la música) */
-export function elige(r, primera) { if (!K || !K.ya) return false; audio(); empieza(r, primera); return true; }
+/* al elegir cómo jugar, dentro del mismo toque (así el celular deja sonar la música). Tapa todo desde ese instante: no se ve ninguna otra pantalla hasta entrar al mundo */
+export function elige(r, primera) { if (modo === 'carga') return true; if (!monta()) return false; audio(); empieza(r, primera); return true; }
 function empieza(r, primera) {
-  rama = r; modo = 'carga'; document.body.classList.remove('kpport'); document.body.classList.add('khpesca'); if (K.pill) K.pill.remove();
-  K.el.className = r; K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.am.hidden = true; K.inn.classList.remove('va'); otra(K.inn, 'va'); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca'); try { localStorage.setItem('tsp:kpva', '1'); } catch (e) {}
-  clearTimeout(K.red); K.red = setTimeout(() => { if (modo === 'carga' && !K.une) quita(); }, 75000); /* nadie tomó la carga: no se queda tapando */
+  rama = r; modo = 'carga'; document.body.classList.add('khpesca'); if (K.pill) { K.pill.remove(); K.pill = null; } if (K.ob) K.ob.disconnect();
+  K.el.className = r + (K.habla ? ' vivo' : '') + (K.quieto ? ' quieto' : ''); K.el.hidden = false; K.car.classList.remove('ya'); K.t.textContent = 'Cargando el mundo'; K.s.textContent = ''; K.pn.textContent = '0'; K.pie.innerHTML = ''; barra(0); if (AC) musica(r); manda({ q: 'empieza', rama: r, primera }); marca('pesca');
+  clearTimeout(K.red); const k = K; K.red = setTimeout(() => { if (K === k && modo === 'carga' && !K.une) quita(); }, 75000); /* nadie tomó la carga: no se queda tapando */
 }
-/* la sala de espera (walk3d.js) avisa por acá cómo viene la carga. U es la sala: prog, arm y close */
-export function une(U, r, primera, amigos) {
-  const prog = U.prog, arm = U.arm, close = U.close; let conBajada = false, et = 0, fuera = false, ultimo = null; K && (K.une = true);
-  const pon = (f, ms, t) => { ultimo = [f, ms, t]; if (!K || modo !== 'carga') return; manda({ q: 'avance', f, ms }); if (t) K.s.textContent = t; };
-  U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo…'); } };
+const boton = (t, f, c) => { const b = $c('button', 'kp-b' + (c ? ' ' + c : '')); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
+/* la sala de espera (walk3d.js) avisa por acá cómo viene la carga. U es la sala: prog, arm y close. Su pantalla queda escondida: lo que necesite decir o preguntar sale acá */
+export function une(U, r, primera) {
+  if (modo !== 'carga' && !elige(r, primera)) return;
+  const prog = U.prog, arm = U.arm, close = U.close, k = K; let conBajada = false, et = 0, fuera = false; k.une = true;
+  const pon = (f, ms, t) => { if (K !== k) return; manda({ q: 'avance', f, ms }); if (!k.habla || k.quieto) { k.bar.style.transitionDuration = ms + 'ms'; barra(Math.max(k.f, f)); } if (t) k.s.textContent = t; };
+  /* los avisos y botones de la sala (se cortó la conexión, entrar igual) */
+  let pie = ''; const espejo = () => { if (K !== k || fuera) return; const q = ['.lb-go', '.lb-alt'].flatMap(c => [...U.ov.querySelectorAll(c)]).filter((b, i, a) => !b.hidden && a.indexOf(b) === i), n = q.map(b => b.textContent).join('|'); if (n === pie) return; pie = n; k.pie.innerHTML = ''; if (!n) return; const t = U.note.textContent; if (t) k.pie.appendChild($c('p')).textContent = t; q.forEach((b, i) => k.pie.appendChild(boton(b.textContent, () => b.click(), i ? 'dos' : ''))); };
+  const ob = new MutationObserver(espejo); ob.observe(U.ov, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'], characterData: true });
+  U.prog = function (f, t) { prog.call(U, f, t); if (f != null) { conBajada = true; pon(f * .6, 400, 'Bajando el mundo: es una sola vez'); } };
   U.arm = function (n) { arm.call(U, n); const a = U.etapa; if (a && a[0] > et) { et = a[0]; pon(conBajada ? .6 + .4 * a[2] / 100 : a[2] / 100, a[3], a[1]); } };
-  U.suelta = () => { fuera = true; quita(); }; /* la sala necesita mostrar algo suyo (reintentar, entrar igual) */
-  U.close = function () { if (fuera || !K || modo !== 'carga') { fuera = true; quita(); close.call(U); return; } fuera = true;
-    K.t.textContent = '¡El mundo está listo!'; K.s.textContent = ''; K.car.classList.add('ya'); K.am.hidden = true; manda({ q: 'listo' });
-    let ya = false; const va = () => { if (ya) return; ya = true; close.call(U); if (K) { K.el.classList.add('chau'); if (mus) { const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0) { clearInterval(t); m.pause(); } }, 60); mus = null; } setTimeout(quita, 700); } else quita(); };
-    finR = va; setTimeout(va, primera ? 11000 : 4000); };
-  const am = () => { if (!K || !amigos) return; K.am.hidden = false; K.am.onclick = U.suelta; };
-  if (K && K.ya && modo === 'carga') { am(); return; }
-  monta().then(ok => { if (!ok || fuera || !K || et >= 4) { if (ok && K && modo !== 'carga') quita(); return; } K.une = true; const a = ultimo; empieza(r, primera); am(); if (a) pon(...a); });
+  U.close = function () { if (fuera) return; fuera = true; ob.disconnect(); if (K !== k || modo !== 'carga') { close.call(U); return; }
+    k.t.textContent = '¡El mundo está listo!'; k.s.textContent = ''; k.car.classList.add('ya'); barra(1); manda({ q: 'listo' });
+    let ya = false; const va = () => { if (ya) return; ya = true; close.call(U); if (K === k) { k.el.classList.add('chau'); if (mus) { const m = mus, t = setInterval(() => { m.volume = Math.max(0, m.volume - .04); if (m.volume <= 0) { clearInterval(t); m.pause(); } }, 60); mus = null; } setTimeout(() => { if (K === k) quita(); }, 700); } else quita(); };
+    finR = va; k.pie.innerHTML = ''; k.pie.appendChild(boton('Entrar', va)); setTimeout(va, primera && k.habla ? 11000 : 2500); };
 }
-const limpia = () => { try { localStorage.removeItem('tsp:kpva'); } catch (e) {} }; addEventListener('pagehide', limpia);
 export function quita() {
-  if (modo === 'carga') limpia();
-  modo = ''; finR = null; vivo = null; document.body.classList.remove('kpport', 'khpesca'); clearInterval(latT); removeEventListener('resize', tam); removeEventListener('pointerdown', toca, true); removeEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => removeEventListener(k, suelta, true)); removeEventListener('blur', suelta); removeEventListener('keydown', tecla); removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', oculta);
+  modo = ''; finR = null; document.body.classList.remove('khpesca'); clearInterval(latT); removeEventListener('resize', tam); removeEventListener('pointerdown', toca, true); removeEventListener('pointermove', mueve, true); ['pointerup', 'pointercancel'].forEach(k => removeEventListener(k, suelta, true)); removeEventListener('blur', suelta); removeEventListener('keydown', tecla); removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', oculta);
   if (mus) { mus.pause(); mus = null; } if (AC) { const a = AC; AC = null; setTimeout(() => a.close().catch(() => {}), 1500); }
-  if (!K) return; const k = K; K = null; clearTimeout(k.red); if (k.ob) k.ob.disconnect(); if (k.pill) k.pill.remove(); k.el.remove(); if (k.w) { k.w.postMessage({ q: 'chau' }); setTimeout(() => k.w.terminate(), 400); }
+  if (!K) return; const k = K; K = null; clearTimeout(k.red); clearTimeout(k.gt); if (k.ob) k.ob.disconnect(); if (k.pill) k.pill.remove(); if (k.habla) k.habla({ q: 'chau' }); if (k.w) setTimeout(() => k.w.terminate(), 400); k.el.remove();
 }
-/* para las pruebas */ export const estado = () => new Promise(r => { if (!K || !K.ya) { r(null); return; } K.est = r; manda({ q: 'estado' }); setTimeout(() => r(null), 3000); });
-window.KP = { portada, elige, une, quita, estado, apta };
+/* para las pruebas */ export const estado = () => new Promise(r => { if (!K || !K.habla) { r(null); return; } K.est = r; manda({ q: 'estado' }); setTimeout(() => r(null), 3000); });
+window.KP = { portada, suena, elige, une, quita, estado, apta };

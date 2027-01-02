@@ -2877,7 +2877,7 @@ function showLevelUp(r){
 
 /* ===== PANTALLAS ===== */
 const VIEWS=['hubView','adosView','homeView','authView','profilesView','createView','mapView','medalsView','rankView'];
-function show(id){VIEWS.forEach(v=>$('#'+v).hidden=v!==id);document.body.classList.toggle('ent',ENTRADA.includes(id));if(id!=='mapView')scrollTo(0,0);}
+function show(id){VIEWS.forEach(v=>$('#'+v).hidden=v!==id);document.body.classList.toggle('ent',ENTRADA.includes(id));if(id==='profilesView')delete $('#profilesView').dataset.paso;else document.body.classList.remove('lago');if(id!=='mapView')scrollTo(0,0);}
 const ENTRADA=['authView','profilesView','contactView'];
 const stagesDone=p=>Object.values(p.regions).filter(x=>x.complete).length;
 const BR={kids:{name:'Kids',min:6,max:11,def:9},ados:{name:'Hero',min:12,max:18,def:14}};
@@ -2908,16 +2908,42 @@ const invitadoFrena=b=>!TESTER()&&primeraHecha(invitadoAntes(b));
 function jugarLibre(b){if(invitadoFrena(b)){pedirCuenta(b);return;}startDemo(b);}
 /* sin cuenta: Kids o Hero, y «Ya tengo cuenta» */
 function entradaLibre(){
-  huella('quien');sinRama();entradaArma();logoLibre(true);show('profilesView');$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
+  huella('quien');sinRama();entradaArma();logoLibre(true);show('profilesView');lago();$('#profTitle').textContent='¿Quién juega hoy?';const sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;
   const cara=b=>new URL('./ui/cara-'+(b==='kids'?'kids':'hero')+'.webp',import.meta.url).href;/* la cara del personaje con el que se juega, no un dibujo */
   /* viene de la web con Kids o Hero ya elegido (?v=kids, ?v=hero): esa puerta va primero y marcada */
   let eleg=null;try{eleg=fromHash(new URLSearchParams(location.search).get('v')||'');}catch(e){}
   $('#players').innerHTML=(eleg==='ados'?['ados','kids']:['kids','ados']).map(b=>`<li><button class="qj libre ${b==='kids'?'kids':'hero'}${eleg===b?' eleg':''}" type="button" data-libre="${b}"><span class="qj-c"><img src="${cara(b)}" alt="" width="100" height="100"></span><b data-notr>${b==='kids'?'Kids':'Hero'}</b><small><em>${b==='kids'?'De 6 a 11 años':'Desde los 12 años'}</em></small><i class="qj-go">${invitadoAntes(b)?'Seguir':'Jugar'}</i></button></li>`).join('');
-  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));try{if(window.KP&&!invitadoFrena(quiere))window.KP.elige(quiere==='kids'?'kids':'hero',!primeraHecha(invitadoAntes(quiere)));}catch(e){}jugarLibre(quiere);});
+  $('#players').querySelectorAll('[data-libre]').forEach(x=>x.onclick=()=>{quiere=x.dataset.libre;huella('toca-'+(quiere==='kids'?'kids':'hero'));try{window.KP&&window.KP.suena();}catch(e){}jugarLibre(quiere);});
   $('#profNote').textContent='Empezá sin cuenta. Después de la primera parada creás una y seguís desde ahí.';profPie('Ya tengo cuenta',()=>openAuth());
-  /* la portada con el lago (app/pesca): aparece cuando está lista; mientras tanto, o si el aparato no da, quedan las dos caras */
-  import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));
+  const q=window.khToca;window.khToca=null;if(q){const x=$('#players').querySelector('[data-libre="'+(q==='kids'?'kids':'ados')+'"]');if(x)x.click();}/* tocó Kids o Hero en la primera foto, antes de que el juego terminara de llegar */
 }
+/* el lago de la entrada (app/pesca): en el celular, parado o acostado, y en cualquier ventana angosta. La foto va primero y los peces aparecen arriba de ella cuando llegan. En la compu queda la portada de siempre */
+const LAGO=matchMedia('(max-aspect-ratio:1/1),(max-height:520px)');
+function lago(){document.body.classList.toggle('lago',LAGO.matches);if(!LAGO.matches)return;import(new URL('./pesca/pesca.js',import.meta.url).href).then(m=>m.portada()).catch(e=>console.warn('pesca',e));}
+LAGO.addEventListener&&LAGO.addEventListener('change',()=>{if(!$('#profilesView').hidden){if(!LAGO.matches&&window.KP)window.KP.quita();lago();}});
+/* ¿Cómo querés jugar? Un paso propio, antes de la carga: individual, con amigos o multijugador (solo Hero). Lo elegido queda en window.KHMODO y lo usa walk3d.js al abrir el mundo */
+let modoYa=false;
+const MD_IC={solo:'<path d="M12 3.2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5.5 20c0-4.6 2.6-8 6.5-8s6.5 3.4 6.5 8z"/>',amigos:'<path d="M8.2 4.4a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM16.4 5.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zM2 19.5c0-4.4 2.5-7.5 6.2-7.5s6.2 3.1 6.2 7.5zM16 19.5c0-2.8-.8-5.2-2.2-7 .8-.5 1.7-.7 2.6-.7 3.2 0 5.4 2.8 5.4 7.7z"/>',multi:'<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM9 11h6c-.1-2.9-1.400-5.400-3-6.400C10.400 5.600 9.100 8.100 9 11zm-2 0c.1-2.200.6-4.100 1.500-5.600A7.500 7.500 0 0 0 4.600 11zm10 0h2.400a7.500 7.500 0 0 0-3.900-5.600c.9 1.500 1.400 3.400 1.500 5.600zm-2 2H9c.1 2.900 1.400 5.400 3 6.400 1.600-1 2.900-3.500 3-6.400zm-8 0H4.600a7.500 7.500 0 0 0 3.900 5.600C7.600 17.100 7.100 15.200 7 13zm10 0c-.1 2.200-.6 4.100-1.500 5.600a7.500 7.500 0 0 0 3.900-5.600z"/>'};
+function pasoModo(seguir){
+  const kid=branch!=='ados',p=P(),libre=!!p.demo,nivel=lvOf(total(p)),conMulti=!libre&&nivel>=5,prim=!primeraHecha(p);let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}
+  const va=(k,code)=>{huella('modo-'+k);modoYa=true;window.KHMODO={k,code:code||'',crear:k==='amigos'&&!code};try{window.KP&&window.KP.elige(kid?'kids':'hero',prim);}catch(e){}seguir();};
+  if(sala){va('amigos',sala);return;}/* vino por el enlace de un amigo: ya está elegido */
+  entradaArma();logoLibre(true);document.body.classList.remove('v3boot');show('profilesView');lago();huella('modos');adelanta();
+  const v=$('#profilesView'),tit=$('#profTitle'),caja=$('#players'),nota=$('#profNote'),sub=$('#profSub');if(sub)sub.textContent='';$('#newPlayer').hidden=true;v.dataset.paso='modo';v.dataset.rama=kid?'kids':'hero';atrasArma();
+  const carta=(k,b,s,c)=>`<li><button type="button" class="md ${c||''}" data-md="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${MD_IC[k]||MD_IC.amigos}</svg><span><b>${b}</b><small>${s}</small></span></button></li>`;
+  const modos=()=>{tit.textContent='¿Cómo querés jugar?';nota.textContent='';
+    caja.innerHTML=carta('solo','Individual','Tu mundo, a tu ritmo')+carta('amigos','Con amigos','Hasta 5, con un código')+(kid?'':carta('multi','Multijugador',conMulti?'Con jugadores de todos lados':'Con tu cuenta, desde el nivel 5',conMulti?'':'falta'));
+    caja.querySelector('[data-md=solo]').onclick=()=>va('solo');caja.querySelector('[data-md=amigos]').onclick=amigos;
+    const mu=caja.querySelector('[data-md=multi]');if(mu)mu.onclick=()=>{if(conMulti){va('multi');return;}huella('modo-falta');mu.querySelector('small').textContent=libre?'Empezá individual y creá tu cuenta: se abre en el nivel 5':'Se abre en el nivel 5. Vas por el '+nivel;mu.classList.remove('avisa');void mu.offsetWidth;mu.classList.add('avisa');};
+    profPie('Volver',()=>{try{window.KP&&window.KP.suena();}catch(e){}goHome();});};
+  const amigos=()=>{tit.textContent='¿Creás la sala o te pasaron un código?';nota.textContent='';
+    caja.innerHTML=carta('crear','Crear una sala','Te damos el código para invitar')+`<li><form class="md cod"><input maxlength="6" placeholder="Código" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Código de la sala"><button type="submit" disabled>Entrar</button></form></li>`;
+    caja.querySelector('[data-md=crear]').onclick=()=>va('amigos');const f=caja.querySelector('form'),i=f.querySelector('input'),b=f.querySelector('button');i.oninput=()=>{i.value=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);b.disabled=i.value.length<6;};f.onsubmit=e=>{e.preventDefault();if(i.value.length===6){i.blur();va('amigos',i.value);}};
+    profPie('Volver',modos);};
+  modos();
+}
+/* mientras se elige cómo jugar, el código del mundo ya va bajando */
+function adelanta(){if(adelanta.ya)return;adelanta.ya=1;try{const l=document.createElement('link');l.rel='modulepreload';l.href=new URL('./walk3d.js',import.meta.url).href;document.head.appendChild(l);}catch(e){}}
 function logoLibre(si){let l=$('#profLogo');if(!l&&si){l=$('#authView .ent-logo').cloneNode(true);l.id='profLogo';$('#profilesView').prepend(l);}if(l)l.hidden=!si;}
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;}
 /* volvió alguien que ya hizo su primera parada sin cuenta: se le pide ahí mismo, sin cargar el mundo para frenarlo adentro */
@@ -2925,7 +2951,7 @@ function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
-function salirDeSala(){guardaYa();try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
+function salirDeSala(){guardaYa();modoYa=false;try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
 function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala)openAuth(true);else entradaLibre();}
 function goBack(){goHome();}
@@ -2939,7 +2965,7 @@ function alInicio(){const u=location.pathname+location.search,va=()=>location.re
 function atrasArma(){if(atrasOn||yendo)return;try{if(puesto){puesto=false;history.replaceState({tsp:'juego'},'');atrasOn=true;return;}history.replaceState({tsp:'base'},'');history.pushState({tsp:'juego'},'');atrasOn=true;}catch(e){}}
 function atrasCierra(){const ve=e=>!!e&&!e.hidden&&e.getClientRects().length>0,todos=s=>[...document.querySelectorAll(s)].filter(ve),un=s=>todos(s).pop();
   /* la ✕ (o el «Volver») que se puede tocar en este momento: la que no tiene nada encima */
-  const x=todos('.kh-x,.khp.hard .kh-home,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
+  const x=todos('.kh-x,.khp.hard .kh-home,#profilesView[data-paso=modo] #profPie .qj-b,.kc-muro [data-m="casa"],.prog-x,.mo-x,.rc-x,.alb-x,.bag-x,.v3full-x,#arClose,#stop .close,#authBack,#createBack,.back').reverse().find(b=>{const r=b.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===b||b.contains(t));});if(x){x.click();return true;}
   const ex=un('.exam');if(ex){const l=ex.querySelector('.ex-later')||(ex.querySelector('.ex-end.pass')&&ex.querySelector('.ex-go'));if(l)l.click();else{ex.remove();refreshMap();}return true;}/* superado: es como tocar «Continuar», se abre la etapa. En la mitad, el intento queda guardado: se sigue donde quedó */
   const h=un('.hst');if(h){const g=h.querySelector('.hst-go');if(g)g.click();return true;}
   const m=un('#menu');if(m){m.hidden=true;return true;}const rv=un('#v3reveal');if(rv){rv.click();return true;}const cs=un('.cine-ui.on .cine-skip');if(cs){cs.click();return true;}
@@ -3118,7 +3144,7 @@ let llevar=null;
 /* personajes de la cuenta */
 async function loadProfiles(){
   salirDeSala();const u=khUid();current=null;sinRama();try{if(u)localStorage.setItem('kh:cuenta','1');}catch(e){}
-  logoLibre(false);show('profilesView');
+  logoLibre(true);show('profilesView');lago();
   if(!kcListo()){KC=null;kcPide('GET').then(d=>{if(d&&!d.error)KC=d;}).catch(()=>{});}
   $('#profTitle').textContent='¿Quién juega hoy?';
   const m=(getMemberState().member)||{},n=m.firstName||m.displayName||'';
@@ -3135,7 +3161,7 @@ async function loadProfiles(){
   huella(profiles.length?'personajes':'sin-personaje');if($('#profilesView').hidden)return;
   /* viene de la primera parada: sigue directo con su personaje (si en esa rama ya tiene uno, elige) */
   let sig=null;try{sig=sessionStorage.getItem('kh:sigue');sessionStorage.removeItem('kh:sigue');}catch(e){}
-  if(sig&&!profiles.some(p=>p.rama===sig)){const d=invitadoAntes(sig);if(d){if(!kcListo()&&!KC&&sig==='ados'){try{const c=await kcPide('GET');if(c&&!c.error)KC=c;}catch(e){}}llevar=d;crear(sig);return;}}
+  if(sig&&!profiles.some(p=>p.rama===sig)){const d=invitadoAntes(sig);if(d){if(!kcListo()&&!KC&&sig==='ados'){try{const c=await kcPide('GET');if(c&&!c.error)KC=c;}catch(e){}}llevar=d;crear(sig);modoYa=true;window.KHMODO=window.KHMODO||{k:'solo',code:'',crear:false};/* sigue lo que venía jugando: no se le vuelve a preguntar */return;}}
   renderProfiles();
 }
 function renderProfiles(){
@@ -3427,6 +3453,7 @@ addEventListener('pagehide',()=>{try{ksSend();ksVivo(false);}catch(e){}});docume
 {const _sa=startArcade;startArcade=function(n){try{const k=String((n&&n.game&&(n.game.title||n.game.type))||(n&&n.id)||'juego').slice(0,60);KS.games[k]=(KS.games[k]||0)+1;}catch(e){}return _sa.apply(this,arguments);};}
 window.GAME={PX,falla:(m,b,q)=>mundoFalla(m,b,q),dev:()=>ksDev(),mgPrueba:ty=>{try{if(localStorage.getItem('tsp:tester')!=='1')return false;}catch(e){return false;}const n=Object.values(NODES).find(x=>x.game&&x.game.type===ty);if(!n)return false;startArcade(n,()=>{try{endArcade(true);}catch(e){}});return true;}, /* solo en aparatos de prueba: abrir un minijuego directo para revisarlo */lvNeed:n=>lvNeed(n),mgStarsTotal:()=>mgStarsTotal(P()),MG_PRIZE,humNeed:r=>humNeed(r),gateLock:id=>gateLock(id),amId:()=>{try{const u=khUid(),p=P();return u&&p&&!p.demo&&!/^demo-/.test(String(p.id))&&/^[a-zA-Z0-9-]{8,60}$/.test(String(p.id))?{perfil:String(p.id),socio:u}:null;}catch(e){return null;}},khLocked:()=>khLocked(),khPill,playMat:(def,done)=>{if(ar)return false;startArcade({id:'mat-'+def.type,game:def},done||null);return true;},hstTest:r=>HST.q.push(['close',r]),hstScroll:()=>hstScroll(false),hstHas:()=>branch==='ados'&&hstP().scroll.length>0,stageLine,lobbyLines,lobbyStage:()=>{try{const r=curRegion();return {n:r+1,total:REGIONS.length,name:REGIONS[r].name,names:REGIONS.map(x=>x.name),nuevo:!Object.keys(P().done||{}).length};}catch(e){return null;}},vo:(t,v,o)=>vo(t,v,o),voPre:L=>voPre(L),voCalla:()=>!VO.cur,voState:()=>({log:VO.log.slice(-12),on:VO.on,src:VO.el&&VO.el.src,paused:VO.el?VO.el.paused:null,cur:VO.cur&&VO.cur.t,q:VO.q.length}),voStop:()=>voStop(),voOn:()=>VO.on,NODES,EDGES,ADJ,REGIONS,VIGN,TOP,RH,WIDTH,get branch(){return branch},level:()=>lvOf(total(P())),points:()=>total(P()),EXAMS,P,reachable,visited,isDone,bfs,arrive,save,toast,refreshHud,syncMap(){refreshMap();const n=NODES[P().pos];placeAv(n.x,n.y);requestAnimationFrame(()=>camTo(n.x,n.y,false));}};
 function enterMap(){
+  if(!modoYa){pasoModo(enterMap);return;}
   khCheck().then(()=>{try{khEval();if(khLocked()&&!KH.shown){KH.shown=true;KH.want='lock';khEval();}}catch(e){}});
   const p=P();
   $('#hudAv').innerHTML=headBox(p.avatar);
