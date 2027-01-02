@@ -2,6 +2,53 @@
 
 La lee cada ronda antes de empezar. Lo más nuevo va arriba. Repositorio público: acá no van claves, datos de personas ni capturas con datos reales.
 
+## Sábado 2/1/2027 · a fondo: web pública e inscripción
+
+Recorrido: 39 secciones en 360x740, 390x844 y 1366x768 (0 graves, 0 medias), 116 vistas de páginas, campus y paneles por rol (0 fallas). A fondo: portada, Formación, curso, inscripción, libro, ingresar, Armá tu devocional, Mi año, Sembradores, voluntarios, ubicación.
+
+### Corregido y publicado (confirmado por los dos, probado a ciegas en los tres tamaños; «Publicar web Habitat» terminó bien)
+1. `b0a83726` Armá tu devocional, con un pasaje: al bajar la cantidad de días se borraba lo escrito en los últimos. Ahora se guarda y vuelve al sumarlos.
+2. `92ee2894` Inscripción: al terminar sin horarios libres quedaba a la vista el pie de página. Ahora se ve «¡Listo!».
+3. `846df29f` Inscripción: si falta un dato, la página lleva hasta ese lugar y lo dice ahí.
+4. `26250822` Inscripción, pedido del libro y reportar: sin conexión salía «Failed to fetch». Ahora sale en el idioma elegido.
+5. `c3206917` Armá tu devocional: sumar el logo camino al QR cortaba el camino.
+
+### Qué corrigió un agente del otro
+- Código a Visitante: llevar al campo que falta dejaba el mensaje fuera de la pantalla; el mensaje tiene que ir al lado del campo.
+- Código a Visitante: en `curso.html`, ocultar «Qué vas a ver» siempre borraría contenido bueno; va solo con `if(!p)`.
+- Visitante a Código: la falla de conexión se detecta en el `fetch`, sin comparar el texto (Safari usa otro).
+- Visitante a Código: en libros de un capítulo, «Judas 1» sigue siendo el capítulo entero y los rangos también cuentan.
+
+### Descartado (no volver a reportar)
+- Preguntame con «Salmos 23» en el código: sin confirmar en pantalla; `cf713eea` dice que la tarjeta ya toma el pasaje de la mesa.
+- Logo y fotos rotas en las capturas: las fotos externas no cargan en el ensayo.
+
+### Esperan el sí de Gui
+- P1 Ingresar: «¿Olvidaste tu contraseña?» dice que el mail ya salió antes de mandarlo (`ingresar.html:105`), y quien llega desde Mi año o Preacheroom lee «Entrá con la misma cuenta que usás hoy para tus cursos» (`ingresar.html:81`, faltan en la lista; lo mismo en «Crear cuenta»).
+- P2 Mi año en inglés y portugués está casi toda en español; también Normas y partes de Privacidad. El aviso de idioma tapa botones en 360 (Mi año, Formación, Reportar) hasta que se cierra.
+- Pregunta: «Comprar libro» de la portada (`index.html:80`) va a `/lead-collection-1`, que no está en el repositorio. Sin comprobar en vivo. Cambio propuesto: `/libro.html#pedir`.
+
+### Confirmado y pendiente (para próximas noches)
+- Mi año: «Judas 24», «Filemón 6», «3 Juan 2», «Abdías 4» contestan «No lo encontramos así» (`assets/app/mi-anio.js:150`). Regla probada: libro de un capítulo y número mayor que 1 o con rango.
+- `curso.html`, curso inexistente: queda «Cargando el contenido…». Arreglo probado en el `catch` final: `if(!p)document.getElementById('csOut').closest('section').hidden=true;`
+- Libro: con todo vacío el mensaje queda fuera de la vista y nada se ve marcado (`libro.html:139`).
+- Almacenamiento lleno en Armá tu devocional: no avisa (`armar/estudio.js:11`). Lo mismo quedó pendiente en Preacheroom.
+- Inscripción: «atrás» del navegador saca del formulario y se pierde lo escrito (cambio más grande, a proponer).
+
+### Contenido (decide Gui)
+- `curso.html:73` dice «Online» fijo, también en las carreras que son presenciales y por Zoom.
+- Inscripción: «Eckballo» sin explicación, Maranata fuera de la lista (`habitat-astro/src/lib/ins.ts:21`), sin selector de idioma.
+- Sembradores dice «Regalías» (`sembradores.html:41`). Formación dice «Ver el curso» en carreras.
+- `assets/pagar.js:50` y el comprobante del libro: mismo «Failed to fetch», solo leído; es pagos.
+
+### Pendientes viejos que ya están resueltos
+- Medidos: «Cómo llegar» centrado, foto de Esdras a 360, «San Juan 3:16», «Judas 17-25» y «Cantar de los Cantares 8:6» en Preacheroom.
+- Vistos en el código: citas con versículo 0 en `mapa.json`, «Aaron's Rod».
+- Según commits del 1/1, sin volver a probar: tipo de los videos, «La familia», nombres en visitas, aviso del mapa, reintentos de Everoom.
+
+### Sin ver
+- La web y los subdominios en vivo desde un navegador (la red no deja; el control del flujo sí pasó), ingreso y pago reales, teléfono real con teclado, turnos reales de videollamada, formularios de Wix (voluntarios y sembradores), insignias a fondo.
+
 ## Jueves 31/12/2026 · a fondo: Preacheroom
 
 Recorrido: 39 secciones en 360x740, 390x844 y 1366x768, 114 vistas de páginas, campus y paneles por rol (0 fallas graves). A fondo: armar un mensaje de punta a punta, «Ir más profundo», Aprender, Cuaderno, Prédicas, libros, plantilla con QR.
