@@ -70,7 +70,8 @@ async function todas<T>(col: Col, filtro: Record<string, unknown>): Promise<T[]>
 const una = async <T>(col: Col, id: string) => (await q(col).eq("_id", id).limit(1).find(FRESCO)).items[0] as T | undefined;
 const pone = (col: Col, x: object) => guardar(col, x as Record<string, unknown>);
 const nuevo = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => "abcdefghjkmnpqrstuvwxyz23456789a"[x & 31]).join("");
-const huella = async (...t: string[]) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t.join("|"))))].slice(0, 14).map((b) => b.toString(16).padStart(2, "0")).join("");
+// en Wix un _id lleva hasta 50 letras: las huellas son cortas para que entren dos juntas
+const huella = async (...t: string[]) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t.join("|"))))].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join("");
 const ahora = () => new Date().toISOString();
 
 // ---------- quién es ----------
@@ -242,7 +243,8 @@ export const HACE: Record<string, { de: Rol[]; f: (x: Pide) => Promise<unknown> 
   } },
   // ----- con cuenta -----
   entrar: { de: ["cuenta", "espera", "gente", "pastor"], f: async ({ b, f, y }) => {
-    const menor = b.edad === "men", n = nombreDe(b.n, menor); val(n); val(b.edad === "men" || b.edad === "may"); let estado = y.fila && y.fila.estado !== "espera" ? y.fila.estado : puertaDe(f), c: Celula | undefined;
+    const menor = b.edad === "men" || !!y.fila?.menor, n = nombreDe(b.n, menor); // quien entró como menor sigue así, aunque después diga otra cosa
+    val(n); val(b.edad === "men" || b.edad === "may"); let estado = y.fila && y.fila.estado !== "espera" ? y.fila.estado : puertaDe(f), c: Celula | undefined;
     if (y.rol === "pastor") estado = "gente";
     if (b.guia) { // invitación a guiar una célula: la hace el pastor, sirve una vez y dura 14 días
       if (menor) throw new No("adulto", 400);
@@ -370,7 +372,7 @@ const avisa = async (asunto: string, texto: string, a = "") => { try { const r =
 const OCUPADOS = new Set(["api", "iglesia", "iglesias", "habitat", "admin", "panel", "equipo", "plan", "nueva", "ejemplo"]);
 /** El nombre del enlace: sale una vez del nombre de la iglesia y queda para siempre. */
 async function enlace(n: string) {
-  const e0 = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(la )?iglesia (de |del )?/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), b = e0.length > 40 ? e0.slice(0, 41).replace(/-[^-]*$/, "") : e0, base = b.length > 1 && !OCUPADOS.has(b) ? b : "iglesia-" + nuevo(5);
+  const e0 = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(la )?iglesia (de |del )?/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), b = e0.length > 36 ? e0.slice(0, 37).replace(/-[^-]*$/, "") : e0, base = b.length > 1 && !OCUPADOS.has(b) ? b : "iglesia-" + nuevo(5);
   for (let i = 1; i < 60; i++) { const id = i === 1 ? base : `${base}-${i}`; if (!(await una("Iglesias", id))) return id; }
   return `${base}-${nuevo(5)}`;
 }
