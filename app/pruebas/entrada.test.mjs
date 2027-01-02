@@ -22,3 +22,23 @@ test('si el mundo ya estaba armado, el modo recién elegido se aplica una vez',(
   const MODO={k:'solo'},win={KHMODO:{k:'multi',code:'',crear:false}},f=new Function('window','MODO','modoAplicar','mpAuto',l+';return modoVuelve;')(win,MODO,()=>n++,()=>a++);
   f();f();assert.equal(MODO.k,'multi');assert.equal(n,1);assert.equal(a,2);
 });
+/* la red llena y el corto de Hero, solo la primera vez (Gui, 2/1/2027) */
+const const_=n=>{const i=src.indexOf('const '+n+'=');assert.ok(i>0,n);return src.slice(i,src.indexOf('\n',i));};
+const arma=(current,profiles,inv,est)=>{const f=new Function('current','profiles','invitadoAntes',const_('primeraHecha')+const_('yaJugo')+const_('yaEntro')+';return yaEntro;')(current,profiles,b=>inv&&inv[b]||null);return f;};
+const nuevoP=r=>({done:{},playMs:0,inicio:null,rama:r});
+test('primera vez: jugador nuevo, aunque haya mirado un rato las opciones o se le haya cortado la carga',()=>{
+  for(const b of ['kids','ados'])for(const p of [nuevoP(b),{...nuevoP(b),playMs:45000},{...nuevoP(b),inicio:{on:1}}])assert.equal(arma(p,[p],null)(b),false);
+});
+test('ya jugó: entró antes, tiene algo hecho, tiene el regalo o jugó más de 2 minutos',()=>{
+  for(const b of ['kids','ados'])for(const x of [{entro:1},{done:{'nac-n1':1}},{inicio:{on:1,g:1}},{inicio:{fin:1}},{playMs:200000}]){const p={...nuevoP(b),...x};assert.equal(arma(p,[p],null)(b),true);}
+});
+test('ya jugó con otro personaje de la cuenta o como invitado en este aparato; el otro juego no cuenta',()=>{
+  const n=nuevoP('ados'),v={...nuevoP('ados'),entro:1},k={...nuevoP('kids'),entro:1};
+  assert.equal(arma(n,[n,v],null)('ados'),true);assert.equal(arma(n,[n],{ados:v})('ados'),true);assert.equal(arma(n,[n,k],{kids:k})('ados'),false);
+});
+test('en otro aparato, con la cuenta: «entro» viaja en lo que se guarda y vuelve al abrir el personaje',()=>{
+  const KEYS=['done','playMs','inicio'],s=new Function('KEYS','NO_SAVE','SKIP','plain','window',src.slice(src.indexOf('function serialize('),src.indexOf('/* el guardado local se agrupa'))+';return serialize;')(KEYS,new Set(['id','name','rama','avatar','demo']),new Set(),()=>true,{});
+  const it={_id:'x',rama:'ados',estado:s({...nuevoP('ados'),entro:123,id:'x'})},de=src.slice(src.indexOf('function fromItem('),src.indexOf('const reduce='));
+  const f=new Function('blank','localStorage','CACHE','avance','gamesTotal','une','porMandar','console',de+';return fromItem;')(()=>({done:{},playMs:0}),{getItem:()=>null},'c',()=>0,()=>0,()=>false,new Set(),console),p=f(it);
+  assert.equal(p.entro,123);assert.equal(arma(p,[p],null)('ados'),true);
+});

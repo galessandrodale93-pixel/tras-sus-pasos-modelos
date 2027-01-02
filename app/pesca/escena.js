@@ -84,7 +84,7 @@ function llega() { /* la red sale del agua: cada pez vuela a la barca */
   yo.base = 'quieto'; if (n >= 6) { yo.hace('festeja', 1.9); grito(['¡Qué pesca!', '¡Tremendo!', '¡Increíble!'][Math.min(2, n / 9 | 0)]); acorde(n > 14 ? 3 : 1); } else if (!n) { yo.hace('rie', 1.8); grito(['¡Una sandalia!', '¡Se escaparon!'][lanz % 2]); nota(0, .15, .5, 'sawtooth'); sandalia.v = 1; } else yo.hace('saluda', 1.4);
   prof = Math.min(28, 12 + lanz * 4);
 }
-/* la última red (pedido de Gui, 2/1/2027): al tocar «Entrar al mundo» baja una vez más y sube siempre llena hasta el borde, haya pescado mucho o nada. Dura 3,6 s y avisa con «fin»: atrás viene el corto (Hero) o el mundo (Kids) */
+/* la última red (pedido de Gui, 2/1/2027): la primera vez que alguien entra, al tocar «Entrar al mundo» baja una vez más y sube siempre llena hasta el borde, haya pescado mucho o nada. Dura 3,6 s y avisa con «fin»: atrás viene el corto (Hero) o el mundo (Kids) */
 const BAJA = .8, SUBE = 1.5, FIN = 3.6;
 function final() { if (M === 'portada' || M === 'final') return; M = 'final'; tf = 0; ny0 = Math.max(ny, -6); nx0 = nx; baja = false; colma = false; ayuda(''); yo.base = 'fuerza'; yo.hace('tira', .8, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); }
 /* el cardumen se mete en la red: los de abajo adentro y los de arriba en montaña, asomando por el borde */
