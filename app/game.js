@@ -2951,15 +2951,16 @@ function logoLibre(si){if(si)entradaArma();/* con cuenta se entra directo acá, 
 function profPie(t,f){let pie=$('#profPie');if(!pie){pie=document.createElement('div');pie.id='profPie';pie.innerHTML='<button type="button" class="qj-b"></button>';$('#profNote').after(pie);}const b=pie.firstChild;b.textContent=t;b.onclick=f;const ins=document.getElementById('tspInst');if(ins&&ins.parentNode!==pie&&document.body.classList.contains('lago'))pie.append(ins);}
 /* volvió alguien que ya hizo su primera parada sin cuenta: se le pide ahí mismo, sin cargar el mundo para frenarlo adentro */
 function pedirCuenta(b){huella('frena');quiere=b;try{sessionStorage.setItem('kh:sigue',b);}catch(e){}openAuth(true);motivo('¡Ya hiciste tu primera parada! Con tu cuenta guardás tu avance y seguís desde ahí.');}
+const salaQ=()=>{try{return sessionStorage.getItem('tsp:join')||'';}catch(e){return '';}};
 function motivo(t){let m=$('#entMotivo');if(!m){m=document.createElement('p');m.id='entMotivo';$('#authView .auth').before(m);}m.textContent=t||'';m.hidden=!t;}
 const TESTER=()=>{try{return localStorage.getItem('tsp:tester')==='1';}catch(e){return false;}};
 /* salir del juego es una sola cosa: cierra la sala, la voz y el multijugador */
 function salirDeSala(){guardaYa();modoYa=false;try{window.W3&&W3.salir&&W3.salir();}catch(e){}}
 function landing(b){salirDeSala();current=null;try{sessionStorage.removeItem('kh-login');}catch(e){}goHome(b);}
-function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala)openAuth(true);else entradaLibre();}
+function goHome(b){salirDeSala();current=null;sinRama();try{history.replaceState(null,'',location.pathname);}catch(e){}quiere=b||quiere;const s=getMemberState();if(s.loading){show('authView');$('#authView').classList.add('espera');setTimeout(()=>{if(!current&&$('#authView').classList.contains('espera'))goHome();},150);return;}if(s.loggedIn){loadProfiles();return;}let sala='';try{sala=sessionStorage.getItem('tsp:join')||'';}catch(e){}if(sala){openAuth(true);motivo('Te esperan en la sala '+sala+'. Entrá con tu cuenta o creá una.');}else entradaLibre();}
 function goBack(){goHome();}
 function startDemo(b){setBranch(b);try{history.replaceState(null,'',location.pathname+location.search+'#jugar-'+(b==='kids'?'kids':'hero'));}catch(e){}const id='demo-'+b;let loc=null;try{loc=JSON.parse(localStorage.getItem(CACHE+':'+id)||'null');}catch(e){}current={...blank(),...(loc||{}),id,name:'Caminante',rama:b,demo:true,avatar:{g:b==='ados'?'chico':'chica',age:b==='ados'?14:9,skin:'#E6B691',hair:'#2A1B14',outfit:b==='ados'?'#2FAE7C':'#5B8DEF'/* con la túnica naranja, aclarada, la nena de Kids parecía sin ropa */}};profiles=[current];enterMap();}
-function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));setTimeout(()=>toast('Elegí tu perfil y entrá al mapa para unirte a la sala '+sala[2].toUpperCase()+'.'),600);return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
+function route(){if(!TSP_OK)return;const raw=location.hash.replace('#','');const sala=/^sala-(kids|hero)-([A-Za-z0-9]{6})$/.exec(raw);if(sala){try{sessionStorage.setItem('tsp:join',sala[2].toUpperCase());}catch(e){}landing(fromHash(sala[1]));return;}if(raw==='jugar-kids'||raw==='jugar-hero'){play(raw==='jugar-kids'?'kids':'ados');return;}const h=fromHash(raw);if(h)landing(h);else goHome();}
 /* ===== Botón «atrás» del celular: cierra lo que esté abierto. En el mundo, sin nada abierto, pregunta antes de salir (y si se toca de nuevo, sale).
    Se agrega un solo paso al historial («juego») arriba del de la página («base»); cuando el navegador vuelve a «base» es que tocaron atrás. ===== */
 let atrasOn=false,atrasT=0,yendo=false,puesto=(()=>{try{return !!history.state&&history.state.tsp==='juego';}catch(e){return false;}})();/* la página se recargó: el paso ya estaba. Se mira acá, al abrir: entrar al juego borra la marca (setBranch, startDemo) */
@@ -3151,7 +3152,7 @@ async function loadProfiles(){
   if(!kcListo()){KC=null;kcPide('GET').then(d=>{if(d&&!d.error)KC=d;}).catch(()=>{});}
   $('#profTitle').textContent='¿Quién juega hoy?';
   const m=(getMemberState().member)||{},n=m.firstName||m.displayName||'';
-  $('#profNote').textContent='Hasta los 11 años se juega en Kids; desde los 12, en Hero.';
+  $('#profNote').textContent=salaQ()?'Elegí tu personaje para entrar a la sala '+salaQ():'Hasta los 11 años se juega en Kids; desde los 12, en Hero.';
   profPie('Cambiar de cuenta',doLogout);
   let sub=$('#profSub');if(!sub){sub=document.createElement('p');sub.id='profSub';$('#players').before(sub);}sub.textContent=n?'Cuenta de '+n:'';
   $('#players').innerHTML='<li class="loading">Buscando tus personajes…</li>';$('#newPlayer').hidden=true;
