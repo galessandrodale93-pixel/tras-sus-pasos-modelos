@@ -547,7 +547,7 @@ body:not(.v3on) .v3acts,body:has(#v3sheet:not([hidden])) .v3acts{display:none!im
 /* al entrar en 3D: pantalla de carga que tapa el mapa viejo hasta que el mundo nuevo está listo */
 body.v3boot #mapView > :not(#view3d){visibility:hidden}
 body.v3boot::before{content:"";position:fixed;inset:0;z-index:80;background:radial-gradient(ellipse at 50% 45%,#2A2014,#07060A 70%)}
-body.v3boot::after{content:"Preparando el mundo…";position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:81;color:#F4E2B8;font:600 20px "Cinzel",Georgia,serif;letter-spacing:.06em;animation:bootP 1.6s ease-in-out infinite}
+body.v3boot:not(.khpesca)::after{content:"Preparando el mundo…";position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:81;color:#F4E2B8;font:600 20px "Cinzel",Georgia,serif;letter-spacing:.06em;animation:bootP 1.6s ease-in-out infinite}
 @keyframes bootP{50%{opacity:.45}}
 /* PC (mouse y teclado): sin joystick; la cámara (+ − ⌖) baja a la esquina */
 @media (hover:hover) and (pointer:fine){body:not(.v3touch) .v3joy{display:none!important}body:not(.v3touch) .v3cam{bottom:calc(22px + env(safe-area-inset-bottom,0px))}}
