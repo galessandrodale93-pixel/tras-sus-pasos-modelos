@@ -78,7 +78,8 @@ function modo(c){cr=c;otras(!(mail&&c));cod=false;rec=false;msg('');$i('nmRow').
 function codigo(){cod=true;$i('lgMas').hidden=true;document.querySelector('.lg-card').classList.add('cod');$i('nvRow').hidden=true;$i('nmRow').hidden=true;$i('lgEmail').parentNode.hidden=true;pw.hidden=true;fg.hidden=true;$i('cdRow').hidden=false;go.textContent='Confirmar';msg('Te mandamos un código a tu mail. Escribilo acá (fijate también en spam).',true);$i('lgCd').focus();}
 (function(){var q=new URLSearchParams(location.search).get('ret');if(q&&/^\/[a-z0-9-]+\.html$/.test(q)){try{sessionStorage.setItem('habitat:ret',q);}catch(e){}window.__ret=q;}})();
 var DE=window.__ret||'';try{DE=DE||sessionStorage.getItem('habitat:ret')||'';}catch(e){}
-if(/intimidad|biblioteca|biblia|devocional|diario/.test(DE)){document.querySelector('.lg-card h1').textContent='Tu cuenta de Habitat';$i('lgSub').textContent='Es gratis. Ahí quedan guardados tu diario, tus versículos para orar y tu tiempo con Dios, para verlos en cualquier dispositivo.';}
+if(/mi-anio|preacheroom|armar-devocional/.test(DE)){document.querySelector('.lg-card h1').textContent='Tu cuenta de Habitat';$i('lgSub').textContent=/mi-anio/.test(DE)?'Es gratis. Ahí quedan guardados tu versículo y tus metas del año, para verlos en cualquier dispositivo.':'Es gratis. Ahí quedan guardados tus prédicas, tus notas y tus devocionales, para seguir en cualquier dispositivo.';}
+else if(/intimidad|biblioteca|biblia|devocional|diario/.test(DE)){document.querySelector('.lg-card h1').textContent='Tu cuenta de Habitat';$i('lgSub').textContent='Es gratis. Ahí quedan guardados tu diario, tus versículos para orar y tu tiempo con Dios, para verlos en cualquier dispositivo.';}
 document.querySelectorAll('.lg-tb button').forEach(function(b){b.onclick=function(){modo(b.dataset.t==='cr');};});go.textContent=NOM.in;if(new URLSearchParams(location.search).get('crear')){modo(true);try{NV.checked=!!localStorage.getItem('habitat:alta');}catch(e){}if(matchMedia('(pointer:fine)').matches)$i('lgNm').focus();}
 function ret(){var r=window.__ret||'/campus.html';try{r=sessionStorage.getItem('habitat:ret')||r;sessionStorage.removeItem('habitat:ret');}catch(e){}location.replace(r);}
 var FT=new URLSearchParams(location.search).get('forgotPasswordToken');
@@ -102,7 +103,7 @@ A.callback().then(function(done){if(done===null)return;/* viene de Google y sigu
 $i('lgMas').onclick=function(){mail=false;otras(true);$i('gBtn').focus();};
 $i('fBtn').onclick=function(){msg('');A.loginFacebook().catch(function(){msg('No pudimos abrir Facebook. Probá de nuevo en un momento.');});};
 document.getElementById('gBtn').onclick=function(){msg('');A.loginGoogle().catch(function(){msg('No pudimos abrir Google. Probá de nuevo en un momento.');});};
-fg.onclick=function(){rec=!rec;pw.hidden=rec;go.textContent=rec?'Enviarme el link':NOM.in;fg.textContent=rec?'Volver a ingresar':'¿Olvidaste tu contraseña?';msg(rec?'Te mandamos un mail con un link para crear una contraseña nueva.':'',rec);};
+fg.onclick=function(){rec=!rec;pw.hidden=rec;go.textContent=rec?'Enviarme el link':NOM.in;fg.textContent=rec?'Volver a ingresar':'¿Olvidaste tu contraseña?';msg(rec?'Escribí tu email y te mandamos un link para crear una contraseña nueva.':'',rec);};
 f.onsubmit=async function(e){e.preventDefault();
  if(cod){var c=$i('lgCd').value.replace(/\s/g,'');if(!c){msg('Escribí el código.');return;}busy(true);msg('');try{var s=await A.verify(c);if(s)msg(s==='REQUIRE_OWNER_APPROVAL'?'Tu cuenta está esperando aprobación de Habitat.':'Ese código no coincide. Fijate y probá de nuevo.');}catch(x){msg('Ese código no coincide o ya venció.');}busy(false);return;}
  var em=document.getElementById('lgEmail').value.trim(),p=document.getElementById('lgPw').value;
