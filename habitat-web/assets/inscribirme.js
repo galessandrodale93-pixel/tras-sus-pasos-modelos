@@ -9,7 +9,18 @@
   function op(k, t, L) { return '<div role="group" aria-label="' + esc(t) + '"><p style="font-weight:600;margin-bottom:10px">' + t + '</p><div class="is-op">' + L.map(function (o) { return '<button type="button" data-k="' + k + '" data-v="' + esc(o) + '" class="' + (F[k] === o ? 'on' : '') + '" aria-pressed="' + (F[k] === o) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>'; }
   function toma() { $$('input[name],textarea[name]').forEach(function (i) { F[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); }
   function sube() { var y = C.getBoundingClientRect().top + scrollY - 104; if (scrollY > y) scrollTo({ top: y, behavior: "instant" }); }
-  function falta(t) { C.querySelector('.is-e').textContent = t; }
+  // k: el campo o la pregunta que falta. El mensaje va justo debajo, fuera de la etiqueta, y se borra apenas se corrige
+  function falta(t, k) {
+    var e = C.querySelector('.is-e'), i = k && C.querySelector('[name="' + k + '"],[data-k="' + k + '"]'); e.style.gridColumn = '';
+    $$('[aria-describedby=isE]').forEach(function (x) { x.removeAttribute('aria-describedby'); x.removeAttribute('aria-invalid'); });
+    if (!i) { C.querySelector('.is-n').before(e); e.textContent = t; return; }
+    var op = i.hasAttribute('data-k'), z = i.closest(op ? '[role=group]' : 'label'), s = z.nextElementSibling;
+    // con dos campos por renglón, debajo del renglón entero
+    (s && s.tagName === 'LABEL' && s.offsetTop === z.offsetTop ? s : z).after(e); if (z.parentNode !== C) e.style.gridColumn = '1/-1';
+    e.textContent = t; i.setAttribute('aria-describedby', 'isE'); if (!op) i.setAttribute('aria-invalid', 'true');
+    z.addEventListener(op ? 'click' : 'input', function () { if (i.getAttribute('aria-describedby')) falta(''); }, { once: true });
+    i.focus({ preventScroll: true }); z.scrollIntoView({ block: 'center' });
+  }
   var V = [
     function () { return '<h2>¿Qué te gustaría cursar?</h2>' + op('programa', 'Programa', CFG.programas) + op('modalidad', '¿Cómo lo cursarías?', CFG.modalidades) + '<label class="t">¿Por qué querés entrenarte?<textarea name="motivo" rows="4">' + esc(F.motivo || '') + '</textarea></label>'; },
     function () { return '<h2>Contanos de vos</h2><div class="is-g2">' + inp('nombre', 'Nombre', 'autocomplete="given-name"') + inp('apellido', 'Apellido', 'autocomplete="family-name"') + inp('email', 'Email', 'type="email" autocomplete="email" inputmode="email"') + inp('telefono', 'WhatsApp, con código de área', 'type="tel" autocomplete="tel"') + inp('pais', 'País', 'autocomplete="country-name"') + inp('provincia', 'Provincia o estado', 'autocomplete="address-level1"') + inp('ciudad', 'Ciudad', 'autocomplete="address-level2"') + inp('edad', 'Edad', 'inputmode="numeric" maxlength="3"') + '</div><label class="is-hp" aria-hidden="true">Web<input name="web" tabindex="-1" autocomplete="off"></label>'; },
@@ -22,11 +33,11 @@
   ];
   function form(n) {
     paso(n);
-    C.innerHTML = V[n]() + '<p class="is-e" role="alert"></p><div class="is-n">' + (n ? '<button type="button" class="s" data-b>‹ Volver</button>' : '<span></span>') + '<button type="button" data-s>' + (n === 2 ? 'Enviar y elegir horario' : 'Seguir') + '</button></div>';
+    C.innerHTML = V[n]() + '<p class="is-e" id="isE" role="alert"></p><div class="is-n">' + (n ? '<button type="button" class="s" data-b>‹ Volver</button>' : '<span></span>') + '<button type="button" data-s>' + (n === 2 ? 'Enviar y elegir horario' : 'Seguir') + '</button></div>';
     $$('[data-k]').forEach(function (b) { b.onclick = function () { F[b.dataset.k] = b.dataset.v; $$('[data-k="' + b.dataset.k + '"]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }; });
     var bk = C.querySelector('[data-b]'); if (bk) bk.onclick = function () { toma(); form(n - 1); sube(); };
     C.querySelector('[data-s]').onclick = async function () {
-      toma(); var e = OK[n](); if (e) return falta(e); if (n < 2) { form(n + 1); sube(); return; }
+      toma(); var e = OK[n](); if (e) return falta(e, [F.programa ? 'modalidad' : 'programa', !F.nombre ? 'nombre' : !F.apellido ? 'apellido' : /email/.test(e) ? 'email' : 'telefono', 'acepto'][n]); if (n < 2) { form(n + 1); sube(); return; }
       this.disabled = true; this.textContent = 'Enviando…';
       try { F.origen = new URLSearchParams(location.search).get('utm_source') || ''; var r = await api('POST', '', F); history.replaceState(null, '', location.pathname + '#' + r.t); turnos(r); }
       catch (x) { this.disabled = false; this.textContent = 'Enviar y elegir horario'; falta(x.message); }
