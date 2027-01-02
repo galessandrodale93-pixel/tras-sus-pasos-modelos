@@ -30,7 +30,7 @@ function monta() {
 /* el dibujo: en Chrome y Android va aparte de la página (sigue vivo aunque el mundo la tenga ocupada). En el iPhone, no: ahí cada cuadro hecho aparte hace cola en la página,
    y si el mundo la tenía ocupada se juntaban de a cientos. Ahí dibuja la página misma, y el mundo se arma de a pedacitos para dejarle lugar */
 async function dibujante(yo) {
-  const mem = navigator.deviceMemory || 8, o = { base, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, flojo: mem <= 3 || +(localStorage.getItem('tsp:cortes') || 0) > 1 }, listo = f => { if (K !== yo) { f({ q: 'chau' }); return; } yo.habla = f; yo.el.classList.add('vivo'); manda({ q: 'tam', w: innerWidth, h: innerHeight }); yo.cola.splice(0).forEach(f); if (yo.pill) yo.pill.hidden = false; bajaMusica(); };
+  const mem = navigator.deviceMemory || 8, o = { base, w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, flojo: mem <= 3 || +(localStorage.getItem('tsp:cortes') || 0) > 1 }, listo = f => { if (K !== yo) { f({ q: 'chau' }); return; } yo.habla = f; yo.el.classList.add('vivo'); manda({ q: 'sube', v: alto, ya: 1 }); manda({ q: 'tam', w: innerWidth, h: innerHeight }); yo.cola.splice(0).forEach(f); if (yo.pill) yo.pill.hidden = false; bajaMusica(); };
   if (pide !== 'pagina' && !SAF && window.Worker && window.OffscreenCanvas && yo.cv.transferControlToOffscreen) {
     const off = yo.cv.transferControlToOffscreen(), cod = `let f=null,c=[];self.onmessage=async e=>{const m=e.data;if(m.q!=='abre'){f?f(m):c.push(m);return;}try{const s=await import(m.base+'escena.js');f=await s.escena(Object.assign(m,{worker:true}),x=>{x.cu=Date.now();self.postMessage(x);});c.forEach(f);}catch(x){self.postMessage({q:'mal',t:String(x&&x.stack||x)});}};`;
     const u = URL.createObjectURL(new Blob([cod], { type: 'text/javascript' })), w = yo.w = new Worker(u, { type: 'module' });
@@ -86,6 +86,8 @@ export function portada() {
   /* si se va a otra pantalla (Ya tengo cuenta), se apaga; al entrar a jugar sigue como carga */
   if (K.ob) K.ob.disconnect(); K.ob = new MutationObserver(() => { if (v.hidden && modo === 'portada') setTimeout(() => { if (v.hidden && modo === 'portada') quita(); }, 0); }); K.ob.observe(v, { attributes: true, attributeFilter: ['hidden'] });
 }
+/* cuánto sube el lago para dejarle lugar a las opciones (game.js, lagoAlto) */
+let alto = 0; export const sube = v => { alto = v; manda({ q: 'sube', v }); };
 /* el primer toque deja sonar la música */
 export const suena = () => { if (K) audio(); };
 
@@ -119,4 +121,4 @@ export function quita() {
   if (!K) return; const k = K; K = null; clearTimeout(k.red); clearTimeout(k.gt); if (k.ob) k.ob.disconnect(); if (k.pill) k.pill.remove(); if (k.habla) k.habla({ q: 'chau' }); if (k.w) setTimeout(() => k.w.terminate(), 400); k.el.remove();
 }
 /* para las pruebas */ export const estado = () => new Promise(r => { if (!K || !K.habla) { r(null); return; } K.est = r; manda({ q: 'estado' }); setTimeout(() => r(null), 3000); });
-window.KP = { portada, suena, elige, une, quita, estado, apta };
+window.KP = { portada, sube, suena, elige, une, quita, estado, apta };

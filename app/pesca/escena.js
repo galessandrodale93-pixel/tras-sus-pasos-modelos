@@ -17,9 +17,9 @@ const cierra = n => { const i = HE[n]; if (i) { delete HE[n]; i.close && i.close
 const figura = (k, im, c, x, y, e, al2) => { const q = HOJA[k]; if (!im) return; const f = c % q[2], s = e * q[6]; if (al2 != null) cx.globalAlpha = al2; cx.drawImage(im, f % q[3] * q[0], (f / q[3] | 0) * q[1], q[0], q[1], x + q[4] * s, y + q[5] * s, q[0] * s, q[1] * s); if (al2 != null) cx.globalAlpha = 1; };
 
 /* ---------- cámara: la misma de antes (38 grados), hecha a mano ---------- */
-let F = 1, dist = 13.2, sx = 0, sy = 0, co = 1, si = 0;
-function mide() { const W = Math.max(1, Math.round(an * dpr)), H = Math.max(1, Math.round(al * dpr)); if (lienzo.width !== W) lienzo.width = W; if (lienzo.height !== H) lienzo.height = H; dist = an / al < .8 ? 13.2 : 10.5; F = H / 2 / Math.tan(38 * Math.PI / 360); const a = Math.atan(1.1 / dist); co = Math.cos(a); si = Math.sin(a); cx.imageSmoothingQuality = 'medium'; }
-const proj = (x, y, z) => { const ry = y - camY - 1.15 - sy, rz = z - dist, d = -si * ry - co * rz; return [lienzo.width / 2 + F * (x - sx) / d, lienzo.height / 2 - F * (co * ry - si * rz) / d, F / d]; };
+let F = 1, CY = 0, sube = 0, subeA = 0, dist = 13.2, sx = 0, sy = 0, co = 1, si = 0;
+function mide() { const W = Math.max(1, Math.round(an * dpr)), H = Math.max(1, Math.round(al * dpr)), HL = o.foto ? Math.round(H * 1.2) : H; /* la foto lleva un poco más de agua abajo, para poder subirla */ if (lienzo.width !== W) lienzo.width = W; if (lienzo.height !== HL) lienzo.height = HL; CY = H / 2 - sube * dpr; dist = an / al < .8 ? 13.2 : 10.5; F = H / 2 / Math.tan(38 * Math.PI / 360); const a = Math.atan(1.1 / dist); co = Math.cos(a); si = Math.sin(a); cx.imageSmoothingQuality = 'medium'; }
+const proj = (x, y, z) => { const ry = y - camY - 1.15 - sy, rz = z - dist, d = -si * ry - co * rz; return [lienzo.width / 2 + F * (x - sx) / d, CY - F * (co * ry - si * rz) / d, F / d]; };
 const ancho = () => Math.max(1.5, Math.tan(38 * Math.PI / 360) * 10.4 * an / al);
 
 /* ---------- personajes ---------- */
@@ -138,7 +138,7 @@ function paso(dt) {
   if (sandalia.v > 0) sandalia.v -= dt * .6;
   for (const b of bur) if (b.l > 0) { b.l -= dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   /* cámara */
-  const sigue = M === 'baja' || M === 'vuelve' ? Math.min(.55, ny + 1.6) : M === 'pesada' ? Math.min(.2, ny + 1.9) : .55; camY = sua(camY, sigue, M === 'sube' ? 5 : 4.5, dt); const sh = temblor * .35; sx = (R() - .5) * sh; sy = (R() - .5) * sh;
+  const sigue = M === 'baja' || M === 'vuelve' ? Math.min(.55, ny + 1.6) : M === 'pesada' ? Math.min(.2, ny + 1.9) : .55; camY = sua(camY, sigue, M === 'sube' ? 5 : 4.5, dt); sube = sua(sube, M === 'portada' ? subeA : 0, 6, dt); CY = al * dpr / 2 - sube * dpr; const sh = temblor * .35; sx = (R() - .5) * sh; sy = (R() - .5) * sh;
 }
 const ola = x => Math.sin(x * 1.3 + t * 1.5) * .045 + Math.sin(x * 2.7 - t * 2.1) * .025;
 let capa = null; /* la barca con su gente, aparte: así de noche se oscurece sola y la ilumina su lámpara */
@@ -201,7 +201,7 @@ orden.push('kids-quieto', 'hero-quieto'); rama = 'kids'; trae(); portada(); camY
 function trae() { TIPO.forEach((T, k) => abre('pez-kids' + k + '.webp').catch(() => {})); ['sandalia.webp', 'cielo-noche.jpg', 'lago-noche.jpg'].forEach(n => abre(n).catch(() => {})); ['saluda', 'rie', 'festeja'].forEach(a => ['kids', 'hero'].forEach(k => baja_(k + '-' + a + '.webp').catch(() => {}))); }
 return m => { latido = performance.now(); switch (m.q) {
   case 'toca': toca(m.x, m.y); break; case 'mueve': dedoX = mundoX(m.x); break; case 'suelta': suelta(); break;
-  case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
+  case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
   case 'avance': meta = Math.max(meta, m.f); velo = Math.max(.004, (meta - carga) / Math.max(.3, (m.ms || 300) / 1000)); break;
   case 'listo': lista = true; meta = 1; velo = 1.2; break;
   case 'estado': pm({ q: 'estado', M, carga, pts, ny, hecha, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
