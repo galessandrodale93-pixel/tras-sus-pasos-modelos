@@ -4,7 +4,7 @@
    Lo que se lee, se toca y se escucha está en pesca.js; acá llegan los toques y salen avisos (pm). */
 import { S, LAGO, DURA, HOJA, MANO } from './dib.js';
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k, sua = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt)), escalon = (v, a, b) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-const ULT = .6; /* desde acá la próxima red de quien recién empieza es la última: ya es de noche y sube llena */
+const ULT = .6; /* en Hero, para quien recién empieza, desde acá ya es de noche */
 export async function escena(o, pm) {
 const lienzo = o.lienzo, pri0 = lienzo.getContext('2d', { alpha: false }), tela = (w, h) => { if (o.worker) return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 let cx = pri0; const enCapa = (c, f) => { cx = c; try { f(); } finally { cx = pri0; } };
@@ -58,7 +58,7 @@ function pez(T, x, y, z, izq, gir, s, paso_) { const n = hojaPez(T.k), im = HE[n
 const NB = 260, bur = Array.from({ length: NB }, () => ({ l: 0 })); let bi = 0;
 function gota(x, y, z, vx, vy, g, l, c) { const b = bur[bi = (bi + 1) % NB]; b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.g = g; b.l = b.L = l; b.c = c; }
 const punto = rgb => { const c = tela(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(.3, `rgba(${rgb},.55)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; };
-const BL = punto('191,242,255'), ORO = punto('255,199,64'), LUZ = punto('255,181,74'), BLA = punto('255,255,255'), EST = punto('255,223,154');
+const BL = punto('191,242,255'), ORO = punto('255,199,64'), LUZ = punto('255,181,74'), BLA = punto('255,255,255');
 const luz = (im, x, y, w, h, a) => { if (a <= .003) return; cx.globalAlpha = Math.min(1, a); cx.drawImage(im, x - w / 2, y - h / 2, w, h); };
 function splash(x, n, f) { for (let i = 0; i < n; i++) gota(x + (R() - .5) * .7, .05, 2 + R() * .6, (R() - .5) * 3 * f, (1.5 + R() * 3.4) * f, 9, .9, BL); }
 
@@ -67,16 +67,16 @@ const nota = (k, v, d, tipo, dt) => pm({ q: 'nota', a: [k, v, d, tipo, dt] }), a
 const acorde = (b = 0) => [0, 2, 3, 5, 7].forEach((k, i) => nota(k + b, .13, .6, 'triangle', i * .07));
 
 /* ---------- juego ---------- */
-let primera = true, hecha = false, grande = false, quieto = 0, ny0 = 0, lista = false, meta = 0, velo = .1, dicho = -1, espera = 0, latido = performance.now(), M = 'portada', yo = null, rama = 'kids', pts = 0, carga = 0, lanz = 0, baja = false, dedoX = 0, nx = 0, ny = .6, cargaRed = [], racha = 0, rT = 0, temblor = 0, mar = 0, fuerza = 0, fT = 0, camY = 0, noche = 0, dia = 0, sub = [], tf = 0, tap = 0;
+let primera = true, colma = false, nx0 = 0, ny0 = 0, lista = false, meta = 0, velo = .1, dicho = -1, espera = 0, latido = performance.now(), M = 'portada', yo = null, rama = 'kids', pts = 0, carga = 0, lanz = 0, baja = false, dedoX = 0, nx = 0, ny = .6, cargaRed = [], racha = 0, rT = 0, temblor = 0, mar = 0, camY = 0, noche = 0, dia = 0, sub = [], tf = 0, tap = 0;
 let ayT = ''; const ayuda = (t, late) => { if (t === ayT) return; ayT = t; pm({ q: 'ayuda', t, late }); }, grito = t => pm({ q: 'grito', t });
 const pantalla = (x, y, z) => { const q = proj(x, y, z); return [q[0] / dpr, q[1] / dpr]; };
 const numero = (t, x, y, z, oro) => { const [a, b] = pantalla(x, y, z); pm({ q: 'num', t, x: a, y: b, oro: !!oro }); };
 const suma = v => { pts += v; pm({ q: 'pts', n: pts }); };
 function empieza(q, prim) {
-  rama = q; primera = prim; hecha = false; grande = false; lista = false; quieto = 0; ramaDib(q); yo = P[q]; for (const k in P) P[k].ve = k === q; yo.x = -.35; yo.z = .05; yo.base = 'quieto';
+  rama = q; primera = prim; lista = false; ramaDib(q); yo = P[q]; for (const k in P) P[k].ve = k === q; yo.x = -.35; yo.z = .05; yo.base = 'quieto';
   lanz = 0; prof = 12; mar = 0; M = 'listo'; ny = .6; nx = 0; racha = 0; cargaRed = []; peces.forEach(p => { if (p.i < p.T.n) nace(p, true); else p.e = -1; }); acorde(1); yo.hace('festeja', 1.3); espera = 2;
 }
-function lanza() { M = 'baja'; grande = tocaUltima(); quieto = 0; lanz++; cargaRed = []; racha = 0; yo.base = 'sube'; yo.hace('tira', .9, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); ayuda(''); temblor = .12; }
+function lanza() { M = 'baja'; lanz++; cargaRed = []; racha = 0; yo.base = 'sube'; yo.hace('tira', .9, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); ayuda(''); temblor = .12; }
 function atrapa(p) { p.e = 1; const a = R() * 6.28, r = Math.sqrt(R()) * .5; p.ox = Math.cos(a) * r; p.oz = Math.sin(a) * r * .6; p.oy = .12 - R() * .5; cargaRed.push(p); racha++; rT = 1.1; nota(racha - 1, p.T.oro ? .2 : .13, p.T.oro ? .8 : .28); vib(p.T.oro ? [20, 30, 40] : 9); for (let i = 0; i < (p.T.oro ? 22 : 5); i++) gota(p.x, p.y, 3.2, (R() - .5) * 3, (R() - .5) * 3, 0, .6, p.T.oro ? ORO : BL); numero('+' + p.T.v, p.x, p.y, 3, p.T.oro); if (p.T.oro) { grito('¡Dorado!'); temblor = .2; } else if (racha === 8) grito('¡Racha!'); else if (racha === 16) grito('¡Imparable!'); }
 function llega() { /* la red sale del agua: cada pez vuela a la barca */
   const n = cargaRed.length; agu(.7, 3200, 500, .7); splash(nx, 40, 1.25); temblor = .18 + Math.min(.25, n * .012); vib(30); M = 'sube'; tf = 0;
@@ -84,26 +84,25 @@ function llega() { /* la red sale del agua: cada pez vuela a la barca */
   yo.base = 'quieto'; if (n >= 6) { yo.hace('festeja', 1.9); grito(['¡Qué pesca!', '¡Tremendo!', '¡Increíble!'][Math.min(2, n / 9 | 0)]); acorde(n > 14 ? 3 : 1); } else if (!n) { yo.hace('rie', 1.8); grito(['¡Una sandalia!', '¡Se escaparon!'][lanz % 2]); nota(0, .15, .5, 'sawtooth'); sandalia.v = 1; } else yo.hace('saluda', 1.4);
   prof = Math.min(28, 12 + lanz * 4);
 }
-/* la última red: pesadísima */
-function pesada() { M = 'pesada'; fuerza = 0; fT = 0; ny0 = ny; grande = false; ayuda(''); grito('¡Viene pesadísima!'); vib([40, 40, 80]); temblor = .25; yo.base = 'fuerza'; yo.hace('fuerza'); agu(1, 300, 90, .9);
-  let c = 0; peces.forEach(p => { if (c < 90 && p.e !== 2) { p.e = 1; const a = R() * 6.28, r = Math.sqrt(R()) * .95; p.ox = Math.cos(a) * r; p.oz = Math.sin(a) * r * .5; p.oy = .35 - R() * 1.15; p.s = p.T.s * .75; c++; cargaRed.push(p); } }); }
-function llena() { pm({ q: 'tira', v: null }); ayuda(''); M = 'llena'; tf = 0; agu(1.2, 4000, 300, 1); splash(0, 120, 1.7); temblor = .5; vib([60, 30, 60, 30, 120]); acorde(0); setTimeout(() => acorde(3), 260); setTimeout(() => acorde(5), 560); grito('¡La red sube llena!'); yo.base = 'festeja'; yo.hace('festeja'); pm({ q: 'llena' });
-  cargaRed.forEach((p, i) => { p.e = 2; p.t = -i * .02; p.x0 = p.x; p.y0 = p.y; p.z0 = p.z; p.x1 = (R() - .5) * 2.6; p.z1 = R() * .6; p.h = 2.4 + R() * 2.6; }); sub = cargaRed.slice(); cargaRed = []; }
-/* ya es de noche y la red salió llena. En Kids sale una lucecita, de día; en Hero queda la noche tranquila (acá se engancha la noche del lago cuando esté) */
-function nocturna() { M = 'noche'; hecha = true; tf = 0; if (rama === 'kids') { yo.base = 'saluda'; yo.hace('saluda'); grito('¡Mirá esa luz!'); [0, 3, 5, 7, 10].forEach((k, i) => nota(k, .12, 1.4, 'sine', i * .16)); } else { yo.base = 'quieto'; yo.hace('mira', 4); } }
-const tocaUltima = () => primera && !hecha && (carga >= ULT || lista);
+/* la última red (pedido de Gui, 2/1/2027): al tocar «Entrar al mundo» baja una vez más y sube siempre llena hasta el borde, haya pescado mucho o nada. Dura 3,6 s y avisa con «fin»: atrás viene el corto (Hero) o el mundo (Kids) */
+const BAJA = .8, SUBE = 1.5, FIN = 3.6;
+function final() { if (M === 'portada' || M === 'final') return; M = 'final'; tf = 0; ny0 = Math.max(ny, -6); nx0 = nx; baja = false; colma = false; ayuda(''); yo.base = 'fuerza'; yo.hace('tira', .8, 1.6); agu(.5, 2600, 400, .5); splash(nx, 26, 1); vib(18); }
+/* el cardumen se mete en la red: los de abajo adentro y los de arriba en montaña, asomando por el borde */
+function colmada() { colma = true; vib([40, 40, 80]); temblor = .2; agu(1, 300, 90, .9); yo.hace('fuerza'); const L = peces.filter(p => p.e !== 2).sort((a, b) => a.e === -1 ? 1 : b.e === -1 ? -1 : 0).slice(0, 84); cargaRed = L;
+  L.forEach((p, i) => { if (p.e < 0) { p.x = (R() < .5 ? -1 : 1) * (ancho() + 1); p.y = ny - 2 + R() * 4; } p.e = 1; const a = R() * 6.28, r = Math.sqrt(R()); p.ox = Math.cos(a) * r * .84; p.oz = Math.sin(a) * r * .4; p.oy = i % 3 ? .1 - R() * 1.2 : .12 + (1 - r) * .55 + R() * .1; p.s = Math.max(.8, Math.min(1.15, p.T.s)) * (.85 + R() * .3); }); }
+function asoma() { agu(1.2, 4000, 300, 1); splash(0, 110, 1.6); temblor = .4; vib([60, 30, 60, 30, 120]); acorde(0); setTimeout(() => acorde(3), 260); setTimeout(() => acorde(5), 560); grito('¡La red sube llena!'); yo.base = 'festeja'; yo.hace('festeja'); pm({ q: 'llena' }); }
 /* dedo */
 const mundoX = x => (x / an * 2 - 1) * ancho() * .95;
 function toca(px, py) { dedoX = mundoX(px); if (M === 'portada') { let m = null, d = 75; saltan.forEach(s => { if (!s.on) return; const [a, b] = pantalla(s.x, s.y, s.z), q = Math.hypot(a - px, b - py); if (q < d) { d = q; m = s; } }); if (m) { m.on = 0; tap++; suma(1); nota(tap % 11, .18, .35); vib(15); numero('+1', m.x, m.y, m.z, 1); for (let i = 0; i < 22; i++) gota(m.x, m.y, m.z, (R() - .5) * 5, (R() - .2) * 4, 6, .7, i % 2 ? ORO : BL); const k = tap % 2 ? 'kids' : 'hero'; if (tap % 3 === 0) { P.kids.hace('festeja', 1.6); P.hero.hace('festeja', 1.6); } else P[k].hace('rie', 1.6); } else splash(mundoX(px), 8, .6); return; }
-  if (M === 'listo') { baja = true; nx = clamp(dedoX, -ancho() * .5, ancho() * .5); lanza(); } else if (M === 'pesada') { fuerza += .062; nota(Math.min(12, fuerza * 12 | 0), .16, .2); vib(14); temblor = Math.max(temblor, .1); splash((R() - .5) * 1.4, 6, .8); } }
+  if (M === 'listo') { baja = true; nx = clamp(dedoX, -ancho() * .5, ancho() * .5); lanza(); } }
 const suelta = () => { if (baja && M === 'baja') vuelve(); baja = false; };
-function vuelve() { if (grande) { if (ny > -5) return; pesada(); return; } M = 'vuelve'; ayuda(''); yo.hace('sube', 0, 1.5); nota(3, .12, .2); nota(6, .12, .3, 'triangle', .08); }
+function vuelve() { M = 'vuelve'; ayuda(''); yo.hace('sube', 0, 1.5); nota(3, .12, .2); nota(6, .12, .3, 'triangle', .08); }
 /* peces que saltan en la portada */
 const saltan = TIPO.map((T, i) => ({ T, on: 0, t: -i * .9, x: 0, y: 0, z: 2.5 })), sandalia = { v: 0 };
 function portada() { M = 'portada'; noche = 0; dia = 0; mar = 0; tap = 0; for (const k in P) { P[k].ve = true; P[k].base = 'quieto'; } P.kids.x = -.78; P.kids.z = .12; P.hero.x = .4; P.hero.z = -.05; P.kids.hace('saluda', 2.6); P.hero.hace('quieto'); peces.forEach(p => { if (p.i < p.T.n) nace(p, true); else p.e = -1; }); ny = .6; }
 
 /* ---------- cada cuadro: primero lo que pasa, después el dibujo ---------- */
-let t = 0, abre_ = 1, hondo = .95, estr = 0, luce = [0, 0], cen = [0, 0, 0];
+let t = 0, abre_ = 1, hondo = .95, cen = [0, 0, 0];
 const VE = { red: false };
 function paso(dt) {
   t += dt; temblor = Math.max(0, temblor - dt * .5);
@@ -111,36 +110,33 @@ function paso(dt) {
   carga = Math.min(meta, carga + dt * velo); espera = Math.max(0, espera - dt); const quedo = !!o.worker && performance.now() - latido > 900; /* la página está ocupada armando el mundo: la red sigue sola */
   if (M !== 'portada' && Math.abs(carga - dicho) > .004) { dicho = carga; pm({ q: 'carga', f: carga }); }
   /* Kids no tiene noche: mientras carga, el atardecer se abre en un día claro, como el mundo al que entra */
-  dia = sua(dia, M === 'portada' || rama !== 'kids' ? 0 : hecha || lista || M === 'pesada' || M === 'llena' ? 1 : escalon(carga, .04, primera ? ULT * .8 : .8), 1.5, dt);
-  noche = sua(noche, M === 'portada' || rama === 'kids' ? 0 : !primera ? carga * .4 : hecha || M === 'pesada' || M === 'llena' || lista ? 1 : escalon(carga, .1, ULT), 1.5, dt);
+  dia = sua(dia, M === 'portada' || rama !== 'kids' ? 0 : lista ? 1 : escalon(carga, .04, .8), 1.5, dt);
+  noche = sua(noche, M === 'portada' || rama === 'kids' ? 0 : M === 'final' ? 1 : !primera ? carga * .4 : lista ? 1 : escalon(carga, .1, ULT), M === 'final' ? 3 : 1.5, dt);
   /* mar y barca */
-  mar = sua(mar, M === 'pesada' ? .8 : hecha ? .5 : .25, 2, dt); barY = -.28 + Math.sin(t * 1.5) * .05 * (1 + mar) - (M === 'pesada' ? .05 : 0); giro = -(Math.sin(t * 1.15) * .028 * (1 + mar * 2.2) - (M === 'pesada' ? .1 * (1 - fuerza * .4) : 0));
-  /* Kids: de la red llena sale una lucecita y sube hacia el cielo */
-  if (M === 'noche' && rama === 'kids') { const k = clamp(tf / 3, 0, 1), e = k * k * (3 - 2 * k); estr = Math.min(1, k * 5) * (k > .88 ? (1 - k) / .12 : 1) * (1 + Math.sin(t * 9) * .07); luce[0] = -.1 + Math.sin(k * 8) * 1.1 * (1 - k * .5) + e * .5; luce[1] = .7 + e * 4.2; for (let i = 0; i < 2; i++) gota(luce[0] + (R() - .5) * .3, luce[1] + (R() - .5) * .3, 3, (R() - .5) * .7, -.3 - R() * .6, .4, .9, ORO); } else estr = 0;
+  mar = sua(mar, M === 'final' ? .8 : .25, 2, dt); barY = -.28 + Math.sin(t * 1.5) * .05 * (1 + mar); giro = -(Math.sin(t * 1.15) * .028 * (1 + mar * 2.2) - (colma && M === 'final' ? .07 : 0));
   for (const k in P) if (P[k].ve) P[k].tick(dt);
   /* red */
   const w = ancho(), lim = w * .95;
-  if (M === 'listo') { nx = sua(nx, .35, 6, dt); ny = sua(ny, .15 + Math.sin(t * 2) * .08, 6, dt); const ult = tocaUltima(); ayuda(espera ? '' : ult ? (rama === 'hero' ? 'Ya es de noche. Tirá la última red' : '¡Tirá la red una vez más!') : lanz ? '' : 'Mantené apretado para bajar la red', 1); quieto = ult ? quieto + dt : 0; /* con el mundo listo se sigue pescando todo lo que se quiera: se entra con el botón */ if (quieto > 7) { dedoX = 0; lanza(); } }
-  if (M === 'baja') { nx = sua(nx, clamp(dedoX, -lim, lim), 7, dt); ny -= dt * (4.6 + Math.min(lanz, 8) * .35); if (R() < .4) gota(nx + (R() - .5) * 1.2, ny + .3, 2.8, 0, 1.6, -1, 1.1, BL); if (quedo) baja = false; if (lanz === 1 && !grande) ayuda(ny < -6 ? '¡Soltá para subir!' : 'Mové el dedo para los costados', ny < -6); if (quedo && !grande && ny < -4) vuelve(); if (ny < -(grande ? 8 : prof) || (grande && !baja && ny < -5)) vuelve(); }
+  if (M === 'listo') { nx = sua(nx, .35, 6, dt); ny = sua(ny, .15 + Math.sin(t * 2) * .08, 6, dt); ayuda(espera || lanz ? '' : 'Mantené apretado para bajar la red', 1); /* con el mundo listo se sigue pescando todo lo que se quiera: se entra con el botón */ }
+  if (M === 'baja') { nx = sua(nx, clamp(dedoX, -lim, lim), 7, dt); ny -= dt * (4.6 + Math.min(lanz, 8) * .35); if (R() < .4) gota(nx + (R() - .5) * 1.2, ny + .3, 2.8, 0, 1.6, -1, 1.1, BL); if (quedo) baja = false; if (lanz === 1) ayuda(ny < -6 ? '¡Soltá para subir!' : 'Mové el dedo para los costados', ny < -6); if ((quedo && ny < -4) || ny < -prof) vuelve(); }
   if (M === 'vuelve') { nx = sua(nx, clamp(dedoX, -lim, lim), 8, dt); ny += dt * (3.9 + Math.min(1.8, cargaRed.length * .06)); if (R() < .5) gota(nx + (R() - .5) * 1.4, ny - .6, 2.8, 0, -.6, 0, .7, BL); if (lanz < 3 && !cargaRed.length) ayuda('Llevá la red hacia los peces'); else ayuda('');
     rT -= dt; if (rT <= 0) racha = 0; for (const p of peces) if (p.e === 0) { const dx = nx - p.x, dy = ny - p.y; if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.45) { p.x += dx * dt * 3; } if (Math.abs(dx) < .95 && dy > -.55 && dy < .5) atrapa(p); }
     if (ny >= -.25) llega(); }
   if (M === 'sube') { tf += dt; ny = sua(ny, .5, 5, dt); if (tf > 1.5 + Math.min(1.1, sub.length * .05)) { M = 'listo'; } }
-  if (M === 'pesada') { fT += dt; fuerza = clamp(fuerza + dt * (quedo ? .16 : fT > 5 ? .09 : -.045), 0, 1); ny = lerp(ny0, -.3, fuerza) + Math.sin(t * 9) * .05; nx = sua(nx, Math.sin(t * 3) * .18, 3, dt); pm({ q: 'tira', v: fuerza }); ayuda('¡Tirá! Tocá rápido', 1); if (R() < .7) gota((R() - .5) * 2, ny + R(), 3, (R() - .5), 1.5, -1, .9, BL); if (fuerza >= 1) llena(); }
-  if (M === 'llena') { tf += dt; ny = sua(ny, .7, 6, dt); if (R() < .5) gota((R() - .5) * 4, 3 + R() * 2.5, 2.5, 0, -1, 2, 1.2, ORO); if (tf > 3) nocturna(); }
-  if (M === 'noche') { tf += dt; if (tf > (rama === 'kids' ? 2.6 : 1.2)) { if (tf > 3) { M = 'listo'; yo.base = 'quieto'; yo.hace('quieto'); /* la red grande vació el lago: vuelven a entrar por los costados, así siempre hay qué pescar */ peces.forEach(p => { if (p.e === -1 && p.i < p.T.n) nace(p); }); } } }
-  VE.red = M !== 'portada' && M !== 'noche'; abre_ = sua(abre_, M === 'pesada' ? 1.25 : M === 'baja' ? .55 : 1, 9, dt); hondo = sua(hondo, M === 'pesada' ? 1.5 : .95 + Math.min(.5, cargaRed.length * .03), 5, dt);
+  if (M === 'final') { const a = tf; tf += dt; const s1 = BAJA + SUBE, k = tf < BAJA ? 0 : escalon(tf, BAJA, s1); nx = lerp(nx0, 0, escalon(tf, 0, BAJA)) + (colma && tf < s1 ? Math.sin(t * 9) * .05 : 0); ny = tf < BAJA ? lerp(ny0, -3.6, escalon(tf, 0, BAJA)) : tf < s1 ? lerp(-3.6, -.2, k) : sua(ny, .95, 7, dt);
+    if (!colma && tf > BAJA * .7) colmada(); if (a < s1 && tf >= s1) asoma(); if (colma && R() < .7) gota((R() - .5) * 2, ny + R(), 3, R() - .5, 1.5, tf < s1 ? -1 : 2, .9, tf < s1 ? BL : ORO); if (a < FIN && tf >= FIN) pm({ q: 'fin' }); }
+  VE.red = M !== 'portada'; const lleno = colma && M === 'final'; abre_ = sua(abre_, lleno ? 1.25 : M === 'baja' ? .55 : 1, 9, dt); hondo = sua(hondo, lleno ? 1.5 : .95 + Math.min(.5, cargaRed.length * .03), 5, dt);
   /* peces */
   for (const p of peces) { if (p.e === -1 || p.e === -2) { if (p.e === -2) nace(p); continue; }
     if (p.e === 0) { p.x += p.d * p.vx * dt; if (p.x * p.d > w + 2) nace(p); }
     else if (p.e === 1) { p.x = sua(p.x, nx + p.ox, 14, dt); p.y = sua(p.y, ny + p.oy, 14, dt); p.z = sua(p.z, 2.75 + p.oz, 10, dt); }
-    else { p.t += dt; if (p.t < 0) { p.x0 = nx + p.ox; p.y0 = ny + Math.min(.1, p.oy); p.z0 = 2.75 + p.oz; } const k = p.kk = clamp(p.t / .62, 0, 1); p.x = lerp(p.x0, p.x1, k); p.y = lerp(p.y0, .55, k) + Math.sin(Math.PI * k) * p.h; p.z = lerp(p.z0, p.z1, k); if (k >= 1) { suma(p.T.v); nota((p.i * 3) % 11, .06, .18); gota(p.x, p.y + .2, p.z + .8, 0, 1, 2, .5, ORO); if (p.i < p.T.n && M !== 'llena') nace(p); else p.e = -1; } } }
+    else { p.t += dt; if (p.t < 0) { p.x0 = nx + p.ox; p.y0 = ny + Math.min(.1, p.oy); p.z0 = 2.75 + p.oz; } const k = p.kk = clamp(p.t / .62, 0, 1); p.x = lerp(p.x0, p.x1, k); p.y = lerp(p.y0, .55, k) + Math.sin(Math.PI * k) * p.h; p.z = lerp(p.z0, p.z1, k); if (k >= 1) { suma(p.T.v); nota((p.i * 3) % 11, .06, .18); gota(p.x, p.y + .2, p.z + .8, 0, 1, 2, .5, ORO); if (p.i < p.T.n) nace(p); else p.e = -1; } } }
   for (const s of saltan) { if (M !== 'portada') { s.on = 0; s.t = -R() * 2; continue; } s.t += dt; if (!s.on) { if (s.t > 0 && s.t < .1) { s.on = 1; s.x0 = (R() - .5) * w * 1.1; s.dx = (s.x0 > 0 ? -1 : 1) * (.7 + R() * .9); s.t = .1; splash(s.x0, 10, .7); agu(.18, 2400, 700, .14); } else if (s.t > .1) s.t = -.3 - R() * 1.1; continue; }
     const k = s.k = (s.t - .1) / 1.35; if (k > 1) { s.on = 0; s.t = -.3 - R() * 1.2; splash(s.x, 10, .7); continue; } s.x = s.x0 + s.dx * k; s.y = Math.sin(Math.PI * k) * 1.5 - .15; }
   if (sandalia.v > 0) sandalia.v -= dt * .6;
   for (const b of bur) if (b.l > 0) { b.l -= dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   /* cámara */
-  const sigue = M === 'baja' || M === 'vuelve' ? Math.min(.55, ny + 1.6) : M === 'pesada' ? Math.min(.2, ny + 1.9) : .55; camY = sua(camY, sigue, M === 'sube' ? 5 : 4.5, dt); sube = sua(sube, M === 'portada' ? subeA : 0, 6, dt); CY = al * dpr / 2 - sube * dpr; const sh = temblor * .35; sx = (R() - .5) * sh; sy = (R() - .5) * sh;
+  const sigue = M === 'baja' || M === 'vuelve' || M === 'final' ? Math.min(.55, ny + 1.6) : .55; camY = sua(camY, sigue, M === 'sube' ? 5 : 4.5, dt); sube = sua(sube, M === 'portada' ? subeA : 0, 6, dt); CY = al * dpr / 2 - sube * dpr; const sh = temblor * .35; sx = (R() - .5) * sh; sy = (R() - .5) * sh;
 }
 const ola = x => Math.sin(x * 1.3 + t * 1.5) * .045 + Math.sin(x * 2.7 - t * 2.1) * .025;
 let capa = null; /* la barca con su gente, aparte: así de noche se oscurece sola y la ilumina su lámpara */
@@ -179,7 +175,6 @@ function dibuja() {
   /* salen del agua y vuelven a entrar: nunca pasan por encima de los textos */
   cx.save(); cx.beginPath(); cx.rect(0, 0, W, borde[1] + 5 * dpr); cx.clip(); for (const s of saltan) if (s.on) pez(s.T, s.x, s.y, s.z, s.dx < 0, Math.cos(Math.PI * s.k) * 1.05, s.T.s * .95, t * 1.3); cero(); cx.restore();
   if (sandalia.v > 0 && HE['sandalia.webp']) { const k = 1 - sandalia.v, q = proj(.4, .3 + Math.sin(Math.PI * k) * 2, 2.9), g = t * 4; cx.setTransform(Math.cos(g), Math.sin(g), -Math.sin(g), Math.cos(g), q[0], q[1]); figura('sandalia', HE['sandalia.webp'], 0, 0, 0, q[2] / S); cero(); }
-  if (estr > .01) { const q = proj(luce[0], luce[1], 3), u = q[2] * estr; luz(ORO, q[0], q[1], 2.1 * u, 2.1 * u, .9); luz(EST, q[0], q[1], 1.3 * u, 1.3 * u, 1); luz(BLA, q[0], q[1], .8 * u, .8 * u, 1); luz(BLA, q[0], q[1], .5 * u, .5 * u, 1); cx.globalAlpha = 1; }
   cx.globalCompositeOperation = 'lighter'; for (const b of bur) if (b.l > 0) { const q = proj(b.x, b.y, b.z), d = .095 * q[2]; if (q[1] > -20 && q[1] < H + 20) luz(b.c, q[0], q[1], d, d, b.l / b.L); } cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
 }
 function barca() {
@@ -206,7 +201,7 @@ return m => { latido = performance.now(); switch (m.q) {
   case 'toca': toca(m.x, m.y); break; case 'mueve': dedoX = mundoX(m.x); break; case 'suelta': suelta(); break;
   case 'sube': subeA = m.v; if (m.ya) sube = m.v; break; case 'tam': an = m.w; al = m.h; mide(); dibuja(); break; case 'empieza': empieza(m.rama, m.primera); break; case 'portada': portada(); break;
   case 'avance': meta = Math.max(meta, m.f); velo = Math.max(.004, (meta - carga) / Math.max(.3, (m.ms || 300) / 1000)); break;
-  case 'listo': lista = true; meta = 1; velo = 1.2; pm({ q: 'peor', v: peor }); break;
-  case 'estado': pm({ q: 'estado', M, carga, pts, ny, hecha, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), nadan: peces.filter(p => p.e === 0).length, vista: peces.filter(p => { if (p.e !== 0) return false; const a = pantalla(p.x, p.y, p.z); return a[0] > 0 && a[0] < an && a[1] < al; }).length, saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
+  case 'final': final(); break; case 'listo': lista = true; meta = 1; velo = 1.2; pm({ q: 'peor', v: peor }); break;
+  case 'estado': pm({ q: 'estado', M, carga, pts, ny, lista, dpr, cuadros: cuad, ms: lento, abiertas: orden.slice(), nadan: peces.filter(p => p.e === 0).length, vista: peces.filter(p => { if (p.e !== 0) return false; const a = pantalla(p.x, p.y, p.z); return a[0] > 0 && a[0] < an && a[1] < al; }).length, saltan: (s => s && pantalla(s.x, s.y, s.z))(saltan.find(s => s.on && s.y > .4)) }); break;
   case 'chau': vive = false; for (const n in HE) cierra(n); for (const n in NOCHE) { NOCHE[n].width = 0; delete NOCHE[n]; } if (capa) capa.width = 0; if (!o.worker) lienzo.width = lienzo.height = 0; break; } };
 }
