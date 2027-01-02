@@ -134,7 +134,7 @@ textarea{min-height:130px;resize:vertical}
       localStorage.setItem('kh:rep:nombre', $('nombre').value.trim()); if (rama) localStorage.setItem('kh:rep:rama', rama);
     } catch (e) {}
     try {
-      var r = await fetch('/api/kh-reporte', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: $('nombre').value, rama: rama, donde: $('donde').value, texto: texto, contacto: $('contacto').value, captura: CAP, disp: disp(), web: $('web').value }) });
+      var r = await fetch('/api/kh-reporte', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: $('nombre').value, rama: rama, donde: $('donde').value, texto: texto, contacto: $('contacto').value, captura: CAP, disp: disp(), web: $('web').value }) }).catch(function () { throw new Error('No pudimos enviar el reporte. Revisá tu conexión y probá de nuevo.'); });
       var j = {}; try { j = await r.json(); } catch (e) {}
       if (!r.ok || !j.ok) throw new Error(j.error || 'No pudimos enviar el reporte.');
       $('f').style.display = 'none'; $('ok').style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' });
